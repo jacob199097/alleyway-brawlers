@@ -551,6 +551,9 @@ func _stats_strip(d: Dictionary, won: bool) -> Control:
 		var boss_col := Color(str(d.get("boss", {}).get("color", "#e63946"))) if d.get("boss") is Dictionary else UI.RED
 		rows = [["YOUR MORALE", d.get("player_morale", "—"), UI.BLUE if won else UI.RED],
 			["BOSS MORALE", d.get("opponent_morale", "—"), boss_col], ["TURNS", d.get("turns", "—"), Color.WHITE]]
+	var hype: Dictionary = d.get("hype", {}) if d.get("hype") is Dictionary else {}
+	if not hype.is_empty():   # (the crowd's best, 1v1: scripts/duel/hype.gd)
+		rows.append(["PEAK HYPE", str(hype.letter), hype.color])
 	for s in rows:
 		var c := VBoxContainer.new()
 		var cap := UI.label(s[0], 16, UI.MUTED)

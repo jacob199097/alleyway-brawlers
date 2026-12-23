@@ -17,6 +17,11 @@ mkdir -p "$dst/sfx"
 for f in "$src/sfx"/*.ogg "$src/sfx"/*.wav "$src/sfx"/*.mp3; do
     if [ -e "$f" ]; then cp "$f" "$dst/sfx/"; fi
 done
+# The 3D clan totems (tools/blender/make_totems.py)
+mkdir -p "$dst/models"
+for f in "$src/models"/*.glb; do
+    if [ -e "$f" ]; then cp "$f" "$dst/models/"; fi
+done
 # Everything at the top level except the unused frame art and the menu video (Godot can't play mp4)
 for f in "$src"/*.png "$src"/*.mp3; do
     [ "$(basename "$f")" = "Cropped_Frame.png" ] || cp "$f" "$dst/"

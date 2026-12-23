@@ -33,6 +33,9 @@ foreach ($f in Get-ChildItem (Join-Path $src 'arena_thumbs\*.jpg')) {
         [IO.File]::WriteAllText($imp, "[remap]`n`nimporter=`"texture`"`ntype=`"CompressedTexture2D`"`n`n[params]`n`ncompress/mode=1`ncompress/lossy_quality=0.9`nmipmaps/generate=true`n")
     }
 }
+# The 3D clan totems (tools/blender/make_totems.py)
+New-Item -ItemType Directory -Force (Join-Path $dst 'models') | Out-Null
+Copy-Item (Join-Path $src 'models\*.glb') (Join-Path $dst 'models') -Force
 # Everything at the top level except the unused frame art and the menu video (Godot can't play mp4)
 Get-ChildItem $src -File | Where-Object { $_.Extension -in '.png', '.mp3' -and $_.Name -ne 'Cropped_Frame.png' } |
     Copy-Item -Destination $dst -Force

@@ -91,12 +91,18 @@ Right-click any card to zoom it.
 | `scripts/duel/duel.gd` | The duel screen. It plays each event as an animation. |
 | `scripts/duel/card_view.gd` | One card on the board. It tilts in 3D toward the mouse and into its motion, recoils from hits, and flips over in 3D. |
 | `scripts/duel/attack_arrow.gd` | The curved targeting arrow. |
+| `scripts/duel/totem.gd` | The clans' 3D totems (`assets/models/*.glb`, made by `tools/blender/make_totems.py`): behind the leaders in the opening, awakenings, Legendary entrances, and the finisher that ends a 1v1. |
+| `scripts/duel/hype.gd` | Crowd Hype, the D to S meter in 1v1 matches. Display only: it changes no rule and pays nothing. |
 | `shaders/card.gdshader` | 3D tilt, light sheen and holographic foil (Epic and Legendary) for every card, in the duel and the menus. |
 | `shaders/post.gdshader` | Full-screen hit effects: shockwaves, colour split, impact frames, and the red low-Morale vignette. |
 | `scripts/sfx.gd` | Sound effects. They are generated in code until real files are added to `assets/sfx/<name>.wav` or `.ogg`. |
 | `data/cards.json` | Card data, exported from `shared/cards.js`. |
 
 ## Tests
+To look at the 3D totems, the opening, Crowd Hype and the finisher:
+`godot --path godot res://tests/wow_preview.tscn -- <folder> totems` (or `intro`, `legendary`, `finisher`);
+`res://tests/wow_perf.tscn` prints their frame times.
+
 Replace `godot` with the path to the console exe.
 ```
 godot --headless --path godot --script res://tests/sim.gd                # 200 CPU-vs-CPU games on the rules

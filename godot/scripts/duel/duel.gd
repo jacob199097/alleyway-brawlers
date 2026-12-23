@@ -100,6 +100,8 @@ const EMOTE_GAP_MS := 2600
 const COOP_EMOTES := [["boss", "Hit the boss!"], ["help", "Help me!"], ["nice", "Nice!"], ["tank", "I'll hold them"],
 	["wait", "Hold on…"], ["thanks", "Thanks!"], ["go", "Go for it!"], ["gg", "GG"]]
 const TurfShow := preload("res://scripts/duel/turf_show.gd")
+const Totem := preload("res://scripts/duel/totem.gd")   # the clans' emblems in 3D
+const Hype := preload("res://scripts/duel/hype.gd")     # the crowd's meter beside the board
 const COOP_BOSS_K := 0.74   # the boss's board is bigger than yours and your ally's
 const REPLAY_GAP := 0.35   # seconds between moves when watching a replay
 ## A clan's own animations. attack "laser": dark purple laser beams instead of charging in;
@@ -232,6 +234,9 @@ var _strike_time := 0.0              # game time of that clash
 var _game_time := 0.0
 var _strike_tint := Color(0, 0, 0, 0)   # the colour of the damage flying from _strike_at (clear: the side's own)
 var _end_reason := "morale"         # from game_over: "morale" or "deck_out"
+var _shout_free := 0.0               # when the next crowd shout may show (_callout_word)
+var _leader_seen := {}               # side -> its leader's card, kept for the finisher
+var _hype: Hype = null               # Crowd Hype (1v1 only): for show, it changes no rule
 var _end_snap: Texture2D = null      # the board as the match ended, before anything covers it (post-match background)
 
 var _font: Font
@@ -403,6 +408,7 @@ func _ready() -> void:
 	_build_turn_box()
 	_build_status()
 	_build_log()
+	_build_hype()
 	# The HUD is glass: the arena shows through it
 	for p in [$HUD/UI/Detail, $HUD/UI/OppPanel, $HUD/UI/PlayerPanel, $HUD/UI/PhaseBar, $HUD/UI/TurnBox]:
 		UI.glass(p, Color(0.03, 0.03, 0.08, 0.66), 8.0)
@@ -478,6 +484,8 @@ func _make_leader_views() -> void:
 			v.badge_text = _influence_text(int(l.get("influence", l.get("base_defense", 0))))
 			v.show_badge = true
 			leaders[side] = v
+			Totem.warm(_clan_key(l))
+			_leader_seen[side] = l
 
 
 func _exit_tree() -> void:
@@ -515,6 +523,7 @@ func _match_intro(effect_title := "") -> void:
 	var spots := {"player": Vector2(700, 470), "opponent": Vector2(1460, 470)}
 	var bands: Array[Node2D] = []
 	var words: Array[Control] = []
+	var totems: Array[Node2D] = []
 	var z_was := {}
 	Sfx.play("riser", 0.8, -4.0)
 	for side in sides:
@@ -523,10 +532,10 @@ func _match_intro(effect_title := "") -> void:
 		var left: bool = side == "player"
 		# The clan's colour, a soft glow behind its leader, sweeping in from that side
 		var band := Sprite2D.new()
-		band.texture = _soft_dot()
+		band.texture = Totem.glow()
 		band.material = _add_mat
 		band.modulate = Color(col.lightened(0.1), 0.0)
-		band.scale = Vector2(15.0, 11.0)
+		band.scale = Vector2(5.0, 3.7)
 		band.z_index = 420
 		band.position = spots[side] + Vector2(-700.0 if left else 700.0, 0.0)
 		cards_layer.add_child(band)
@@ -534,6 +543,15 @@ func _match_intro(effect_title := "") -> void:
 		bt.tween_property(band, "position", spots[side], 0.45)
 		bt.tween_property(band, "modulate:a", 0.75, 0.3)
 		bands.append(band)
+		var totem: Node2D = Totem.make(_clan_key(v.card), col.lightened(0.15), 900.0)   # (its clan's totem, towering behind it)
+		if totem:
+			totem.z_index = 424
+			totem.position = spots[side] + Vector2(0, -20)
+			totem.spin = 0.0
+			totem.sway = 0.45
+			cards_layer.add_child(totem)
+			totem.rise(0.75)
+			totems.append(totem)
 		v.busy = true
 		z_was[side] = v.z_index
 		v.z_index = 430
@@ -603,6 +621,8 @@ func _match_intro(effect_title := "") -> void:
 	_post_pulse("aberration", 8.0, 0.4)
 	_ring(center, Color.WHITE, 2.0)
 	_light_burst(center, Color(1.0, 0.95, 0.85), 1.0)
+	for t in totems:
+		t.knock()
 	for side in sides:
 		var v: CardView = leaders[side]
 		var toward := Vector2.RIGHT if side == "player" else Vector2.LEFT
@@ -667,6 +687,8 @@ func _match_intro(effect_title := "") -> void:
 		w.create_tween().tween_property(w, "modulate:a", 0.0, 0.2)
 	for b in bands:
 		b.create_tween().tween_property(b, "modulate:a", 0.0, 0.35)
+	for t in totems:
+		t.leave(0.35)
 	for side in sides:
 		if leaders.has(side) and is_instance_valid(leaders[side]):
 			leaders[side].go_home(0.45)
@@ -2623,6 +2645,8 @@ func _play(ev: Dictionary) -> void:
 		ev.text = ev.public_text
 	_track(ev)
 	_log_event(ev)
+	if _hype:
+		_hype.feed(ev)
 	match ev.type:
 		"draw":
 			await _ev_draw(ev)
@@ -5364,6 +5388,7 @@ func _legendary_entrance(v: CardView, c: Dictionary) -> void:
 			_sparks(v.position, Vector2.UP, col.lightened(0.3), 6, 120.0)
 		await _wait(0.07)
 	Sfx.play("ambush", 0.9)
+	var totem := _totem_behind(c)
 	await _showcase(v, c, col, "LEGENDARY · %s" % str(c.get("name", "")).to_upper())
 	var center := Vector2(1080, DIVIDER_Y)
 	_shockwave(center, 1.0)
@@ -5373,7 +5398,11 @@ func _legendary_entrance(v: CardView, c: Dictionary) -> void:
 	_burst(center, col.lightened(0.4), 50, 700, 1.0, -100.0)
 	_ring(center, Color.WHITE, 2.8)
 	Sfx.play("legendary")
+	if totem:
+		totem.knock(0.5)
 	await _wait(0.35)
+	if totem:
+		totem.leave()
 
 
 ## Luck: a coin flips (or a die tumbles) over the card, then lands on the result: outlined green
@@ -5569,6 +5598,7 @@ func _awaken_cinematic(v: CardView, c: Dictionary, side: String) -> void:
 	_cam_reset(0.3)
 	Sfx.play("ambush", 0.8)
 	_leader_line(c, col)
+	var totem := _totem_behind(c)
 	await _showcase(v, c, col, "%s AWAKENS" % str(c.get("name", "")).to_upper())
 	var center := Vector2(1080, DIVIDER_Y)
 	_shockwave(center, 1.2)
@@ -5578,6 +5608,8 @@ func _awaken_cinematic(v: CardView, c: Dictionary, side: String) -> void:
 	_burst(center, col.lightened(0.4), 60, 760, 1.1, -100.0)
 	_ring(center, Color.WHITE, 3.2)
 	Sfx.play("boom", 0.7)
+	if totem:
+		totem.knock(0.5)
 	var tag := _label(30, col.lightened(0.35), true)
 	tag.text = "THE LEADER TAKES THE FIELD"
 	tag.size = Vector2(1920, 40)
@@ -5591,6 +5623,164 @@ func _awaken_cinematic(v: CardView, c: Dictionary, side: String) -> void:
 	tt.tween_property(tag, "modulate:a", 0.0, 0.3)
 	tt.tween_callback(tag.queue_free)
 	await _wait(0.75)
+	if totem:
+		totem.leave()
+
+
+## A card's clan totem, rising behind it at centre stage (_showcase). Null when there's none to show.
+func _totem_behind(c: Dictionary) -> Node2D:
+	var totem: Node2D = Totem.make(_clan_key(c), _clan_color(c).lightened(0.15), 1080.0)
+	if totem:
+		totem.z_index = 416
+		totem.position = Vector2(1080, DIVIDER_Y)
+		totem.spin = 0.0
+		cards_layer.add_child(totem)
+		totem.rise(0.55)
+	return totem
+
+
+## The finisher: the winner's clan totem comes down on the loser's and smashes it to pieces. A click skips the
+## rest. 1v1 only (a free-for-all and Turf Defense have endings of their own).
+func _turf_finisher(won: bool) -> void:
+	if _ffa or _coop or _tutorial or not duel.sides.has("opponent"):
+		return
+	var by := "player" if won else "opponent"
+	var win_card := _leader_card(by)
+	var col := _clan_color(win_card)
+	var lost_card := _leader_card("opponent" if won else "player")
+	var stage: Node2D = Totem.duel_stage(_clan_key(win_card), _clan_key(lost_card), _clan_color(lost_card).lightened(0.1), 1080.0)
+	if stage == null:
+		return
+	_intro_skip = false
+	var m: Vector2 = Game.wide.margin
+	var layer := CanvasLayer.new()
+	layer.layer = 5
+	add_child(layer)
+	var catcher := Control.new()
+	catcher.position = -m
+	catcher.size = Vector2(1920, 1080) + m * 2.0
+	catcher.gui_input.connect(func(e: InputEvent):
+		if (e is InputEventMouseButton or e is InputEventScreenTouch) and e.pressed:
+			_intro_skip = true)
+	layer.add_child(catcher)
+	var hud: Control = $HUD/UI
+	hud.create_tween().tween_property(hud, "modulate:a", 0.0, 0.25)
+	_dim(0.88, 0.35)
+	_cam_rest = Vector2(960, 540)
+	_cam_reset(0.3)
+	var center := Vector2(960, 500)
+	stage.z_index = 450
+	stage.position = center
+	stage.spin = 0.0
+	cards_layer.add_child(stage)
+	stage.crack("main")
+	stage.rise(0.6)
+	Sfx.play("riser", 0.6)
+	await _intro_wait(0.95)
+	await stage.strike(func():
+		Sfx.play("glass_smash", 0.7)
+		Sfx.play("boom", 0.6)
+		Sfx.play("ko", 0.8)
+		shake(34)
+		_shockwave(center, 1.3)
+		_post_pulse("aberration", 18.0, 0.6)
+		_impact_frame(0.07)
+		_ring(center, Color.WHITE, 3.4)
+		_burst(center, col.lightened(0.4), 70, 900, 1.2, 200.0)
+		_light_burst(center, col.lightened(0.3), 1.6)
+		stage.recolor(col))
+	await _hit_stop(0.12)
+	var title := _label(130, Color.WHITE, true)
+	title.label_settings.font = UI.font_of("title")
+	title.label_settings.outline_size = 16
+	title.label_settings.outline_color = Color(col.darkened(0.75), 0.95)
+	title.text = "TURF TAKEN" if won or _spectating or not _replay.is_empty() else "TURF LOST"
+	title.size = Vector2(1920, 170)
+	title.position = Vector2(0, 850)
+	title.pivot_offset = title.size / 2.0
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.scale = Vector2.ONE * 2.0
+	title.modulate.a = 0.0
+	layer.add_child(title)
+	var tt := title.create_tween().set_parallel()
+	tt.tween_property(title, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tt.tween_property(title, "modulate:a", 1.0, 0.12)
+	await _intro_wait(1.7)
+	title.create_tween().tween_property(title, "modulate:a", 0.0, 0.3)
+	stage.leave(0.35)
+	hud.create_tween().tween_property(hud, "modulate:a", 1.0, 0.3)
+	layer.create_tween().tween_callback(layer.queue_free).set_delay(0.4)
+
+
+## A side's leader, wherever it is by now (still dormant, awakened, or beaten).
+func _leader_card(side: String) -> Dictionary:
+	if leaders.has(side) and is_instance_valid(leaders[side]):
+		return leaders[side].card
+	var l = duel.sides[side].get("leader")
+	if l is Dictionary:
+		return l
+	return _leader_seen.get(side, {})
+
+
+## Crowd Hype, down the left of the board: 1v1 matches you play (scripts/duel/hype.gd).
+func _build_hype() -> void:
+	if _ffa or _coop or _watching() or Game.duel_setup.get("mode") == "tutorial":
+		return
+	_hype = Hype.new()
+	_hype.position = Vector2(412, 330)
+	var letter := _label(92, Color.WHITE, true)
+	letter.label_settings.font = UI.font_of("title")
+	letter.label_settings.outline_size = 10
+	letter.label_settings.outline_color = Color(0.03, 0.02, 0.08, 0.95)
+	_hype.setup(letter, _label(17, Color("9aa5b8"), true), _label(20, GOLD, true))
+	_hype.ranked_up.connect(_on_hype_up)
+	_hype.called_out.connect(func(text: String, col: Color): _callout_word(text, col))
+	$HUD/UI.add_child(_hype)
+	$HUD/UI.move_child(_hype, 0)
+
+
+## A new Hype rank: the arena feels it, more the higher it is.
+func _on_hype_up(r: int) -> void:
+	var col: Color = Hype.RANKS[r][3]
+	var at: Vector2 = _hype.position + Vector2(60, 66)
+	Sfx.play("promote", 0.85 + 0.12 * r, -6.0 + r)
+	_ring(at, col, 0.7 + 0.2 * r)
+	_burst(at, col.lightened(0.2), 10 + 6 * r, 200 + 50 * r, 0.7, -200.0)
+	if r >= 3:
+		_arena_react(0.3 + 0.14 * r)
+	if r == 5:
+		Sfx.play("legendary", 1.1, -4.0)
+		_post_pulse("aberration", 6.0, 0.4)
+		_callout_word("ALLEY LEGEND!", col)
+
+
+## A shout from the crowd ("DOUBLE K.O.!"), slapped across the board at a slant. One at a time: the next waits.
+func _callout_word(text: String, col: Color) -> void:
+	var now := _game_time
+	var delay := maxf(0.0, _shout_free - now)
+	_shout_free = now + delay + 0.75
+	var l := _label(76, col.lightened(0.2), true)
+	l.label_settings.font = UI.font_of("title")
+	l.label_settings.outline_size = 14
+	l.label_settings.outline_color = Color(0.04, 0.02, 0.08, 0.95)
+	l.text = text
+	l.size = Vector2(1000, 100)
+	l.pivot_offset = l.size / 2.0
+	l.position = Vector2(1080 - 500, 232)
+	l.rotation = deg_to_rad(-5.0)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.modulate.a = 0.0
+	l.scale = Vector2.ONE * 2.2
+	overlay.add_child(l)
+	var t := l.create_tween()
+	t.tween_interval(delay + 0.001)
+	t.tween_property(l, "modulate:a", 1.0, 0.08)
+	t.parallel().tween_property(l, "scale", Vector2.ONE, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	t.tween_interval(0.6)
+	t.tween_property(l, "modulate:a", 0.0, 0.25)
+	t.parallel().tween_property(l, "position:y", l.position.y - 50.0, 0.25)
+	t.tween_callback(l.queue_free)
 
 
 ## An awakening leader's own line (its flavour text), over the top of the screen while it takes the stage.
@@ -7459,6 +7649,8 @@ func _ev_game_over(ev: Dictionary) -> void:
 	# Your own matches get their big reveal on the post-match screen; spectators, replays and
 	# CPU-only matches don't go there, so they see it here
 	var reveal_here: bool = _spectating or not _replay.is_empty() or "player" in ai_sides
+	if str(ev.winner) != "":
+		await _turf_finisher(won)
 	var dim := ColorRect.new()
 	dim.color = Color(0, 0, 0, 0)
 	dim.size = Vector2(1920, 1080)
@@ -7521,6 +7713,7 @@ func _finish_match(won: bool) -> void:
 		"player_morale": duel.sides.player.morale, "opponent_morale": duel.sides.get("opponent", {}).get("morale", "—"),
 		"turns": duel.turn, "cards_played": _cards_played, "mvp": mvp,
 		"match_id": _match_id, "snapshot": snap, "tutorial": _tutorial != null, "reason": _end_reason,
+		"hype": _hype.best_rank() if _hype else {},
 	}
 	if not _replay.is_empty():
 		await _wait(1.2)
