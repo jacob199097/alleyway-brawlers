@@ -2,6 +2,7 @@
 
 const { pool } = require('../db/pool');
 const { recordDailyWin } = require('../routes/quests');
+const rivalry = require('./rivalry');
 
 // ── XP Rewards ────────────────────────────────────────────────────────────────
 // What an online match pays; CPU matches pay less (CPU_REWARD_SCALE below), so playing people is
@@ -96,6 +97,9 @@ async function resolveMatch({ winnerId, loserId, p1Id, p2Id, matchMeta = {} }) {
     try {
         await client.query('BEGIN');
 
+        // A rivalry's stake (economy/rivalry.js): what the two had played before this one
+        const met = matchMeta.rivalry && !isDraw ? await rivalry.record(client, winnerId, loserId) : null;
+
         // Record match history
         const matchInsert = await client.query(
             `INSERT INTO matches
@@ -149,6 +153,8 @@ async function resolveMatch({ winnerId, loserId, p1Id, p2Id, matchMeta = {} }) {
                     firstWinBonus = true;
                 }
             }
+            const rivalryXp = outcome === 'win' && met ? met.stake : 0;
+            xpEarned += rivalryXp;
 
             const newXp      = p.xp + xpEarned;
             const newLevel   = calcLevel(newXp);
@@ -188,6 +194,7 @@ async function resolveMatch({ winnerId, loserId, p1Id, p2Id, matchMeta = {} }) {
                 karatEarned:    reward.karat,
                 xpEarned,
                 firstWinBonus,
+                rivalryXp,
                 newKarat,
                 newXp,
                 newLevel,

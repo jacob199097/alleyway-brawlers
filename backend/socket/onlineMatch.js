@@ -36,6 +36,7 @@
 
 const { randomUUID } = require('crypto');
 const { awayNotGone } = require('./away');
+const rivalry = require('../economy/rivalry');   // (two players' record against each other)
 const contracts = require('../economy/contracts');   // (judging them; the database parts come in through deps)
 const veterans = require('../economy/veterans');   // (card mastery quests: what each card did, counted from the events)
 
@@ -273,14 +274,24 @@ function createOnlineService(io, deps) {
         const rps = { id: randomUUID(), a, b, mode, series, round: 0, picks: {}, timer: null, over: false, arena: pickArena() };
         rpsByPlayer.set(a.playerId, rps);
         rpsByPlayer.set(b.playerId, rps);
-        rpsRound(rps);
+        if (!deps.rivalry) return rpsRound(rps);
+        // Their record against each other (economy/rivalry.js): both see it, here and in the opening
+        Promise.resolve(deps.rivalry(a.playerId, b.playerId)).catch(() => null).then(r => {
+            a.rivalry = r || null;
+            b.rivalry = r ? rivalry.mirror(r) : null;
+            if (!rps.over) rpsRound(rps);
+        });
     }
+
+    /** A record as sent: the stake only where it's paid (not in a friendly challenge). */
+    const rivalryView = (r, mode) => (r && r.games ? { ...r, stake: mode === 'friendly' ? 0 : r.stake } : null);
 
     function rpsRound(rps) {
         rps.round += 1;
         rps.picks = {};
         for (const [me, foe] of [[rps.a, rps.b], [rps.b, rps.a]]) {
-            emitTo(me.playerId, 'mp:rps', { rpsId: rps.id, round: rps.round, secs: RPS_PICK_SECS, mode: rps.mode, opponent: foe.profile, arena: rps.arena });
+            emitTo(me.playerId, 'mp:rps', { rpsId: rps.id, round: rps.round, secs: RPS_PICK_SECS, mode: rps.mode, opponent: foe.profile, arena: rps.arena,
+                rivalry: rivalryView(me.rivalry, rps.mode) });
         }
         clearTimeout(rps.timer);
         rps.timer = setTimeout(() => rpsResolve(rps), RPS_PICK_SECS * 1000 + 500);
@@ -454,6 +465,7 @@ function createOnlineService(io, deps) {
             opponentGone: match.seats[other(seat)].connected ? 0 : Math.max(0, Math.ceil(((match.seats[other(seat)].goneUntil || 0) - Date.now()) / 1000)),
             challenge: match.challenge ? { name: match.challenge.name, text: match.challenge.text } : null,
             contract: contractView(s),   // (theirs only)
+            rivalry: rivalryView(s.rivalry, match.mode),
         });
     }
 
@@ -622,7 +634,7 @@ function createOnlineService(io, deps) {
                 winnerId: winner?.playerId ?? null, loserId: loser?.playerId ?? null,
                 p1Id: match.seats.player.playerId, p2Id: match.seats.opponent.playerId,
                 matchMeta: {
-                    turns: match.state.turn, ranked: match.mode === 'ranked',
+                    turns: match.state.turn, ranked: match.mode === 'ranked', rivalry: match.mode !== 'friendly',
                     series: ranked ? { leader: seriesLeader(ranked), applied: { ...ranked.applied } } : null,
                     p1MoraleEnd: match.state.sides.player.morale, p2MoraleEnd: match.state.sides.opponent.morale,
                     durationSecs: Math.round((Date.now() - match.startedAt) / 1000),
@@ -707,6 +719,7 @@ function createOnlineService(io, deps) {
             const s = match.seats[seat];
             emitTo(s.playerId, 'mp:over', {
                 contract: contractEnd[s.playerId] || null,
+                rivalry: s.rivalry ? rivalry.after(s.rivalry, !winnerSeat ? 'draw' : winnerSeat === seat ? 'win' : 'loss') : null,
                 matchId: match.id, reason,
                 result: !winnerSeat ? 'draw' : winnerSeat === seat ? 'win' : 'loss',
                 rewards: rewards[s.playerId] || null,

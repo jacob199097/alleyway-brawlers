@@ -14,6 +14,7 @@ func _ready() -> void:
 	match args[1] if args.size() > 1 else "totems":
 		"totems": await _totems()
 		"intro": await _intro()
+		"rivalry": await _rivalry()
 		"legendary": await _legendary()
 		"finisher": await _finisher(args[2] if args.size() > 2 else "wildcard", args.size() > 3)
 		"props": await _props(args.slice(2))
@@ -82,6 +83,17 @@ func _intro() -> void:
 	for t in [0.35, 0.3, 0.5, 1.2]:
 		await get_tree().create_timer(t).timeout
 		await _shot("intro_%d" % roundi(Time.get_ticks_msec()))
+
+
+## The opening against someone you've met before.
+func _rivalry() -> void:
+	var d := _duel("arsonists", "militia")
+	d.queue_free()
+	await get_tree().process_frame
+	d = _duel("arsonists", "militia")
+	d._rivalry = {"games": 11, "wins": 4, "losses": 7, "draws": 0, "streak": -3, "tier": "NEMESIS", "grudge": true, "stake": 50}
+	await get_tree().create_timer(3.2).timeout
+	await _shot("rivalry")
 
 
 func _legendary() -> void:

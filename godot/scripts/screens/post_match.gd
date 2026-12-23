@@ -1035,6 +1035,11 @@ func _show_rewards(rw: Dictionary) -> void:
 		lines.append("Daily reward limit reached")
 	if rw.get("firstWinBonus", false):
 		lines.append("★ First Win Bonus!")
+	# Your record against them now, and the stake if it was yours (backend/economy/rivalry.js)
+	var rival = Game.match_result.get("rivalry")
+	if rival is Dictionary and int(rival.get("games", 0)) > 1:
+		lines.append("⚔ %s  %d – %d%s" % [str(rival.get("tier", "")).capitalize(), int(rival.get("wins", 0)), int(rival.get("losses", 0)),
+			"  ·  +%d XP" % int(rw.rivalryXp) if int(rw.get("rivalryXp", 0)) > 0 else ""])
 	# Level rewards (backend economy/postMatch.js): a free pack per level, a picture every 5 levels
 	var pics: Array = rw.get("avatarsUnlocked", [])
 	if not pics.is_empty():

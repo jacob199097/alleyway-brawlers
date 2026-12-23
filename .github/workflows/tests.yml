@@ -163,6 +163,13 @@ jobs:
           DB_PORT: 5432
           DB_USER: postgres
           DB_PASS: postgres
+      - name: Rivalries (two players' record, the winner's extra XP once a day)
+        run: node backend/economy/rivalry.test.cjs
+        env:
+          DB_HOST: localhost
+          DB_PORT: 5432
+          DB_USER: postgres
+          DB_PASS: postgres
       - name: Turf Defense rewards
         run: node backend/economy/turf.test.cjs
         env:

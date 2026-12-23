@@ -14,6 +14,7 @@ var _layer: Control
 var _online := false      # against a player (the server decides)
 var _rps_id := ""
 var _rival := "RIVAL"
+var _record := ""         # your record against them ("RIVALS 5 – 3"), once you've met before
 var _deadline := 0        # ms: when an unanswered pick or choice is made for you
 var _countdown: Label
 var _mine := ""
@@ -63,6 +64,9 @@ func _on_rps_event(name: String, d: Dictionary) -> void:
 			var opp = d.get("opponent")
 			if opp is Dictionary:
 				_rival = str(opp.get("username", "RIVAL")).to_upper()
+			var rec = d.get("rivalry")
+			if rec is Dictionary:
+				_record = "%s  %d – %d" % ["GRUDGE MATCH" if rec.get("grudge", false) else str(rec.get("tier", "")), int(rec.get("wins", 0)), int(rec.get("losses", 0))]
 			_deadline = Time.get_ticks_msec() + int(d.get("secs", 15)) * 1000
 			if _arena == null and d.get("arena") is String:   # (both players are in: the server's arena lands)
 				_arena = ArenaRoulette.spin(self, str(d.arena), ARENA_AT, false, false, not str(d.get("mode", "")).contains("ranked"))   # (Ranked: scenery only)
@@ -117,6 +121,8 @@ func _choose() -> void:
 	if _online:
 		sub = ("ROUND %d — DRAW! Throw again vs %s" % [_round, _rival]) if _round > 1 else "VS %s — the winner chooses who goes first" % _rival
 	_text(sub, Vector2(0, 140), 26, UI.MUTED)
+	if _record != "":
+		_text(_record, Vector2(0, 184), 30, UI.RED if _record.begins_with("GRUDGE") else UI.GOLD)
 	if _online:
 		_countdown = _text("", Vector2(0, 800), 30, UI.GOLD)
 	var keys := CHOICES.keys()

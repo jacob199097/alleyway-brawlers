@@ -24,6 +24,7 @@ const count = (s, ev) => s.got.filter(([e]) => e === ev).length;
         loadSetup: async () => cpuSetup(),
         loadProfile: async (id) => ({ username: id, level: 1, avatar_url: 'profile_001' }),
         resolveMatch: async () => ({}),
+        rivalry: async (x) => require('../economy/rivalry').view({ wins: x === 'alice' ? 1 : 0, losses: x === 'alice' ? 3 : 0, draws: 0, streak: x === 'alice' ? -2 : 0, playedToday: false }),
         turnSecs: 0.3, awaySecs: 0.1,
     });
     let bad = 0;
@@ -52,9 +53,14 @@ const count = (s, ev) => s.got.filter(([e]) => e === ev).length;
     svc.register(b, { playerId: 'bob', username: 'bob' });
     await startPair('alice', 'bob', a, b);
     check(!!last(a, 'mp:start'), 'the first match starts');
+    const ra = last(a, 'mp:start').rivalry, rb = last(b, 'mp:start').rivalry;
+    check(ra?.tier === 'RIVALS' && ra.grudge && ra.losses === 3 && rb.wins === 3 && !rb.grudge && last(a, 'mp:rps').rivalry?.games === 4,
+        'each sees their record against the other, from their own side');
+    check(ra.stake === 0, 'no extra XP at stake in a friendly challenge');
     check(last(a, 'mp:start').clock > 0, 'mp:start says how long the move clock is');
     a.handlers['mp:concede']({ matchId: last(a, 'mp:start').matchId });
     check(await until(() => last(a, 'mp:over') && last(b, 'mp:over')), 'alice concedes, the match ends');
+    check(last(a, 'mp:over').rivalry.losses === 4 && last(b, 'mp:over').rivalry.wins === 4, 'the result carries the new record');
     a.got.length = 0; b.got.length = 0;
     await a.handlers['mp:rematch']();
     check(!!last(a, 'mp:rematch_sent'), 'alice asks for a rematch');

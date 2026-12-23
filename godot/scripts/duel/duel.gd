@@ -226,6 +226,7 @@ const SCAR_MAX := 24
 var _weather_planned := false
 var _dealt := {}           # side -> cards dealt into its opening hand so far (_ev_draw: each a step higher)
 var _pride := {}           # side -> its player's showcase (game card ids: backend/economy/showcase.js), for the opening
+var _rivalry := {}         # your record against this opponent (backend/economy/rivalry.js): the opening shows it
 var _profiles := {}        # side -> its player's match profile (online: the server's; the opening's nameplates)
 var _weather_now := ""
 var _weather_life: ArenaLife = null
@@ -688,6 +689,9 @@ func _match_intro(effect_title := "") -> void:
 		layer.add_child(arena_l)
 		words.append(arena_l)
 		arena_l.create_tween().tween_property(arena_l, "modulate:a", 1.0, 0.3)
+	if int(_rivalry.get("games", 0)) > 0:
+		await _intro_wait(0.35)
+		words.append(_intro_rivalry(layer, center + Vector2(0, 176)))
 	await _intro_wait(3.6)   # (time to take in both players: their nameplates, leaders and showcases)
 	# To their places; the board comes back and the camera settles on it
 	Sfx.play("whoosh", 1.0, -6.0)
@@ -748,6 +752,49 @@ func _intro_profile(side: String) -> Dictionary:
 
 ## A player's nameplate in the opening, fighting-game style: their picture framed in their clan's colour, their name,
 ## and under it their level and rank (a CPU: what it is).
+## You've met before: your record against them stamps down under VS (redder the deeper it goes), who's on a run,
+## and what the winner gets extra (backend/economy/rivalry.js).
+func _intro_rivalry(layer: Node, at: Vector2) -> Control:
+	var games := int(_rivalry.games)
+	var heat := clampf(games / 12.0, 0.0, 1.0)
+	var col := GOLD.lerp(RED, heat)
+	var grudge: bool = _rivalry.get("grudge", false)
+	var streak := int(_rivalry.get("streak", 0))
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 0)
+	box.size = Vector2(360, 0)
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var run := "THEY'VE WON THE LAST %d" % -streak if streak <= -2 else "YOU'VE WON THE LAST %d" % streak if streak >= 2 else ""
+	var lines := [["GRUDGE MATCH" if grudge else str(_rivalry.get("tier", "")), 40, col],
+		["%d – %d" % [int(_rivalry.get("wins", 0)), int(_rivalry.get("losses", 0))], 64, Color.WHITE]]
+	if run != "":
+		lines.append([run, 20, RED if streak < 0 else BLUE])
+	if int(_rivalry.get("stake", 0)) > 0:
+		lines.append(["+%d XP TO THE WINNER" % int(_rivalry.stake), 20, GOLD])
+	for ln in lines:
+		var l := _label(ln[1], ln[2], true)
+		l.text = ln[0]
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		box.add_child(l)
+	layer.add_child(box)
+	box.reset_size()
+	box.size.x = 360
+	box.position = at + Vector2(-180, -28)
+	box.pivot_offset = Vector2(180, 50)
+	box.scale = Vector2.ONE * 2.2
+	box.modulate.a = 0.0
+	var t := box.create_tween().set_parallel()
+	t.tween_property(box, "scale", Vector2.ONE, 0.2).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
+	t.tween_property(box, "modulate:a", 1.0, 0.12)
+	t.chain().tween_callback(func():
+		Sfx.play("slam", 1.1 - 0.35 * heat, -6.0 + 4.0 * heat)
+		shake(6.0 + 14.0 * heat)
+		_ring(at, col, 1.2 + heat)
+		if games >= 3:
+			_light_burst(at, col, 0.5 + 0.6 * heat))
+	return box
+
+
 func _intro_plate(side: String, prof: Dictionary, col: Color) -> Control:
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -827,6 +874,8 @@ func _setup_online(start: Dictionary) -> void:
 	_match_id = str(start.get("matchId", ""))
 	if start.get("weather") is Array:   # (the server's weather plan: rules.weather)
 		_start_weather = start.weather
+	if start.get("rivalry") is Dictionary:
+		_rivalry = start.rivalry
 	duel = DuelState.new({"player": [], "opponent": []}, {}, {}, "player", -1)
 	duel.load_view(start.get("view", {}))
 	if not start.get("resync", false):
@@ -7770,6 +7819,7 @@ func _finish_match(won: bool) -> void:
 		Game.match_result.match_id = ""
 		Game.match_result.reason = str(_over.get("reason", "morale"))
 		Game.match_result.rewards = _over.get("rewards")
+		Game.match_result.rivalry = _over.get("rivalry")
 		Game.match_result.achievements = _over.get("achievements", [])
 		Game.match_result.mastery = _over.get("mastery")
 		Game.match_result.veterans = _over.get("veterans", [])   # cards that reached a new veteran tier
