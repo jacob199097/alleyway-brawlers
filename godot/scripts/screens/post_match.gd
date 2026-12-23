@@ -59,7 +59,11 @@ func _ready() -> void:
 		art.add_child(l)
 	# The two buttons, under the title (the artwork leaves room for them)
 	var again := "turf_defense" if d.get("coop", false) else "ffa_lobby" if d.get("ffa", false) else "fight_mode"
-	_result_button(Vector2(645, 488), "FIGHT AGAIN" if d.get("coop", false) else "BRAWL AGAIN", UI.RED, func(): Game.go(again))
+	var story: Dictionary = d.get("story", {}) if d.get("story") is Dictionary else {}
+	if not story.is_empty():   # (on to the next chapter, or this one again)
+		again = "story"
+		Game.story_at = {"clan": story.clan, "chapter": 0 if _won else int(story.chapter)}
+	_result_button(Vector2(645, 488), "THE STORY" if not story.is_empty() else "FIGHT AGAIN" if d.get("coop", false) else "BRAWL AGAIN", UI.RED, func(): Game.go(again))
 	_result_button(Vector2(975, 488), "MENU", UI.BLUE, func(): Game.go("main_menu"))
 	# Turf Defense's first clear of Street: the boss's prize card, where the MVP usually goes
 	var prize := str(d.get("rewards", {}).get("prize", "")) if d.get("rewards") is Dictionary and d.rewards.get("prize") is String else ""
@@ -530,7 +534,8 @@ func _stats_strip(d: Dictionary, won: bool) -> Control:
 		var boss: Dictionary = d.get("boss", {}) if d.get("boss") is Dictionary else {}
 		var ally := str(d.get("players", {}).get("ally", {}).get("username", "your ally")) if d.get("players") is Dictionary and d.players.get("ally") is Dictionary else "your ally"
 		var bname := str(boss.get("short", boss.get("name", "the boss")))
-		reason = ("You and %s beat %s on %s" if won else "%s… %s beat you both on %s") % ([ally, bname, str(boss.get("level_name", ""))] if won else ["So close", bname, str(boss.get("level_name", ""))])
+		var where := "in “%s”" if boss.get("story") is String else "on %s"
+		reason = (("You and %s beat %s " if won else "%s… %s beat you both ") + where) % ([ally, bname, str(boss.get("level_name", ""))] if won else ["So close", bname, str(boss.get("level_name", ""))])
 		if not won and str(d.get("reason", "")) in ["concede", "disconnect", "afk"]:
 			reason = "The crew went down against %s" % bname
 	var r := UI.label(reason, 26, Color.WHITE, true)
@@ -1028,6 +1033,20 @@ func _show_rewards(rw: Dictionary) -> void:
 			_free_pack_button()
 		if rw.get("unlockedNext", false):
 			lines.append("🔓 The next level is open")
+	if rw.has("story"):   # Story Mode (backend/economy/story.js)
+		var clan_name := str(CardDB.clan(str(rw.story)).get("name", "their clan"))
+		if rw.get("finished", false):
+			lines.push_front("★ CAMPAIGN FINISHED! ★")
+			lines.append("You're %s's champion: their finisher turns gold" % clan_name)
+		elif rw.get("first", false):
+			lines.push_front("★ CHAPTER CLEARED! ★")
+			lines.append("🔓 The next chapter is open")
+		elif rw.get("won", false) and not rw.get("open", true):
+			lines.append("You helped out: this chapter opens for you in its own time")
+		if int(rw.get("packs", 0)) > 0:
+			lines.append("🎁 %d free pack%s for the campaign" % [int(rw.packs), "" if int(rw.packs) == 1 else "s"])
+			Game.player.free_packs = int(Game.player.get("free_packs", 0)) + int(rw.packs)
+			_free_pack_button()
 	var rp := int(rw.get("rankPointDelta", 0))
 	if rp != 0:   # (ranked matches)
 		lines.append("%+d Rank Points" % rp)

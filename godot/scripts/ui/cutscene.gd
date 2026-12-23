@@ -93,8 +93,18 @@ static func play(host: Node, lines: Array, about := {}) -> void:
 		layer.queue_free()
 
 
+## A chapter's cutscene: before its fight or after it.
+static func play_chapter(host: Node, clan: String, n: int, part: String) -> void:
+	var ch := chapter(clan, n)
+	var c := campaign(clan)
+	if ch.get(part) is Array:
+		await play(host, ch[part], {"clan": clan, "place": str(ch.get("arena", "")), "title": str(ch.get("title", "")) if part == "before" else "",
+			"heading": "NIGHT %d  ·  %s" % [int(c.get("night", 1)), str(c.get("title", "")).to_upper()]})
+
+
 func _init() -> void:
 	size = FRAME
+	add_to_group("cutscene")   # (ui/chat_dock.gd keeps out of the way)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 
 

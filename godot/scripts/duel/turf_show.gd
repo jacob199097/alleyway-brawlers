@@ -74,7 +74,8 @@ func intro(players: Dictionary) -> void:
 	await _hold(root, 0.6)
 	# Its name, title and level
 	var tag: Label = d._label(26, color.lightened(0.25), true)
-	tag.text = "TURF DEFENSE  ·  %s" % str(info.get("level_name", "")).to_upper()
+	var story: bool = info.get("story") is String   # (a Story Mode chapter, together)
+	tag.text = ("STORY MODE  ·  %s" if story else "TURF DEFENSE  ·  %s") % str(info.get("level_name", "")).to_upper()
 	tag.position = Vector2(140, 250)
 	root.add_child(tag)
 	var name_l: Label = d._label(96, Color.WHITE, true)
@@ -123,7 +124,7 @@ func intro(players: Dictionary) -> void:
 		await _crew(root, players)
 	Sfx.play("boom", 0.75)
 	d.shake(18)
-	d._sweep_banner("DEFEND THE TURF!", GOLD)
+	d._sweep_banner("TOGETHER!" if story else "DEFEND THE TURF!", GOLD)
 	await d._wait(0.35)
 	var out: Tween = d.create_tween().set_parallel()
 	out.tween_property(root, "modulate:a", 0.0, 0.45)
@@ -233,7 +234,7 @@ func say(key: String) -> void:
 	if text == "":
 		return
 	said[key] = true
-	var p: Control = d._panels.get("boss", {}).get("root")
+	var p: Control = d._panels.get("boss", d._panels.get("opponent", {})).get("root")   # (alone, in Story Mode: the opponent's plate)
 	var box := PanelContainer.new()
 	box.add_theme_stylebox_override("panel", d._box(Color(0.03, 0.02, 0.06, 0.95), color, 3, 12))
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -255,6 +256,7 @@ func say(key: String) -> void:
 	var at := Vector2(1028 - sz.x / 2, 24)
 	if p:
 		at = Vector2(p.position.x + p.size.x / 2 - sz.x / 2, p.position.y + p.size.y + 6)
+	at.x = clampf(at.x, 20.0, 1900.0 - sz.x)
 	box.position = at
 	box.modulate.a = 0.0
 	Sfx.play("neon_buzz", 0.7, -8.0)

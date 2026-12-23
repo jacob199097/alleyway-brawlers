@@ -44,6 +44,7 @@ const { weatherPlan } = require('../utils/weather');   // (and its weather)
 const veterans = require('../economy/veterans');   // (card mastery quests: what each card did, counted from the events)
 
 const TURN_SECS   = 90;
+const STORY_OPENING_SECS = 120;   // added to a story match's first clock, for its opening cutscene
 const AWAY_SECS   = 15;
 const AFK_FORFEIT = 8;
 const RECONNECT_SECS = 60;
@@ -185,7 +186,9 @@ function createCoopService(io, deps) {
         const fight = await fightOf(bossId, level);
         if (!fight) return socket.emit('coop:error', { message: 'That boss isn\'t on the streets.' });
         const { boss, lv } = fight;
-        const got = await loadEntry(me, boss, lv, deck);
+        // (a story chapter someone is waiting in: helping them is open to everyone, as an invite is)
+        const helping = !!boss.story && !!queues.get(`${boss.id}:${lv.level}`)?.some(e => e.playerId !== me);
+        const got = await loadEntry(me, boss, lv, deck, helping);
         if (got.error) return socket.emit('coop:error', { message: got.error });
         const entry = got.entry;
         if (busy(me) || deps.isBusyElsewhere?.(me)) return;
@@ -387,7 +390,9 @@ function createCoopService(io, deps) {
             match.clockEnds = null;
             return secs('turnSecs', TURN_SECS);
         }
-        const t = s.idle > 0 ? secs('awaySecs', AWAY_SECS) : secs('turnSecs', TURN_SECS);
+        // (Story Mode opens with a cutscene: the first clock waits for it)
+        const opening = match.boss.story && !match.moved ? deps.openingSecs ?? (deps.turnSecs ? 0 : STORY_OPENING_SECS) : 0;
+        const t = s.idle > 0 ? secs('awaySecs', AWAY_SECS) : secs('turnSecs', TURN_SECS) + opening;
         match.timer = setTimeout(() => autoPlay(match), t * 1000);
         match.clockEnds = Date.now() + t * 1000;
         return t;
@@ -437,6 +442,7 @@ function createCoopService(io, deps) {
             return sendStart(match, seat, true);
         }
         match.seats[seat].idle = 0;
+        match.moved = true;   // (the first clock had an opening to wait for)
         broadcast(match, match.state.takeEvents());
     }
 

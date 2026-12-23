@@ -226,6 +226,9 @@ const SCAR_MAX := 24
 var _weather_planned := false
 var _dealt := {}           # side -> cards dealt into its opening hand so far (_ev_draw: each a step higher)
 var _pride := {}           # side -> its player's showcase (game card ids: backend/economy/showcase.js), for the opening
+var _story := {}          # Story Mode: {clan, chapter} (data/story.json)
+var _foe: TurfShow = null # Story Mode alone: who you're up against (their lines and phases)
+const Cutscene := preload("res://scripts/ui/cutscene.gd")
 var _rivalry := {}         # your record against this opponent (backend/economy/rivalry.js): the opening shows it
 var _profiles := {}        # side -> its player's match profile (online: the server's; the opening's nameplates)
 var _weather_now := ""
@@ -876,6 +879,11 @@ func _setup_online(start: Dictionary) -> void:
 		_start_weather = start.weather
 	if start.get("rivalry") is Dictionary:
 		_rivalry = start.rivalry
+	if start.get("story") is Dictionary:   # a Story Mode chapter, alone: its foe talks and has phases like a boss
+		_story = {"clan": str(start.story.get("campaign", "")), "chapter": int(start.story.get("chapter", 1))}
+		_foe = TurfShow.new(self, start.story.get("foe", {}))
+	elif _boss.get("story") is String:     # (or together)
+		_story = {"clan": str(_boss.story), "chapter": int(_boss.get("chapter", 1))}
 	duel = DuelState.new({"player": [], "opponent": []}, {}, {}, "player", -1)
 	duel.load_view(start.get("view", {}))
 	if not start.get("resync", false):
@@ -2359,7 +2367,7 @@ func _music(fade := 2.0) -> void:
 
 
 func _music_track() -> String:
-	var battle := _tense or (_turf != null and _turf_phase >= 1)
+	var battle := _tense or ((_turf != null or _foe != null) and _turf_phase >= 1)
 	var clan := "clan_%s%s" % [_music_clan, "_battle" if battle else ""]
 	if _music_clan != "" and Game.sound.has_track(clan):
 		return clan
@@ -7729,8 +7737,8 @@ func _ev_game_over(ev: Dictionary) -> void:
 	await _wait(0.5)
 	if DisplayServer.get_name() != "headless":
 		_end_snap = ImageTexture.create_from_image(get_viewport().get_texture().get_image())
-	if _turf:
-		await _turf.farewell(won)
+	if _turf or _foe:
+		await (_turf if _turf else _foe).farewell(won)
 	# Your own matches get their big reveal on the post-match screen; spectators, replays and
 	# CPU-only matches don't go there, so they see it here
 	var reveal_here: bool = _spectating or not _replay.is_empty() or "player" in ai_sides
@@ -7832,6 +7840,11 @@ func _finish_match(won: bool) -> void:
 			_coop_result_into(Game.match_result, _over)
 		elif _ffa:
 			_ffa_result_into(Game.match_result, _over)
+		if not _story.is_empty():
+			Game.match_result.story = _story
+			if Game.match_result.result == "win" and str(Game.match_result.get("reason", "")) != "concede":   # how the chapter ends
+				Engine.time_scale = 1.0
+				await Cutscene.play_chapter(self, _story.clan, _story.chapter, "after")
 	Game.go("post_match")
 
 
@@ -9557,6 +9570,8 @@ func _set_morale(side: String, value: int) -> void:
 	var to_w := full * clampf(float(value) / _max_morale(side), 0.0, 1.0)
 	if _turf and side == "boss" and value > 0 and value <= _max_morale(side) / 5.0:
 		_turf.say("low")
+	elif _foe and side == "opponent" and value > 0 and value <= _max_morale(side) / 4.0:
+		_foe.say("low")
 	# The ghost: a pale chunk where the lost Morale was, which drains after a beat
 	var ghost: ColorRect = p.get("ghost")
 	if ghost == null:
@@ -9627,6 +9642,7 @@ func _build_phase_bar() -> void:
 	var next := Button.new()
 	next.position = Vector2(14, p.size.y - 92)
 	next.size = Vector2(p.size.x - 28, 76)
+	next.clip_text = true   # a long name shrinks to the button; the button never grows to the name
 	next.add_theme_font_override("font", _font)
 	next.add_theme_font_size_override("font_size", 28)
 	next.pressed.connect(_on_next)
@@ -9703,7 +9719,7 @@ func _update_next_btn() -> void:
 	if b.disabled:
 		_nudge_next(false)
 	if _out.has("player"):
-		b.text = "YOU'RE OUT · %s" % _place_text(int(_out.player))
+		b.text = "YOU'RE DOWN" if _coop else "YOU'RE OUT · %s" % _place_text(int(_out.player))
 	elif not mine:
 		b.text = ("%s'S TURN" % str(_names.get(duel.active, "THEIR")).to_upper()) if _ffa else "OPPONENT'S TURN"
 	else:
@@ -11651,6 +11667,8 @@ func _build_coop_plates(players: Dictionary) -> void:
 ## The boss's entrance before the first move (the match's opening events wait for it).
 func _coop_intro(start: Dictionary) -> void:
 	_playing = true
+	if not _story.is_empty():   # (the chapter's opening, for both of you: the server's first clock waits for it)
+		await Cutscene.play_chapter(self, _story.clan, _story.chapter, "before")
 	await _turf.intro(start.get("players", {}) if start.get("players") is Dictionary else {})
 	_playing = false
 	_pump()
@@ -11658,8 +11676,8 @@ func _coop_intro(start: Dictionary) -> void:
 
 func _ev_boss_phase(ev: Dictionary) -> void:
 	_log("%s: PHASE %d · %s" % [str(_names.get(ev.side, "The boss")), int(ev.get("phase", 1)) + 1, str(ev.get("label", ""))], ev.side)
-	if _turf:
-		await _turf.phase(ev)
+	if _turf or _foe:
+		await (_turf if _turf else _foe).phase(ev)
 
 
 ## The boss ran out of cards: its Gutter goes back into its deck.
@@ -11709,7 +11727,7 @@ func _show_coop_down_panel() -> void:
 	row.add_child(UI.button("LEAVE", func():
 		Net.send("coop:quit")
 		UI.toast(overlay, "Your rewards come when the match ends.", GOLD)
-		Game.go("turf_defense"), Vector2(200, 56), RED))
+		Game.go("turf_defense" if _story.is_empty() else "story"), Vector2(200, 56), RED))
 	overlay.add_child(box)
 	box.z_index = 50
 	var sz := box.get_combined_minimum_size()

@@ -203,6 +203,7 @@ const routes = {
     },
     // The daily reward (backend/economy/daily.js shape): taken already, so the tour isn't held up
     // Turf Defense (backend/economy/turf.js status, with clears kept in memory)
+    'GET /api/story': () => [200, storyStatus()],
     'GET /api/turf': () => {
         const clears = turfClears.get(player.id) || {};
         const open = (b, n) => n <= 1 || (clears[b]?.[n - 1]?.clears || 0) > 0;
@@ -433,8 +434,32 @@ io.use((socket, next) => {
 
 const spec = (c) => ({ id: c.art_url, name: c.name, authority: c.authority, attack: c.attack ?? 0, defense: c.defense ?? 0, rarity: c.rarity });
 let ffa = null;   // the free-for-all lobby and matches (backend/socket/ffaMatch.js)
+// Story Mode (backend/economy/story.js), with progress in memory. STORY_CLEARED=<clan>:<chapters>,... starts some of it cleared
+const STORY = await import('../../shared/story.js');
+const storyDone = Object.fromEntries((process.env.STORY_CLEARED || '').split(',').filter(Boolean).map(x => { const [c, n] = x.split(':'); return [c, Number(n)]; }));
+const storyStatus = () => ({ waiting: {}, campaigns: STORY.CAMPAIGNS.map(c => ({ clan: c.clan, night: c.night, finished: (storyDone[c.clan] || 0) >= c.chapters.length,
+    chapters: c.chapters.map((_, i) => {
+        const f = (mode) => { const { lv } = STORY.chapterFight(c.clan, i + 1, mode); return { morale: lv.morale, authority: lv.authority || 0, ai: lv.ai }; };
+        const done = (storyDone[c.clan] || 0) > i;
+        return { chapter: i + 1, unlocked: (storyDone[c.clan] || 0) >= i, clears: done ? 1 : 0, attempts: done ? 2 : 0,
+            reward: { ...STORY.STORY.rewards[i], ...(i === c.chapters.length - 1 ? STORY.STORY.finish : {}) }, solo: f('solo'), coop: f('coop') };
+    }) })) });
+const storyDeps = {
+    storyEntry: async (id, clan, n, guest) => ((storyDone[clan] || 0) >= n - 1 || guest ? { open: true } : { error: `Finish chapter ${n - 1} first.` }),
+    async resolveStory({ playerId, clan, chapter, won }) {
+        const p = byPlayerId(playerId), last = STORY.findCampaign(clan).chapters.length;
+        const first = won && (storyDone[clan] || 0) === chapter - 1;
+        if (first) storyDone[clan] = chapter;
+        const pay = first ? { ...STORY.STORY.rewards[chapter - 1], ...(chapter === last ? STORY.STORY.finish : {}) } : { karat: won ? 50 : 10, xp: won ? 100 : 20 };
+        p.xp += pay.xp; p.karat += pay.karat;
+        console.log(`STORY OVER ${p.username} ${clan} ${chapter} ${won ? 'won' : 'lost'}${first ? ' (first clear)' : ''}`);
+        return { outcome: won ? 'win' : 'loss', won, story: clan, chapter, first, finished: first && chapter === last, open: true, karatEarned: pay.karat, xpEarned: pay.xp,
+            packs: pay.packs || 0, newKarat: p.karat, newXp: p.xp, newLevel: p.level, leveledUp: false, packsEarned: 0, avatarsUnlocked: [] };
+    },
+};
 let coop = null;  // Turf Defense (backend/socket/coopMatch.js)
 const serviceDeps = {
+    ...storyDeps,
     districtGang: (id) => require("../../backend/economy/territory.js").gangOf(id),   // (turf map fights: the gang running the district)
     isBusyElsewhere: (id) => !!ffa?.isBusy(id),
     onAction(match, seat, action, ok) {
@@ -519,6 +544,7 @@ ffa = createFfaService(io, {
 // Turf Defense: the real quick match and matches (backend/socket/coopMatch.js); rewards in memory.
 // TURF_CLEARED=1: every level starts open (to look at Hard and Nightmare)
 coop = createCoopService(io, {
+    ...storyDeps,
     loadSetup: serviceDeps.loadSetup,
     loadProfile: serviceDeps.loadProfile,
     loadClears: async (id) => turfClears.get(id) || {},

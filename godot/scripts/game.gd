@@ -14,6 +14,7 @@ const SCREENS := {
 	"matchmaking": "res://scenes/matchmaking.tscn",
 	"ffa_lobby": "res://scenes/ffa_lobby.tscn",
 	"turf_defense": "res://scenes/turf_defense.tscn",
+	"story": "res://scenes/story.tscn",
 	"duel": "res://scenes/duel.tscn",
 	"post_match": "res://scenes/post_match.tscn",
 	"shop": "res://scenes/shop.tscn",
@@ -71,7 +72,7 @@ const ErrorReport := preload("res://scripts/error_report.gd")
 const ERROR_SEND_SECS := 20.0
 const UPDATE_CHECK_SECS := 300.0   # while the game is open: is there a new version?
 ## Screens where an update prompt would interrupt play (it waits for the next check)
-const BUSY_SCREENS := ["boot", "duel", "matchmaking", "ffa_lobby", "turf_defense", "rps", "post_match"]
+const BUSY_SCREENS := ["boot", "duel", "matchmaking", "ffa_lobby", "turf_defense", "story", "rps", "post_match"]
 
 var settings := DEFAULT_SETTINGS.duplicate()
 var player := {}            # /api/profile/me
@@ -83,6 +84,7 @@ var duel_setup := {}        # fight mode → rock-paper-scissors → duel
 var queue_ranked := false   # the matchmaking screen queues for Ranked (true) or Casual
 var view_player_id := ""    # social → profile: show this friend's profile instead of yours
 var match_result := {}      # duel → post-match
+var story_at := {}          # Story Mode opens on this campaign: {clan, chapter (0: the next one)}
 var xp_seen := -1           # total XP the menu's bar last showed (-1: not yet): it fills on from there
 ## Veteran cards (GET /api/veterans, load_veterans): card id → {wins, plays, xp, tier}, and the tiers
 ## [{tier, xp, name}]. A card's frame: UI.veteran_fx; its card XP: UI.veteran_box.
@@ -363,14 +365,17 @@ func sign_out() -> void:
 ## the result, and the rewards, can be trusted. mp:start then opens the duel (net.gd).
 ## Returns "" once requested, or why it couldn't be.
 ## district: a turf map fight (arena is the district): the CPU is the gang running it.
-func request_cpu_match(ranked: bool, difficulty := "normal", challenge := false, arena := "", district := false) -> String:
+func request_cpu_match(ranked: bool, difficulty := "normal", challenge := false, arena := "", district := false, story := {}) -> String:
 	Net.connect_to_server()
 	var give_up := Time.get_ticks_msec() + 8000   # real time, not game time
 	while not Net.is_open and Time.get_ticks_msec() < give_up:
 		await get_tree().process_frame
 	if not Net.is_open:
 		return "Can't reach the game server. CPU matches run on the server so their rewards count; check your connection, or play offline from the login screen."
-	Net.send("mp:cpu", {"ranked": ranked, "difficulty": difficulty, "challenge": challenge, "arena": arena, "district": district})
+	var ask := {"ranked": ranked, "difficulty": difficulty, "challenge": challenge, "arena": arena, "district": district}
+	if not story.is_empty():   # (a Story Mode chapter: {campaign, chapter, deck})
+		ask.story = story
+	Net.send("mp:cpu", ask)
 	return ""
 
 

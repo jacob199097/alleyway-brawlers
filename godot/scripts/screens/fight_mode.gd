@@ -6,14 +6,18 @@ const RANK_COLORS := {
 	"underboss": Color("a46bff"), "kingpin": Color("ff3b3b"), "legend": Color("ffd34d"),
 }
 
+const FAN_Y := 30.0
 const CARD := Vector2(150, 212)   # a card in a mode's picture (the card art's shape)
 const TILE_W := 344.0             # a mode's tile (five side by side)
+const TILE_Y := 318.0             # (under Story Mode's strip)
+const ART_H := 316.0
 const ART_W := TILE_W - 40.0      # its picture
 
 var _starting := false
 var _spin: Label = null
 var _arena: Control = null   # the arena roulette while a CPU match starts
 const ArenaRoulette := preload("res://scripts/ui/arena_roulette.gd")
+const City := preload("res://scripts/ui/city_3d.gd")
 const Seasons := preload("res://scripts/ui/seasons.gd")
 
 
@@ -53,7 +57,8 @@ func _ready() -> void:
 			"locked": Game.offline, "lock_text": "Needs the server"},
 	]
 	for i in modes.size():
-		_card(modes[i], Vector2(960 - (modes.size() * (TILE_W + 22.0) - 22.0) / 2.0 + i * (TILE_W + 22.0), 170))
+		_card(modes[i], Vector2(960 - (modes.size() * (TILE_W + 22.0) - 22.0) / 2.0 + i * (TILE_W + 22.0), TILE_Y))
+	_story_strip()
 	UI.back_button(self, func(): Game.go("main_menu"))
 	var tut := UI.button("HOW TO PLAY  ·  TUTORIAL", Game.start_tutorial, Vector2(440, 60), UI.GREEN)
 	tut.position = Vector2(960 - 220, 958)
@@ -64,6 +69,58 @@ func _ready() -> void:
 		add_child(lb)
 	if not Game.offline:
 		_weekly()
+
+
+## Story Mode, across the top: the city itself, live, turning behind its name (no 3D here: the city's rooftop).
+func _story_strip() -> void:
+	var tall := 162.0
+	var wide := 5 * (TILE_W + 22.0) - 22.0
+	var col := Color("7ad7ff")
+	var p := Panel.new()
+	p.position = Vector2(960 - wide / 2.0, 142)
+	p.size = Vector2(wide, tall)
+	p.pivot_offset = p.size / 2.0
+	p.add_theme_stylebox_override("panel", UI._glow(UI.box(Color(0.02, 0.02, 0.06, 0.95), col, 3, 12), col, 0.7))
+	add_child(p)
+	var window := Control.new()   # (what's seen of it)
+	window.position = Vector2(4, 4)
+	window.size = p.size - Vector2(8, 8)
+	window.clip_contents = true
+	window.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.add_child(window)
+	var city: TextureRect = null if Game.mobile() else City.make()
+	if city:
+		city.position = Vector2(-60, -430)   # (its middle, a strip of it)
+		window.add_child(city)
+	else:
+		var r := UI.texture_rect(UI.tex("arena_rooftop.jpg"), Vector2(wide, wide * 0.5625), true)
+		r.position = Vector2(0, -340)
+		r.modulate = Color(0.6, 0.6, 0.75)
+		window.add_child(r)
+	var shade := TextureRect.new()
+	var g := GradientTexture2D.new()
+	g.gradient = Gradient.new()
+	g.gradient.offsets = PackedFloat32Array([0.0, 0.5, 0.78, 1.0])
+	g.gradient.colors = PackedColorArray([Color(0.01, 0.01, 0.04, 0.95), Color(0.01, 0.01, 0.04, 0.35), Color(0.01, 0.01, 0.04, 0.2), Color(0.01, 0.01, 0.04, 0.85)])
+	shade.texture = g
+	shade.size = window.size
+	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	window.add_child(shade)
+	var t := UI.label("STORY MODE", 64, Color.WHITE, true)
+	t.label_settings.font = UI.font_of("title")
+	t.label_settings.outline_color = Color(col.darkened(0.6), 0.9)
+	t.label_settings.outline_size = 12
+	t.position = Vector2(40, 16)
+	p.add_child(t)
+	var s := UI.label("THE BLACKOUT  ·  Six clans, six campaigns, one city with its lights out. Alone or with a friend.", 22, Color(0.86, 0.9, 1.0))
+	s.label_settings.outline_color = Color(0, 0, 0, 0.8)
+	s.label_settings.outline_size = 6
+	s.position = Vector2(42, 104)
+	p.add_child(s)
+	var b := UI.button("PLAY" if not Game.offline else "🔒  NEEDS THE SERVER", func(): Game.go("story"), Vector2(260, 84), col if not Game.offline else UI.MUTED)
+	b.disabled = Game.offline
+	b.position = Vector2(wide - 300, (tall - 84) / 2.0)
+	p.add_child(b)
 
 
 ## This week's challenge (GET /api/challenge): its twist, its reward, and PLAY (or WON).
@@ -100,11 +157,11 @@ func _card(m: Dictionary, at: Vector2) -> void:
 	var locked: bool = m.locked
 	var p := UI.panel(Color(col, 0.4 if locked else 0.95), Color(0.05, 0.05, 0.12, 0.92))
 	p.position = at
-	p.custom_minimum_size = Vector2(TILE_W, 760)
+	p.custom_minimum_size = Vector2(TILE_W, 600)
 	p.modulate = Color(1, 1, 1, 0.55) if locked else Color.WHITE
 	add_child(p)
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 16)
+	v.add_theme_constant_override("separation", 12)
 	p.add_child(v)
 	var strip := ColorRect.new()
 	strip.color = col
@@ -119,7 +176,7 @@ func _card(m: Dictionary, at: Vector2) -> void:
 	s.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART   # (five tiles: long lines wrap)
 	v.add_child(s)
 	var art := Control.new()
-	art.custom_minimum_size = Vector2(ART_W, 480)
+	art.custom_minimum_size = Vector2(ART_W, ART_H)
 	v.add_child(art)
 	var fan: Array = []
 	if m.id == "ranked" and not locked:
@@ -127,10 +184,10 @@ func _card(m: Dictionary, at: Vector2) -> void:
 	else:
 		fan = _mode_art(art, m.id, col)
 		var icon := UI.label({"casual": "VS", "ranked": "🔒", "cpu": "CPU", "ffa": "FFA", "turf": "BOSS"}[m.id], 120 if fan.is_empty() else 84, col, true)
-		icon.size = Vector2(ART_W, 400)
+		icon.size = Vector2(ART_W, ART_H)
 		if not fan.is_empty():   # (over the cards, low down: the cards are the picture)
 			icon.size = Vector2(ART_W, 120)
-			icon.position = Vector2(0, 360 if m.id != "casual" else 190)
+			icon.position = Vector2(0, 208 if m.id != "casual" else 88)
 		icon.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		icon.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		art.add_child(icon)
@@ -148,7 +205,7 @@ func _card(m: Dictionary, at: Vector2) -> void:
 	else:
 		v.add_child(UI.button("SELECT", _start.bind(m.id), Vector2(ART_W, 70), col))
 		# The whole tile lifts toward you on hover
-		p.pivot_offset = Vector2(TILE_W / 2.0, 380)
+		p.pivot_offset = Vector2(TILE_W / 2.0, 300)
 		p.mouse_entered.connect(func():
 			p.create_tween().tween_property(p, "scale", Vector2.ONE * 1.03, 0.15).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 			_spread(fan, 1.0))
@@ -174,8 +231,8 @@ func _mode_art(parent: Control, id: String, col: Color) -> Array:
 	g.fill_from = Vector2(0.5, 0.5)
 	g.fill_to = Vector2(1.0, 0.5)
 	glow.texture = g
-	glow.size = Vector2(ART_W + 40.0, 360)
-	glow.position = Vector2(-20, 50)
+	glow.size = Vector2(ART_W + 40.0, 320)
+	glow.position = Vector2(-20, -8)
 	glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(glow)
 	var n := picks.size()
@@ -191,7 +248,7 @@ func _mode_art(parent: Control, id: String, col: Color) -> Array:
 		holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		holder.pivot_offset = CARD / 2
 		var base: Array = lay[i] if i < lay.size() else [0.0, 0.0]
-		holder.position = Vector2(ART_W / 2.0 - CARD.x / 2 + base[0], 90)
+		holder.position = Vector2(ART_W / 2.0 - CARD.x / 2 + base[0], FAN_Y)
 		holder.rotation_degrees = base[1]
 		holder.set_meta("base", base)
 		var shadow := ColorRect.new()
@@ -221,7 +278,7 @@ func _spread(fan: Array, open: float) -> void:
 		var t: Tween = h.create_tween().set_parallel().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		t.tween_property(h, "rotation_degrees", base[1] * (1.0 + 0.45 * open), 0.25)
 		t.tween_property(h, "position:x", ART_W / 2.0 - CARD.x / 2 + base[0] * (1.0 + 0.18 * open), 0.25)
-		t.tween_property(h, "position:y", 90 - 14.0 * open, 0.25)
+		t.tween_property(h, "position:y", FAN_Y - 14.0 * open, 0.25)
 
 
 ## The card art for a mode's picture (none if the art isn't there).
@@ -282,27 +339,27 @@ func _rank_art(parent: Control) -> void:
 	g.fill_from = Vector2(0.5, 0.5)
 	g.fill_to = Vector2(1.0, 0.5)
 	glow.texture = g
-	glow.size = Vector2(ART_W + 40.0, 380)
+	glow.size = Vector2(ART_W + 40.0, 260)
 	glow.position = Vector2(-20, 0)
 	glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(glow)
-	var img := UI.texture_rect(UI.tex("ranks/%s.png" % rank), Vector2(300, 300))
-	img.position = Vector2((ART_W - 300.0) / 2.0, 40)
+	var img := UI.texture_rect(UI.tex("ranks/%s.png" % rank), Vector2(196, 196))
+	img.position = Vector2((ART_W - 196.0) / 2.0, 8)
 	parent.add_child(img)
 	var bob := img.create_tween().set_loops()   # (it floats)
-	bob.tween_property(img, "position:y", 28.0, 1.8).set_trans(Tween.TRANS_SINE)
-	bob.tween_property(img, "position:y", 40.0, 1.8).set_trans(Tween.TRANS_SINE)
+	bob.tween_property(img, "position:y", 0.0, 1.8).set_trans(Tween.TRANS_SINE)
+	bob.tween_property(img, "position:y", 8.0, 1.8).set_trans(Tween.TRANS_SINE)
 	var pulse := glow.create_tween().set_loops()
 	pulse.tween_property(glow, "modulate:a", 0.55, 1.8).set_trans(Tween.TRANS_SINE)
 	pulse.tween_property(glow, "modulate:a", 1.0, 1.8).set_trans(Tween.TRANS_SINE)
 	var name := UI.label(rank.replace("_", " ").to_upper(), 30, RANK_COLORS.get(rank, Color.WHITE), true)
 	name.size = Vector2(ART_W, 40)
-	name.position = Vector2(0, 350)
+	name.position = Vector2(0, 202)
 	name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	parent.add_child(name)
 	var rp := UI.label("%d RP" % int(Game.player.get("rank_points", 0)), 22, UI.MUTED)
 	rp.size = Vector2(ART_W, 30)
-	rp.position = Vector2(0, 392)
+	rp.position = Vector2(0, 236)
 	rp.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	parent.add_child(rp)
 	# The season (ui/seasons.gd): its name and end, opening what each rank pays
@@ -313,7 +370,7 @@ func _rank_art(parent: Control) -> void:
 	var b := UI.button("%s  ·  REWARDS" % str(season.get("name", "SEASON")).to_upper(), func(): Seasons.rewards(self, s), Vector2(ART_W - 40.0, 44), UI.GOLD)
 	b.add_theme_font_size_override("font_size", 18)
 	b.tooltip_text = Seasons.ends_text(season)
-	b.position = Vector2(20, 432)
+	b.position = Vector2(20, 270)
 	parent.add_child(b)
 
 

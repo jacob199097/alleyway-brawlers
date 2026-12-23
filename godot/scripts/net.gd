@@ -204,7 +204,7 @@ func _on_global_event(name: String, data) -> void:
 			coop_inbox.append([name, data])
 			var scene := get_tree().current_scene
 			if name == "coop:queue" and not (scene and scene.has_method("on_coop_queue")):
-				Game.go("turf_defense")   # (still waiting for a partner, from another screen)
+				Game.go("story" if data is Dictionary and str(data.get("boss", "")).begins_with("story-") else "turf_defense")   # (still waiting for a partner, from another screen)
 		"coop:looking":
 			if data is Dictionary:
 				_coop_looking(data)
@@ -409,10 +409,11 @@ func _coop_looking(data: Dictionary) -> void:
 	Game.alert(false)
 	Sfx.play("ambush", 1.3, -4.0)
 	var who := str(data.get("username", "A player"))
-	UI.dialog(scene, "🛡  TURF DEFENSE", "%s needs a partner to fight %s (%s). Join them?" % [who, str(data.get("boss_name", "a boss")), str(data.get("level_name", ""))], [
+	var story := str(data.get("boss", "")).begins_with("story-")
+	UI.dialog(scene, "📖  STORY MODE" if story else "🛡  TURF DEFENSE", "%s needs a partner to fight %s (%s). Join them?" % [who, str(data.get("boss_name", "a boss")), str(data.get("level_name", ""))], [
 		["JOIN", func():
 			coop_join = {"boss": str(data.get("boss", "")), "level": int(data.get("level", 1))}
-			Game.go("turf_defense"), UI.GREEN],
+			Game.go("story" if story else "turf_defense"), UI.GREEN],
 		["NOT NOW", func(): pass],
 	], UI.GOLD)
 
@@ -425,7 +426,8 @@ func _coop_invite(data: Dictionary) -> void:
 		return
 	Game.alert(false)
 	Sfx.play("ambush", 1.2)
-	UI.dialog(scene, "🛡  TURF DEFENSE", "%s wants you by their side against %s (%s). Use your active deck?" % [
+	var story: bool = data.get("story") is String
+	UI.dialog(scene, "📖  STORY MODE" if story else "🛡  TURF DEFENSE", ("%s wants you by their side against %s (%s). The story lends you a deck." if story else "%s wants you by their side against %s (%s). Use your active deck?") % [
 		str(data.get("fromUsername", "A friend")), str(data.get("boss_name", "a boss")), str(data.get("level_name", ""))], [
 		["FIGHT TOGETHER", func(): send("coop:invite_accept", {"fromPlayerId": data.get("fromPlayerId", "")}), UI.GREEN],
 		["NOT NOW", func(): send("coop:invite_decline", {"fromPlayerId": data.get("fromPlayerId", "")}), UI.RED],

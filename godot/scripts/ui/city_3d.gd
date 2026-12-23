@@ -203,6 +203,12 @@ func light(id: String, on: bool, secs := 1.4) -> void:
 		t.tween_method(_set_on.bind(k), _lit[k].on, 1.0 if on else 0.0, secs)
 
 
+## How many of a district's windows are lit (0 to 1).
+func level(id: String, share: float) -> void:
+	if _lit.has(id):
+		_set_on(clampf(share, 0.0, 1.0), id)
+
+
 ## The stars overhead: 1 all of them, 0 none.
 func stars(share: float, secs := 2.0) -> void:
 	var from = _sky.get_shader_parameter("stars")

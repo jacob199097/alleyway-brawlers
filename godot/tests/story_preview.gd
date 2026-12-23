@@ -1,6 +1,9 @@
 extends Node
 ## Pictures of Story Mode for checking it by eye (not part of the test suite; needs a screen):
-##   godot --path godot --fixed-fps 30 res://tests/story_preview.tscn -- <folder> [city|scene <clan> <chapter> <before|after> [from]|places <arena> ...|cast <key> ...]
+##   godot --path godot --fixed-fps 30 res://tests/story_preview.tscn -- <folder> [city|scene <clan> <chapter> <before|after> [from]|places <arena> ...|cast <key> ...|screens <server>|match <server> <clan> <chapter>
+## |together <server> <clan> <chapter> <name>]   (run it twice, with two names: they find each other)
+## screens and match need tests/mock_server.mjs running (STORY_CLEARED=arsonists:5,militia:2 for some progress);
+## match plays a chapter alone to its result (add --autoplay: the CPU plays your side too).
 
 const City := preload("res://scripts/ui/city_3d.gd")
 const Cutscene := preload("res://scripts/ui/cutscene.gd")
@@ -16,8 +19,109 @@ func _ready() -> void:
 		"places": await _places(args.slice(2))
 		"cast": await _cast(args.slice(2))
 		"mugs": await _mugs(args.slice(2))
+		"screens": await _screens(args[2])
+		"match": await _match(args[2], args[3], int(args[4]))
+		"together": await _match(args[2], args[3], int(args[4]), args[5])
 		"scene": await _scene(args[2], int(args[3]), args[4], int(args[5]) if args.size() > 5 else 0)
 	get_tree().quit()
+
+
+func _sign_in(server: String, who := "shots") -> void:
+	Game.settings.server_url = server
+	var holder := Node.new()   # (screen changes free the current scene; this one stays)
+	get_tree().root.add_child.call_deferred(holder)
+	await get_tree().process_frame
+	get_tree().current_scene = holder
+	var r := await Api.request("POST", "/api/auth/login", {"email": who + "@x.com", "password": "x"})
+	Api.token = r.data.token
+	Game.player = r.data.player
+	Net.connect_to_server()
+
+
+func _wait(s: float) -> void:
+	await get_tree().create_timer(s, true, false, true).timeout
+
+
+func _shot(name: String) -> void:
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png(_out.path_join(name + ".png"))
+	print("shot ", name)
+
+
+func _screens(server: String) -> void:
+	await _sign_in(server)
+	Game.go("fight_mode")
+	await _wait(3.0)
+	await _shot("1_fight_mode")
+	Game.go("story")
+	await _wait(4.0)
+	await _shot("2_story")
+	var s := get_tree().current_scene
+	s._select("arsonists", 0)
+	await _wait(3.0)
+	await _shot("3_finished")
+	s._select("militia", 0)
+	await _wait(3.0)
+	await _shot("4_next")
+	s._select("nebula", 4)
+	await _wait(3.0)
+	await _shot("5_locked")
+	s._select("pirates", 1)
+	await _wait(2.0)
+	s._quick_match()
+	await _wait(2.0)
+	await _shot("6_queue")
+	Net.send("coop:leave")
+
+
+## Alone against a chapter: through its opening, the match itself (both sides played by the CPU's rules), its phases,
+## the ending and the results.
+func _match(server: String, clan: String, n: int, who := "") -> void:
+	await _sign_in(server, who if who != "" else "shots")
+	Game.go("story")
+	await _wait(3.0)
+	var s := get_tree().current_scene
+	s._select(clan, n)
+	await _wait(1.5)
+	if who != "":
+		s._quick_match()
+	else:
+		s._solo()
+	await _wait(5.0)
+	await _shot("1_opening")
+	var ends := Time.get_ticks_msec() + 420000
+	var was := ""
+	var shots := 0
+	while Time.get_ticks_msec() < ends:
+		await get_tree().process_frame
+		var scene := get_tree().current_scene
+		var film = get_tree().get_first_node_in_group("cutscene")
+		if film:                                      # (watch a few seconds, then on)
+			await _wait(2.5)
+			if is_instance_valid(film):
+				if was == "duel":
+					await _shot("8_ending")
+				if is_instance_valid(film):
+					film._end()
+			await _wait(1.0)
+			continue
+		if scene == null:
+			continue
+		if scene.scene_file_path == Game.SCREENS.duel and was != "duel":
+			was = "duel"
+			await _wait(3.0)
+			await _shot("2_face_off")
+			scene._base_speed = 4.0
+			Engine.time_scale = 4.0
+		elif was == "duel" and scene.scene_file_path == Game.SCREENS.post_match:
+			Engine.time_scale = 1.0
+			await _wait(5.0)
+			await _shot("9_result")
+			return
+		elif was == "duel" and scene._turf_phase >= 1 and shots == 0:
+			shots = 1
+			await _shot("3_phase")
+	print("match: no result in time")
 
 
 func _frames(n: int) -> void:

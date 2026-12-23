@@ -63,7 +63,8 @@ func _process(_delta: float) -> void:
 		_tab_x = want
 		_tab.create_tween().tween_property(_tab, "position:x", want, 0.16 if near else 0.25).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	var scene := get_tree().current_scene
-	var shown := Api.token != "" and scene != null and not HIDDEN_ON.any(func(s): return scene.scene_file_path == Game.SCREENS[s])
+	var shown := Api.token != "" and scene != null and not HIDDEN_ON.any(func(s): return scene.scene_file_path == Game.SCREENS[s]) \
+		and get_tree().get_first_node_in_group("cutscene") == null
 	if _root.visible != shown:
 		_root.visible = shown
 		if not shown and _open:
