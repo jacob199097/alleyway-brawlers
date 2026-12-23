@@ -39,7 +39,7 @@ New-Item -ItemType Directory -Force (Join-Path $dst 'models') | Out-Null
 foreach ($f in Get-ChildItem (Join-Path $src 'models\*.glb')) {
     Copy-Item $f.FullName (Join-Path $dst 'models') -Force
     $imp = Join-Path $dst ('models\' + $f.Name + '.import')
-    if ($f.Name -like 'cast_*' -or $f.Name -like 'set_*') {   # (a cutscene's people and places: only ever seen close, so no simpler copies)
+    if ($f.Name -like 'cast_*' -or $f.Name -like 'set_*' -or $f.Name -like 'city*') {   # (the cutscenes' people and places, the city: no simpler copies)
         if (-not (Test-Path $imp) -or -not (Select-String -Path $imp -Pattern 'generate_lods=false' -Quiet)) {
             [IO.File]::WriteAllText($imp, "[remap]`n`nimporter=`"scene`"`ntype=`"PackedScene`"`n`n[params]`n`nmeshes/generate_lods=false`nmeshes/create_shadow_meshes=false`nmeshes/light_baking=0`n")
         }
@@ -51,7 +51,7 @@ foreach ($f in Get-ChildItem (Join-Path $src 'models\*.glb')) {
 }
 # What Story Mode's sets are built of (tools/blender/make_surfaces.py) and its people's skins (make_cast.py): lossy
 # WebP too, with mipmaps (detect_3d 0: the editor doesn't swap them for the graphics card's kind, five times the size)
-foreach ($dir in 'surfaces', 'models\skins') {
+foreach ($dir in 'surfaces', 'surfaces\small', 'models\skins') {
     New-Item -ItemType Directory -Force (Join-Path $dst $dir) | Out-Null
     foreach ($f in Get-ChildItem (Join-Path $src "$dir\*.webp") -ErrorAction SilentlyContinue) {
         Copy-Item $f.FullName (Join-Path $dst $dir) -Force

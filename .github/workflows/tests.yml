@@ -228,7 +228,7 @@ jobs:
         # like on a phone, cutscenes then fall back to portraits)
         run: |
           sh godot/tools/sync_assets.sh
-          rm -rf godot/assets/models/cast_* godot/assets/models/set_* godot/assets/models/skins godot/assets/surfaces
+          rm -rf godot/assets/models/cast_* godot/assets/models/set_* godot/assets/models/city.glb godot/assets/models/skins godot/assets/surfaces
       - name: Cache Godot
         id: cache-godot
         uses: actions/cache@v5

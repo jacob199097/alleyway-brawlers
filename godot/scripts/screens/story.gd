@@ -378,6 +378,20 @@ func _build(fresh: bool) -> void:
 	left.add_theme_constant_override("separation", 6)
 	left.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(left)
+	var shade := TextureRect.new()   # (the city's bright behind the words)
+	var g := GradientTexture2D.new()
+	g.gradient = Gradient.new()
+	g.gradient.offsets = PackedFloat32Array([0.0, 0.55, 1.0])
+	g.gradient.colors = PackedColorArray([Color(0.01, 0.01, 0.04, 0.88), Color(0.01, 0.01, 0.04, 0.62), Color(0.01, 0.01, 0.04, 0.0)])
+	g.fill = GradientTexture2D.FILL_RADIAL
+	g.fill_from = Vector2(0.4, 0.45)
+	g.fill_to = Vector2(1.0, 0.45)
+	shade.texture = g
+	shade.position = Vector2(-160, 40)
+	shade.size = Vector2(1040, 420)
+	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_open.add_child(shade)
+	_open.move_child(shade, 0)
 	left.add_child(_line("NIGHT %d  ·  %s" % [int(about.get("night", 1)), str(CardDB.clan(_clan).get("name", _clan)).to_upper()], 24, col))
 	var name_l := _line(str(about.get("title", "")).to_upper(), 84, Color.WHITE)
 	name_l.label_settings.font = UI.font_of("title")

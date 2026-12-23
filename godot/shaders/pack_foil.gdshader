@@ -5,6 +5,8 @@ shader_type spatial;
 render_mode cull_disabled, depth_draw_opaque;
 
 uniform sampler2D art : source_color, filter_linear_mipmap;
+uniform sampler2D crinkle : filter_linear_mipmap_anisotropic;   // the foil's fine creases (make_pack.py)
+uniform bool creased = false;          // (the picture is there)
 uniform bool strip = false;            // the top strip (else the rest of the pack)
 uniform float tear : hint_range(0, 1) = 0.0;
 uniform float dir = 1.0;               // which way it's being torn (1: left to right)
@@ -52,20 +54,37 @@ void fragment() {
 	if (t.a < 0.5) {
 		discard;
 	}
+	float shade = 1.0;
+	float raised = 0.0;
+	if (creased) {
+		vec4 k = texture(crinkle, UV);
+		vec2 lean = k.xy * 2.0 - 1.0;
+		shade = mix(0.35, 1.12, k.z);
+		// The print stands up off the foil where it's bright, as if it was stamped into it
+		vec2 px = vec2(2.6) / vec2(textureSize(art, 0));
+		vec3 w = vec3(0.30, 0.59, 0.11);
+		float here = dot(t.rgb, w);
+		vec2 stamp = vec2(here - dot(texture(art, uv + vec2(px.x, 0.0)).rgb, w), dot(texture(art, uv + vec2(0.0, px.y)).rgb, w) - here);
+		lean += clamp(stamp, -0.35, 0.35) * (back_face > 0.5 ? vec2(-1.0, 1.0) : vec2(1.0)) * 0.26;
+		raised = smoothstep(0.35, 0.85, here);
+		vec3 side_x = normalize((VIEW_MATRIX * MODEL_MATRIX * vec4(1.0, 0.0, 0.0, 0.0)).xyz);
+		vec3 side_y = normalize((VIEW_MATRIX * MODEL_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
+		NORMAL = normalize(NORMAL + (side_x * lean.x * (back_face > 0.5 ? -1.0 : 1.0) + side_y * lean.y) * 1.15);
+	}
 	float facing = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
 	bool lining = (back_face > 0.5) == FRONT_FACING;   // (the silver inside of the foil)
 	if (lining) {
-		ALBEDO = vec3(0.75, 0.76, 0.8);
+		ALBEDO = vec3(0.75, 0.76, 0.8) * shade;
 		METALLIC = 0.9;
 		ROUGHNESS = 0.32;
 		EMISSION = inside * light * (strip ? 0.16 : 0.35 + 0.65 * at_mouth);
 	} else {
 		// A faint rainbow slides over the creases as it turns
 		vec3 rainbow = 0.5 + 0.5 * cos(6.2832 * (facing * 1.6 + uv.y * 0.7 + vec3(0.0, 0.33, 0.67)));
-		ALBEDO = t.rgb * mix(vec3(1.0), 0.6 + rainbow, 0.22);
-		METALLIC = 0.55;
-		ROUGHNESS = 0.27;
-		EMISSION = t.rgb * 0.34 + rainbow * pow(1.0 - facing, 3.0) * 0.22 + inside * light * at_mouth * 0.25;
+		ALBEDO = t.rgb * mix(vec3(1.0), 0.6 + rainbow, 0.22) * shade;
+		METALLIC = mix(0.55, 0.72, raised);
+		ROUGHNESS = creased ? mix(0.30, 0.16, raised) : 0.27;
+		EMISSION = t.rgb * 0.30 * shade + rainbow * pow(1.0 - facing, 3.0) * 0.22 + inside * light * at_mouth * 0.25;
 	}
 	SPECULAR = 0.6;
 }

@@ -411,8 +411,19 @@ def main():
         i = args.index("--sheet")
         sheet, args = args[i + 1], args[:i] + args[i + 2:]
     os.makedirs(OUT, exist_ok=True)
+    small = os.path.join(OUT, "small")     # (the city's: seen from the air, and on phones)
+    os.makedirs(small, exist_ok=True)
+    if "--small" in args:                  # only the small copies again
+        args.remove("--small")
+    else:
+        for name in args or SURFACES:
+            make(name)
     for name in args or SURFACES:
-        make(name)
+        for e in ("_color", "_normal", "_orm"):
+            im = bpy.data.images.load(os.path.join(OUT, name + e + ".webp"))
+            im.scale(256, 256)
+            im.filepath_raw, im.file_format = os.path.join(small, name + e + ".webp"), "WEBP"
+            im.save()
     if sheet:
         names = args or list(SURFACES)
         big = np.ones((((len(names) + 5) // 6) * 420, 6 * 420, 4), np.float32)

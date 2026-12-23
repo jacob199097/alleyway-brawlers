@@ -5,6 +5,7 @@ render_mode unshaded, cull_disabled;
 #include "res://shaders/set3d.gdshaderinc"
 uniform vec3 tint : source_color = vec3(1.0);
 uniform float power = 1.0;
+uniform float on = 1.0;         // (the city's: below 1 its lights go out, each at its own moment)
 uniform int kind = 0;           // 0 a lamp, 1 lava, 2 a tank, 3 a portal, 4 a mirror
 
 float fbm(vec2 p) { return lump(p) * 0.5 + lump(p * 2.1 + 7.3) * 0.3 + lump(p * 4.3 - 3.1) * 0.2; }
@@ -56,6 +57,10 @@ void fragment() {
 		c += vec3(0.85, 0.85, 1.0) * step(0.965, hash2(id)) * smoothstep(0.16, 0.0, length(o)) * 1.4;
 		c += vec3(0.5, 0.35, 0.8) * smoothstep(0.10, 0.0, abs(fract((p.x + p.y * 0.55) * 0.42) - 0.5) - 0.02) * 0.10;
 		c += vec3(0.7, 0.5, 1.0) * pow(1.0 - face, 3.0) * 0.5;
+	}
+	if (on < 1.0) {
+		float r = hash3(floor((at + 12.0) / 24.0));
+		c *= mix(kind == 1 ? 0.3 : 0.02, 1.0, smoothstep(r * 0.92, r * 0.92 + 0.08, on));
 	}
 	ALBEDO = c * mix(0.45, 1.0, lamps);
 }

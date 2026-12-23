@@ -7,6 +7,7 @@ extends Node2D
 const Self := preload("res://scripts/ui/pack_3d.gd")
 const Totem := preload("res://scripts/duel/totem.gd")
 const MODEL := "res://assets/models/pack.glb"
+const CRINKLE := "res://assets/surfaces/small/foil_crinkle.webp"
 const FOIL := preload("res://shaders/pack_foil.gdshader")
 const ROOM_K := 1.9                  # the picture is this many packs across (space for the strip to fly)
 const CAM_Z := 6.0
@@ -84,6 +85,9 @@ func _build(scene: PackedScene, tex: Texture2D, tint: Color, inside: Color, heig
 		m.shader = FOIL
 		m.set_shader_parameter("art", tex)
 		m.set_shader_parameter("strip", top)
+		if ResourceLoader.exists(CRINKLE):
+			m.set_shader_parameter("crinkle", load(CRINKLE))
+			m.set_shader_parameter("creased", true)
 		m.set_shader_parameter("half_span", 1.5 * half_span)
 		m.set_shader_parameter("mouth_y", 1.0 - 2.0 * STRIP)
 		m.set_shader_parameter("inside", Vector3(inside.r, inside.g, inside.b))

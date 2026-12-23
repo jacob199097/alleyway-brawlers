@@ -88,6 +88,7 @@ class Set:
         self.name, self.r, self.n = name, random.Random(seed), 0
         self.bm = {}                       # material -> bmesh
         self.lamps, self.marks = [], []
+        self.nook = 1.6                    # how far the shade in the corners reaches
 
     def mesh(self, m):
         if m.name not in self.bm:
@@ -489,7 +490,7 @@ class Set:
                 o.data.color_attributes.active_color = o.data.color_attributes[name]
             sc.cycles.samples = samples
             if what == "AO":
-                sc.world.light_settings.distance = 1.6
+                sc.world.light_settings.distance = self.nook
                 bpy.ops.object.bake(type="AO")
             else:
                 bpy.ops.object.bake(type="DIFFUSE", pass_filter={"DIRECT", "INDIRECT"})
