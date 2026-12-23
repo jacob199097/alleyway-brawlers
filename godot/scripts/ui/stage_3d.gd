@@ -36,6 +36,7 @@ var _env: Environment
 var _sky: ShaderMaterial
 var _key: DirectionalLight3D
 var _rim: DirectionalLight3D
+var _lens: ShaderMaterial           # what the camera does to the picture: focus, shade in the corners (lens3d.gdshader)
 var _face: OmniLight3D              # follows the camera: faces are never lost in the dark
 var _set: Node3D
 var _weather: GPUParticles3D
@@ -109,7 +110,7 @@ func _build() -> void:
 	_sky.shader = preload("res://shaders/sky3d.gdshader")
 	var sky := Sky.new()
 	sky.sky_material = _sky
-	sky.radiance_size = Sky.RADIANCE_SIZE_64
+	sky.radiance_size = Sky.RADIANCE_SIZE_128
 	_env.sky = sky
 	_env.background_mode = Environment.BG_SKY
 	_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
@@ -144,6 +145,18 @@ func _build() -> void:
 	_cam.near = 0.05
 	_cam.far = 220.0
 	_view.add_child(_cam)
+	if not Game.mobile():
+		_lens = ShaderMaterial.new()
+		_lens.shader = preload("res://shaders/lens3d.gdshader")
+		_lens.render_priority = -128      # (before anything see-through: the flames and the rain go on over it)
+		var sheet := MeshInstance3D.new()
+		var quad := QuadMesh.new()
+		quad.size = Vector2(2, 2)
+		sheet.mesh = quad
+		sheet.material_override = _lens
+		sheet.extra_cull_margin = 16384.0
+		sheet.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_view.add_child(sheet)
 	_veil = ColorRect.new()
 	_veil.color = Color.BLACK
 	_veil.size = size
@@ -170,8 +183,10 @@ func _want(path: String) -> void:
 		_wanted.append(path)
 
 
-func loaded() -> bool:
-	for p in _wanted.duplicate():
+## Has a place loaded, and the people in it? (No place: everything asked for.)
+func loaded(id := "", keys: Array = []) -> bool:
+	var need: Array = _wanted.duplicate() if id == "" else ([set_path(id)] + keys.map(func(k): return Actor.path(k))).filter(func(p): return _wanted.has(p))
+	for p in need:
 		if ResourceLoader.load_threaded_get_status(p) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 			return false
 		_kept[p] = ResourceLoader.load_threaded_get(p)
@@ -207,7 +222,7 @@ func go(id: String, keys: Array, ours: Array) -> void:
 	_rim.light_color = Color(about.get("rim", "ffffff"))
 	_rim.light_energy = 1.5
 	_rim.look_at_from_position(Vector3(-f[0] * 1.3, 0.75, -0.9) * 5.0, Vector3.ZERO)
-	_face.light_color = Color(about.get("key", "ffffff")).lerp(Color.WHITE, 0.55)
+	_face.light_color = Color(about.get("key", "ffffff")).lerp(Color(1.0, 0.93, 0.85), 0.65)
 	_env.fog_light_color = Color(about.get("fog", "202030"))
 	_env.fog_density = float(about.get("density", 0.012))
 	_env.ambient_light_color = Color(about.get("ambient", "606080"))
@@ -217,9 +232,16 @@ func go(id: String, keys: Array, ours: Array) -> void:
 	_sky.set_shader_parameter("tint", Vector3(tint.r, tint.g, tint.b))
 	_sky.set_shader_parameter("haze", Vector3(_env.fog_light_color.r, _env.fog_light_color.g, _env.fog_light_color.b) * (0.0 if inside else 0.8))
 	_sky.set_shader_parameter("stars", 0.0 if inside else float(about.get("stars", 0.6)))
+	_sky.set_shader_parameter("lamp", Vector4(f[0], maxf(0.25, f[1]), f[2], 1.5 * minf(1.4, _key.light_energy)))
+	_sky.set_shader_parameter("lamp_colour", Vector3(_key.light_color.r, _key.light_color.g, _key.light_color.b))
+	_sky.set_shader_parameter("back", Vector4(-f[0] * 1.3, 0.55, -0.9, 1.6))
+	_sky.set_shader_parameter("back_colour", Vector3(_rim.light_color.r, _rim.light_color.g, _rim.light_color.b))
 	_sky.set_shader_parameter("clouds", float(about.get("clouds", 0.55)))
 	var moon: Array = about.get("moon", [0.3, 0.36, -0.88, 1.0])
 	_sky.set_shader_parameter("moon", Vector4(moon[0], moon[1], moon[2], 0.0 if inside else moon[3]))
+	_sky.set_shader_parameter("under", float(about.has("eye")))
+	var eye: Array = about.get("eye", [0.0, -0.4, -1.0, 0.0])
+	_sky.set_shader_parameter("eye", Vector4(eye[0], eye[1], eye[2], eye[3]))
 	_rain(str(about.get("weather", "")))
 	_people(keys, ours)
 	_dim(_dark)
@@ -280,6 +302,7 @@ static func skin(n: String, about := {}) -> Material:
 			for k in ["color", "normal", "orm"]:
 				m.set_shader_parameter(k + "_map", load(SURFACE % [p[1], k]))
 			m.set_shader_parameter("tint", Color(p[2]))
+			m.set_shader_parameter("grime", 0.0 if p[1] in ["snow", "ice", "lava", "grass"] else 0.45 if p[1] in ["canvas", "carpet", "marble"] else 1.0)
 			m.set_shader_parameter("wet", wet if p[1] in ["asphalt", "concrete", "roofing", "cobble", "planks", "soil", "tiles", "marble", "brick", "blocks", "plates"] else 0.0)
 			if p[1] == "lava":
 				m.set_shader_parameter("hot", Color(1.0, 0.42, 0.1))
@@ -513,10 +536,46 @@ func _look_dir(a: Node3D, share: float) -> Vector3:
 	return Vector3(sin(yaw), 0, cos(yaw))
 
 
+## Step round until nothing's in the way of a's face: a staff they (or b, whose shoulder this is over) hold, the side
+## of their own hood.
+func _round(a: Node3D, b: Node3D, h: Vector3, pos: Vector3) -> Vector3:
+	var best := pos
+	var least := INF
+	var out := pos - h
+	var face: Vector3 = a.facing()
+	for i in range(-9, 10):
+		var off := i * 0.12 * (0.4 if b else 1.0)
+		var way := out.rotated(Vector3.UP, off)
+		var flat := Vector2(way.x, way.z)
+		var far := flat.length()
+		var cost := absf(off) * 0.6 + maxf(0.0, 0.1 * far - way.z) * 1.5
+		for who in [a, b]:
+			if who == null:
+				continue
+			var poles: Dictionary = who.info.get("pole", {})
+			for s in poles:
+				var g: Vector3 = who.hand(s) - h
+				var on := flat / far
+				var along := Vector2(g.x, g.z).dot(on)
+				if along < 0.0 or along > far - 0.1:
+					continue
+				var aside := absf(Vector2(g.x, g.z).cross(on)) * far / (far - along)
+				cost += 4.0 * maxf(0.0, 1.0 - aside / float(poles[s]))
+		if a.info.has("hood"):
+			cost += 2.5 * maxf(0.0, absf(flat.angle_to(Vector2(face.x, face.z))) - float(a.info.hood))
+		if cost < least:
+			least = cost
+			best = h + way
+	return best
+
+
 func _film(kind: String, a: Node3D, b: Node3D) -> void:
+	if a._sk == null:
+		_film_craft(a, kind == "close")
+		return
 	_shots += 1
 	var h: Vector3 = a.head()
-	var k: float = clampf(a.tall / 1.75, 0.8, 2.4) * (2.1 if a._sk == null else 1.0)
+	var k: float = clampf(a.tall / 1.75, 0.8, 2.4)
 	var s: float = a.side
 	var fov := 30.0
 	var pos: Vector3
@@ -551,6 +610,8 @@ func _film(kind: String, a: Node3D, b: Node3D) -> void:
 			to = _framed(mid, pos.distance_to(mid), 34.0, 0.30)
 			fov = 34.0
 			but.append(b.key)
+	if kind != "two":
+		pos = _round(a, b if kind == "over" else null, h, pos)
 	var dist := pos.distance_to(h)
 	if kind != "two":
 		var way := (h - pos).normalized()
@@ -560,7 +621,20 @@ func _film(kind: String, a: Node3D, b: Node3D) -> void:
 		push = way * dist * 0.10 + right * 0.03 * s
 	pos.y = maxf(pos.y, 0.28)
 	_clear(pos, h, but)
-	_cut({"pos": pos, "look": to, "fov": fov, "push": push, "slow": 8.0, "on": h})
+	_cut({"pos": pos, "look": to, "fov": fov, "push": push, "slow": 8.0, "on": h, "open": {"close": 0.013, "medium": 0.013, "low": 0.011, "over": 0.015, "two": 0.007}[kind]})
+
+
+## A ship has no face to film: all of it, from off its bow and a little below, one side then the other.
+func _film_craft(a: Node3D, near: bool) -> void:
+	_shots += 1
+	var f: Vector3 = a.forward()
+	var mid: Vector3 = a.middle() + f * a.width * 0.28
+	var s := -1.0 if _shots % 2 else 1.0
+	var way := (f.rotated(Vector3.UP, 0.62 * s) + Vector3(0, -0.16, 0)).normalized()
+	var pos := mid + way * float(a.info.get("reach_out", 5.0)) * (0.8 if near else 1.0)
+	pos.y = maxf(pos.y, 0.3)
+	_clear(pos, mid, [a.key])
+	_cut({"pos": pos, "look": _framed(mid, pos.distance_to(mid), 40.0), "fov": 40.0, "push": way * -0.7, "slow": 8.0, "on": mid})
 
 
 func _aim() -> void:
@@ -578,6 +652,9 @@ func _aim() -> void:
 	_cam.look_at_from_position(pos, to)
 	var on: Vector3 = _shot.get("on", to)
 	var way := (pos - on).normalized()
+	if _lens:
+		_lens.set_shader_parameter("focus", maxf(0.3, (on - pos).dot((to - pos).normalized())))
+		_lens.set_shader_parameter("open", float(_shot.get("open", 0.004)))
 	_face.position = on + way * minf(1.7, pos.distance_to(on)) + Vector3(0, 0.55, 0) + way.cross(Vector3.UP) * 0.7
 
 
@@ -600,7 +677,11 @@ func _ease_off(delta: float) -> void:
 	_looked = 0
 	_slow = 1.0 / 60.0
 	match _eased:
-		1: _view.msaa_3d = Viewport.MSAA_2X
+		1:
+			_view.msaa_3d = Viewport.MSAA_2X
+			if _lens:
+				_lens.set_shader_parameter("taps", 10)
+				_lens.set_shader_parameter("shade", 0.0)
 		2: _view.size = Vector2i(size * 0.66)
 		3: _key.shadow_enabled = false
 
@@ -639,7 +720,7 @@ func speak(k: String, words: String) -> void:
 		kind = "low"
 	else:
 		kind = ["over", "medium", "close"][_shots % 3]
-	if kind == "over" and (b == null or a._sk == null or b._sk == null or a.side == b.side or b.tall > 2.2):
+	if kind == "over" and (b == null or b.info.has("crown") or a._sk == null or b._sk == null or a.side == b.side or b.tall > 2.2):
 		kind = "medium"
 	if not again:
 		_before = _last

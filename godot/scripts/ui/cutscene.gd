@@ -127,8 +127,8 @@ func _ready() -> void:
 	_shade = shade
 	var g := GradientTexture2D.new()
 	g.gradient = Gradient.new()
-	g.gradient.offsets = PackedFloat32Array([0.0, 0.45, 1.0])
-	g.gradient.colors = PackedColorArray([Color(0, 0, 0, 0.25), Color(0, 0, 0, 0.1), Color(0, 0, 0, 0.92)])
+	g.gradient.offsets = PackedFloat32Array([0.0, 0.5, 0.74, 1.0])
+	g.gradient.colors = PackedColorArray([Color(0, 0, 0, 0.18), Color(0, 0, 0, 0.0), Color(0, 0, 0, 0.55), Color(0, 0, 0, 0.92)])
 	g.fill_from = Vector2(0, 0)
 	g.fill_to = Vector2(0, 1)
 	shade.texture = g
@@ -157,6 +157,8 @@ func _ready() -> void:
 	add_child(_talk)
 	_name = UI.label("", 34, Color.WHITE, true)
 	_name.position = Vector2(260, 786)
+	_name.label_settings.outline_color = Color(0, 0, 0, 0.92)
+	_name.label_settings.outline_size = 10
 	_name.size = Vector2(1400, 44)
 	_talk.add_child(_name)
 	_text = UI.label("", 34, Color.WHITE)
@@ -222,8 +224,6 @@ func _run(heading: String, title: String) -> void:
 	_set_up()
 	if title != "":
 		await _title_card(heading, title)
-	while _film and not _film.loaded() and not _done and is_inside_tree():
-		await get_tree().process_frame
 	for i in _lines.size():
 		if _done:
 			return
@@ -247,8 +247,8 @@ func _set_up() -> void:
 	var keys: Array = []
 	for i in _lines.size():
 		var l := str(_lines[i])
-		if l.begins_with("@bg "):
-			places.append(l.substr(4))
+		if l.begins_with("@bg ") or l.begins_with("@cut "):
+			places.append(l.get_slice(" ", 1))
 			keys.append_array(_people(i + 1))
 	_film.prepare(places, keys)
 	if places.is_empty():
@@ -256,14 +256,15 @@ func _set_up() -> void:
 		_film = null
 
 
-## Who's in the scene that starts at line i: everyone who speaks or is shown before the picture changes.
+## Who's in the scene that starts at line i: everyone who speaks or is shown before the picture changes (and whoever's
+## only standing there: @with).
 func _people(i: int) -> Array:
 	var out: Array = []
 	while i < _lines.size():
 		var l := str(_lines[i])
-		if l.begins_with("@bg") or l.begins_with("@city") or l.begins_with("@title") or l.begins_with("@lights"):
+		if l.get_slice(" ", 0) in ["@bg", "@cut", "@city", "@title", "@lights"]:
 			break
-		var k := l.substr(6) if l.begins_with("@show ") else "" if l.begins_with("@") or l.begins_with("> ") else l.get_slice(":", 0)
+		var k := l.get_slice(" ", 1) if l.begins_with("@show ") or l.begins_with("@with ") else "" if l.begins_with("@") or l.begins_with("> ") else l.get_slice(":", 0)
 		if k != "" and not out.has(k):
 			out.append(k)
 		i += 1
@@ -466,21 +467,23 @@ func _clear_faces() -> void:
 
 func _direct(what: String, arg: String) -> void:
 	match what:
-		"bg":
+		"bg", "cut":          # (cut: straight there, no fade)
 			_clear_faces()
 			_words("", "")
 			var keys := _people(_line + 1)
+			while _film and not _film.loaded(arg, keys) and not _done and is_inside_tree():
+				await get_tree().process_frame
 			_live = _film != null and _film.has_all(arg, keys)
-			_shade.modulate.a = 0.6 if _live else 1.0       # (filmed: the set has its own dark)
+			_shade.modulate.a = 0.85 if _live else 1.0       # (filmed: the set has its own dark)
 			if _live:
 				_film.go(arg, keys, keys.filter(func(k): return str(CardDB.get_card(str(story().cast.get(k, [""])[0])).get("clan", "")) == _clan))
-				_show_picture(_film)
+				_show_picture(_film, what == "cut")
 				Game.sound.ambience(str(Stage.data().places.get(arg, {}).get("sound", "")))
 				if _dark:
 					_film.dark(true, 0.0)
-				await _wait(1.5)
+				await _wait(1.5 if what == "bg" else 0.25)
 			else:
-				_show_picture(_arena(arg))
+				_show_picture(_arena(str(Stage.data().places.get(arg, {}).get("like", arg))))
 				await _wait(0.5)
 		"city":
 			_clear_faces()
@@ -492,6 +495,9 @@ func _direct(what: String, arg: String) -> void:
 				if _city:
 					if _dark:
 						_city.light("all", false, 0.0)
+						_city.stars(0.0, 0.0)
+						if _clan_has_hole():
+							_city.hole(true, 0.1)
 					_city.focus("all" if arg != "all" else "", 0.0)
 			if _city == null:   # (no 3D here: the rooftop over the city)
 				_show_picture(_arena("rooftop"))
@@ -500,6 +506,15 @@ func _direct(what: String, arg: String) -> void:
 				_city.focus(arg, 2.4)
 			_words("", "")
 			await _wait(1.6)
+		"light":              # (one district's power back, the rest still dark)
+			if _city and not _live:
+				_city.light(arg, true, 0.5)
+				_city.shake(0.4)
+				Sfx.play("neon_buzz", 1.1)
+				Sfx.play("boom", 0.9, -5.0)
+				await _wait(1.3)
+		"with":
+			pass              # (someone there who doesn't speak: _people)
 		"dark":
 			_dark = true
 			Sfx.play("neon_buzz", 0.6)
@@ -583,7 +598,7 @@ func _arena(id: String) -> TextureRect:
 
 
 ## Cross-fade to a new picture (the city is kept; an arena's is let go once it's covered).
-func _show_picture(p: Control) -> void:
+func _show_picture(p: Control, at_once := false) -> void:
 	if p == null:
 		return
 	var was: Array = _pictures.get_children()
@@ -596,9 +611,14 @@ func _show_picture(p: Control) -> void:
 		_pictures.add_child(p)
 	p.visible = true
 	p.modulate.a = 0.0
+	if p.has_meta("fade") and p.get_meta("fade").is_valid():
+		p.get_meta("fade").kill()
 	var t := p.create_tween()
-	t.tween_property(p, "modulate:a", 1.0, 0.7)
+	p.set_meta("fade", t)
+	t.tween_property(p, "modulate:a", 1.0, 0.02 if at_once else 0.7)
 	t.tween_callback(func():
+		if p != _pictures.get_child(-1):      # (something else has come up over it since)
+			return
 		for o in was:
 			if is_instance_valid(o) and o != p:
 				if o == _city or o == _film:
@@ -662,6 +682,7 @@ func _show(key: String) -> void:
 	_go = false
 	await _wait(2.8)
 	_go = false
+	a.kill()                  # (moved along early: the name never slams in)
 	if t:
 		t.leave(0.3)
 	var out := create_tween().set_parallel()

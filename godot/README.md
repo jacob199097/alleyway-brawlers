@@ -109,11 +109,28 @@ Everything 3D is built by scripts in `tools/blender` (Blender 5.3; each file's t
 | Script | What it makes |
 |---|---|
 | `make_totems.py`, `make_finishers.py`, `make_props.py` | The clans' totems, each clan's finisher, the arenas' props. `detail.py` bakes their wear, dirt and shine into pictures (Cycles, on the graphics card). |
-| `make_cast.py` | Story Mode's people (`cast_looks.py` says who looks like what; the bodies start from Blender's CC0 base meshes, see `tools/blender/base/README.md`). |
-| `make_sets.py`, `set_places.py` | The places its cutscenes are filmed in, their lighting worked out in Blender and kept on the mesh. |
+| `make_cast.py` | Story Mode's people (`cast_looks.py` says who looks like what; the bodies start from Blender's CC0 base meshes, see `tools/blender/base/README.md`; `wardrobe.py` cuts their clothes and hair). The game draws them with `person3d.gdshader` and `hair3d.gdshader`. |
+| `make_micro.py` | The finest grain seen in close-ups (`micro_*`: skin, twill, knit, leather, metal...). |
+| `make_sets.py`, `set_places.py`, `set_dress.py` | The places its cutscenes are filmed in, their lighting worked out in Blender and kept on the mesh. |
 | `make_city.py` | The city; `-- lite` makes the phones' lighter one. |
 | `make_surfaces.py` | The brick, concrete, planks... sets and city are built of; `-- --small` only remakes the city's small copies. |
 | `make_pack.py` | The foil pack and its creases. |
+
+A place that isn't an arena (`edge`, the end of the sea) says in `data/stage.json` which arena's picture stands in for
+it (`like`) in a build without the sets.
+
+A cutscene's lines in `data/story.json`: `key: words` (someone speaks), `> words` (told), and directions:
+
+| Direction | What it does |
+|---|---|
+| `@bg place` / `@cut place` | Go there, with a fade / a hard cut. Everyone who speaks before the next one is there. |
+| `@with key` | Someone there who says nothing. |
+| `@show key` | Their entrance, with their name. |
+| `@city clan` (or `all`) | The 3D city, over that clan's district. |
+| `@dark`, `@light clan`, `@lights` | The power out; one district's back; all of it back. |
+| `@totem clan`, `@title words`, `@shake`, `@flash`, `@sfx name`, `@music name` | As they say. |
+
+`node shared/story.test.mjs` checks every one of them.
 
 To look at the city, a cutscene, a set or the story's screens: `tests/story_preview.tscn` (its first lines say how).
 

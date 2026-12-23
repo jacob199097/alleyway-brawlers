@@ -21,8 +21,44 @@ static func light(model: Node) -> void:
 				was.ao_light_affect = 0.55   # (its corners stay dark in the lamplight too)
 			if was and was.resource_name.ends_with("_Hair"):
 				mi.set_surface_override_material(i, hair(was))
+			elif was and was.resource_name.begins_with("cast_") and was.albedo_texture and mi.mesh.surface_get_format(i) & Mesh.ARRAY_FORMAT_COLOR:
+				mi.set_surface_override_material(i, person(was))
 			if was and was.resource_name.begins_with("Void"):   # (a black hole: nothing lights it)
 				was.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+
+
+## The close-up surfaces, in the order make_cast.py numbers them (MICRO).
+const MICRO := ["skin", "twill", "knit", "leather", "metal", "velvet", "canvas", "satin"]
+static var _micro: Texture2DArray
+
+
+static func micro() -> Texture2DArray:
+	if _micro == null:
+		var all: Array[Image] = []
+		for n in MICRO:
+			var im := (load("res://assets/surfaces/micro_%s.webp" % n) as Texture2D).get_image()
+			if im.is_compressed():
+				im.decompress()
+			im.convert(Image.FORMAT_RGB8)
+			im.generate_mipmaps()
+			all.append(im)
+		_micro = Texture2DArray.new()
+		_micro.create_from_images(all)
+	return _micro
+
+
+## Someone's skin and clothes, with what they're like up close (person3d.gdshader).
+static func person(was: BaseMaterial3D) -> Material:
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://shaders/person3d.gdshader")
+	m.set_shader_parameter("color_map", was.albedo_texture)
+	m.set_shader_parameter("normal_map", was.normal_texture)
+	m.set_shader_parameter("orm_map", was.roughness_texture)
+	m.set_shader_parameter("micro", micro())
+	if was.emission_enabled and was.emission_texture:
+		m.set_shader_parameter("glow_map", was.emission_texture)
+		m.set_shader_parameter("power", was.emission_energy_multiplier)
+	return m
 
 
 ## A lock's hairs, drawn one by one (hair3d.gdshader); its own picture gives their colour.

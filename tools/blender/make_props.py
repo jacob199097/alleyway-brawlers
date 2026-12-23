@@ -279,7 +279,26 @@ def shards():
     for x, y, h, w, l in ((0, 0.05, 1.45, 0.3, 0.06), (0.36, -0.06, 0.95, 0.22, 0.32), (-0.36, -0.02, 1.1, 0.24, -0.25), (0.16, -0.24, 0.5, 0.14, 0.2), (-0.2, -0.22, 0.55, 0.13, -0.35)):
         pts = [(-w * 0.5, 0), (w * 0.4, 0), (w * 0.62, h * 0.55), (w * 0.1, h), (-w * 0.55, h * 0.7)]
         plate(pts, 0.035, m, 0.008, put(x, y, 0) @ ry(l))
-        plate([(p[0] * 1.09, p[1] * 1.02) for p in pts], 0.012, e, 0, put(x, y + 0.02, 0) @ ry(l))
+        q = put(x, y, 0) @ ry(l)
+        rim = [q @ Vector((p[0] * 1.01, 0.0, p[1] * 1.004)) for p in pts]        # light along its edges
+        tube(rim, [0.010] * len(rim), e, 6)
+        rr = random.Random(int(h * 100))
+        hit = Vector(((rr.random() - 0.5) * w * 0.4, 0, h * (0.35 + 0.3 * rr.random())))
+        for k in range(7):                                                       # where it's cracked, both faces
+            a = TAU * k / 7 + rr.uniform(-0.3, 0.3)
+            for sy in (-0.019, 0.019):
+                c = [hit + Vector((0, sy, 0))]
+                for j in range(3):
+                    a += rr.uniform(-0.35, 0.35)
+                    n = c[-1] + Vector((math.cos(a), 0, math.sin(a))) * h * 0.07 * (1 + j)
+                    if not (-w * 0.46 < n.x < w * 0.40 and 0.02 < n.z < h * 0.68):
+                        break
+                    c.append(n)
+                if len(c) > 1:
+                    tube([q @ p for p in c], [0.0035 * (1 - 0.25 * j) for j in range(len(c))], e, 4)
+        for k in range(3):                                                       # splinters at its foot
+            a, s = rr.uniform(0, TAU), rr.uniform(0.04, 0.09)
+            plate([(-s, 0), (s * 0.8, -s * 0.2), (s * 0.2, s * 1.3)], 0.012, m, 0.003, put(x + 0.32 * math.cos(a), y + 0.26 * math.sin(a), 0.03) @ rx(1.35) @ rz(a))
 
 
 def tank():

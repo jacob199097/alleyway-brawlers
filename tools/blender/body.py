@@ -49,6 +49,29 @@ def smooth(x, lo, hi):
     return t * t * (3 - 2 * t)
 
 
+def lip_line(x):
+    """The height of the line between the lips, x out from the middle (on the base mesh)."""
+    return 1.5045 - 6.0 * x * x
+
+
+def brow_line(x):
+    """The middle of an eyebrow, and how thick it is there."""
+    z = ramp(x, [(0.010, 1.5905), (0.018, 1.5935), (0.030, 1.5985), (0.040, 1.6010), (0.048, 1.5990), (0.057, 1.5935)])
+    return z, ramp(x, [(0.010, 0.0030), (0.020, 0.0044), (0.036, 0.0036), (0.048, 0.0022), (0.057, 0.0008)])
+
+
+def _whole(v):
+    """Everything joined to a corner."""
+    got, todo = {v}, [v]
+    while todo:
+        for e in todo.pop().link_edges:
+            for w in e.verts:
+                if w not in got:
+                    got.add(w)
+                    todo.append(w)
+    return got
+
+
 class Person:
     """sex: male / female. build: tall (a scale), heft (cm of flesh round the body), wide (the shoulders), belly (cm).
     face: see _face. bones: a skeleton in the clothes instead of a body."""
@@ -349,6 +372,10 @@ class Person:
             soft = 0.002 + 0.022 * smooth(abs(c.x) / T, 0.016, 0.034) + 0.02 * (1 - smooth(f, 0.3, 0.7))
             k = smooth(line - c.z, -soft * T * 0.5, soft * T * 0.5) * smooth(f, 0.0, 0.35)
             k *= smooth(c.z, self.at(0, 0, 1.425).z, self.at(0, 0, 1.462).z) if c.y > self.at(0, -0.1, 1).y else smooth(c.z, self.at(0, 0, 1.435).z, self.at(0, 0, 1.455).z)
+            # (the lips part in an almond: the lower one drops in its middle, hardly at the corners)
+            q = self.unat(c)
+            near = bump(abs(q.z - lip_line(min(abs(q.x), 0.03))), 0.024) * (q.y < -0.1)
+            k *= 1.0 - 0.72 * near * smooth(abs(q.x), 0.006, 0.027)
             if k > 0.01:
                 w = self.w[i]
                 for b in w:
@@ -421,6 +448,11 @@ class Person:
         neck = self.at(0, 0, 1.435).z
         if not self.is_bones:
             self._skin_masks()
+            seen = lambda q: not any(hide(v.index, v.co) for v in me.vertices if (v.co - q).length < 0.008 * self.headsize)     # noqa: E731
+            if self.look.get("teeth", True) and seen(self.at(0, -0.15, 1.508)):      # (not behind a mask)
+                self._teeth()
+            if self.look.get("lashes", True) and seen(self.at(0.034, -0.13, 1.585)):
+                self._lashes()
             bm = bmesh.new()
             bm.from_mesh(me)
             bm.verts.ensure_lookup_table()
@@ -432,7 +464,13 @@ class Person:
             whole = bm
             for name, side in (("Head", True), ("Skin", False)):
                 b2 = whole.copy()
-                bmesh.ops.delete(b2, geom=[f for f in b2.faces if (f.calc_center_median().z > neck and abs(f.calc_center_median().x) < 0.12 * self.headsize) != side], context="FACES")
+                # (the neck goes on a little way up inside the head, so no crack shows where they meet)
+                low = neck if side else neck + 0.012 * self.headsize
+                bmesh.ops.delete(b2, geom=[f for f in b2.faces if (f.calc_center_median().z > low and abs(f.calc_center_median().x) < 0.12 * self.headsize) != side], context="FACES")
+                if not side:
+                    b2.normal_update()
+                    for v in [v for v in b2.verts if v.co.z > neck and abs(v.co.x) < 0.12 * self.headsize]:
+                        v.co -= v.normal * 0.0015 * smooth(v.co.z, neck, neck + 0.008 * self.headsize)
                 if not b2.faces:
                     b2.free()
                     continue
@@ -465,6 +503,129 @@ class Person:
         if self.is_bones:
             for o in self.eyes.values():
                 bpy.data.objects.remove(o)
+
+    def _teeth(self):
+        """What an open mouth shows: two rows of teeth in their gums, and a tongue."""
+        from make_totems import add, ball, mat
+        c = self.look.get("tooth", (0.62, 0.56, 0.44))
+        tooth, gum = mat("ToothM", c, 0.0, 0.22, kind="tooth"), mat("GumM", (0.22, 0.05, 0.045), 0.0, 0.3, kind="flesh")
+        T = self.headsize
+        for up in (True, False):
+            for row in (0, 1):                        # (the teeth, then the gum they stand in)
+                bm = bmesh.new()
+                for i in range(12 if row == 0 else 1):
+                    if row == 0:
+                        k = i - 5.5
+                        w = (0.0082 if abs(k) < 1 else 0.0066) * (1.0 if up else 0.78)
+                        x = math.copysign((0.0041 if abs(k) < 1 else 0.0082 + 0.0035 + (abs(k) - 1.5) * 0.0068) * (1.0 if up else 0.80), k)
+                        h = (0.0098 if abs(k) < 1 else 0.0086 if abs(k) < 2 else 0.0096 if abs(k) < 3 else 0.0078) * (1.0 if up else 0.85)
+                        a = math.atan(26.0 * x)
+                        y = -0.1435 + 13.0 * x * x + (0.0 if up else 0.0022)
+                        z0 = 1.5018 if up else 1.5000
+                        pts = []
+                        for zz, ww, dd in ((0.0, 0.40, 0.0009), (0.18, 0.485, 0.0021), (0.6, 0.47, 0.0026), (1.0, 0.36, 0.0022)):
+                            ring = []
+                            for ax, ay in ((-1, 0.25), (-0.72, -0.8), (0, -1.0), (0.72, -0.8), (1, 0.25), (0.6, 1), (-0.6, 1)):
+                                q = Vector((ax * ww * w, ay * dd, 0))
+                                q = Matrix.Rotation(a, 3, "Z") @ q
+                                ring.append(bm.verts.new(self.at(x + q.x, y + q.y, z0 + (zz * h if up else -zz * h))))
+                            pts.append(ring)
+                        for r0, r1 in zip(pts, pts[1:]):
+                            for j in range(7):
+                                bm.faces.new((r0[j], r0[(j + 1) % 7], r1[(j + 1) % 7], r1[j]))
+                        bm.faces.new(pts[0])
+                    else:
+                        rows = []
+                        for t in range(4):
+                            line = []
+                            for j in range(15):
+                                x = -0.031 + 0.062 * j / 14
+                                y = -0.1428 + 13.0 * x * x + (0.0 if up else 0.0022) - 0.0016 * math.sin(t / 3 * math.pi)
+                                z = (1.5095 + 0.0042 * t) if up else (1.4925 - 0.004 * t)
+                                line.append(bm.verts.new(self.at(x * (1.0 if up else 0.84), y, z + 0.0007 * math.cos(x * 900))))
+                            rows.append(line)
+                        for r0, r1 in zip(rows, rows[1:]):
+                            for j in range(14):
+                                bm.faces.new((r0[j], r0[j + 1], r1[j + 1], r1[j]))
+                # (a narrow jaw has no room for the back ones: what would come out through the cheek goes)
+                out = set()
+                for v in bm.verts:
+                    loc, n, _, _ = self.tree.find_nearest(v.co)
+                    if abs(self.unat(v.co).x) > 0.017 and (v.co - loc).dot(n) > -0.0012 * T:
+                        out.add(v)
+                if out and row == 0:
+                    out = {w for v in out for w in _whole(v)}
+                if out:
+                    bmesh.ops.delete(bm, geom=list(out), context="VERTS")
+                bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+                o = add(bm, gum if row else tooth, smooth=True)
+                if row:                               # (a sheet: its front toward the lips)
+                    if sum(f.normal.y * f.area for f in o.data.polygons) > 0:
+                        o.data.flip_normals()
+                o["uv"] = 0.8
+                self.put(o, "head" if up else "jaw")
+        o = ball(1.0, gum, None, "Body", (0.0155 * T, 0.026 * T, 0.006 * T))
+        o.data.transform(Matrix.Translation(self.at(0, -0.112, 1.4945)))
+        for v in o.data.vertices:                     # (its groove, its tip a little up)
+            q = self.unat(v.co)
+            v.co.z -= 0.0022 * T * bump(abs(q.x), 0.006) - 0.002 * T * smooth(-q.y, 0.118, 0.135)
+        o["uv"] = 0.6
+        self.put(o, "jaw")
+
+    def _lashes(self):
+        """Lashes, each a blade of its own, rooted where the lids meet the eye. They're part of the head: they blink."""
+        from make_totems import mat
+        me = self.body.data
+        skin = BVHTree.FromPolygons([v.co.copy() for v in me.vertices], [tuple(p.vertices) for p in me.polygons])
+        T = self.headsize
+        k_ = self.look.get("lash", 1.35 if self.sex == "female" else 0.8)
+        bm = bmesh.new()
+        r = 0.0125 * T
+        for s, m in (("L", 1), ("R", -1)):
+            e = self.j["eye" + s]
+            for up in (True, False):
+                rim = []
+                for i in range(19):
+                    x = e.x + (-1.02 + 2.04 * i / 18) * r * 1.02
+                    far = None
+                    for j in range(60):               # (from the eye's middle up, or down, to where skin covers it)
+                        z = e.z + (1 if up else -1) * j * r * 0.02
+                        hit = skin.ray_cast(Vector((x, e.y - 0.06 * T, z)), Vector((0, 1, 0)), 0.2)
+                        ball_y = e.y - math.sqrt(max(0.0, r * r - (x - e.x) ** 2 - (z - e.z) ** 2))
+                        if hit[0] and hit[0].y < ball_y + 0.0002:
+                            far = Vector((x, hit[0].y, z))
+                            break
+                    if far:
+                        rim.append(far)
+                if len(rim) < 6:
+                    continue
+                n = int((46 if up else 24) * min(1.3, k_))
+                for i in range(n):
+                    t = (i + self.rng.random() * 0.7) / n * (len(rim) - 1.001)
+                    a = rim[int(t)].lerp(rim[int(t) + 1], t - int(t))
+                    out = (a.x - e.x) / r                              # -1 .. 1 across the eye
+                    side = out * m                                      # 1 at the outer corner
+                    long = (0.0072 if up else 0.0036) * T * k_ * (0.62 + 0.38 * smooth(side, -0.8, 0.7)) * self.rng.uniform(0.75, 1.1)
+                    d0 = Vector((out * 0.45 + self.rng.gauss(0, 0.10), -1.0, -0.12 if up else -0.35)).normalized()
+                    d1 = Vector((out * 0.60 + self.rng.gauss(0, 0.08), -0.55, 0.9 if up else -0.75)).normalized()
+                    w = Vector((1, 0, 0)) * 0.00026 * T * (1.0 if up else 0.7)
+                    p0, p1, p2 = a, a + d0 * long * 0.45, a + d0 * long * 0.45 + d1 * long * 0.55
+                    q = [bm.verts.new(x) for x in (p0 - w, p0 + w, p1 + w * 0.8, p1 - w * 0.8, p2)]
+                    bm.faces.new((q[0], q[1], q[2], q[3]))
+                    bm.faces.new((q[3], q[2], q[4]))
+        me = bpy.data.meshes.new("Lashes")
+        bm.to_mesh(me)
+        bm.free()
+        spec = self.skin["spec"].to_dict()
+        c = tuple(min(0.03, v * 0.5) for v in spec.get("hair", (0.02, 0.015, 0.01))) if self.sex != "female" else (0.006, 0.005, 0.005)
+        me.materials.append(mat("LashM", c, 0.0, 0.6, kind="flat"))
+        o = bpy.data.objects.new("Lashes", me)
+        bpy.context.collection.objects.link(o)
+        o["group"] = "Body"
+        o["uv"] = 0.35
+        o["face"] = 1
+        sculpt_place(o)
+        self.put(o, "head")
 
     def _thin(self, o, ratio):
         g = o.vertex_groups.new(name="keep")
@@ -589,6 +750,16 @@ class Person:
         f = self.look
         a = me.color_attributes.new("mask", "FLOAT_COLOR", "POINT")
         b = me.color_attributes.new("mask2", "FLOAT_COLOR", "POINT")
+        # (the inside of the mouth and the nostrils: whatever something else on the face is right in front of)
+        inside = me.attributes.new("inside", "FLOAT", "POINT")
+        deep = [0.0] * len(me.vertices)
+        for i, v in enumerate(me.vertices):
+            q = self.unat(v.co)
+            if abs(q.x) < 0.036 and 1.465 < q.z < 1.546 and -0.158 < q.y < -0.03:
+                hit = self.tree.ray_cast(v.co + Vector((0, -0.0012, 0)) * self.headsize, Vector((0, -1, 0)), 0.2)
+                if hit[0]:
+                    deep[i] = smooth((v.co - hit[0]).length / self.headsize, 0.0, 0.006)
+        inside.data.foreach_set("value", deep)
         scars = f.get("scars", [])
         cap = f.get("cap", 0.0)            # hair colour on the scalp, under the hair
         stub = f.get("stubble", 0.0)
@@ -602,14 +773,17 @@ class Person:
                 cheek = bump(math.dist((x, y, z), (0.05, -0.12, 1.54)), 0.034)
                 ear = smooth(x, 0.076, 0.086) * (z > 1.52)
                 blush = max(nose, cheek * 0.8, ear * 0.9)
-                lz = 1.5045 - 6.0 * x * x
-                lips = smooth(0.0085 - abs(z - lz) * (1.0 + x * 12) - max(0, x - 0.02) * 0.5, 0.0, 0.0035) * (y < -0.13)
+                lz = lip_line(x)
+                full = max(0.0, 1.0 - (x / 0.0262) ** 2) ** 0.55
+                bow = 0.0072 + 0.0012 * bump(abs(x - 0.0055), 0.006)        # (the upper lip's two peaks)
+                lips = smooth((bow if z > lz else 0.0098) * full - abs(z - lz), -0.0004, 0.0016) * (y < -0.125) * (x < 0.0262)
                 hair = cap * smooth(self.scalp(v.co, f.get("recede", 0.0)), -0.004, 0.012)
                 beard = smooth(1.535 - z - 0.35 * max(0.0, 0.05 - x) , -0.004, 0.012) * smooth(z, 1.42, 1.45) * smooth(-y, 0.0, 0.03)
                 lipz = smooth(1.533 - z, 0, 0.006) * (x < 0.034)
                 beard = max(beard if x > 0.026 or z < 1.492 else 0.0, lipz * (y < -0.12)) * (1 - lips)
-                brow = bump(abs(z - (1.594 + 0.1 * (x - 0.02) - 2.2 * max(0, x - 0.038) ** 1.5 * 6)) * 8.5, 0.03) * smooth(x, 0.009, 0.014) * (1 - smooth(x, 0.048, 0.056)) * (y < -0.1)
-                hair = max(hair, stub * beard, brow * f.get("brows", 0.9))
+                bz, bw = brow_line(x)
+                brow = smooth(bw * 1.25 - abs(z - bz), 0.0, bw * 0.9) * smooth(x, 0.008, 0.013) * (1 - smooth(x, 0.053, 0.059)) * (y < -0.085)
+                hair = max(hair, stub * beard, brow * f.get("brows", 0.9) * 0.62)
                 crow = bump(math.dist((x, y, z), (0.062, -0.105, 1.572)), 0.024)
                 age = front * f.get("age", 0.0) * max(smooth(z, 1.6, 1.625) * (1 - smooth(z, 1.645, 1.665)) * (1 - smooth(x, 0.04, 0.06)), crow, 0.12)
                 dark = max(bump(math.dist((x, y, z), (0.032, -0.128, 1.575)), 0.026) * f.get("shadow", 0.25), f.get("paint", 0.0) * bump(abs(z - 1.575) + max(0, x - 0.05), 0.02) * front)
@@ -662,11 +836,11 @@ class Person:
             outer = bump(math.dist((x, y * 0.6, z), (0.042, -0.08, 1.598)), 0.026)
             mouth = bump(math.dist((x * 0.7, y * 0.5, z), (0, -0.075, 1.5045)), 0.022)
             sneer = bump(math.dist((x, y, z), (0.016, -0.145, 1.545)), 0.02)
-            keys["smile"].data[i].co = c + (Vector((0.007 * m, 0.0035, 0.0065)) * corner + Vector((0.001 * m, -0.003, 0.004)) * cheek) * T
+            keys["smile"].data[i].co = c + (Vector((0.0045 * m, 0.0035, 0.0052)) * corner + Vector((0.001 * m, -0.003, 0.0045)) * cheek) * T
             keys["mad"].data[i].co = c + (Vector((-0.003 * m, -0.001, -0.0075)) * inner + Vector((0, 0, -0.001)) * outer + Vector((0, -0.0005, 0.003)) * sneer + Vector((0, 0, -0.0035)) * corner) * T
             keys["brow"].data[i].co = c + Vector((0, 0, 0.0075)) * max(inner, outer) * T
             keys["wide"].data[i].co = c + Vector((0.0055 * m, 0.0025, 0.0005)) * corner * T
-            keys["oh"].data[i].co = c + (Vector((-0.0085 * m, -0.003, 0)) * corner + Vector((0, -0.005, 0)) * mouth) * T
+            keys["oh"].data[i].co = c + (Vector((-0.0062 * m * smooth(x, 0.004, 0.018), -0.0025, 0)) * corner + Vector((0, -0.0042, 0)) * mouth) * T
 
 
 def sculpt_place(o):

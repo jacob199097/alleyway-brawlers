@@ -8,7 +8,7 @@ from mathutils import Matrix, Vector
 import sculpt
 from body import Person, bump, ramp, smooth
 from make_totems import add, at, ball, bolt, box, curve, fire, gem, lathe, mat, own_place, plate, ring, star, tube
-from wardrobe import (beard, belt, boots, brimmed, brows, buttons, cape, clothes_tree, collar, copy_skin, covers, edge_strip, gloves, grip, grow, hair, head_band, held,
+from wardrobe import (beard, belt, boots, brimmed, brows, buttons, cape, choker, clothes_tree, collar, copy_skin, covers, edge_strip, gloves, grip, grow, hair, head_band, held,
                       hood, limb, on, own_place_again, pocket, ribbon, roots, scarf, sheet, shell, skullcap, sleeves, trousers, trunk)
 from make_cast import eyes
 
@@ -20,7 +20,7 @@ def who(fn):
     return fn
 
 
-def person(key, skin=(0.55, 0.33, 0.24), eye=(0.12, 0.2, 0.28), hair_c=(0.05, 0.035, 0.025), eye_glow=None, white=None, px=1024, **kw):
+def person(key, skin=(0.55, 0.33, 0.24), eye=(0.12, 0.2, 0.28), hair_c=(0.05, 0.035, 0.025), eye_glow=None, white=None, px=2048, **kw):
     """Someone with their skin and eyes; what else there is to skin (lips, dirt, dead, freckles, shade) comes in kw."""
     extra = {k: kw.pop(k) for k in ("lips", "dirt", "dead", "freckles", "shade") if k in kw}
     p = Person(key, **kw)
@@ -170,12 +170,13 @@ BLACK = (0.018, 0.018, 0.021)
 
 
 def shoes(p, c=(0.016, 0.014, 0.013), high=0.11, rough=0.25):
-    boots(p, hide_("ShoeM", c, rough), mat("SoleM", (0.015, 0.015, 0.015), 0, 0.9, kind="rubber"), high, 0.006)
+    boots(p, hide_("ShoeM", c, rough), mat("SoleM", (0.015, 0.015, 0.015), 0, 0.9, kind="rubber"), high, 0.006, laces=cloth("ShoeLace", tuple(v * 0.7 for v in c)))
 
 
 def suit(p, c, shirt=(0.6, 0.6, 0.58), tie=None, vest=None, trouser=None, long=0.80, wide=0.022, rough=0.62, bow=None, open_shirt=False, deep=1.13, hanky=None, kind="cloth"):
     """A tailored jacket over a shirt, with lapels, buttons, cuffs; trousers and shoes."""
     main = mat("SuitM", c, 0.0, rough, kind=kind)
+    main["spec"] = {**main["spec"].to_dict(), "folds": 0.55, "dirt": 0.12}
     sh = cloth("ShirtM", shirt, 0.7)
     vneck = lambda z: ramp(z, [(1.36, 0.012), (1.47, 0.045)])          # noqa: E731
     shell(p, sh, 1.472, 1.0, 0.005, vneck if open_shirt else None, folds=0.003, hang=0.8, belt=1.04)
@@ -184,25 +185,25 @@ def suit(p, c, shirt=(0.6, 0.6, 0.58), tie=None, vest=None, trouser=None, long=0
     shoes(p)
     if vest:
         v = mat("VestM", vest, 0.0, 0.5, kind="velvet")
-        shell(p, v, 1.36, 0.97, 0.011, lambda z: ramp(z, [(1.2, 0.0), (1.36, 0.075)]) if z > 1.2 else 0.0, folds=0.002, hang=0.85)
+        shell(p, v, 1.47, 0.97, 0.011, lambda z: ramp(z, [(1.2, 0.0), (1.36, 0.055), (1.47, 0.062)]) if z > 1.2 else 0.0, folds=0.002, hang=0.85, arms=0.098)
         buttons(p, brass(), [1.03, 1.08, 1.13, 1.18], r=0.007)
     if tie:
         t = mat("TieM", tie, 0.0, 0.4, kind="velvet")
         tree = clothes_tree(p)
-        ribbon(p, [(0, -0.3, 1.452), (0, -0.32, 1.32), (0.004, -0.33, 1.12 if not vest else 1.21)], 0.05, t, tree, "skin", 0.006, 0.005, 16)
-        p.put(box((0.034, 0.026, 0.036), t, 0.008, on(p, 0, -0.4, 1.448 * p.tall, tree) @ Matrix.Translation((0, 0, 0.008)) @ Matrix.Rotation(math.pi / 2, 4, "X")), "chest")
+        ribbon(p, [(0, -0.3, 1.452 - p.drop), (0, -0.32, 1.32), (0.004, -0.33, 1.12 if not vest else 1.21)], 0.05, t, tree, "skin", 0.006, 0.005, 16)
+        p.put(box((0.034, 0.026, 0.036), t, 0.008, on(p, 0, -0.4, (1.446 - p.drop) * p.tall, tree) @ Matrix.Translation((0, 0, 0.008)) @ Matrix.Rotation(math.pi / 2, 4, "X")), "chest")
     if bow:
         t = mat("TieM", bow, 0.0, 0.4, kind="velvet")
-        m = on(p, 0, -0.4, 1.448 * p.tall) @ Matrix.Translation((0, 0, 0.012))
+        m = on(p, 0, -0.4, (1.446 - p.drop) * p.tall) @ Matrix.Translation((0, 0, 0.012))
         for s in (1, -1):
             p.put(lathe([(0.006, 0.0), (0.011, 0.014), (0.021, 0.034), (0.019, 0.042), (0.0, 0.039)], t, 16, matrix=m @ Matrix.Rotation(s * math.pi / 2, 4, "Y") @ Matrix.Scale(0.6, 4, (1, 0, 0))), "chest")
         p.put(ball(0.0095, t, m), "chest")
     front = lambda z: ramp(z, [(0.75, 0.05), (deep - 0.06, 0.012), (deep, 0.006), (1.30, 0.062), (1.40, 0.055), (1.47, 0.05)])       # noqa: E731
     shell(p, main, 1.474, long, 0.0145, front, 0.06, 0.88, 0.0045, 0, belt=None, seed=2.0, bind="drape", thick=0.006)
+    sleeves(p, sh, 0.562, 0.005, 0.002, start=0.45, seed=5.0)
+    sleeves(p, main, 0.545, 0.0085, 0.0055, seed=4.0)
     edge_strip(p, main, 1.452, deep, front, lambda s: ramp(s, [(0, 0.03), (0.22, 0.075), (0.3, 0.06), (1, 0.004)]), 0.0145, 0.01)
     collar(p, main, 0.046, 0.018, 0.014, 0.075, 1.462, fold=True)
-    sleeves(p, main, 0.545, 0.0085, 0.0055, seed=4.0)
-    sleeves(p, sh, 0.562, 0.005, 0.002, start=0.45, seed=5.0)
     tree = clothes_tree(p)
     buttons(p, mat("ButtonM", tuple(v * 0.35 for v in c), 0.3, 0.3, kind="lacquer"), [deep - 0.015, deep - 0.11], 0.022, 0.0095, tree)
     for x in (0.115, -0.115):
@@ -219,13 +220,13 @@ def longcoat(p, c, low=0.3, kind="cloth", lapel=True, stand=False, gap=0.017, fl
     main = mat(name, c, 0.0, rough, kind=kind)
     front = lambda z: ramp(z, [(low, open_ + 0.09), (1.0, open_ * 0.7), (deep + 0.05, open_ * 0.6), (1.32, open_ + 0.02), (1.47, 0.05)])       # noqa: E731
     shell(p, main, 1.478, low, gap, front, flare, 0.93, folds, flutes, belted, 3.0, "drape", 0.007, torn=torn, keep=0.5)
+    sleeves(p, main, 0.55, gap * 0.62, folds, seed=6.0)
     if lapel:
         edge_strip(p, main if not lining else mat("LiningM", lining, 0.0, 0.5, kind="velvet"), 1.455, deep, front, lambda s: ramp(s, [(0, 0.035), (0.2, 0.09), (0.32, 0.07), (1, 0.012)]), gap, 0.013)
     if stand:
         collar(p, main, 0.105, 0.055, gap, 0.075, 1.455, thick=0.007)
     else:
         collar(p, main, 0.055, 0.024, gap, 0.075, 1.46, fold=True, thick=0.006)
-    sleeves(p, main, 0.55, gap * 0.62, folds, seed=6.0)
     if cuffs:
         sleeves(p, cuffs, 0.552, gap * 0.8 + 0.006, 0.002, start=0.45, seed=7.0)
     if belted:
@@ -248,7 +249,7 @@ def fatigues(p, c=(0.085, 0.1, 0.05), vest=None, shirt=None, boots_=(0.03, 0.026
             side_pocket(p, main, s, z, tree)
     if vest:
         v = cloth("VestM", vest)
-        shell(p, v, 1.40, 1.04, 0.02, None, folds=0.002, hang=0.95, thick=0.012)
+        shell(p, v, 1.47, 1.04, 0.02, None, folds=0.002, hang=0.95, thick=0.012, arms=0.105)
         tree = clothes_tree(p)
         for x in (-0.1, -0.034, 0.034, 0.1):
             pocket(p, v, x, 1.12, 0.056, 0.12, True, tree, button=steel(name="SnapM"), deep=0.034)
@@ -272,14 +273,15 @@ def robe(p, c, low=0.04, gap=0.024, flare=0.24, wide=0.05, kind="cloth", rough=0
     shell(p, main, 1.476, low, gap, front, flare, 0.95, 0.009, flutes, belted, 5.0, "drape", 0.007, torn=torn, keep=0.5)
     sleeves(p, main, 0.55, 0.014, 0.009, seed=3.0, puff=lambda t: wide * t * t, cling=0.0)
     if trim:
-        ribbon(p, [(0, -0.4, 1.44), (0, -0.45, 1.2), (0, -0.5, 0.9), (0, -0.7, 0.5), (0, -0.9, low + 0.06)], 0.075, trim, None, "drape", 0.004, 0.004, 40)
+        ribbon(p, [(0, -0.4, 1.40 - p.drop), (0, -0.45, 1.2), (0, -0.5, 0.9), (0, -0.7, 0.5), (0, -0.9, low + 0.06)], 0.075, trim, None, "drape", 0.004, 0.004, 40)
     return main
 
 
 def gown(p, c, top=1.33, low=0.05, flare=0.3, kind="velvet", rough=0.45, slit=0.0, gap=0.004, name="GownM", torn=0.0, flutes=11):
     main = mat(name, c, 0.0, rough, kind=kind)
+    main["spec"] = {**main["spec"].to_dict(), "folds": 0.28}
     front = (lambda z: 0.0 if z > 0.85 else (0.85 - z) * slit) if slit else None
-    shell(p, main, top, low, gap, front, flare, 0.0, 0.002, flutes, 1.08, 2.0, "drape", 0.004, torn=torn, keep=0.5)
+    shell(p, main, top, low, gap, front, flare, 0.0, 0.002, flutes, 1.08, 2.0, "drape", 0.004, torn=torn, keep=0.5, dip=0.05)
     return main
 
 
@@ -401,9 +403,9 @@ def goggles(p, z=1.65, glass=(0.05, 0.3, 0.1), glow=None, power=0.6, frame=None,
     fr, g = frame or steel((0.2, 0.18, 0.15), 0.4, "GoggleM"), mat("GogglesGlass", glass, 0.1, 0.06, glow, power, kind="glass")
     path = []                                                              # (the strap: from one lens round the back to the other)
     for i in range(27):
-        a = 0.62 + (math.tau - 1.24) * i / 26
+        a = 0.46 + (math.tau - 0.92) * i / 26
         b = min(a, math.tau - a)
-        zz = ramp(b, [(0.6, z), (1.4, z - 0.004), (math.pi, z - (0.04 if not down else 0.015))])
+        zz = ramp(b, [(0.45, z), (1.4, z - 0.004), (math.pi, z - (0.04 if not down else 0.015))])
         path.append(p.at(0, -0.045, zz) + Vector((math.sin(a), -math.cos(a), 0)) * 0.16 * p.headsize)
     ribbon(p, path, 0.022, cloth("GStrapM", strap), p.tree, "head", 0.002, 0.004, 50)
     q = p.at(0, 0, z)
@@ -499,7 +501,7 @@ def fuse():
     hair(p, p.hair_m, "bun", length=0.15)
     path = [p.at(0.0, 0.055, 1.60), p.at(0.03, 0.06, 1.52), p.at(0.09, 0.02, 1.44), p.at(0.1, -0.075, 1.38), p.at(0.095, -0.115, 1.28), p.at(0.09, -0.125, 1.2)]      # the braid, over her shoulder
     braid(p, path, 0.024)
-    shades(p, (0.75, 0.62, 0.35), True, brass(), clear=True)
+    shades(p, (0.42, 0.22, 0.04), True, brass(), clear=True)
     return p
 
 
@@ -696,7 +698,7 @@ def brannigan():
     brass_ = brass()
     tree = clothes_tree(p)
     sash(p, hide_("StrapM", (0.05, 0.035, 0.02)), tree, 1, 0.05)
-    path = curve([Vector(v) * p.tall for v in ((0.15, -0.02, 1.52), (0.12, -0.3, 1.40), (0.03, -0.4, 1.26), (-0.08, -0.4, 1.12), (-0.2, -0.25, 1.02))], 26)
+    path = curve([Vector(v) * p.tall for v in ((0.135, -0.3, 1.425), (0.115, -0.3, 1.39), (0.03, -0.4, 1.26), (-0.08, -0.4, 1.12), (-0.2, -0.25, 1.02))], 26)
     for i, q in enumerate(path[2:]):                                        # a belt of cartridges
         hit = tree.ray_cast(q, Vector((-q.x * 0.6, -q.y, 0)).normalized())
         if hit[0]:
@@ -704,7 +706,6 @@ def brannigan():
             n = -hit[1] if hit[1].dot(q - hit[0]) < 0 else hit[1]
             m = Matrix.Translation(hit[0] + n * 0.018) @ n.cross(d).to_track_quat("Z", "Y").to_matrix().to_4x4()
             p.put(lathe([(0, -0.045), (0.008, -0.045), (0.008, 0.015), (0.0055, 0.024), (0.0052, 0.036), (0, 0.05)], brass_, 10, matrix=m), "skin")
-    epaulettes(p, steel((0.16, 0.18, 0.12), 0.5, "PlateB"))
     gloves(p, hide_("GloveM", (0.03, 0.026, 0.02)), 0.02, 0.005, fingerless=True)
     held(p, "R", lambda m: rifle(m @ Matrix.Scale(1.25, 4), 0.7))
     return p
@@ -748,7 +749,7 @@ def vale():
                face=dict(sharp=0.7, chin=0.3, brow=0.2, smirk=1.0, cap=0.85, brows=0.75, age=0.35, shadow=0.25, stubble=0.12))
     suit(p, (0.62, 0.59, 0.53), (0.32, 0.012, 0.016), None, None, open_shirt=True, hanky=(0.45, 0.02, 0.02), rough=0.55)
     g = brass()
-    chain(p, [(-0.06, -0.02, 1.52), (-0.045, -0.3, 1.40), (0, -0.35, 1.335), (0.045, -0.3, 1.40), (0.06, -0.02, 1.52)], g, 0.0055, lift=0.003)
+    chain(p, [(-0.06, -0.06, 1.462), (-0.045, -0.3, 1.40), (0, -0.35, 1.335), (0.045, -0.3, 1.40), (0.06, -0.06, 1.462)], g, 0.0055, lift=0.003)
     hair(p, p.hair_m, "back", 380, length=0.15)
     cane(p, "L")
     held(p, "R", lambda m: cards(m, 4))
@@ -766,7 +767,7 @@ def ruby():
     red = gown(p, (0.5, 0.012, 0.02), 1.335, 0.06, 0.24, kind="velvet", rough=0.3)
     shoes(p, (0.35, 0.01, 0.015), 0.07, 0.15)
     t = mat("TieM", BLACK, 0, 0.4, kind="velvet")
-    copy_skin(p, lambda i, c: 1.435 < p.unat(c).z < 1.452 and abs(c.x) < 0.09 and p.armshare[i] < 0.2, 0.003, t, 0, 0.8)
+    choker(p, t)
     wear(p, lambda m: [lathe([(0.004, 0), (0.009, 0.012), (0.018, 0.03), (0, 0.032)], t, 14, matrix=m @ Matrix.Rotation(s * math.pi / 2, 4, "Y")) for s in (1, -1)], "neck", (0, -0.082, 1.443))
     hair(p, p.hair_m, "bun", length=0.15)
     tail = [(p.at(0, 0.06, 1.65), Vector((0, 1, 0.3)).normalized())] * 60
@@ -786,7 +787,7 @@ def hugo():
                face=dict(jaw=1.1, brow=0.9, nose=0.8, broken=0.8, fat=0.4, frown=0.5, stubble=0.4, brows=0.8, ears=0.6))
     suit(p, (0.02, 0.02, 0.024), (0.03, 0.03, 0.034), open_shirt=True)
     shades(p)
-    chain(p, [(-0.06, -0.02, 1.52), (-0.05, -0.3, 1.42), (0, -0.35, 1.36), (0.05, -0.3, 1.42), (0.06, -0.02, 1.52)], brass(), 0.009)
+    chain(p, [(-0.06, -0.06, 1.455), (-0.05, -0.3, 1.41), (0, -0.35, 1.35), (0.05, -0.3, 1.41), (0.06, -0.06, 1.455)], brass(), 0.009)
     return p
 
 
@@ -841,7 +842,7 @@ def velvet():
     tree = clothes_tree(p)
     shell(p, r, 1.335, 1.24, 0.008, None, folds=0.003, hang=0.0)
     belt(p, r, 1.08, brass(), 0.05, 0.012)
-    copy_skin(p, lambda i, c: 1.436 < p.unat(c).z < 1.453 and abs(c.x) < 0.09 and p.armshare[i] < 0.2, 0.003, mat("ChokerM", BLACK, 0, 0.4, kind="velvet"), 0, 0.8)
+    choker(p, mat("ChokerM", BLACK, 0, 0.4, kind="velvet"))
     gloves(p, r, 0.24, 0.002)
     hair(p, p.hair_m, "down", 360, length=0.44, part=0.02)
     return p
@@ -942,7 +943,7 @@ def shark():
     g = brass()
     for k in range(3):
         w, z = 0.055 + 0.012 * k, 1.38 - 0.045 * k
-        chain(p, [(-w - 0.01, -0.02, 1.53), (-w, -0.3, (1.46 + z) / 2), (0, -0.4, z), (w, -0.3, (1.46 + z) / 2), (w + 0.01, -0.02, 1.53)], g, 0.0085 + 0.0018 * k)
+        chain(p, [(-w - 0.01, -0.06, 1.455), (-w, -0.3, (1.44 + z) / 2), (0, -0.4, z), (w, -0.3, (1.44 + z) / 2), (w + 0.01, -0.06, 1.455)], g, 0.0085 + 0.0018 * k)
     cigarette(p, True)
     for s, m in (("L", 1), ("R", -1)):
         for f in ("index", "middle", "ring"):
@@ -1012,6 +1013,7 @@ def enforcer():
 
 def tricorn(p, c, trim=None, skull=None, tilt=(0.0, 0.0), z=1.632, name="TricornM"):
     m = hide_(name, c, 0.6)
+    p.look["hat"] = z
 
     def brim(a, r):
         k = smooth(r, 0.58, 1.0)
@@ -1310,8 +1312,8 @@ def omen():
     head = sculpt.fuse([ball(0.105, fe[0], Matrix.Translation(p.at(0, -0.03, 1.60)), scale=(0.86, 1.15, 1.0)), tube([p.at(0, 0.0, 1.42), p.at(0, -0.01, 1.5), p.at(0, -0.02, 1.58)], [0.09, 0.08, 0.085], fe[0], 16)], 0.009, 6, faces=2500)
     p.put(head, "head")
     bk = mat("BeakM", (0.03, 0.027, 0.03), 0.1, 0.3, kind="bone")
-    p.put(tube([p.at(0, -0.10, 1.60), p.at(0, -0.17, 1.602), p.at(0, -0.25, 1.585), p.at(0, -0.31, 1.545)], [0.05, 0.042, 0.027, 0.003], bk, 16, flat=0.9), "head")
-    p.put(tube([p.at(0, -0.10, 1.565), p.at(0, -0.17, 1.562), p.at(0, -0.24, 1.55), p.at(0, -0.28, 1.535)], [0.042, 0.032, 0.02, 0.003], bk, 14, flat=0.7), "jaw")
+    p.put(tube(curve([p.at(0, -0.07, 1.60), p.at(0, -0.13, 1.603), p.at(0, -0.20, 1.598), p.at(0, -0.26, 1.578), p.at(0, -0.31, 1.54)], 16), [0.052 * (1 - (i / 16) ** 1.7) + 0.0015 for i in range(17)], bk, 16, flat=0.9), "head")
+    p.put(tube(curve([p.at(0, -0.07, 1.565), p.at(0, -0.14, 1.563), p.at(0, -0.21, 1.556), p.at(0, -0.28, 1.535)], 14), [0.042 * (1 - (i / 14) ** 1.6) + 0.0015 for i in range(15)], bk, 14, flat=0.7), "jaw")
     g = mat("OmenEye", (0.45, 0.06, 0.9), 0, 0.4, VIOLET, 1.6)
     for s in (1, -1):
         for y, z, r in ((-0.118, 1.632, 0.013), (-0.082, 1.65, 0.009)):
@@ -1525,8 +1527,9 @@ def head_pt(p, d):
 @who
 def wisp():
     p = person("wisp", (0.55, 0.5, 0.66), (0.6, 0.3, 1.0), (0.4, 0.36, 0.5), (0.65, 0.3, 1.0), (0.5, 0.4, 0.7), seed=58, tall=0.76, wide=0.86, head=1.36, dead=0.8, lips=(0.3, 0.2, 0.4),
-               face=dict(eyes=1.6, brows=0.0, cap=0.8, shadow=0.5, fat=0.6, brow=-0.6, smirk=0.0), shade=(0.13, 0.06, 0.22))
+               face=dict(eyes=1.6, brows=0.0, cap=0.8, shadow=0.5, fat=0.6, brow=-0.6, smirk=0.0, teeth=False), shade=(0.13, 0.06, 0.22))
     shroud = mat("ShroudM", (0.3, 0.26, 0.42), 0, 0.8, (0.3, 0.1, 0.6), 0.16, kind="cloth")
+    shroud["spec"] = {**shroud["spec"].to_dict(), "folds": 0.5}
     shell(p, shroud, 1.42, 0.02, 0.014, None, 0.36, 0.85, 0.008, 9, None, 2.0, "drape", 0.006, torn=0.3, keep=0.5)
     sleeves(p, shroud, 0.5, 0.012, 0.008, puff=lambda t: 0.05 * t * t, cling=0.0)
     hood(p, shroud, 0.02, seed=4)
@@ -1760,6 +1763,7 @@ def ds22():
         bpy.data.objects.remove(p.eyes[s])
     wh, bl, dk = mat("ShellM", (0.45, 0.5, 0.6), 0.5, 0.35, kind="paint"), mat("ShellBlue", (0.05, 0.14, 0.4), 0.5, 0.35, kind="paint"), mat("JointM", (0.035, 0.035, 0.042), 0.9, 0.45, kind="metal")
     pk = mat("PinkGlow", (1.0, 0.15, 0.55), 0, 0.3, (1.0, 0.12, 0.5), 1.4)
+    st = steel((0.5, 0.5, 0.53), 0.22, "RodM")
     p.skin = dk
     covers(p, lambda i, c: p.unat(c).z > 1.45 and p.armshare[i] < 0.2)
     T = p.tall
@@ -1783,7 +1787,26 @@ def ds22():
         p.put(sculpt.fuse([box((0.24, 0.27, 0.17), wh, 0.05, m)], 0.012, 8, faces=900), "shoulder." + side)
         p.put(box((0.12, 0.004, 0.014), pk, 0.001, m @ Matrix.Translation((0.0, -0.137, 0.0))), "shoulder." + side)
         ft = f("foot")
-        p.put(sculpt.fuse([box((0.15, 0.32, 0.09), wh, 0.02, Matrix.Translation((ft.x, ft.y - 0.07, 0.05)))], 0.01, 4, faces=700), "foot." + side)
+        p.put(sculpt.fuse([box((0.155, 0.22, 0.10), wh, 0.03, Matrix.Translation((ft.x, ft.y - 0.02, 0.062)))], 0.01, 4, faces=1200), "foot." + side)
+        for dx in (-0.041, 0.041):                                            # (two toes, a heel, a sole)
+            p.put(sculpt.fuse([box((0.07, 0.15, 0.066), bl, 0.02, Matrix.Translation((ft.x + dx, ft.y - 0.185, 0.043)))], 0.008, 4, faces=700), "foot." + side)
+        p.put(box((0.165, 0.42, 0.018), dk, 0.006, Matrix.Translation((ft.x, ft.y - 0.075, 0.009))), "foot." + side)
+        for a_, b_, lo, hi, r_, bone_ in (("arm", "elbow", 0.16, 0.66, 0.1, "arm."), ("elbow", "hand", 0.22, 0.86, 0.09, "forearm."), ("thigh", "knee", 0.16, 0.76, 0.124, "thigh."), ("knee", "foot", 0.18, 0.86, 0.108, "shin.")):
+            a, b = f(a_), f(b_)                                                # pistons down the back, bands and bolts round each limb
+            d = (b - a).normalized()
+            back = (Vector((0, 1, 0)) - d * d.y).normalized()
+            u, w = a.lerp(b, lo) + back * r_ * 0.98, a.lerp(b, hi) + back * r_ * 0.86
+            for sx in (-0.022, 0.022):
+                o_ = Vector((sx, 0, 0))
+                p.put(tube([u + o_, u.lerp(w, 0.55) + o_], [0.011, 0.011], dk, 12), bone_ + side)
+                p.put(tube([u.lerp(w, 0.5) + o_, w + o_], [0.0065, 0.0065], st, 10), bone_ + side)
+            for k_ in range(3):
+                c_ = a.lerp(b, 0.36 + 0.14 * k_) - back * (r_ * (1.0 - 0.04 * k_))
+                p.put(box((0.05, 0.010, 0.012), dk, 0.003, Matrix.Translation(c_)), bone_ + side)
+        hub = f("arm") + Vector((0.155 * s, 0, 0.03))
+        for k_ in range(6):
+            an = math.tau * k_ / 6
+            p.put(ball(0.009, st, Matrix.Translation(hub + Vector((0.0, 0.075 * math.cos(an), 0.05 * math.sin(an))))), "shoulder." + side)
     chest = sculpt.fuse([box((0.46, 0.33, 0.32), wh, 0.05, Matrix.Translation((0, -0.01, 1.30 * T))), box((0.3, 0.16, 0.2), wh, 0.04, Matrix.Translation((0, -0.12, 1.32 * T)))], 0.014, 8, faces=2600)
     p.put(chest, "chest")
     p.put(sculpt.fuse([box((0.34, 0.27, 0.2), bl, 0.04, Matrix.Translation((0, -0.0, 0.97 * T)))], 0.014, 7, faces=1200), "hips")
@@ -1791,15 +1814,32 @@ def ds22():
         p.put(lathe([(0.115, -0.018), (0.128, -0.01), (0.128, 0.01), (0.115, 0.018)], dk, 32, matrix=Matrix.Translation((0, -0.005, (1.07 + 0.033 * k) * T)) @ Matrix.Scale(0.85, 4, (0, 1, 0))), "spine")
     p.put(lathe([(0, 0.014), (0.045, 0.01), (0.05, 0)], pk, 30, matrix=Matrix.Translation((0, -0.222, 1.32 * T)) @ Matrix.Rotation(math.pi / 2, 4, "X")), "chest")
     p.put(ring(0.058, 0.01, dk, Matrix.Translation((0, -0.215, 1.32 * T)), steps=36, sides=8), "chest")
+    for s in (1, -1):                                                          # vents, seams, bolts and hoses on the trunk
+        for k in range(5):
+            p.put(box((0.085, 0.012, 0.010), dk, 0.003, Matrix.Translation((0.145 * s, -0.176, (1.262 + 0.016 * k) * T)) @ Matrix.Rotation(0.4, 4, "X")), "chest")
+        for z in (1.215, 1.385):
+            p.put(ball(0.010, st, Matrix.Translation((0.195 * s, -0.170, z * T))), "chest")
+        p.put(tube([Vector((0.10 * s, 0.10, 1.18 * T)), Vector((0.16 * s, 0.13, 1.12 * T)), Vector((0.155 * s, 0.10, 1.04 * T)), Vector((0.12 * s, 0.06, 1.0 * T))], [0.016] * 4, dk, 12), "spine")
+        p.put(tube([Vector((0.09 * s, -0.10, 1.18 * T)), Vector((0.135 * s, -0.115, 1.12 * T)), Vector((0.125 * s, -0.10, 1.04 * T)), Vector((0.10 * s, -0.08, 1.0 * T))], [0.011] * 4, mat("HoseM", (0.25, 0.03, 0.05), 0.1, 0.4, kind="rubber"), 12), "spine")
+        p.put(box((0.09, 0.09, 0.26), dk, 0.02, Matrix.Translation((0.11 * s, 0.20, 1.30 * T))), "chest")
+        p.put(lathe([(0.032, 0), (0.036, 0.03), (0.030, 0.034), (0.022, 0.01)], st, 24, matrix=Matrix.Translation((0.11 * s, 0.20, 1.30 * T + 0.13))), "chest")
+    p.put(box((0.40, 0.008, 0.007), dk, 0.002, Matrix.Translation((0, -0.176, 1.232 * T))), "chest")
+    p.put(box((0.24, 0.008, 0.007), dk, 0.002, Matrix.Translation((0, -0.137, 0.985 * T))), "hips")
     c = p.at(0, -0.03, 1.575)
+    for s in (1, -1):                                                          # the jaw's grille, the ears' discs
+        for k in range(4):
+            p.put(box((0.007, 0.008, 0.045), dk, 0.002, Matrix.Translation(c + Vector(((0.012 + 0.018 * k) * s, -0.122, -0.088)))), "head")
+        p.put(lathe([(0, 0.022), (0.022, 0.020), (0.030, 0.012), (0.034, 0.0)], dk, 26, matrix=Matrix.Translation(c + Vector((0.106 * s, 0.01, 0.0))) @ Matrix.Rotation(math.pi / 2 * s, 4, "Y")), "head")
+        p.put(ring(0.022, 0.003, pk, Matrix.Translation(c + Vector((0.127 * s, 0.01, 0.0))) @ Matrix.Rotation(math.pi / 2, 4, "Z"), steps=26, sides=6), "head")
+    p.put(tube([c + Vector((0, y, 0.128 - 3.0 * (y - 0.0) ** 2)) for y in (-0.09, -0.05, 0.0, 0.05, 0.09)], [0.006, 0.010, 0.012, 0.010, 0.006], bl, 10), "head")
     hd = sculpt.fuse([ball(0.12, wh, Matrix.Translation(c), scale=(0.95, 1.05, 1.05)), box((0.17, 0.14, 0.1), wh, 0.02, Matrix.Translation(c + Vector((0, -0.05, -0.075))))], 0.008, 6, faces=2200)
     p.put(hd, "head")
-    p.put(tube([c + Vector((x, -0.128 + 2.2 * x * x, 0.012)) for x in (-0.095, -0.05, 0, 0.05, 0.095)], [0.019, 0.022, 0.023, 0.022, 0.019], mat("VisorM", (0.02, 0.01, 0.02), 0.3, 0.08, kind="glass"), 12), "head")
+    p.put(tube([c + Vector((x, -0.128 + 2.2 * x * x, 0.012)) for x in (-0.112, -0.10, -0.05, 0, 0.05, 0.10, 0.112)], [0.002, 0.017, 0.022, 0.023, 0.022, 0.017, 0.002], mat("VisorM", (0.02, 0.01, 0.02), 0.3, 0.08, kind="glass"), 12), "head")
     p.put(tube([c + Vector((x, -0.15 + 2.2 * x * x, 0.012)) for x in (-0.075, -0.04, 0, 0.04, 0.075)], [0.0055] * 5, pk, 8), "head")
     for s in (1, -1):
         p.put(tube([c + Vector((0.1 * s, 0.03, 0.03)), c + Vector((0.125 * s, 0.04, 0.12)), c + Vector((0.13 * s, 0.045, 0.23))], [0.014, 0.009, 0.003], bl, 8), "head")
-    p.put(lathe([(0.055, 0), (0.065, 0.012), (0.055, 0.024), (0.065, 0.036), (0.055, 0.048), (0.065, 0.06), (0.05, 0.07)], dk, 24, matrix=Matrix.Translation(p.at(0, -0.02, 1.415))), "neck")
-    covers(p, lambda i, cc: p.armshare[i] < 0.3 and cc.z > 0.13)
+    p.put(lathe([(0.055, 0), (0.065, 0.012), (0.055, 0.024), (0.065, 0.036), (0.055, 0.048), (0.065, 0.06), (0.05, 0.07)], dk, 32, matrix=Matrix.Translation(p.at(0, -0.02, 1.415))), "neck")
+    covers(p, lambda i, cc: p.armshare[i] < 0.3)
     return p
 
 
@@ -1835,6 +1875,18 @@ def reefking():
         p.put(tube([e + Vector((0, 0.05, -0.05)) * T, e, e + Vector((0.01 * s, -0.02, 0.07)) * T], [0.022 * T, 0.017 * T, 0.018 * T], cr, 10), "head")
         p.put(ball(0.031 * T, mat("CrabEye", (0.9, 0.55, 0.05), 0, 0.15, (1.0, 0.55, 0.05), 0.8, kind="glass"), Matrix.Translation(e + Vector((0.01 * s, -0.03, 0.085)) * T)), "head")
         p.put(ball(0.013 * T, dk, Matrix.Translation(e + Vector((0.01 * s, -0.056, 0.086)) * T), scale=(0.6, 0.6, 1.4)), "head")
+        for k in range(3):                                                      # (a feeler each side, in joints)
+            pts = curve([c + Vector(v) * T for v in ((0.05 * s, -0.27, 0.03), (0.11 * s, -0.36, 0.12), (0.2 * s, -0.36, 0.24), (0.33 * s, -0.30, 0.26))], 26)
+            if k == 0:
+                p.put(tube(pts, [0.011 * T * (1 - i / 27) + 0.001 for i in range(27)], cr, 8), "head")
+            else:
+                for i in range(1, 9):
+                    p.put(ring(0.010 * T * (1 - i / 10) + 0.002, 0.003, cr, Matrix.Translation(pts[i * 2 + k - 1]) @ (pts[i * 2 + k] - pts[i * 2 + k - 1]).to_track_quat("Y", "Z").to_matrix().to_4x4(), steps=12, sides=5), "head")
+        lid = p.put(ball(0.0335 * T, cr, Matrix.Translation(e + Vector((0.01 * s, -0.026, 0.0885)) * T)), "head")      # (a heavy lid over each eye)
+        for v in lid.data.vertices:
+            q = e + Vector((0.01 * s, -0.03, 0.085)) * T
+            if v.co.z < q.z + 0.012 * T + 0.35 * (v.co.y - q.y):
+                v.co = q + (v.co - q) * 0.8
         side = "LR"[s < 0]
         f = lambda k: Vector((J[k].x * s, J[k].y, J[k].z))                       # noqa: E731
         big = 1.55 if s > 0 else 1.0
@@ -1850,14 +1902,25 @@ def reefking():
             kn = Vector(((0.28 + 0.05 * k) * s, 0.24 * (k - 1), 0.80)) * T
             ft = Vector(((0.34 + 0.05 * k) * s, 0.32 * (k - 1), 0.0)) * T
             p.put(tube([hip, (hip + kn) / 2 + Vector((0, 0, 0.05)), kn], [0.06 * T, 0.062 * T, 0.045 * T], cr, 12), "hips")
+            p.put(ball(0.053 * T, cr, Matrix.Translation(kn), scale=(1.0, 1.0, 1.15)), "hips")
+            for i in range(3):                                                  # (thorns down each shin)
+                q_ = kn.lerp(ft, 0.12 + 0.13 * i) + Vector((0.035 * s, 0, 0)) * T
+                p.put(tube([q_, q_ + Vector((0.035 * s, 0, 0.012)) * T], [0.012 * T, 0.001], cr, 8), "hips")
             p.put(tube([kn, kn.lerp(ft, 0.45) + Vector((0.05 * s, 0, 0)), ft], [0.05 * T, 0.04 * T, 0.004], cr, 12), "hips")
     for i in range(46):
         a, z = rng.uniform(-1.4, 1.4 + math.pi), rng.uniform(-0.12, 0.2)
         d = Vector((math.cos(a) * 1.25, rng.uniform(-0.8, 0.8), z)).normalized()
         q = c + Vector((d.x * 0.39, d.y * 0.25, abs(d.z) * 0.24 + 0.04)) * T
         p.put(lathe([(0.0, 0.004), (0.006, 0.006), (0.009, 0.014), (0.017, 0.0)], bar, 9, False, Matrix.Translation(q) @ d.to_track_quat("Z", "Y").to_matrix().to_4x4() @ Matrix.Scale(rng.uniform(1.0, 2.2), 4)), "chest")
+    weed = mat("WeedM", (0.03, 0.10, 0.035), 0.0, 0.35, kind="leather")          # seaweed over the shell
+    for i in range(30):
+        a = rng.uniform(0, math.tau)
+        d = Vector((math.cos(a) * 1.25, math.sin(a) * 0.8, 0.25)).normalized()
+        q = c + Vector((d.x * 0.40, d.y * 0.27, rng.uniform(0.02, 0.16))) * T
+        l = rng.uniform(0.10, 0.30) * T
+        p.put(tube([q - d * 0.03, q + d * 0.02 + Vector((0, 0, -l * 0.3)), q + d * 0.035 + Vector((rng.uniform(-0.03, 0.03), 0, -l * 0.7)), q + d * 0.02 + Vector((rng.uniform(-0.05, 0.05), 0, -l))], [0.010, 0.013, 0.011, 0.002], weed, 6, flat=0.25), "chest")
     g = brass()
-    q = Matrix.Translation(c + Vector((0, -0.03, 0.265)) * T) @ Matrix.Rotation(0.12, 4, "X") @ Matrix.Scale(T, 4)
+    q = Matrix.Translation(c + Vector((0, -0.03, 0.222)) * T) @ Matrix.Rotation(0.12, 4, "X") @ Matrix.Scale(T, 4)
     p.put(lathe([(0.11, 0), (0.118, 0.0), (0.12, 0.012), (0.116, 0.05), (0.112, 0.05)], g, 48, matrix=q), "chest")
     for k in range(9):
         a = math.tau * k / 9
@@ -1918,58 +1981,268 @@ def hellstorm():
     for i in range(9):
         for s in (1, -1):
             bolt(0.98 * s, 1.0 + 0.08 * i, -2.6 if i < 4 else -2.6, 0.012, st)
+    glass, oil = mat("TruckGlass", (0.02, 0.03, 0.03), 0.2, 0.08, kind="glass"), mat("CanM", (0.12, 0.13, 0.05), 0.4, 0.5, kind="paint")
+    for s in (1, -1):
+        tube([(0.80 * s, -1.80, 1.75), (1.16 * s, -1.98, 1.78), (1.16 * s, -1.98, 2.12)], [0.016] * 3, dk, 8)       # mirrors
+        box((0.05, 0.16, 0.34), dk, 0.02, T(1.17 * s, -2.02, 2.02))
+        box((0.012, 0.13, 0.30), glass, 0.004, T(1.17 * s, -2.02 + 0.09, 2.02) @ Matrix.Rotation(0.0, 4, "Z"))
+        tube([(0.18 * s, -1.86, 1.96), (0.42 * s, -1.875, 2.12), (0.62 * s, -1.87, 2.24)], [0.011, 0.009, 0.007], dk, 6)       # wipers
+        ring(0.075, 0.022, st, T(0.62 * s, -2.86, 0.86) @ Matrix.Rotation(math.pi / 2, 4, "X"), steps=24, sides=8)       # tow rings
+        box((0.10, 0.10, 0.10), dk, 0.01, T(0.62 * s, -2.80, 0.86))
+        tube([(0.93 * s, -0.70, 1.2), (0.96 * s, -0.68, 2.1), (0.96 * s, -0.66, 2.95), (0.98 * s, -0.55, 3.05)], [0.055, 0.055, 0.055, 0.05], st, 16)       # exhausts
+        for k in range(9):
+            box((0.13, 0.13, 0.014), dk, 0.003, T(0.96 * s, -0.67, 1.75 + 0.07 * k))
+        for k in range(3):                                                                # cans on the running boards
+            box((0.17, 0.30, 0.40), oil, 0.035, T(1.03 * s, -0.42 + 0.36 * k, 1.36))
+            tube([(1.03 * s, -0.50 + 0.36 * k, 1.57), (1.03 * s, -0.42 + 0.36 * k, 1.61), (1.03 * s, -0.34 + 0.36 * k, 1.57)], [0.012] * 3, dk, 6)
+        box((0.02, 1.15, 0.03), dk, 0.004, T(1.055 * s, -1.75, 1.52))
+        for y in (-0.95, 1.6):                                                            # mudguards' flaps
+            box((0.42, 0.03, 0.42), rb, 0.006, T(1.0 * s, y - 0.12, 0.62))
+        for k in range(12):
+            ball(0.013, st, T(1.052 * s, -2.5 + 0.13 * k, 1.62))
+    for k in range(5):                                                                    # lamps on the roof
+        m2 = T((k - 2) * 0.30, -1.72, 2.76) @ Matrix.Rotation(math.pi / 2, 4, "X")
+        lathe([(0.085, -0.05), (0.10, 0.0), (0.10, 0.05), (0.085, 0.055)], dk, 24, matrix=m2)
+        lathe([(0, 0.05), (0.085, 0.042)], lamp, 24, matrix=m2)
+    box((1.55, 0.05, 0.05), dk, 0.01, T(0, -1.70, 2.65))
+    lathe([(0.0, -0.32), (0.12, -0.32), (0.12, -0.28), (0.075, -0.27), (0.075, 0.27), (0.12, 0.28), (0.12, 0.32), (0, 0.32)], st, 24, matrix=T(0, -2.80, 0.98) @ Matrix.Rotation(math.pi / 2, 4, "Y"))       # the winch
+    for k in range(9):
+        ring(0.082, 0.010, dk, T((k - 4) * 0.055, -2.80, 0.98) @ Matrix.Rotation(math.pi / 2, 4, "Z"), steps=20, sides=6)
+    for k in range(16):                                                                   # its hood's slats and hatch
+        box((0.30, 0.025, 0.018), dk, 0.004, T(0.45 * (1 if k % 2 else -1), -2.35 + 0.06 * (k // 2), 1.735))
+    box((0.78, 0.80, 0.03), gr, 0.012, T(0, -2.14, 1.73))
+    for x, h in ((0.72, 1.35), (-0.78, 0.95)):                                            # aerials
+        tube([(x, -0.95, 2.62), (x, -0.93, 2.62 + h * 0.6), (x * 1.06, -0.86, 2.62 + h)], [0.012, 0.007, 0.003], dk, 6)
     p.put([o for o in bpy.data.objects if o not in before])
     return p
 
 
 @who
 def ds1():
+    """The warship: a wedge of armour laid plate by plate, a trench down each flank, a hangar in its belly."""
+    import bmesh as _b
     p = Thing()
-    hull, dk, gl, en = mat("HullPaint", (0.16, 0.17, 0.23), 0.7, 0.4, kind="paint"), mat("HullDark", (0.04, 0.04, 0.055), 0.85, 0.45, kind="metal"), mat("ShipGlow", (0.45, 0.3, 1.0), 0, 0.3, STAR, 1.5), mat("EngineGlow", (0.5, 0.5, 1.0), 0, 0.3, (0.45, 0.45, 1.0), 1.6)
+    hull = mat("HullPaint", (0.17, 0.18, 0.245), 0.7, 0.4, kind="paint")
+    pale = mat("HullPale", (0.30, 0.31, 0.38), 0.6, 0.42, kind="paint")
+    mark = mat("HullMark", (0.20, 0.09, 0.42), 0.4, 0.4, kind="paint")
+    dk = mat("HullDark", (0.04, 0.04, 0.055), 0.85, 0.45, kind="metal")
+    st = mat("HullSteel", (0.34, 0.35, 0.40), 0.95, 0.32, kind="metal")
+    gl, en = mat("ShipGlow", (0.45, 0.3, 1.0), 0, 0.3, STAR, 1.5), mat("EngineGlow", (0.5, 0.5, 1.0), 0, 0.3, (0.45, 0.45, 1.0), 1.6)
     T = lambda x, y, z: Matrix.Translation((x, y, z))                             # noqa: E731
+    R = lambda a, ax: Matrix.Rotation(a, 4, ax)                                   # noqa: E731
     before = set(bpy.data.objects)
+    rng = random.Random(4)
 
-    def slab(pts, z0, z1, m, shrink=0.75):
-        import bmesh as _b
+    def solid(low, high, m, bevel=0.006):
         bm = _b.new()
-        a = [bm.verts.new((x, y, z0)) for x, y in pts]
-        cy = sum(y for _, y in pts) / len(pts)
-        b = [bm.verts.new((x * shrink, cy + (y - cy) * shrink, z1)) for x, y in pts]
+        a, b = [bm.verts.new(v) for v in low], [bm.verts.new(v) for v in high]
         bm.faces.new(a[::-1])
         bm.faces.new(b)
-        for i in range(len(pts)):
-            j = (i + 1) % len(pts)
+        for i in range(len(a)):
+            j = (i + 1) % len(a)
             bm.faces.new((a[i], a[j], b[j], b[i]))
-        return add(bm, m, bevel=0.012)
-    wedge = [(0, -3.2), (0.28, -2.4), (0.6, -0.4), (1.05, 1.1), (0.9, 1.9), (0.5, 2.1), (-0.5, 2.1), (-0.9, 1.9), (-1.05, 1.1), (-0.6, -0.4), (-0.28, -2.4)]
-    slab(wedge, 0.0, 0.28, hull)
-    slab(wedge, 0.0, -0.32, dk, 0.62)
-    slab([(x * 0.6, y * 0.55 + 0.5) for x, y in wedge], 0.26, 0.48, hull, 0.7)
-    slab([(x * 0.3, y * 0.22 + 1.1) for x, y in wedge], 0.44, 0.85, dk, 0.55)
-    box((0.42, 0.05, 0.05), gl, 0.0, T(0, 0.66, 0.76))
-    rng = random.Random(4)
-    for i in range(130):                                                          # plating, vents and guns
-        y = rng.uniform(-2.3, 1.8)
-        w = ramp(y, [(-3.2, 0.0), (-2.4, 0.24), (-0.4, 0.5), (1.1, 0.85), (1.9, 0.75)])
-        x = rng.uniform(-w, w) * 0.86
-        z = 0.285 if rng.random() < 0.7 else 0.3
-        box((rng.uniform(0.04, 0.16), rng.uniform(0.06, 0.3), rng.uniform(0.02, 0.07)), rng.choice((hull, dk, dk)), 0.004, T(x, y, z))
-    for i in range(80):
-        s, t = rng.choice((1, -1)), rng.uniform(0.0, 1.0)
-        y = -2.6 + 4.2 * t
-        x = ramp(y, [(-3.2, 0.0), (-2.4, 0.28), (-0.4, 0.6), (1.1, 1.05), (1.9, 0.9)])
-        box((0.01, 0.035, 0.014), gl, 0.0, T(x * 0.96 * s, y, 0.07) @ Matrix.Rotation(-0.22 * s, 4, "Z"))
-    for x in (-0.62, 0, 0.62):
-        r = 0.2 if x else 0.26
-        m = T(x, 2.05, 0.02) @ Matrix.Rotation(-math.pi / 2, 4, "X")
-        lathe([(r, -0.1), (r * 1.15, 0.0), (r * 1.05, 0.22), (r * 0.9, 0.24), (r * 0.85, 0.1)], dk, 30, matrix=m)
-        lathe([(0, 0.12), (r * 0.8, 0.1)], en, 26, matrix=m)
+        return add(bm, m, bevel=bevel)
+
+    def ring(pts, z, k):
+        cy = sum(y for _, y in pts) / len(pts)
+        return [Vector((x * k, cy + (y - cy) * k, z)) for x, y in pts]
+
+    def armour(a, b, c, d, nu, nv, tint=(hull, hull, hull, pale, dk), rise=(0.006, 0.022), skip=0.07):
+        """Plates over the four-cornered face a b c d (a-b along it), some of them two or three long, no two level."""
+        n = (b - a).cross(d - a)
+        if n.length < 1e-6:
+            n = (c - b).cross(d - b)
+        n.normalize()
+        at = lambda u, v: (a.lerp(b, u)).lerp(d.lerp(c, u), v)                    # noqa: E731
+        for j in range(nv):
+            i = 0
+            while i < nu:
+                w = min(rng.choice((1, 1, 2, 3)), nu - i)
+                u0, u1, v0, v1 = i / nu, (i + w) / nu, j / nv, (j + 1) / nv
+                i += w
+                if rng.random() < skip:
+                    continue
+                q = [at(u0, v0), at(u1, v0), at(u1, v1), at(u0, v1)]
+                mid = sum(q, Vector()) / 4
+                big = min((q[1] - q[0]).length, (q[3] - q[0]).length)
+                if big < 0.02:
+                    continue
+                k = 1.0 - min(0.4, 0.011 / big)
+                q = [mid + (v - mid) * k for v in q]
+                h = rng.uniform(*rise)
+                m = rng.choice(tint)
+                solid(q, [mid + (v - mid) * (1.0 - min(0.3, 0.008 / big)) + n * h for v in q], m, 0.003)
+                for _ in range(rng.choice((0, 0, 1, 1, 2, 3))):                   # what's bolted on it
+                    s, t = rng.uniform(0.18, 0.82), rng.uniform(0.2, 0.8)
+                    o = (q[0].lerp(q[1], s)).lerp(q[3].lerp(q[2], s), t) + n * h
+                    x = (q[1] - q[0]).normalized()
+                    f = Matrix((x, n.cross(x), n)).transposed().to_4x4()
+                    f.translation = o
+                    kind = rng.random()
+                    if kind < 0.45:
+                        box((rng.uniform(0.02, 0.09), rng.uniform(0.015, 0.05), rng.uniform(0.01, 0.035)), rng.choice((dk, st, hull)), 0.002, f)
+                    elif kind < 0.62:
+                        for g in range(4):                                        # a vent
+                            box((0.05, 0.005, 0.010), dk, 0.0, f @ T(0, -0.018 + g * 0.012, 0.004))
+                    elif kind < 0.78:
+                        lathe([(0.018, 0), (0.018, 0.008), (0.012, 0.012), (0, 0.012)], st, 12, matrix=f)
+                    elif kind < 0.9:
+                        ln = min(0.12, big * 0.7)
+                        tube([(-ln / 2, 0, 0.0), (-ln / 2, 0, 0.012), (ln / 2, 0, 0.012), (ln / 2, 0, 0.0)], [0.005] * 4, st, 6, smooth=False, matrix=f)
+
+    half = [(0, -3.2), (0.28, -2.4), (0.6, -0.4), (1.05, 1.1), (0.9, 1.9), (0.5, 2.1)]
+    wedge = half + [(-x, y) for x, y in half[:0:-1]]
+    wide = lambda y: ramp(y, [(q[1], q[0]) for q in half])                        # noqa: E731
+    brim, deck, belly = ring(wedge, 0.05, 1.0), ring(wedge, 0.28, 0.75), ring(wedge, -0.32, 0.62)
+    under = ring(wedge, -0.05, 1.0)
+    solid(brim, deck, dk)
+    solid(belly, under, dk)
+    solid(ring(wedge, -0.052, 0.955), ring(wedge, 0.052, 0.955), dk, 0.0)
+    n = len(wedge)
+    for i in range(n):
+        j = (i + 1) % n
+        ln = (brim[j] - brim[i]).length
+        nu = max(2, round(ln / 0.17))
+        armour(brim[i], brim[j], deck[j], deck[i], nu, 3)
+        armour(under[j], under[i], belly[i], belly[j], nu, 3, (hull, dk, dk, pale))
+        way = (brim[j] - brim[i]).normalized()                                    # the trench round its edge: lights and works
+        out = way.cross(Vector((0, 0, 1)))
+        for k in range(int(ln / 0.055)):
+            o = brim[i].lerp(brim[j], (k + 0.5) / int(ln / 0.055)) - out * 0.012
+            f = Matrix((way, out, Vector((0, 0, 1)))).transposed().to_4x4()
+            f.translation = Vector((o.x, o.y, 0.0))
+            if rng.random() < 0.42:
+                box((0.026, 0.02, 0.011), gl, 0.0, f @ T(0, 0, rng.choice((-0.022, 0.018))))
+            else:
+                box((rng.uniform(0.02, 0.05), rng.uniform(0.02, 0.05), rng.uniform(0.02, 0.07)), rng.choice((dk, st, hull)), 0.002, f)
+        tube([under[i] + Vector((0, 0, 0.004)), under[j] + Vector((0, 0, 0.004))], [0.010, 0.010], st, 8)
+        tube([brim[i] - Vector((0, 0, 0.004)), brim[j] - Vector((0, 0, 0.004))], [0.010, 0.010], st, 8)
+
+    def floor(z, k, rows, up, tint):                                              # the flat of the deck, and of the belly
+        ys = [ring(wedge, 0, k)[0].y + (ring(wedge, 0, k)[5].y - ring(wedge, 0, k)[0].y) * t / rows for t in range(rows + 1)]
+        cy = sum(y for _, y in wedge) / n
+        w = lambda y: wide(cy + (y - cy) / k) * k                                 # noqa: E731
+        for y0, y1 in zip(ys, ys[1:]):
+            for s in (1, -1):
+                q = [Vector((0, y0, z)), Vector((w(y0) * s, y0, z)), Vector((w(y1) * s, y1, z)), Vector((0, y1, z))]
+                if (s > 0) != up:
+                    q = [q[1], q[0], q[3], q[2]]
+                armour(*q, max(1, round(max(w(y0), w(y1)) / 0.15)), 1, tint)
+    floor(0.28, 0.75, 20, True, (hull, hull, pale, dk))
+    floor(-0.32, 0.62, 16, False, (hull, dk, dk))
+
+    # The upper works: two terraces and the bridge
+    for k, y, z, h, sh in ((0.55, 0.62, 0.285, 0.13, 0.86), (0.40, 0.95, 0.41, 0.13, 0.84)):
+        a = [Vector((x * k, v * k + y, z)) for x, v in wedge]
+        b = [Vector((v.x * sh, y + (v.y - y) * sh, z + h)) for v in a]
+        solid(a, b, dk)
+        for i in range(n):
+            j = (i + 1) % n
+            armour(a[i], a[j], b[j], b[i], max(2, round((a[j] - a[i]).length / 0.13)), 1 if k > 0.5 else 2, (hull, pale, hull, dk), (0.004, 0.014))
+        for i in range(int(26 * k)):
+            for s in (1, -1):
+                v = rng.uniform(-2.2, 1.3)
+                box((rng.uniform(0.03, 0.10), rng.uniform(0.05, 0.16), rng.uniform(0.02, 0.05)), rng.choice((hull, dk, st, pale)), 0.004,
+                    T(s * rng.uniform(0.1, 0.85) * wide(v) * k * sh, v * k * sh + y, z + h + 0.012))
+    foot = [(0.20, 0.72), (0.24, 1.30), (0.16, 1.52), (-0.16, 1.52), (-0.24, 1.30), (-0.20, 0.72)]
+    a, b = [Vector((x, y, 0.53)) for x, y in foot], [Vector((x * 0.72, 1.16 + (y - 1.16) * 0.66, 0.92)) for x, y in foot]
+    solid(a, b, dk)
+    for i in range(6):
+        armour(a[i], a[(i + 1) % 6], b[(i + 1) % 6], b[i], 3, 4, (hull, pale, hull), (0.004, 0.014), 0.04)
+    solid([Vector((x * 1.35, 1.10 + (y - 1.16) * 0.62, 0.90)) for x, y in foot], [Vector((x * 1.2, 1.12 + (y - 1.16) * 0.55, 1.02)) for x, y in foot], hull, 0.01)
+    box((0.50, 0.03, 0.055), dk, 0.006, T(0, 0.830, 0.958))                       # its eye: one long lit slit under a brow
+    box((0.45, 0.03, 0.026), gl, 0.0, T(0, 0.822, 0.958))
+    box((0.54, 0.07, 0.018), pale, 0.004, T(0, 0.825, 0.995) @ R(0.2, "X"))
+    for x in (-0.15, -0.05, 0.05, 0.15):
+        box((0.008, 0.02, 0.05), dk, 0.0, T(x, 0.812, 0.958))
+    for x, y, h in ((-0.17, 1.2, 0.34), (0.15, 1.26, 0.46), (0.04, 1.32, 0.24), (-0.06, 1.05, 0.16)):
+        tube([(x, y, 1.0), (x, y, 1.0 + h * 0.5), (x, y + 0.01, 1.0 + h)], [0.009, 0.006, 0.002], st, 8, smooth=False)
+        box((0.05, 0.004, 0.004), st, 0.0, T(x, y, 1.0 + h * 0.62))
+        box((0.012, 0.012, 0.012), gl, 0.0, T(x, y + 0.01, 1.0 + h))
+    d = T(0.02, 1.18, 1.06) @ R(-0.9, "X")
+    lathe([(0.0, 0.0), (0.05, 0.012), (0.085, 0.045), (0.09, 0.05), (0.05, 0.018), (0.0, 0.006)], pale, 28, matrix=d)
+    tube([(0, 0, 0), (0, 0, 0.07)], [0.004, 0.003], st, 6, matrix=d)
+
+    # Guns: six turrets along the deck, one long pair under the bow
+    def turret(m, k, barrels=2):
+        lathe([(0.115 * k, -0.02), (0.118 * k, 0.012 * k), (0.10 * k, 0.018 * k)], dk, 28, matrix=m)
+        a = [Vector(v) * k for v in ((-0.07, -0.10, 0.015), (0.07, -0.10, 0.015), (0.095, 0.02, 0.015), (0.06, 0.10, 0.015), (-0.06, 0.10, 0.015), (-0.095, 0.02, 0.015))]
+        b = [Vector((v.x * 0.74, v.y * 0.70, 0.085 * k)) for v in a]
+        solid([m @ v for v in a], [m @ v for v in b], hull, 0.005 * k)
+        box((0.05 * k, 0.07 * k, 0.014 * k), pale, 0.003, m @ T(0, 0.01 * k, 0.088 * k))
+        lathe([(0.014 * k, 0), (0.014 * k, 0.02 * k), (0, 0.024 * k)], gl, 12, matrix=m @ T(0.035 * k, -0.045 * k, 0.083 * k))
+        for x in ([-0.034, 0.034] if barrels == 2 else [0.0]):
+            e = m @ T(x * k, -0.085 * k, 0.05 * k) @ R(math.pi / 2 - 0.07, "X")
+            lathe([(0.022 * k, 0), (0.022 * k, 0.05 * k), (0.014 * k, 0.06 * k), (0.013 * k, 0.26 * k), (0.019 * k, 0.262 * k), (0.019 * k, 0.32 * k), (0.011 * k, 0.322 * k), (0.009 * k, 0.29 * k), (0, 0.29 * k)], dk, 16, matrix=e)
+            for g in range(3):
+                lathe([(0.013 * k, 0), (0.0175 * k, 0.002 * k), (0.0175 * k, 0.008 * k), (0.013 * k, 0.010 * k)], st, 14, matrix=e @ T(0, 0, (0.10 + g * 0.035) * k))
     for s in (1, -1):
-        for y in (-1.0, 0.0, 0.9):
-            m = T(0.32 * s + 0.1 * s * (y + 1), y, 0.33)
-            lathe([(0, 0.09), (0.07, 0.08), (0.1, 0.0)], hull, 20, matrix=m)
-            for d in (0.025, -0.025):
-                tube([(d, 0, 0.05), (d, -0.3, 0.07)], [0.014, 0.012], dk, 8, matrix=m)
-        plate([(0, 0), (0.9, 0.25), (0.95, 0.42), (0, 0.6)], 0.05, hull, 0.01, T(0.9 * s, 1.0, 0.05) @ Matrix.Scale(s, 4, (1, 0, 0)) @ Matrix.Rotation(math.pi / 2, 4, "X") @ Matrix.Rotation(0, 4, "Y"))
+        for y, x in ((-1.45, 0.17), (-0.75, 0.30), (0.05, 0.47), (0.85, 0.66)):
+            turret(T(x * s, y, 0.30) @ R(-0.16 * s, "Z"), 0.95 + 0.12 * (y > 0))
+        turret(T(0.23 * s, -0.55, -0.335) @ R(math.pi, "Y"), 1.0)
+        e = T(0.09 * s, -1.70, -0.30) @ R(math.pi / 2, "X")                       # the long guns
+        lathe([(0.035, -0.5), (0.045, -0.45), (0.045, 0.0), (0.028, 0.02), (0.026, 0.75), (0.036, 0.76), (0.036, 0.92), (0.020, 0.925), (0.016, 0.86), (0, 0.86)], dk, 20, matrix=e)
+        for g in range(9):
+            lathe([(0.026, 0), (0.034, 0.004), (0.034, 0.018), (0.026, 0.022)], st, 18, matrix=e @ T(0, 0, 0.08 + g * 0.07))
+        lathe([(0.0, 0.862), (0.015, 0.861)], gl, 14, matrix=e)
+
+    # The belly: a lit hangar between two keels, landing lamps
+    box((0.30, 0.95, 0.03), dk, 0.0, T(0, 0.55, -0.335))
+    box((0.24, 0.86, 0.01), gl, 0.0, T(0, 0.55, -0.352))
+    for i in range(10):
+        box((0.27, 0.022, 0.035), hull, 0.003, T(0, 0.14 + i * 0.091, -0.362))
+    for s in (1, -1):
+        a = [Vector((s * (0.17 + x), y, z)) for x, y, z in ((0, -1.1, -0.32), (0.07, -0.9, -0.32), (0.07, 1.35, -0.32), (0, 1.5, -0.32))]
+        b = [Vector((v.x + s * 0.004, 0.2 + (v.y - 0.2) * 0.9, -0.43)) for v in a]
+        solid(b, a, hull)
+        armour(*([a[1], a[2], b[2], b[1]] if s < 0 else [a[2], a[1], b[1], b[2]]), 14, 1, (hull, pale, dk), (0.004, 0.012))
+        for i in range(9):
+            lathe([(0.013, 0), (0.013, 0.008), (0, 0.010)], gl, 12, matrix=T(s * 0.21, -0.78 + i * 0.24, -0.43) @ R(math.pi, "X"))
+        for x in (0.30, 0.36):
+            tube([(s * x, -0.3, -0.33), (s * x, 0.0, -0.355), (s * x, 0.9, -0.355), (s * (x - 0.04), 1.25, -0.33)], [0.012] * 4, st, 8)
+        for i in range(5):
+            box((0.10, 0.02, 0.03), dk, 0.003, T(s * 0.33, 0.0 + i * 0.22, -0.352))
+
+    # The engines, their cowls and vanes
+    for x in (-0.60, 0, 0.60):
+        r = 0.20 if x else 0.26
+        m = T(x, 1.98, -0.02) @ R(-math.pi / 2, "X")
+        lathe([(r * 1.02, -0.22), (r * 1.18, -0.05), (r * 1.18, 0.06), (r * 1.10, 0.07), (r * 1.10, 0.11), (r * 1.16, 0.12), (r * 1.06, 0.30), (r * 0.94, 0.31), (r * 0.80, 0.12), (r * 0.80, 0.05)], dk, 40, matrix=m)
+        lathe([(r * 1.105, 0.075), (r * 1.115, 0.09), (r * 1.105, 0.105)], en, 40, matrix=m)
+        lathe([(0, 0.07), (r * 0.80, 0.05)], en, 30, matrix=m)
+        lathe([(0, 0.20), (r * 0.10, 0.17), (r * 0.22, 0.06)], st, 24, matrix=m)
+        for i in range(18):
+            q = m @ R(math.tau * i / 18, "Z")
+            box((0.008, r * 0.56, 0.05), st, 0.0, q @ T(0, r * 0.50, 0.12) @ R(0.35, "Y"))
+            box((0.03, 0.014, 0.17), hull if i % 3 else pale, 0.003, q @ T(0, r * 1.13, 0.20) @ R(0.10, "X"))
+
+    # Wings, and its number
+    for s in (1, -1):
+        a = [(0.86, 0.92), (1.72, 1.34), (1.80, 1.62), (0.84, 1.66)]
+        lo, hi = [Vector((x * s, y, -0.028)) for x, y in a], [Vector((x * s, y, 0.028)) for x, y in a]
+        solid(lo, hi, dk) if s > 0 else solid(hi, lo, dk)
+        for z, q in ((0.028, hi), (-0.028, lo)):
+            c = q if (s > 0) == (z > 0) else [q[1], q[0], q[3], q[2]]
+            armour(c[0], c[1], c[2], c[3], 6, 4, (hull, hull, pale, mark), (0.003, 0.009), 0.03)
+        lathe([(0, -0.20), (0.02, -0.16), (0.035, 0), (0.03, 0.22), (0, 0.26)], hull, 20, matrix=T(1.78 * s, 1.44, 0) @ R(-math.pi / 2, "X"))
+        lathe([(0, 0), (0.020, 0.01), (0.012, 0.03), (0, 0.035)], gl, 16, matrix=T(1.78 * s, 1.27, 0) @ R(math.pi / 2, "X"))
+        c = bpy.data.curves.new("number", "FONT")
+        c.body, c.size, c.extrude, c.align_x, c.align_y = "DS-001", 0.17, 0.004, "CENTER", "CENTER"
+        t = bpy.data.objects.new("number", c)
+        me = bpy.data.meshes.new_from_object(t)
+        bpy.data.objects.remove(t)
+        bm = _b.new()
+        bm.from_mesh(me)
+        i, j = (2, 3) if s > 0 else (n - 3, n - 2)
+        u, v = (brim[j] - brim[i]).normalized(), None
+        mid = (brim[i] + brim[j] + deck[i] + deck[j]) / 4
+        up = (deck[i] + deck[j] - brim[i] - brim[j]) / 2
+        up = (up - u * up.dot(u)).normalized()
+        nn = u.cross(up)
+        if nn.z < 0:
+            u, nn = -u, -nn
+        f = Matrix((u, up, nn)).transposed().to_4x4()
+        f.translation = mid + nn * 0.026
+        add(bm, mat("HullNumber", (0.75, 0.74, 0.82), 0.1, 0.5, kind="paint"), matrix=f)
     p.put([o for o in bpy.data.objects if o not in before])
     return p

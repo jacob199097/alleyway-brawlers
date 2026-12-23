@@ -321,7 +321,67 @@ def bone(s, c, m, r, **kw):
     return {"color": col, "rough": s.add(r - 0.08, s.mul(b, 0.22)), "metal": m, "normal": s.bump(h, 0.016)}
 
 
+def sewn(s, stitch=0.011):
+    """Where a garment is hemmed and seamed ("sew", wardrobe.py's sheet: metres to its nearest edge, and to the seams
+    down its sides). -> the folded hem (0 to 1), the groove along it and along the seams, and the thread."""
+    a = s.new("ShaderNodeAttribute", attribute_name="sew")
+    sep = s.new("ShaderNodeSeparateXYZ")
+    s.t.links.new(a.outputs["Vector"], sep.inputs[0])
+    hem, seam, _ = sep.outputs
+    own = s.new("ShaderNodeSeparateXYZ")
+    s.t.links.new(s.own, own.inputs[0])
+    seam = s.op("ABSOLUTE", seam)
+    fold = s.step(hem, stitch + 0.0035, stitch + 0.0015)
+    line = lambda x, at_, w: s.step(s.op("ABSOLUTE", s.sub(x, at_)), w, w * 0.35)       # noqa: E731
+    groove = s.top(line(hem, stitch + 0.003, 0.0016), line(seam, 0.0, 0.0016))
+    dash = s.step(s.op("SINE", s.mul(s.add(own.outputs[0], own.outputs[2]), 1250.0)), -0.55, -0.1)
+    thread = s.mul(s.top(line(hem, stitch, 0.0010), line(seam, 0.0048, 0.0010)), dash)
+    return fold, groove, thread, hem
+
+
+def worn_cloth(s, c, m, r, **kw):
+    """What people wear: creased where it's bent and hung, hemmed and seamed, rubbed pale on its ridges, dirty at its ends.
+    (Its weave is laid on in the game, from make_micro.py.)"""
+    spec = kw.get("spec") or {}
+    warp = s.new("ShaderNodeVectorMath", operation="MULTIPLY_ADD")
+    n = s.new("ShaderNodeTexNoise")
+    s.put(n.inputs["Vector"], s.scaled(s.own, (6.0, 6.0, 6.0)))
+    n.inputs["Detail"].default_value = 2.0
+    s.t.links.new(n.outputs["Color"], warp.inputs[0])
+    warp.inputs[1].default_value = (0.06, 0.06, 0.06)
+    s.t.links.new(s.own, warp.inputs[2])
+    w = warp.outputs[0]
+    turn = s.new("ShaderNodeVectorRotate", rotation_type="Y_AXIS")
+    s.put(turn.inputs["Vector"], w)
+    turn.inputs["Angle"].default_value = 0.65
+    big = s.noise(s.scaled(w, (16.0, 9.0, 5.0)), 1.0, 2.0, 0.5)                  # long folds, the way it hangs
+    slant = s.noise(s.scaled(turn.outputs[0], (7.0, 9.0, 24.0)), 1.0, 2.0, 0.5)     # pulls across it
+    small = s.noise(s.scaled(w, (46.0, 30.0, 34.0)), 1.0, 3.0, 0.55)
+    ridge = lambda x, wide: s.step(s.op("ABSOLUTE", s.sub(x, 0.5)), wide, 0.0)     # noqa: E731
+    c1, c2 = s.mul(ridge(big, 0.075), s.step(slant, 0.40, 0.58)), s.mul(ridge(slant, 0.06), s.step(big, 0.42, 0.60))
+    crease = s.top(c1, c2)
+    fold, groove, thread, hem = sewn(s)
+    dirt = s.mul(s.step(s.lumps(3.0, 7.0, 0.7), 0.44, 0.70), spec.get("dirt", 0.32))
+    end = s.mul(s.step(hem, 0.10, 0.0), s.step(s.lumps(7.0, 6.0, 0.7), 0.38, 0.62))
+    col = s.mix(s.step(s.lumps(1.4, 4.0), 0.3, 0.7), tone(c, 0.80), tone(pale(c, 0.015), 1.16))
+    col = s.mix(s.mul(s.step(big, 0.36, 0.66), 0.35), tone(c, 0.72), col)
+    col = s.mix(dirt, col, tone(c, 0.42))
+    col = s.mix(s.mul(end, spec.get("dirt", 0.32)), col, (c[0] * 0.45 + 0.012, c[1] * 0.42 + 0.009, c[2] * 0.40 + 0.006))
+    col = s.mix(s.mul(crease, 0.42), col, tone(c, 0.40))
+    rub = s.mul(s.add(s.mul(s.edge, 0.7), s.mul(fold, 0.5)), s.step(small, 0.42, 0.62))
+    col = s.mix(s.mul(s.sat(rub), 0.42), col, pale(tone(c, 1.45), 0.07))
+    col = s.mix(s.mul(groove, 0.75), col, tone(c, 0.24))
+    col = s.mix(s.mul(thread, 0.8), col, tuple(spec.get("thread") or pale(tone(c, 1.5), 0.10)))
+    col = s.mix(s.mul(s.hollow, 0.55), col, tone(c, 0.22))
+    h = s.add(s.add(s.mul(big, 0.75), s.mul(slant, 0.55)), s.sub(s.mul(small, 0.07), s.mul(crease, 0.36)))
+    base = s.bump(h, 0.024 * spec.get("folds", 1.0))
+    sew = s.add(s.mul(fold, 0.55), s.sub(s.mul(thread, 0.45), groove))
+    return {"color": col, "rough": s.add(min(0.95, r), s.mul(crease, 0.05)), "metal": m if m else 0.0, "normal": s.bump(sew, 0.0055, base)}
+
+
 def cloth(s, c, m, r, **kw):
+    if s.size < 0.5:
+        return worn_cloth(s, c, m, r, **kw)
     k = 1.0 / s.size
     fine = 34.0 * k * (2.4 if s.size < 0.5 else 1.0)     # (a person's clothes: finer cloth than a flag's)
     warp, weft = s.wave(s.own, fine, "X", 0.6), s.wave(s.own, fine, "Z", 0.6)
@@ -337,6 +397,13 @@ def cloth(s, c, m, r, **kw):
 
 
 def velvet(s, c, m, r, **kw):
+    if s.size < 0.5:        # (fine cloth: a gown, a waistcoat, a tie: deeper in its folds, a sheen on them)
+        got = worn_cloth(s, c, m, r, **{**kw, "spec": {"dirt": 0.10, "folds": 0.5, **(kw.get("spec") or {})}})
+        nap = s.step(s.noise(s.scaled(s.own, (5.0, 5.0, 2.2)), 1.0, 3.0, 0.55, 0.6), 0.34, 0.68)
+        got["color"] = s.mix(s.mul(nap, 0.30), got["color"], tone(c, 1.5))
+        if kw.get("glow"):
+            got["glow"], got["power"] = kw["glow"], s.mul(s.add(0.4, nap), kw["power"])
+        return got
     a, f = s.lumps(5.0, 6.0, 0.65), s.lumps(150.0, 2.0)
     crush = s.step(s.lumps(9.0, 4.0, 0.6, 1.5), 0.42, 0.66)
     col = s.mix(s.step(a, 0.3, 0.7), tone(c, 0.55), tone(c, 1.35))
@@ -452,17 +519,22 @@ def skin_(s, c, m, r, **kw):
     big, mid = s.lumps(3.5, 5.0, 0.6), s.lumps(16.0, 5.0, 0.65)
     pores = s.step(s.cells(s.at, 260.0 * k, "F1"), 0.05, 0.45, 1.0, 0.0)
     fine = s.lumps(330.0, 2.0)
+    mouth = s.new("ShaderNodeAttribute", attribute_name="inside").outputs["Fac"]     # (inside the mouth, up the nose)
+    s.shade = s.mul(s.shade, s.step(mouth, 0.0, 0.8, 1.0, 0.03))
     red = (min(1.0, c[0] * 1.12 + 0.03), c[1] * 0.56, c[2] * 0.5) if dead < 0.5 else (c[0] * 0.62, c[1] * 0.6, c[2] * 0.82)
     col = s.mix(s.step(big, 0.3, 0.7), tone(c, 0.84), tone(pale(c, 0.03), 1.1))
-    col = s.mix(s.mul(s.step(mid, 0.45, 0.7), 0.4), col, red)
-    col = s.mix(s.mul(blush, 0.55), col, red)
+    col = s.mix(s.mul(s.step(mid, 0.42, 0.72), 0.26), col, red)
+    olive = (c[0] * 0.90, c[1] * 0.98, c[2] * 0.92)
+    col = s.mix(s.mul(s.step(s.lumps(7.0, 3.0), 0.45, 0.68), 0.35), col, olive)
+    col = s.mix(s.mul(blush, 0.5), col, red)
     if dead:
         vein = s.step(s.cells(s.scaled(s.at, (1.0, 1.0, 0.6)), 9.0 * k), 0.0, 0.03, 1.0, 0.0)
         col = s.mix(s.mul(s.mul(vein, s.step(s.lumps(6.0, 3.0), 0.45, 0.6)), 0.55 * dead), col, (0.05, 0.03, 0.11))
     freckle = s.mul(s.step(s.cells(s.at, 75.0 * k, "F1"), 0.12, 0.26, 1.0, 0.0), s.step(mid, 0.5, 0.62))
     col = s.mix(s.mul(freckle, spec.get("freckles", 0.12)), col, (c[0] * 0.45, c[1] * 0.3, c[2] * 0.22))
     lip = tuple(spec["lips"]) if spec.get("lips") else (c[0] * 0.78, c[1] * 0.42, c[2] * 0.4)
-    col = s.mix(s.mul(lips, 0.8), col, s.mix(s.lumps(60.0, 2.0), tone(lip, 0.75), tone(lip, 1.15)))
+    creased = s.noise(s.scaled(s.at, (420.0, 60.0, 60.0)), 1.0, 2.0)               # (the fine lines down the lips)
+    col = s.mix(s.mul(lips, 0.86 if spec.get("lips") else 0.7), col, s.mix(s.step(creased, 0.35, 0.65), tone(lip, 0.68), tone(lip, 1.15)))
     sep = s.new("ShaderNodeSeparateXYZ")
     s.t.links.new(s.at, sep.inputs[0])
     lines = s.wave(s.scaled(s.at, (0.5, 0.5, 1.0)), 24.0, "Z", 5.0, 2.0)          # lines across the brow and round the eyes
@@ -470,19 +542,41 @@ def skin_(s, c, m, r, **kw):
     folds = s.step(s.cells(s.scaled(s.at, (1.0, 1.0, 0.55)), 42.0 * k), 0.0, 0.05, 1.0, 0.0)
     lines = s.top(lines, s.mul(s.mul(folds, 0.7), age))
     col = s.mix(s.mul(lines, 0.5), col, tone(red, 0.4))
-    col = s.mix(s.mul(s.hollow, 0.42), col, tone(red, 0.28))
+    col = s.mix(s.mul(s.hollow, 0.36), col, tone(red, 0.28))
     col = s.mix(dark, col, tuple(spec.get("shade") or (c[0] * 0.28, c[1] * 0.16, c[2] * 0.2)))
     burn = s.step(s.lumps(24.0, 5.0, 0.7), 0.35, 0.65)
     col = s.mix(s.mul(scar, 0.85), col, s.mix(burn, tone(red, 0.62), pale(c, 0.3)))
-    strands = s.step(s.noise(s.scaled(s.at, (150.0 * k, 150.0 * k, 45.0 * k)), 1.0, 3.0, 0.6), 0.36, 0.56)
-    col = s.mix(s.sat(s.mul(hairy, s.add(0.4, s.mul(strands, 0.75)))), col, hair_c)
+    strands = s.step(s.noise(s.scaled(s.at, (270.0 * k, 270.0 * k, 110.0 * k)), 1.0, 2.0, 0.5), 0.38, 0.58)
+    col = s.mix(s.sat(s.mul(hairy, s.add(0.62, s.mul(strands, 0.6)))), col, hair_c)
     if spec.get("dirt"):
         col = s.mix(s.mul(s.step(s.lumps(5.0, 7.0, 0.7), 0.5, 0.66), spec["dirt"]), col, (0.05, 0.035, 0.028))
     rough = s.add(r, s.sub(s.mul(s.sub(mid, 0.5), 0.2), s.mul(blush, 0.1)))
-    rough = s.sub(rough, s.mul(lips, 0.12))
+    rough = s.sub(rough, s.mul(lips, 0.17 if spec.get("lips") else 0.10))
+    rough = s.add(rough, s.mul(hairy, 0.30))
+    col = s.mix(mouth, col, (0.045, 0.012, 0.012))
     h = s.sub(s.mul(fine, 0.2), s.add(s.mul(pores, 0.45), s.mul(lines, 1.5)))
-    h = s.add(h, s.add(s.mul(s.mul(burn, scar), 1.6), s.mul(s.mul(strands, hairy), 0.7)))
-    return {"color": col, "rough": s.step(rough, 0.0, 1.0, 0.12, 0.95), "metal": 0.0, "normal": s.bump(h, 0.0028, s.bump(s.lumps(26.0, 3.0), 0.004))}
+    h = s.add(h, s.add(s.mul(s.mul(burn, scar), 1.6), s.mul(s.mul(strands, hairy), 0.35)))
+    h = s.sub(h, s.mul(s.mul(s.step(creased, 0.6, 0.35), lips), 0.55))
+    return {"color": col, "rough": s.step(rough, 0.0, 1.0, 0.12, 0.95), "metal": 0.0, "normal": s.bump(h, 0.0024, s.bump(s.lumps(18.0, 2.0), 0.0014))}
+
+
+def tooth(s, c, m, r, **kw):
+    old = s.step(s.lumps(20.0, 4.0), 0.42, 0.68)
+    col = s.mix(s.mul(old, 0.5), c, (c[0] * 0.72, c[1] * 0.58, c[2] * 0.36))
+    s.shade = s.mul(s.shade, 0.62)
+    return {"color": s.mix(s.mul(s.hollow, 0.55), col, (0.10, 0.03, 0.02)), "rough": r, "metal": 0.0, "normal": s.bump(s.lumps(60.0, 2.0), 0.0008)}
+
+
+def flesh(s, c, m, r, **kw):
+    """Gums and a tongue."""
+    f = s.lumps(70.0, 3.0)
+    s.shade = s.mul(s.shade, 0.4)
+    return {"color": s.mix(s.step(f, 0.35, 0.65), tone(c, 0.7), tone(c, 1.2)), "rough": r, "metal": 0.0, "normal": s.bump(f, 0.003)}
+
+
+def flat(s, c, m, r, **kw):
+    s.shade = s.add(0.75, 0.0)
+    return {"color": c, "rough": r, "metal": m, "normal": s.round}
 
 
 def hair_(s, c, m, r, **kw):
@@ -490,8 +584,9 @@ def hair_(s, c, m, r, **kw):
     k = 1.0 / s.size
     strand = s.noise(s.scaled(s.own, (330.0 * k, 330.0 * k, 5.0 * k)), 1.0, 3.0, 0.6)
     fat = s.noise(s.scaled(s.own, (110.0 * k, 110.0 * k, 2.0 * k)), 1.0, 2.0)
-    streak = tuple(kw["spec"].get("streak") or pale(tone(c, 1.7), 0.05))
-    col = s.mix(s.step(strand, 0.32, 0.68), tone(c, 0.4), tone(pale(c, 0.03), 1.45))
+    light = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]              # (black hair has black hairs in it, not grey ones)
+    streak = tuple(kw["spec"].get("streak") or pale(tone(c, 1.7), min(0.05, light * 0.35)))
+    col = s.mix(s.step(strand, 0.32, 0.68), tone(c, 0.4), tone(pale(c, min(0.03, light * 0.2)), 1.45))
     col = s.mix(s.mul(s.step(fat, 0.5, 0.7), 0.5), col, streak)
     col = s.mix(s.mul(s.step(s.part, 0.4, 0.9), 0.35), col, tone(c, 0.6))
     col = s.mix(s.mul(s.hollow, 0.7), col, tone(c, 0.2))
@@ -522,6 +617,16 @@ def leather(s, c, m, r, **kw):
     col = s.mix(s.mul(crease, 0.6), col, tone(c, 0.3))
     col = s.mix(s.mul(s.hollow, 0.8), col, tone(c, 0.15))
     rough = s.add(s.sub(r, s.mul(worn, 0.05)), s.add(s.mul(s.sub(b, 0.5), 0.3), s.mul(crease, 0.15)))
+    if s.size < 0.5:        # (someone's coat or boots: folded where it bends, stitched along its edges; the grain is laid on in the game)
+        fold, groove, thread, _ = sewn(s, 0.008)
+        col = s.mix(s.mul(groove, 0.7), col, tone(c, 0.2))
+        col = s.mix(s.mul(thread, 0.7), col, pale(tone(c, 1.8), 0.12))
+        slant = s.noise(s.scaled(s.own, (13.0, 13.0, 30.0)), 1.0, 2.0, 0.5, 1.2)
+        deep = s.mul(s.step(s.op("ABSOLUTE", s.sub(slant, 0.5)), 0.05, 0.0), s.step(a, 0.42, 0.6))
+        col = s.mix(s.mul(deep, 0.35), col, tone(c, 0.3))
+        base = s.bump(s.sub(s.add(s.mul(slant, 0.8), s.mul(a, 0.5)), s.mul(deep, 0.4)), 0.030)
+        n = s.bump(s.add(s.sub(s.mul(fold, 0.5), groove), s.sub(s.mul(thread, 0.4), s.mul(crease, 0.35))), 0.0050, base)
+        return {"color": col, "rough": s.step(rough, 0.0, 1.0, 0.1, 0.95), "metal": 0.0, "normal": n}
     n = s.bump(s.sub(s.mul(s.step(grain, 0.0, 0.2), 0.35), s.mul(crease, 0.9)), 0.004, s.bump(s.lumps(7.0, 3.0), 0.012))
     return {"color": col, "rough": s.step(rough, 0.0, 1.0, 0.1, 0.95), "metal": 0.0, "normal": n}
 
@@ -541,9 +646,9 @@ def eye(s, c, m, r, **kw):
     rays = s.noise(ray.outputs[0], 1.0, 4.0, 0.6)
     edge_ = 0.5
     iris = s.mul(s.step(out, edge_ + 0.02, edge_ - 0.03), fore)
-    pupil = s.mul(s.step(out, 0.2, 0.17), fore)
+    pupil = s.mul(s.step(out, 0.235, 0.20), fore)
     ring = s.mul(s.step(out, 0.38, 0.5), iris)
-    white = tuple(spec.get("white") or (0.72, 0.68, 0.64))
+    white = tuple(spec.get("white") or (0.58, 0.53, 0.49))
     vein = s.step(s.cells(s.own, 3.5), 0.0, 0.035, 1.0, 0.0)
     col = s.mix(s.mul(vein, s.step(out, 0.55, 1.0, 0.0, 0.5)), white, (white[0] * 0.8, white[1] * 0.3, white[2] * 0.26))
     col = s.mix(s.step(z, 0.25, 0.75, 0.0, 0.6), col, tone(white, 0.35))
@@ -557,7 +662,7 @@ def eye(s, c, m, r, **kw):
     return got
 
 
-KINDS = {"skin": skin_, "hair": hair_, "leather": leather, "eye": eye, "metal": metal, "paint": paint, "rust": rust, "wood": wood, "stone": stone, "bone": bone, "cloth": cloth, "velvet": velvet, "crystal": crystal,
+KINDS = {"tooth": tooth, "flesh": flesh, "flat": flat, "skin": skin_, "hair": hair_, "leather": leather, "eye": eye, "metal": metal, "paint": paint, "rust": rust, "wood": wood, "stone": stone, "bone": bone, "cloth": cloth, "velvet": velvet, "crystal": crystal,
          "glass": glass, "earth": earth, "rubber": rubber, "plant": plant, "lacquer": lacquer, "glow": glowing}
 
 
@@ -572,7 +677,7 @@ def dress(material, size=1.0):
     s = Surface(tree, size)
     c = tuple(spec["color"])
     got = KINDS[spec["kind"]](s, c, spec["metal"], spec["rough"], glow=tuple(spec["glow"]) if spec["glow"] else None, power=spec["power"],
-                             **({"spec": spec} if spec["kind"] in ("skin", "hair", "eye") else {}))
+                             **({"spec": spec} if spec["kind"] in ("skin", "hair", "eye", "cloth", "velvet") else {}))
     b = s.new("ShaderNodeBsdfPrincipled")
     b.name = "Skin"
     s.put(b.inputs["Base Color"], got["color"])
@@ -826,5 +931,5 @@ def apart(path):
 def export(path, quality=86, people=False):
     """people: with their skeleton and expressions."""
     bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", export_yup=True, export_apply=not people, export_animations=False,
-                              export_morph=people, export_morph_normal=people, export_skins=people,
+                              export_morph=people, export_vertex_color="ACTIVE" if people else "NONE", export_morph_normal=people, export_skins=people,
                               export_texcoords=True, export_tangents=False, export_image_format="WEBP", export_image_quality=quality)

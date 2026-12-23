@@ -46,10 +46,14 @@ if (odds > 0) {
 // The data
 const arenas = new Set(JSON.parse(fs.readFileSync(new URL('../godot/data/arenas.json', import.meta.url), 'utf8')).map(a => a.id));
 const clans = new Set(clanList().map(c => c.id));
+const STAGE = JSON.parse(fs.readFileSync(new URL('../godot/data/stage.json', import.meta.url), 'utf8'));
+// (a place is an arena, or a set of its own with the arena that stands in for it where there are no sets)
+const place = v => arenas.has(v) || arenas.has(STAGE.places[v]?.like);
+for (const key of Object.keys(STAGE.cast)) assert.ok(STORY.cast[key], `stage.json's ${key} is in the story`);
 assert.deepEqual(new Set(CAMPAIGNS.map(c => c.clan)), clans, 'every clan has a campaign');
 assert.deepEqual(CAMPAIGNS.map(c => c.night), [1, 2, 3, 4, 5, 6], 'one night each, in order');
 for (const [key, [card]] of Object.entries(STORY.cast)) assert.ok(CARD_CATALOG[card], `${key}'s card ${card}`);
-const DIRECTIONS = { bg: v => arenas.has(v), city: v => v === 'all' || clans.has(v), dark: v => !v, lights: v => !v, totem: v => clans.has(v),
+const DIRECTIONS = { bg: place, cut: place, light: v => clans.has(v), with: v => STORY.cast[v], city: v => v === 'all' || clans.has(v), dark: v => !v, lights: v => !v, totem: v => clans.has(v),
     show: v => STORY.cast[v], shake: v => !v, flash: v => !v, sfx: v => v, music: v => v, title: v => v };
 for (const c of CAMPAIGNS) {
     assert.ok(STORY.cast[c.lead] && CARD_CATALOG[STORY.cast[c.lead][0]].clan === c.clan, `${c.clan}'s lead is one of its own`);

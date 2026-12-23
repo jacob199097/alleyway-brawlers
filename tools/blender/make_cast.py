@@ -14,9 +14,60 @@ from mathutils import Vector                # noqa: E402
 import detail                               # noqa: E402
 import sculpt                               # noqa: E402
 import wardrobe                             # noqa: E402
-from make_totems import OUT, own_place      # noqa: E402
+from make_totems import BALL, OUT, own_place      # noqa: E402
+
+BALL[:] = 16, 10
 
 SIZE = 0.35                                 # the scale of the surface detail (1 is a totem's)
+# What a surface is up close, told to the game in the red of each corner's colour (sixteenths): 1 to 8 are make_micro.py's
+MICRO = {"skin": 1, "twill": 2, "knit": 3, "leather": 4, "metal": 5, "velvet": 6, "canvas": 7, "satin": 8, "eye": 9, "glow": 10}
+OF_KIND = {"skin": "skin", "cloth": "twill", "velvet": "velvet", "leather": "leather", "metal": "metal", "paint": "metal", "rust": "metal", "eye": "eye", "tooth": "eye", "flesh": "eye", "rubber": "leather"}
+BY_NAME = (("knit", ("knit", "beanie", "hoodie", "jumper", "sweater", "scarf", "sock")), ("satin", ("silk", "satin", "tie", "band", "gown", "sash", "ribbon", "lining", "goldcloth")),
+           ("canvas", ("vestm", "strap", "webbing", "canvas", "apron", "sail", "lin", "pouch", "rag", "shroud", "kilt")), ("twill", ("jeans", "denim")))
+
+
+def micro(m):
+    """The number of a material's close-up surface."""
+    spec = m["spec"].to_dict() if "spec" in m else {}
+    kind = spec.get("weave")
+    if not kind and spec.get("kind") in ("cloth", "velvet"):
+        low = m.name.lower()
+        kind = next((k for k, words in BY_NAME if any(w in low for w in words)), None)
+        if spec["kind"] == "velvet" and kind in ("knit", "canvas"):
+            kind = "satin"
+    return MICRO.get(kind or OF_KIND.get(spec.get("kind"), ""), 0)
+
+
+def upclose(o):
+    """Each corner's colour: which surface it is, and how many metres of it the picture would be across (so the
+    close-up one is laid on at its real size)."""
+    me = o.data
+    n, np_ = len(me.vertices), len(me.polygons)
+    part, code = np.empty(n, np.int32), np.empty(n, np.int32)
+    me.attributes["pid"].data.foreach_get("value", part)
+    me.attributes["micro"].data.foreach_get("value", code)
+    me.calc_loop_triangles()
+    t, tl = np.empty(len(me.loop_triangles) * 3, np.int32), np.empty(len(me.loop_triangles) * 3, np.int32)
+    me.loop_triangles.foreach_get("vertices", t)
+    me.loop_triangles.foreach_get("loops", tl)
+    co, uv = np.empty(n * 3, np.float32), np.empty(len(me.loops) * 2, np.float32)
+    me.vertices.foreach_get("co", co)
+    me.uv_layers[0].uv.foreach_get("vector", uv)
+    p, q = co.reshape(-1, 3)[t].reshape(-1, 3, 3), uv.reshape(-1, 2)[tl].reshape(-1, 3, 2)
+    real = np.linalg.norm(np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0]), axis=1)
+    a, b = q[:, 1] - q[:, 0], q[:, 2] - q[:, 0]
+    flat = np.abs(a[:, 0] * b[:, 1] - a[:, 1] * b[:, 0])
+    who = part[t[::3]]
+    m = part.max() + 1
+    wide = np.sqrt(np.bincount(who, real, m) / np.maximum(np.bincount(who, flat, m), 1e-12))
+    c = np.zeros((n, 4), np.float32)
+    c[:, 0], c[:, 1], c[:, 3] = code / 16.0, np.clip(wide / 8.0, 0.0, 1.0)[part], 1.0
+    for a in list(me.color_attributes):
+        me.color_attributes.remove(a)
+    lay = me.color_attributes.new("Color", "FLOAT_COLOR", "POINT")
+    lay.data.foreach_set("color", c.ravel())
+    me.color_attributes.active_color = lay
+    me.color_attributes.render_color_index = 0
 
 
 def eyes(p, material):
@@ -44,20 +95,40 @@ def build(key, look, preview=None):
     began = time.time()
     bpy.ops.wm.read_factory_settings(use_empty=True)
     p = look()
-    px = getattr(p, "px", 1024)
+    px = getattr(p, "px", 2048)
     if getattr(p, "thing", False):
         return machine(key, p, px, began, preview)
+    if not p.is_bones and p.look.get("brows", 0.9) > 0 and not getattr(p, "browed", False):
+        wardrobe.brows(p, p.hair_m, p.look.get("brows", 0.9), auto=True)
     p.finish(wardrobe.is_hidden(p))
     head = getattr(p, "head", None)
     for o in p.parts:
         o.data.attributes.new("uvk", "FLOAT", "POINT").data.foreach_set("value", [o.get("uv", 1.0)] * len(o.data.vertices))
+    # No more triangles than a face up close needs: what there's too much of is thinned, all by the same share
+    count = lambda o: sum(len(f.vertices) - 2 for f in o.data.polygons)       # noqa: E731
+    thick = [o for o in p.parts if o is not head and "face" not in o and "strand" not in o.data.attributes and count(o) > 2500 and o.data.materials[0] is not p.skin and min(v.co.z for v in o.data.vertices) < p.at(0, 0, 1.5).z]
+    total, most = sum(count(o) for o in p.parts), getattr(p, "most", 115000)
+    if preview:
+        for o in sorted(p.parts, key=count, reverse=True)[:8]:
+            print("  part", o.name, o.data.materials[0].name if o.data.materials else "", count(o))
+    if total > most and thick:
+        share = max(0.3, 1.0 - (total - most) / sum(count(o) for o in thick))
+        for o in thick:
+            sculpt.change(o, "DECIMATE", ratio=share)
     plain = [o for o in p.parts if any("Fire" in m.name for m in o.data.materials)]     # (flames: the game draws those)
+    for i, o in enumerate(p.parts):
+        n = len(o.data.vertices)
+        if "sew" not in o.data.attributes:            # (not sewn: far from any hem)
+            o.data.attributes.new("sew", "FLOAT_VECTOR", "POINT").data.foreach_set("vector", [1.0] * (n * 3))
+        o.data.attributes.new("pid", "INT", "POINT").data.foreach_set("value", [i] * n)
+        o.data.attributes.new("micro", "INT", "POINT").data.foreach_set("value", [micro(o.data.materials[0]) if o.data.materials else 0] * n)
     # One piece to bake (two would paint over each other's edges), and the head on its own again after
     for o in p.parts:
-        o.data.attributes.new("face", "FLOAT", "POINT").data.foreach_set("value", [1.0 if o is head else 0.0] * len(o.data.vertices))
+        o.data.attributes.new("face", "FLOAT", "POINT").data.foreach_set("value", [1.0 if o is head or "face" in o else 0.0] * len(o.data.vertices))
     body = sculpt.join([o for o in p.parts if o not in plain])
     detail.bake("cast_" + key, px, SIZE, 16)
     hairs(body)
+    upclose(body)
     if head:
         sculpt.use(body)
         bpy.ops.object.mode_set(mode="EDIT")
@@ -79,7 +150,7 @@ def build(key, look, preview=None):
     for o in ([head] if head else []) + [body] + ([flame] if plain else []):
         for m in [m for m in o.modifiers if m.type != "ARMATURE"]:
             o.modifiers.remove(m)
-        for a in ("mask", "mask2", "loc", "part", "uvk", "strand", "face"):
+        for a in ("mask", "mask2", "loc", "part", "uvk", "strand", "face", "sew", "pid", "micro", "inside"):
             if a in o.data.attributes:
                 o.data.attributes.remove(o.data.attributes[a])
         detail.merge_slots(o)

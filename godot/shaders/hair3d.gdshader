@@ -19,9 +19,10 @@ vec2 hairs(float u, float t, float n, float id) {
 	float side = abs(u - 0.5) * 2.0;
 	float len = mix(0.62, 1.05, hash(k)) * (1.0 - 0.42 * side * side);
 	float wide = 0.62 * (1.0 - smoothstep(len * 0.45, len, t)) * (1.0 - 0.35 * side);
+	wide *= smoothstep(-0.02, 0.05, t - 0.16 * hash(k + 3.0) - 0.14 * side * side);      // (each starts at its own place, thin)
 	float d = abs(fract(x) - 0.5) + (hash(k + 7.0) - 0.5) * 0.16;
 	float aa = clamp(fwidth(u) * n, 0.02, 1.0);
-	return vec2(smoothstep(wide + aa * 0.6, wide - aa * 0.6, d) * mix(1.0, wide * 1.6, smoothstep(0.5, 1.0, aa)), k);
+	return vec2(smoothstep(wide + aa * 0.6, wide - aa * 0.6, d) * mix(1.0, wide * 1.6, smoothstep(0.22, 0.55, aa)), k);
 }
 
 void fragment() {
@@ -30,7 +31,7 @@ void fragment() {
 	float t = 1.0 - UV2.y;
 	vec2 a = hairs(u, t, 15.0, id);
 	vec2 b = hairs(u, t, 27.0, id + 11.0);
-	float under = 1.0 - smoothstep(0.30, 0.62, t + abs(u - 0.5) * 0.7);      // (nothing shows through at the root)
+	float under = smoothstep(0.10, 0.16, t) * (1.0 - smoothstep(0.24, 0.5, t * 0.8 + abs(u - 0.5) * 0.9));      // (little shows through near the root)
 	float cover = max(max(a.x, b.x), under);
 	vec3 c = textureLod(color_map, UV, 2.0).rgb;
 	float tone = mix(hash(b.y), hash(a.y), a.x);
@@ -56,7 +57,7 @@ void light() {
 	vec3 h = normalize(LIGHT + VIEW);
 	float s1 = dot(normalize(way + NORMAL * 0.12), h);
 	float s2 = dot(normalize(way - NORMAL * 0.18), h);
-	float shine = pow(sqrt(max(0.0, 1.0 - s1 * s1)), 90.0) * 0.22;
+	float shine = pow(sqrt(max(0.0, 1.0 - s1 * s1)), 90.0) * 0.12;
 	float tint = pow(sqrt(max(0.0, 1.0 - s2 * s2)), 28.0);
 	DIFFUSE_LIGHT += wrap * ATTENUATION * LIGHT_COLOR / PI * 1.0;
 	SPECULAR_LIGHT += (shine + ALBEDO * tint * 0.9) * wrap * ATTENUATION * LIGHT_COLOR / PI;

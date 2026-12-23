@@ -5,6 +5,7 @@ import math
 from mathutils import Matrix, Vector
 
 from make_sets import Glow, RX, RY, RZ, S, Set, T, TAU, paint
+from set_dress import dress, grid, mound, screen, watcher, wreck
 
 SETS = {}
 
@@ -17,6 +18,7 @@ def place(fn):
 def make_set(name):
     s = Set(name, sum(map(ord, name)))
     SETS[name](s)
+    dress(s, name)
     return s
 
 
@@ -109,8 +111,10 @@ def alley(s):
     s.box(S("plates", "5a6a70"), -4.95, 5.6, 0.13, 0.12, 1.1, 2.2, bevel=0.02)
     s.box(S("corrugated", "8a8078"), 4.92, 6.2, 0.13, 0.16, 3.0, 2.8, bevel=0)
     # Neon
-    _side_sign(s, "ff2a8a", -4.4, 1.6, 3.0, 0.9, 2.6, -1, 5)
-    _side_sign(s, "20c8ff", 4.4, 6.2, 3.7, 2.4, 0.8, 1, 2)
+    _side_sign(s, "ff2a8a", -4.4, 1.6, 3.0, 0.9, 2.6, -1, "HOTEL")
+    _side_sign(s, "20c8ff", 4.4, 6.2, 3.7, 2.4, 0.8, 1, ["PAWN"])
+    s.lamp(0.2, -0.6, 5.2, "8c90e8", 700, 1.2, 0)
+    s.lamp(-1.4, 5.0, 4.6, "c070d0", 380, 1.0, 0)
     s.neon("a040ff", [(-4.85, -3.2, 2.6), (-4.85, -1.0, 2.6)], 0.03, holder=False)
     s.neon("20c8ff", [(4.8, 0.2, 2.9), (4.8, 1.9, 2.9), (4.8, 1.9, 2.4)], 0.03, holder=False)
     s.lamp(-3.7, 1.6, 3.0, "ff2a8a", 170, 0.5, 3.2, 8)
@@ -148,7 +152,7 @@ def _side_window(s, x, y, z, side, lit):
 
 
 def _side_sign(s, colour, x, y, z, w, h, side, seed):
-    s.sign(colour, x, y, z + h / 2, w, h, side * math.pi / 2, seed=seed, bars=3 if w > h else 4)
+    s.sign(colour, x, y, z + h / 2, w, h, side * math.pi / 2, words=seed)
     s.box(S("plates", "303034"), x + side * 0.35, y, z + h * 0.6, 0.7, 0.05, 0.05, bevel=0)
 
 
@@ -169,7 +173,7 @@ def rooftop(s):
     for x in (1.6, 3.6, 5.6, 7.2):
         s.tube(m, [(x, 7.6, 0), (x, 7.6, 5.4)], 0.07, 6)
         s.tube(m, [(x, 7.6, 3.4), (x, 5.8, 0)], 0.05, 6)
-    s.sign("ff2a9a", 4.4, 7.3, 3.9, 6.2, 2.6, 0, bars=3, seed=11)
+    s.sign("ff2a9a", 4.4, 7.3, 3.9, 6.2, 2.6, 0, words=["BRAWL", "TONIGHT"])
     s.neon("20d0ff", [(1.15, 7.1, 2.5), (7.65, 7.1, 2.5), (7.65, 7.1, 5.3), (1.15, 7.1, 5.3)], 0.035, close=True, holder=False)
     s.lamp(4.0, 5.8, 3.6, "ff2a9a", 420, 0.9, 4.0, 11)
     s.lamp(7.0, 5.6, 2.8, "20d0ff", 160, 0.5, 2.0, 8)
@@ -211,7 +215,7 @@ def base(s):
         s.crate(-4.6 + (i % 3) * 0.95, 17.4 - (i // 3) * 0.05, (i // 3) * 0.8, 0.8, 0.1 * i, "8c9878")
     floodlight(s, -7.2, 6.8, 5.6, "ffe6a8", 0.6, 1100, 3.4)
     floodlight(s, 7.4, 6.2, 5.6, "ffe6a8", -0.6, 900, 3.0)
-    s.lamp(-6, -3, 3.4, "a8ff40", 120, 0.4, 2.2, 8)
+    s.lamp(-6, -3, 3.4, "d0ff90", 120, 0.4, 1.2, 8)
     # Concrete barriers, wire
     for x, y, a in ((-4.6, 5.4, 0.1), (4.4, 5.8, -0.15), (-8.4, 1.0, 1.4), (8.6, 0.6, 1.7)):
         _barrier(s, x, y, a)
@@ -267,7 +271,7 @@ def junkyard(s):
     tints = ["8a4030", "50606a", "8a7a40", "5a6a50", "7a5a4a", "4a4a54", "94907c"]
     for k, (x, y, n, a) in enumerate(((-6.6, 5.5, 4, 0.2), (-3.0, 8.6, 5, 0.0), (0.8, 9.6, 3, 0.1), (4.4, 8.4, 5, -0.1), (7.4, 4.8, 4, -0.5), (-8.2, 0.8, 3, 1.3), (8.6, 0.2, 3, 1.7), (-9.6, 9.0, 6, 0.4), (9.4, 10, 6, -0.4))):
         for i in range(n):
-            car(s, x + s.r.uniform(-0.15, 0.15), y + s.r.uniform(-0.15, 0.15), 0.72 * i, a + s.r.uniform(-0.12, 0.12), tints[(k * 3 + i * 2) % 7])
+            wreck(s, x + s.r.uniform(-0.18, 0.18), y + s.r.uniform(-0.15, 0.15), 0.60 * i, a + s.r.uniform(-0.12, 0.12) + math.pi * s.r.randint(0, 1), tints[(k * 3 + i * 2) % 7], 0.45 if i == n - 1 else 0.85, k * 9 + i)
     m = S("plates", "b08a30")
     for a, b in ((-0.5, 0), (0.5, 0), (-0.5, 1), (0.5, 1)):
         s.tube(m, [(-1 + a, 15 + b, 0), (-1 + a, 15 + b, 10)], 0.07, 5)
@@ -292,24 +296,6 @@ def junkyard(s):
     s.prop("bin", -2.0, 6.0, 0, 1.0, 0.9)
     s.rubble(S("plates", "9a7a6a"), -6, 1.5, 6, 7, 60, 0.05, 0.22)
     s.skyline(50, 90, -90, 90, 4, 28, "4a4658", 26, -4)
-
-
-def car(s, x, y, z, turn, tint):
-    """A wreck, crushed flatter the longer it's been here."""
-    m, d = S("plates", tint), S("plates", "2a2a2c")
-    q = T(x, y, z) @ RZ(turn)
-    c = lambda a, b, h: q @ Vector((a, b, h))                        # noqa: E731
-    w = s.r.uniform(0.0, 0.12)
-    for a, b, h, l, dd, hh, mm in ((0, 0, 0.12, 3.6, 1.55, 0.34, m), (0.15, 0, 0.44, 1.9, 1.36, 0.26 + w, m), (0.15, 0, 0.47, 1.6, 1.4, 0.13, d), (0, 0, 0.0, 3.0, 1.3, 0.14, d)):
-        p = c(a, b, h)
-        s.box(mm, p.x, p.y, p.z, l, dd, hh, turn + s.r.uniform(-0.03, 0.03), 0.05, tilt=s.r.uniform(-0.04, 0.04), lean=s.r.uniform(-0.05, 0.05))
-    for a in (-1.15, 1.15):
-        for b in (-0.74, 0.74):
-            p = c(a, b, 0.24)
-            s.turned(S("concrete", "242426"), p.x, p.y, p.z, [(0, -0.1), (0.2, -0.1), (0.24, -0.04), (0.24, 0.04), (0.2, 0.1), (0, 0.1)], 14, RZ(turn) @ RX(math.pi / 2))
-    for b in (-0.5, 0.5):
-        p = c(-1.82, b, 0.3)
-        s.turned(paint("Glass|40444a"), p.x, p.y, p.z, [(0, 0.04), (0.1, 0.0), (0.12, -0.03)], 12, RZ(turn) @ RY(-math.pi / 2))
 
 
 @place
@@ -346,9 +332,59 @@ def docks(s):
     s.skyline(90, 120, -120, 120, 3, 30, "48485e", 30, -3)
 
 
+def brink(x):
+    """How far back the sea floor goes before it stops."""
+    return 6.3 + 0.55 * math.sin(x * 0.7 + 1.0) + 0.35 * math.sin(x * 1.9) + 0.12 * math.sin(x * 5.3) + 0.03 * x * x
+
+
+@place
+def edge(s):
+    """Where the sea floor ends, with the sea gone off it: mud and wrecks, then nothing, then stars."""
+    mud, rk = S("soil", "7c8488"), S("rock", "68747c")
+    import bmesh
+    b = bmesh.new()
+    rows = []
+    for i in range(97):                                                  # the floor, to its broken lip
+        x = -24 + 0.5 * i
+        far, line = brink(x), []
+        for j in range(47):
+            t = j / 46
+            y = -11 + (far + 11) * t
+            h = 0.035 * math.sin(y * 7 + 1.4 * math.sin(x * 1.3) + x * 0.6) * min(1, max(0, math.hypot(x / 1.5, y) - 2.2) / 2) + 0.05 * max(0, abs(x) - 6) ** 1.35
+            line.append(b.verts.new((x, y, h - (0.10 if j == 46 else 0))))
+        rows.append(line)
+    for p, r in zip(rows, rows[1:]):
+        for j in range(46):
+            b.faces.new((p[j], r[j], r[j + 1], p[j + 1]))
+    s.pour(b, mud, smooth=True)
+    for i in range(30):                                                  # what it's laid on, going down into the dark
+        x = -21 + 1.45 * i + s.r.uniform(-0.3, 0.3)
+        for k in range(2):
+            w = s.r.uniform(1.6, 2.8)
+            s.rock(rk, x, brink(x) - 0.75 + 0.05 * k - 0.5 * k, -2.75 - 2.3 * k + 0.25 * math.sin(i * 2.1), w, s.r.uniform(1.6, 2.4), 2.9, i + 50 * k, 0.35, 3, s.r.uniform(-0.4, 0.4), False, 0.28)
+    for i in range(16):                                                  # pieces that have come away
+        x, y = s.r.uniform(-15, 15), s.r.uniform(1.5, 14)
+        k = s.r.uniform(0.3, 1.5)
+        s.rock(rk, x, brink(x) + y, s.r.uniform(-4, 1.8), k * 1.0, k * 0.8, k * 0.7, 200 + i, 0.4, 4, i, False, 0.2)
+    ship(s, -8.4, 19.5, 0.9, 0.34, 1.0)                                  # afloat on nothing, off the edge of it
+    for x, y, w, d, h, n in ((-8.6, 3.6, 2.6, 2.2, 2.5, 1), (-10.4, 0.6, 3.4, 3.0, 3.2, 2), (8.9, 3.4, 2.8, 2.4, 2.9, 3), (10.8, 0.2, 3.2, 3.4, 2.4, 4), (6.9, 5.6, 1.4, 1.2, 1.1, 5), (-6.6, 5.7, 1.3, 1.1, 0.9, 6), (-13, -4, 5, 4, 4, 7), (13.4, -4, 5, 4, 4, 8)):
+        s.rock(rk, x, y, -0.35, w, d, h, n, 0.4, 5, n * 1.3, False, 0.22)
+    s.prop("anchor", 3.7, 5.0, 0.0, 1.5, 0.5)
+    s.prop("bell", -3.7, 4.9, 0.0, 1.0, 0.25)
+    s.prop("barrel", 6.2, 3.6, 0, 0.85, 0.4)
+    s.lamp(-5.0, 13.0, 4.0, "30e8c8", 1500, 0.8, 0)
+    s.lamp(-3.0, 8.6, 3.0, "30e8c8", 160, 0.5, 2.6, 10)
+    s.lamp(4.0, 10.0, 0.6, "a070ff", 420, 1.2, 2.4, 11)
+    s.lamp(5.4, 4.4, 1.9, "ffa848", 200, 0.12, 2.8, 7.5)
+    s.lamp(-6.6, 2.6, 1.9, "ffa848", 170, 0.12, 2.6, 7)
+    s.lamp(2.5, 11, -3.0, "7850ff", 900, 2.0, 2.4, 12)
+    s.lamp(-3, -5, 6, "90b0ff", 260, 2.0, 1.8, 14)
+    s.lamp(6, -4, 6, "80a8e0", 200, 2.0, 0)
+
+
 def ship(s, x, y, z, turn, k=1.0, detail=True):
     """A galleon side on, her bow to the right."""
-    hull, deck, dark, sail = S("planks", "6c5444"), S("planks", "9a8268"), S("planks", "3a2e28"), S("carpet", "8a8272")
+    hull, deck, dark, sail = S("planks", "6c5444"), S("planks", "9a8268"), S("planks", "3a2e28"), S("canvas", "b0a890")
     q = T(x, y, z) @ RZ(turn) @ Matrix.Scale(k, 4)
     import bmesh
     b = bmesh.new()
@@ -462,7 +498,8 @@ def crypt(s):
 
 @place
 def graveyard(s):
-    s.ground(S("soil", "8c98a0"), -30, -10, 30, 40, 0, 0.55, 0.7, 0.45)
+    # (level along the path, which is laid on it)
+    s.ground(S("soil", "8c98a0"), -30, -10, 30, 40, 0, 0.55, 0.7, 0.45, fn=lambda x, y: -mound(x, y) * (1 - min(1.0, max(0.0, (abs(x) - 1.7) / 1.5))))
     s.ground(S("cobble", "9098a0"), -1.5, -10, 1.5, 14, 0.03, 0, step=0.4)
     st = S("blocks", "949ca8")
     # The mausoleum at the end of the path
@@ -573,7 +610,7 @@ def clocktower(s):
 
 @place
 def frozen(s):
-    s.ground(S("ice", "c0ccd8"), -11, -10, 11, 11, 0)
+    s.ground(S("ice", "98a8b8"), -11, -10, 11, 11, 0)
     s.ground(S("snow", "b0b8c8"), -50, 8.5, 50, 60, 0.05, 1.6, 0.4, 1.5, 2.0, fn=lambda x, y: 0.06 * max(0, y - 9))
     for x in (-1, 1):
         s.ground(S("snow", "b0b8c8"), min(x * 9, x * 50), -10, max(x * 9, x * 50), 9, 0.05, 1.2, 0.4, 1.2, 4.0, fn=lambda a, y: 0.08 * max(0, abs(a) - 9))
@@ -601,8 +638,8 @@ def frozen(s):
     s.prop("brazier", -4.4, 3.8, 0, 1.0, 0)
     s.lamp(3.6, 4.0, 1.7, "ff9040", 260, 0.2, 3.2, 8)
     s.lamp(-4.4, 3.6, 1.7, "ff9040", 230, 0.2, 2.8, 8)
-    s.lamp(-10, 9, 12, "a0c8ff", 3400, 3.0, 0)
-    s.lamp(5, -5, 6, "90b8ff", 420, 2.0, 2.0, 14)
+    s.lamp(-10, 9, 12, "a0c8ff", 1900, 3.0, 0)
+    s.lamp(5, -5, 6, "90b8ff", 260, 2.0, 2.0, 14)
     s.prop("icicles", 6.4, 4.4, 0, 1.4, -0.4)
     s.prop("icicles", -6.6, 1.2, 0, 1.2, 0.6)
     s.prop("anchor", 1.0, 6.4, 0, 1.2, 1.0)
@@ -702,13 +739,13 @@ def pit(s):
         s.box(st, 0, 7.6 + 1.0 * k, 0, 22, 1.0, 0.7 + 0.45 * k, bevel=0.03)
         for sx in (-1, 1):
             s.box(st, sx * (7.8 + 1.0 * k), -1, 0, 1.0, 17, 0.7 + 0.45 * k, bevel=0.03)
-    for i in range(70):                                                 # the crowd, in the dark
+    for i in range(96):                                                 # the crowd, in the dark
         k = s.r.randint(0, 5)
         if s.r.random() < 0.55:
             x, y = s.r.uniform(-9, 9), 7.6 + k
         else:
             x, y = s.r.choice((-1, 1)) * (7.8 + k), s.r.uniform(-6, 6)
-        _watcher(s, x, y, 0.7 + 0.45 * k)
+        watcher(s, x, y, 0.7 + 0.45 * k)
     s.wall(S("brick", "8a7a70"), -15, 14, 15, 14, 9, 0.4)
     for x, y in ((-2.7, 2.6), (2.7, 2.6), (0, -1.6)):
         s.tube(m, [(x, y, 7.5), (x, y, 4.9)], 0.02, 5)
@@ -723,72 +760,13 @@ def pit(s):
     s.box(S("planks", "8a7464"), 0, 5.5, 0, 1.6, 0.5, 0.45, bevel=0.03)
 
 
-def _watcher(s, x, y, z):
-    """Somebody in the crowd: the bodies the cast is made from, thinned right down, dressed in the dark."""
-    import bmesh
-    import bpy
-    from body import BASE, JOINTS
-    r = s.r
-    if not hasattr(s, "folk"):
-        s.folk = []
-        with bpy.data.libraries.load(BASE, link=False) as (src, dst):
-            dst.objects = ["male", "female"]
-        for o in dst.objects:
-            bpy.context.collection.objects.link(o)
-            bpy.context.view_layer.objects.active = o
-            for m in list(o.modifiers):
-                o.modifiers.remove(m)
-            m = o.modifiers.new("d", "DECIMATE")
-            m.ratio = 1300 / sum(len(f.vertices) - 2 for f in o.data.polygons)
-            bpy.context.view_layer.update()
-            s.folk.append(bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get())))
-            bpy.data.objects.remove(o)
-    b = bmesh.new()
-    b.from_mesh(r.choice(s.folk))
-    b.verts.layers.float_color.new("none")
-    k, wide = r.uniform(0.93, 1.06), r.uniform(1.0, 1.25)
-    up = [r.random() < 0.42, r.random() < 0.42]                      # (arms up, or by their sides)
-    long = {e: e.calc_length() for e in b.edges}
-    for v in b.verts:
-        for i, side in enumerate((1, -1)):
-            sh = Vector((JOINTS["arm"][0] * side, 0, JOINTS["arm"][2] - 0.04))
-            d = v.co - sh
-            # (the arm is what's outside a line from the armpit to the wrist, and turns in one piece)
-            w = 1.0 if v.co.z > 0.65 and v.co.x * side > 0.165 + max(0.0, 1.33 - v.co.z) * 0.36 else 0.0
-            if w > 0:
-                q = Matrix.Rotation(-side * w * (2.35 if up[i] else -0.17), 3, "Y")
-                v.co = sh + q @ d
-        if v.co.z < 1.42:
-            v.co.x *= wide
-            v.co.y *= wide
-    # (skin pulled from the ribs up to a raised arm would hang there like a wing)
-    bmesh.ops.delete(b, geom=[f for f in b.faces if any(e.calc_length() > long[e] * 1.8 + 0.09 for e in f.edges)], context="FACES")
-    for f in b.faces:
-        f.smooth = True
-    q = T(x, y, z - 0.04) @ RZ(math.atan2(-x, y + 1.5) * -0.8 + r.uniform(-0.3, 0.3)) @ Matrix.Scale(k, 4)
-    coat, legs, skin = S("carpet", r.choice(["34343e", "4a3430", "303c36", "443a48", "50463a", "5a2c2c"])), S("carpet", r.choice(["24242c", "2c2824"])), S("soil", r.choice(["c89878", "a87454", "7c5440", "d0a88c"]))
-    for m, keep in ((legs, lambda c: c.z < 0.95 and abs(c.x) < 0.27), (skin, lambda c: c.z > 1.45 and abs(c.x) < 0.13), (coat, None)):
-        part = b.copy()
-        first, second = (lambda c: c.z < 0.95 and abs(c.x) < 0.27), (lambda c: c.z > 1.45 and abs(c.x) < 0.13)
-        test = keep or (lambda c: not first(c) and not second(c))
-        bmesh.ops.delete(part, geom=[f for f in part.faces if not test(f.calc_center_median())], context="FACES")
-        bmesh.ops.transform(part, matrix=q, verts=part.verts)
-        me = bpy.data.meshes.new("w")
-        part.to_mesh(me)
-        part.free()
-        me.color_attributes.remove(me.color_attributes[0]) if me.color_attributes else None
-        s.mesh(m).from_mesh(me)
-        bpy.data.meshes.remove(me)
-    b.free()
-
-
 @place
 def koi(s):
     s.ground(paint("Water|1c4a48"), -11, 1.4, 11, 13, -0.12, step=2)
     s.ground(S("cobble", "a09c94"), -11, -10, 11, 1.4, 0.0, 0.05)
-    s.ground(S("soil", "7c9468"), -30, 11.5, 30, 40, 0.1, 0.6, 0.6, 1.2)
+    s.ground(S("grass", "868c68"), -30, 11.5, 30, 40, 0.1, 0.6, 0.6, 1.2)
     for x in (-1, 1):
-        s.ground(S("soil", "7c9468"), min(x * 8.5, x * 30), -10, max(x * 8.5, x * 30), 12, 0.08, 0.5, 0.6, 0.9)
+        s.ground(S("grass", "868c68"), min(x * 8.5, x * 30), -10, max(x * 8.5, x * 30), 12, 0.08, 0.5, 0.6, 0.9)
     for i in range(30):
         a = math.pi * i / 29
         x, y = 8.8 * math.cos(a) * s.r.uniform(0.95, 1.05), 2.0 + 10 * math.sin(a) * s.r.uniform(0.95, 1.05)
@@ -888,7 +866,7 @@ def lab(s):
             s.box(pl, sx * 7.2, y, 0, 1.0, 2.4, 0.95, bevel=0.03)
             s.box(S("plates", "3c444c"), sx * 7.35, y, 0.95, 0.7, 2.3, 0.12, bevel=0.02, lean=-sx * 0.0)
             for k in (-0.72, 0, 0.72):
-                s.box(Glow(["40ffa0", "50c8ff", "40ffa0", "b070ff"][s.r.randint(0, 3)], 1.0), sx * 7.78, y + k, 1.5, 0.05, 0.6, 0.45, bevel=0)
+                screen(s, T(sx * 7.74, y + k, 1.74) @ RZ(sx * -math.pi / 2), 0.66, 0.48, ["40ffa0", "50c8ff", "40ffa0", "b070ff"][s.r.randint(0, 3)])
             for k in range(9):
                 s.box(Glow(s.r.choice(["ff5040", "40ffa0", "ffd050", "50c8ff"]), 3), sx * (7.0 + 0.09 * (k % 3)), y - 0.9 + 0.2 * k, 1.07, 0.04, 0.06, 0.02, bevel=0)
     for x in (-3.0, 3.0):
@@ -918,7 +896,7 @@ def _tank(s, x, y, k):
     s.turned(m, x, y, 0, [(0, 0), (0.78, 0), (0.78, 0.25), (0.66, 0.34), (0.66, 0.5), (0.0, 0.5)], 30)
     s.turned(m, x, y, 3.2, [(0, 0), (0.66, 0), (0.66, 0.16), (0.8, 0.25), (0.8, 0.6), (0.4, 0.9), (0, 0.9)], 30)
     s.turned(paint("Glass|30ff90"), x, y, 0.5, [(0.6, 0), (0.6, 2.7)], 30)
-    s.turned(Glow("1c9a58", 0.45, "tank"), x, y + 0.02, 0.5, [(0.0, 0), (0.52, 0.0), (0.52, 2.62), (0, 2.62)], 26)
+    grid(s, Glow("1c9a58", 0.55, "tank"), [[Vector((x + 0.53 * math.cos(a), y + 0.53 * math.sin(a), 0.5 + 2.62 * k / 6)) for a in [-0.35 + (math.pi + 0.7) * i / 20 for i in range(21)]] for k in range(7)])      # (its far side: what's in it stands out against the light)
     for a in range(6):
         t = TAU * a / 6
         s.tube(m, [(x + 0.66 * math.cos(t), y + 0.66 * math.sin(t), 0.4), (x + 0.66 * math.cos(t), y + 0.66 * math.sin(t), 3.3)], 0.03, 5)
@@ -971,7 +949,7 @@ def observatory(s):
         for z in range(4):
             for i in range(17):
                 p = T(x * 1.25, y + 1.1, 0) @ RZ(-a) @ Vector((-1.15 + 0.14 * i, -0.24, 0.25 + 0.76 * z))
-                s.box(S("carpet", s.r.choice(["6a2c2c", "2c3c6a", "6a5a30", "2c5a44", "5a3c6a"])), p.x, p.y, p.z, 0.11, 0.2, s.r.uniform(0.42, 0.6), -a, 0)
+                s.box(S("canvas", s.r.choice(["6a2c2c", "2c3c6a", "6a5a30", "2c5a44", "5a3c6a", "8a7a60", "3a3440"])), p.x, p.y, p.z, 0.11, 0.2, s.r.uniform(0.42, 0.6), -a, 0)
     for k in range(7):
         a = 0.12 + (math.pi - 0.24) * k / 6
         x, y = 7.9 * math.cos(a), 1 + 7.9 * math.sin(a)
@@ -1051,7 +1029,7 @@ def caldera(s):
         k = s.r.uniform(1.2, 2.6)
         s.rock(rk, x, y, -1.6, k * 1.5, k * 1.2, k * 1.3 + 1.0, i + 7, 0.45, 4, i)
     for i, (x, y, w, h) in enumerate(((-26, 30, 26, 24), (24, 34, 30, 28), (-8, 52, 34, 20), (46, 44, 30, 34), (-50, 40, 34, 30), (12, 62, 30, 26))):
-        s.rock(rk, x, y, -4, w, w * 0.7, h, i + 30, 0.5, 5, i)
+        s.rock(rk, x, y, -4, w, w * 0.7, h, i + 30, 0.5, 5, i, strata=0.08)
     for x, y, z, w in ((-15.2, 21.0, 9, 1.6), (13.2, 24.5, 11, 2.0), (-3, 40, 10, 2.2)):                 # falls of it
         s.tube(Glow("ff7a1c", 1.6, "lava"), [(x, y + 1.5, z + 1), (x, y, z), (x + 0.4, y - 1.6, z * 0.4), (x + 0.2, y - 2.2, -1.6)], [w * 0.4, w * 0.5, w * 0.6, w], 8, 10)
         s.lamp(x, y - 5, z * 0.4, "ff6a20", 2600, 1.5, 0)
@@ -1076,9 +1054,9 @@ def canyon(s):
         y = -4 + 4.2 * (i // 2)
         h = s.r.uniform(9, 17) + i * 0.6
         for k in range(3):
-            s.rock(rk, x * (11.4 + s.r.uniform(-0.8, 1.8) + 1.5 * k + 0.12 * y), y, -1 + k * h * 0.28, 7.5 - k * 0.6, 6.4 - k * 0.5, h * 0.44, i * 3 + k, 0.35, 4, 0.25 * k)
+            s.rock(rk, x * (11.4 + s.r.uniform(-0.8, 1.8) + 1.5 * k + 0.12 * y), y, -1 + k * h * 0.28, 7.5 - k * 0.6, 6.4 - k * 0.5, h * 0.44, i * 3 + k, 0.35, 5 if i < 8 and k == 0 else 4 if i < 12 else 3, 0.25 * k, strata=0.16)
     for i, (x, y, w, h) in enumerate(((-9, 74, 14, 26), (12, 84, 18, 32), (0, 110, 22, 24), (30, 100, 30, 40), (-34, 96, 34, 38))):
-        s.rock(rk, x, y, -2, w, w * 0.8, h, i + 60, 0.3, 5, i)
+        s.rock(rk, x, y, -2, w, w * 0.8, h, i + 60, 0.4, 5, i, strata=0.12)
     for i in range(16):
         x, y = s.r.uniform(-8, 8), s.r.uniform(3.4, 20)
         if abs(x) > 2.4:
@@ -1093,7 +1071,7 @@ def canyon(s):
     for x in (2.4, 5.4):
         s.box(wd, x, 17.6, 0, 0.4, 0.4, 3.4, bevel=0.03)
     s.box(wd, 3.9, 17.6, 3.4, 4.0, 0.5, 0.4, bevel=0.03)
-    s.rock(rk, 3.9, 21, -1, 9, 6, 8, 71, 0.3, 4)
+    s.rock(rk, 3.9, 21, -1, 9, 6, 8, 71, 0.3, 5, strata=0.10)
     s.box(S("rock", "181410"), 3.9, 17.95, 0, 2.8, 0.1, 3.4, bevel=0)
     s.tube(wd, [(-4.7, 5.0, 0), (-4.7, 5.0, 3.6)], 0.09, 7)                       # a line of poles
     for y in (5.0, 16, 28):

@@ -335,6 +335,55 @@ def roofing(s, c, m, r, **kw):
     return {"color": col, "rough": s.sub(s.add(0.72, s.mul(b, 0.2)), s.mul(tar, 0.35)), "metal": 0.0, "normal": s.bump(h, 0.012)}
 
 
+@surface()
+def canvas(s, c, m, r, **kw):
+    """Heavy cloth: sails, drapes, tents. Threads, creases, stains."""
+    a, b = s.lumps(1.6, 7.0, 0.62), s.lumps(9.0, 6.0, 0.7)
+    warp = s.noise(s.scaled(s.at, (230.0, 9.0, 1.0)), 1.0, 2.0, 0.5, 0.2)
+    weft = s.noise(s.scaled(s.at, (9.0, 230.0, 1.0)), 1.0, 2.0, 0.5, 0.2)
+    thread = s.add(s.mul(warp, 0.5), s.mul(weft, 0.5))
+    crease = s.noise(s.scaled(s.at, (3.0, 1.4, 1.0), s.mul(a, 1.4)), 1.0, 4.0, 0.5, 0.6)
+    col = s.mix(s.step(a, 0.3, 0.7), (0.42, 0.41, 0.39), (0.64, 0.63, 0.60))
+    col = s.mix(s.mul(s.step(b, 0.52, 0.72), 0.45), col, (0.26, 0.24, 0.21))
+    col = s.mix(s.mul(s.step(thread, 0.52, 0.40), 0.40), col, (0.20, 0.19, 0.18))
+    h = s.add(s.mul(crease, 1.0), s.mul(thread, 0.16))
+    return {"color": col, "rough": 0.93, "metal": 0.0, "normal": s.bump(h, 0.030)}
+
+
+@surface()
+def plaster(s, c, m, r, **kw):
+    """Painted plaster, or worn smooth stone: hairline cracks, chips, water stains."""
+    a, b, f = s.lumps(1.8, 7.0, 0.62), s.lumps(12.0, 7.0, 0.7), s.lumps(90.0, 3.0)
+    v = s.scaled(s.at, (1, 1, 1), s.mul(s.lumps(3.0, 6.0, 0.7), 0.7))
+    crack = s.mul(s.step(s.cells(v, 1.6), 0.0, 0.010, 1.0, 0.0), s.step(a, 0.46, 0.56))
+    chip = s.step(s.add(s.mul(a, 0.6), s.mul(b, 0.5)), 0.66, 0.69)
+    col = s.mix(s.step(a, 0.3, 0.7), (0.44, 0.43, 0.41), (0.60, 0.59, 0.57))
+    col = s.mix(s.mul(s.step(b, 0.5, 0.7), 0.35), col, (0.30, 0.28, 0.25))
+    col = s.mix(s.mul(s.step(f, 0.55, 0.72), 0.2), col, (0.78, 0.77, 0.74))
+    col = s.mix(chip, col, (0.27, 0.25, 0.23))
+    col = s.mix(crack, col, (0.07, 0.065, 0.06))
+    h = s.sub(s.add(s.mul(b, 0.25), s.mul(f, 0.08)), s.add(s.mul(chip, 0.5), s.mul(crack, 0.8)))
+    return {"color": col, "rough": s.add(0.6, s.mul(b, 0.3)), "metal": 0.0, "normal": s.bump(h, 0.012)}
+
+
+@surface()
+def grass(s, c, m, r, **kw):
+    """Turf seen from standing height: blades every way over dark earth, moss, a few dead ones."""
+    a, b = s.lumps(1.7, 6.0, 0.62), s.lumps(11.0, 6.0, 0.7)
+    top_, blade = None, None
+    for k in range(5):
+        t = s.new("ShaderNodeVectorRotate", rotation_type="Z_AXIS")
+        s.put(t.inputs["Vector"], s.scaled(s.at, (1, 1, 1), (3.1 * k, 1.7 * k, 0)))
+        t.inputs["Angle"].default_value = 0.25 + 0.63 * k
+        n = s.step(s.noise(s.scaled(t.outputs[0], (13.0, 130.0, 1.0)), 1.0, 2.0, 0.5, 0.5), 0.50, 0.66)
+        blade = n if blade is None else s.top(blade, s.mul(n, 1.0 - 0.1 * k))
+    col = s.mix(s.step(a, 0.3, 0.7), (0.13, 0.17, 0.05), (0.21, 0.27, 0.09))
+    col = s.mix(s.mul(s.step(b, 0.5, 0.72), 0.55), col, (0.30, 0.28, 0.11))
+    col = s.mix(s.mul(s.inv(blade), 0.85), col, (0.045, 0.05, 0.022))
+    h = s.add(s.mul(blade, 0.9), s.add(s.mul(a, 0.7), s.mul(b, 0.4)))
+    return {"color": col, "rough": 0.86, "metal": 0.0, "normal": s.bump(h, 0.040)}
+
+
 # ── Baking ───────────────────────────────────────────────────────────────────
 
 def pixels(im):

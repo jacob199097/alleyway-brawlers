@@ -29,7 +29,7 @@ SETS = {}
 # What each surface sends back, for the bounced light
 MEAN = {"brick": (.33, .23, .19), "blocks": (.27, .27, .28), "concrete": (.3, .3, .3), "asphalt": (.1, .1, .11), "cobble": (.2, .2, .2), "planks": (.26, .18, .12),
         "plates": (.25, .25, .26), "corrugated": (.27, .25, .25), "tiles": (.42, .42, .43), "marble": (.5, .5, .5), "soil": (.14, .12, .08), "sand": (.55, .44, .31),
-        "snow": (.8, .85, .9), "ice": (.2, .35, .45), "rock": (.28, .27, .26), "lava": (.06, .05, .05), "brass": (.45, .3, .12), "carpet": (.45, .45, .42), "roofing": (.16, .16, .17)}
+        "snow": (.8, .85, .9), "ice": (.2, .35, .45), "rock": (.28, .27, .26), "lava": (.06, .05, .05), "brass": (.45, .3, .12), "carpet": (.45, .45, .42), "roofing": (.16, .16, .17), "canvas": (.5, .5, .47), "plaster": (.5, .49, .47), "grass": (.13, .16, .06)}
 
 
 def hexed(c):
@@ -159,8 +159,8 @@ class Set:
                 b.faces.new((a[i], a[i + 1], c[i + 1], c[i]))
         self.pour(b, m, smooth=bool(rough or fn))
 
-    def rock(self, m, x, y, z, w, d, h, seed=0, rough=0.35, cuts=4, turn=0.0, smooth=False):
-        """A boulder or, tall, a cliff."""
+    def rock(self, m, x, y, z, w, d, h, seed=0, rough=0.35, cuts=4, turn=0.0, smooth=False, strata=0.0):
+        """A boulder or, tall, a cliff. strata: laid down in beds, the hard ones standing out of it."""
         b = bmesh.new()
         bmesh.ops.create_icosphere(b, subdivisions=cuts, radius=1.0)
         for v in b.verts:
@@ -168,6 +168,10 @@ class Set:
             # squarer than a ball, then broken up
             q = Vector([math.copysign(abs(c) ** 0.62, c) for c in p])
             k = 1.0 + rough * noise.fractal(p * 1.3 + Vector((seed * 7.7, seed, 0)), 0.9, 2.1, 6) - rough * 0.35 * abs(noise.noise(p * 3.1 + Vector((seed, 0, 5))))
+            if strata:
+                zz = (z + q.z * h / 2) * 0.9 + 0.35 * noise.noise(Vector((q.x * 2 + seed, q.y * 2, 0)))
+                bed = noise.noise(Vector((3.3, 0, math.floor(zz * 1.6) * 0.77))) + 0.5 * noise.noise(Vector((9.1, 0, math.floor(zz * 4.0) * 0.61)))
+                q.x, q.y = q.x * (1 + strata * bed), q.y * (1 + strata * bed)
             v.co = Vector((q.x * w / 2 * k, q.y * d / 2 * k, q.z * h / 2 * k))
         self.pour(b, m, T(x, y, z + h * 0.42) @ RZ(turn), smooth)
 
@@ -193,8 +197,8 @@ class Set:
         if holder:
             self.tube(S("plates", "404048"), [(p[0], p[1] + 0.05, p[2]) for p in pts], r * 1.3, 5, n)
 
-    def sign(self, colour, x, y, z, w, h, turn=0.0, back="2a2a30", bars=3, seed=0):
-        """A lit box sign: a frame, a glowing face with bars of 'writing' on it."""
+    def sign(self, colour, x, y, z, w, h, turn=0.0, back="2a2a30", bars=3, seed=0, words=None):
+        """A lit box sign: a frame, a glowing face, and what it says (words: a line each, or a word down a tall one)."""
         m = T(x, y, z) @ RZ(turn)
         r = random.Random(seed)
         for mat, sx, sy, sz, ox, oy, oz in [(S("plates", back), w, 0.16, h, 0, 0, 0), (Glow(colour, 0.5), w - 0.1, 0.02, h - 0.1, 0, -0.085, 0)]:
@@ -202,7 +206,12 @@ class Set:
             bmesh.ops.create_cube(b, size=1.0)
             bmesh.ops.scale(b, vec=(sx, sy, sz), verts=b.verts)
             self.pour(b, mat, m @ T(ox, oy, oz))
-        for i in range(bars):
+        if words:
+            import set_dress
+            n = len(words)
+            for i, line in enumerate(words):
+                set_dress.text(self, Glow(colour, 3.2), line, m @ T(0, -0.11, h * (0.5 - (i + 0.5) / n)), h / n * 0.78, 0.02, w * 0.88)
+        for i in range(0 if words else bars):
             zz = h * (0.5 - (i + 0.75) / (bars + 0.5)) if h < w * 1.6 else h * (0.5 - (i + 0.7) / (bars + 0.4))
             x0 = -w / 2 + 0.16
             while x0 < w / 2 - 0.22:

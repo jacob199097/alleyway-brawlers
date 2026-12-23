@@ -231,12 +231,15 @@ def ring(radius, thick, material, matrix=None, group="Body", steps=72, sides=10,
     return add(bm, material, group, smooth=sides > 6, matrix=matrix)
 
 
+BALL = [10, 6]             # a small ball's segments (make_cast.py wants them rounder)
+
+
 def ball(radius, material, matrix=None, group="Body", scale=(1, 1, 1), facets=0):
     bm = bmesh.new()
     if facets:
         bmesh.ops.create_icosphere(bm, subdivisions=facets, radius=radius)
     else:
-        bmesh.ops.create_uvsphere(bm, u_segments=28 if radius > 0.08 else 10, v_segments=18 if radius > 0.08 else 6, radius=radius)
+        bmesh.ops.create_uvsphere(bm, u_segments=28 if radius > 0.03 * (1 if BALL[0] > 10 else 2.7) else BALL[0], v_segments=18 if radius > 0.03 * (1 if BALL[0] > 10 else 2.7) else BALL[1], radius=radius)
     bmesh.ops.scale(bm, vec=scale, verts=bm.verts)
     return add(bm, material, group, smooth=not facets, matrix=matrix)
 

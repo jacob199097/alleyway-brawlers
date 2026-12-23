@@ -16,10 +16,11 @@ const POSES := {
 	"tell": [Vector3(0.22, -1.0, 0.22), Vector3(-0.15, 0.32, 1.0), Vector3(0.35, 1.0, -0.1), 0.5],         # the hand up, saying it
 	"point": [Vector3(0.18, -0.50, 0.85), Vector3(-0.05, 0.10, 1.0), Vector3(0.1, 1.0, 0.0), 1.5],         # at them
 	"fist": [Vector3(0.34, -1.0, 0.20), Vector3(-0.22, 0.85, 0.75), Vector3(0.6, 0.5, -0.4), 1.55],
-	"hip": [Vector3(0.62, -0.86, -0.12), Vector3(-0.80, -0.42, 0.40), Vector3(-0.2, -0.3, 1.0), 0.9],
-	"chest": [Vector3(0.30, -1.0, 0.22), Vector3(-0.95, 0.42, 0.55), Vector3(0.1, 1.0, 0.0), 0.45],        # a hand on their heart
+	"hip": [Vector3(0.80, -0.80, -0.16), Vector3(-0.66, -0.60, 0.20), Vector3(-0.2, -0.3, 1.0), 0.9],
+	"chest": [Vector3(0.34, -1.0, 0.30), Vector3(-0.88, 0.42, 0.68), Vector3(0.1, 1.0, 0.0), 0.45],        # a hand on their heart
 	"wide": [Vector3(0.62, -0.80, 0.16), Vector3(0.80, 0.16, 0.75), Vector3(0.6, 0.8, -0.3), 0.25],        # both arms out
 	"staff": [Vector3(0.24, -1.0, 0.16), Vector3(0.12, -0.16, 1.0), Vector3(0.02, 1.0, 0.05), 1.45],       # a pole stood upright
+	"reach": [Vector3(0.80, -0.80, 0.10), Vector3(0.52, -0.10, 0.62), Vector3(0.02, 1.0, 0.05), 1.45],     # and held out, clear of the face
 	"blade": [Vector3(0.24, -1.0, -0.02), Vector3(0.16, -0.72, 0.62), Vector3(0.12, -0.42, 0.95), 1.45],
 	"raise": [Vector3(0.40, -0.45, 0.55), Vector3(0.25, 0.75, 0.75), Vector3(0.1, 0.85, -0.55), 1.45],     # what they hold, held up
 	"keep": [Vector3(0.24, -1.0, 0.04), Vector3(0.20, -0.86, 0.34), Vector3.ZERO, 1.3],                     # the hand as it was built (ZERO)
@@ -101,11 +102,30 @@ func setup(k: String, about: Dictionary) -> void:
 		_want[s] = str(_held.get(s, "rest"))
 
 
+## The middle of the whole thing (a ship).
+func middle() -> Vector3:
+	return global_position + Vector3(0, tall * 0.4, 0)
+
+
 func head() -> Vector3:
 	if _sk == null:
 		return global_position + Vector3(0, float(info.get("face", tall * 0.7)), 0) * _model.scale.y
 	var h: Vector3 = _sk.get_bone_global_pose(_id.head).origin
 	return _sk.global_transform * (h + Vector3(0, 0.07 * tall / 1.75, 0.05))
+
+
+## Which way the face will be turned, once it's on whoever they're looking at.
+func facing() -> Vector3:
+	var f := forward()
+	if look == null:
+		return f
+	var d: Vector3 = (look as Vector3) - head()
+	return f.rotated(Vector3.UP, clampf(Vector3(f.x, 0, f.z).signed_angle_to(Vector3(d.x, 0, d.z), Vector3.UP), -1.15, 1.15) * 0.82)
+
+
+## Where a hand is ("L" or "R").
+func hand(s: String) -> Vector3:
+	return _sk.global_transform * _sk.get_bone_global_pose(_id["hand." + s]).origin if _sk else global_position
 
 
 func forward() -> Vector3:
@@ -153,9 +173,11 @@ func _gesture() -> void:
 		return
 	var pick: Array = {"mad": ["fist", "point", "wide", "tell"], "ask": ["open", "wide", "open", "chest"], "happy": ["open", "wide", "hip", "tell"]}.get(mood, ["tell", "open", "hip", "chest", "rest", "tell"])
 	var g: String = pick[randi() % pick.size()]
+	if g == "hip" and info.get("skirt", false):      # (the hand would go through it)
+		g = "tell"
 	var free: Array = ["R", "L"].filter(func(s): return not _held.has(s))
 	if free.is_empty():
-		if mood == "mad" and str(_held.get("R", "")) in ["blade", "staff"]:
+		if mood == "mad" and str(_held.get("R", "")) in ["blade", "staff", "reach"]:
 			_want.R = "raise"
 		return
 	if g == "wide":
@@ -310,12 +332,12 @@ func _head(delta: float) -> void:
 		_blink = randf_range(1.4, 4.8)
 	if _face:
 		# (a lid rests partly down: all the way open is a fright)
-		_shape("blink", maxf(0.24 if mood != "ask" else 0.12, 1.0 - absf(_blink + 0.065) / 0.065 if _blink < 0.0 else 0.0))
+		_shape("blink", maxf(0.32 if mood != "ask" else 0.14, 1.0 - absf(_blink + 0.065) / 0.065 if _blink < 0.0 else 0.0))
 		_shape("wide", float(_mouth.wide) * 0.6)
 		_shape("oh", float(_mouth.oh) * 0.55)
 		_ease("mad", 0.9 if mood == "mad" else 0.28 if mood == "" else 0.0, delta)
 		_ease("brow", 0.8 if mood == "ask" else 0.0, delta)
-		_ease("smile", 0.7 if mood == "happy" else 0.0, delta)
+		_ease("smile", 0.48 if mood == "happy" else 0.0, delta)
 
 
 func _shape(n: String, v: float) -> void:

@@ -364,7 +364,7 @@
       "ds22: Please don't count. It likes counting."
      ],
      "after": [
-      "> Kessler is sitting on the floor of a dark room, facing the window.",
+      "> Kessler is standing very still among the tanks, watching the ceiling.",
       "kessler: You won't see me. That's the point. But it did.",
       "graves: What did?",
       "kessler: I was on the roof. I looked up. Something was going along the sky, putting the stars out, one at a time. It got to the city, and it counted us.",
@@ -640,9 +640,11 @@
      ],
      "after": [
       "> The seventh chair is empty. It was always empty. But now it's only a chair.",
+      "@with fortune",
       "vale: Take the night off, Fortune. Take the week.",
       "velvet: So we won. It's yours. The whole city.",
       "vale: Velvet, in thirty years I've never wanted to lose a hand. Get me Marlow.",
+      "@cut casino",
       "marlow: One cut of the cards? For all of it? What's the catch, Vale?",
       "vale: High card wins, Captain. I've a feeling it's you.",
       "> Vincent Vale cuts the deck. He looks at an ace, and puts it back.",
@@ -664,7 +666,7 @@
      "title": "The Easiest Prize",
      "arena": "docks",
      "foe": { "clan": "militia", "who": "hellstorm", "title": "Command sent us" },
-     "lines": { "low": "Requesting backup! We ARE backup!", "defeat": "Pull up! Pull up! Harbour's yours, you lunatics!", "victory": "Harbour secured. And slightly on fire." },
+     "lines": { "low": "Requesting backup! We ARE backup!", "defeat": "Reverse! Reverse! Harbour's yours, you lunatics!", "victory": "Harbour secured. And slightly on fire." },
      "before": [
       "@city pirates",
       "> Night four. The harbour's dark, and Captain Marlow owns a city.",
@@ -672,8 +674,8 @@
       "marlow: Everything that floats is mine. Now everything that doesn't, too!",
       "jack: Won it on a cut of the cards, Captain. From Vale. Who doesn't lose.",
       "marlow: Everyone loses once, Jack.",
-      "marina: Captain. Something's overhead.",
-      "hellstorm: Attention, pirate scum! Hand over the paper, or we land on you!",
+      "marina: Captain. Something's coming down the pier.",
+      "hellstorm: Attention, pirate scum! Hand over the paper, or there's no pier!",
       "marlow: Now that's more like it. All hands!"
      ],
      "after": [
@@ -812,7 +814,7 @@
       "victory": "Sign on, Captain. We sail forever."
      },
      "before": [
-      "@bg docks",
+      "@bg edge",
       "@dark",
       "> Past the last of the ice, the sea floor ends. Below it, there are stars.",
       "@show dutchman",
@@ -824,6 +826,7 @@
       "marlow: Shopkeepers. Bus drivers. My mum. Stand off, Dutchman, or I'll sink you a second time."
      ],
      "after": [
+      "@bg edge",
       "> The Dutchman lists, and goes quiet. Down in the dark, something turns to look.",
       "jack: Captain. It's seen us. It's seen the paper.",
       "marlow: Everything that floats is mine. So let's see if this does.",
@@ -1048,6 +1051,8 @@
       "vale: And it followed you.",
       "archon: It followed me.",
       "@bg rooftop",
+      "@with archon",
+      "> Cinder gets as far as the roof before saying a word.",
       "cinder: Six nights. Six nights we've been at each other's throats, and you KNEW?"
      ],
      "after": [
@@ -1213,22 +1218,43 @@
       "archon: No. I only asked them to wait until you were close."
      ],
      "after": [
+      "@bg observatory",
+      "@with herald",
+      "@dark",
       "archon: Now!",
-      "@city arsonists",
+      "@cut caldera",
+      "@with sister",
       "cinder: Every city's got a fuse. Found it!",
-      "@city militia",
+      "@city arsonists",
+      "@light arsonists",
+      "@cut base",
+      "@with ironwall",
       "graves: All units! Floodlights! Every one we've got!",
-      "@city wildcard",
+      "@city militia",
+      "@light militia",
+      "@cut casino",
+      "@with velvet",
       "vale: Put it all on. Yes, Garrison, all of it. The house is paying.",
-      "@city pirates",
+      "@city wildcard",
+      "@light wildcard",
+      "@cut docks",
+      "@with jack",
       "marlow: Lanterns, you dogs! On the water! Give it two for one!",
-      "@city underworld",
+      "@city pirates",
+      "@light pirates",
+      "@cut graveyard",
+      "@with wisp",
       "veyr: Go up, all of you. Let it see how many you are.",
+      "@city underworld",
+      "@light underworld",
       "@lights",
       "@flash",
       "> Forty thousand windows. Six clans. Every candle on every grave. For one minute, the city is the brightest thing in the sky, and it is looking back.",
+      "@cut observatory",
+      "@with archon",
       "@shake",
       "herald: I... cannot... count...",
+      "@city all",
       "> And then there is only the night, with stars in it.",
       "@bg observatory",
       "@music menu",
@@ -1241,9 +1267,11 @@
       "ironwall: You're standing on MY bit.",
       "archon: ...Should we stop them?",
       "veyr: No. Listen to it. They're home.",
-      "@city all",
+      "@bg alley",
+      "@with fixer",
       "> Down in an alley, someone picks a blank sheet of paper out of a puddle, folds it, and puts it in a pocket.",
       "fixer: You never know. Somebody might need it.",
+      "@city all",
       "@title THE BLACKOUT"
      ]
     }

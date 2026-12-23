@@ -19,6 +19,7 @@ func _ready() -> void:
 		"places": await _places(args.slice(2))
 		"cast": await _cast(args.slice(2))
 		"mugs": await _mugs(args.slice(2))
+		"look": await _look(args[2], args.slice(3))
 		"screens": await _screens(args[2])
 		"match": await _match(args[2], args[3], int(args[4]))
 		"together": await _match(args[2], args[3], int(args[4]), args[5])
@@ -231,6 +232,31 @@ func _mugs(keys: Array) -> void:
 					c.letter("no way out"[f % 10])
 					await get_tree().process_frame)
 	await _sheet("mugs", shots)
+
+
+## People in a place, one at a time: whole, to the waist, their face, and their face from the side, at full size.
+func _look(id: String, keys: Array) -> void:
+	var c := Stage.make()
+	add_child(c)
+	for k in keys:
+		c.go(id, [k, "graves" if k != "graves" else "cinder"], [k])
+		await _frames(30)
+		for o in c.actors:
+			c.actors[o].visible = o == k
+		var a = c.actors[k]
+		var kk: float = a.tall / 1.75
+		c.speak(k, "Hm.")
+		a.look = a.head() + a.forward() * 3.0
+		var n := 0
+		for s in [[4.2, 0.0, 0.52, 34.0], [1.9, 0.35, 0.80, 34.0], [1.05, -0.12, 0.0, 26.0], [1.0, 0.75, 0.0, 26.0], [1.6, 0.3, 0.06, 34.0]]:
+			var d: Vector3 = a.forward().rotated(Vector3.UP, s[1])
+			var on: Vector3 = a.head() if s[2] == 0.0 else a.position + Vector3(0, a.tall * s[2], 0)
+			c._cut({"pos": on + d * s[0] * kk, "look": on, "fov": s[3], "on": a.head()})
+			for f in 16:
+				c.letter("now wait"[f % 8])
+				await get_tree().process_frame
+			await _shot("%s_%d" % [k, n])
+			n += 1
 
 
 func _city() -> void:
