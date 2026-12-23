@@ -102,6 +102,7 @@ const COOP_EMOTES := [["boss", "Hit the boss!"], ["help", "Help me!"], ["nice", 
 const TurfShow := preload("res://scripts/duel/turf_show.gd")
 const Totem := preload("res://scripts/duel/totem.gd")   # the clans' emblems in 3D
 const ArenaProps := preload("res://scripts/duel/arena_props.gd")
+const Arena3D := preload("res://scripts/duel/arena_3d.gd")
 const Finisher := preload("res://scripts/duel/finisher.gd")   # (how each clan ends a match)
 const Hype := preload("res://scripts/duel/hype.gd")     # the crowd's meter beside the board
 const COOP_BOSS_K := 0.74   # the boss's board is bigger than yours and your ally's
@@ -266,6 +267,7 @@ var _neon := {}            # the mat whose neon stutters now and then: {mat: Sha
 # dust and embers, light pools
 var _life: ArenaLife = null
 var _props: Node2D = null   # the 3D objects round the board (ArenaProps)
+var _arena3d: TextureRect = null   # the arena itself in 3D (Arena3D), when it can be: null, its picture
 var _crowd: Array = []
 var _drifts: Array = []
 var _pools: Array = []
@@ -321,6 +323,7 @@ func _ready() -> void:
 				for k in arena.get("alive", {}):
 					$BackLayer/Background.material.set_shader_parameter(k, float(arena.alive[k]))
 				_style_board(arena.get("board", {}))
+				_arena3d = Arena3D.open(str(arena.id), arena.get("props", []) if not ffa_start else [], arena.get("light", {}))
 				_arena_fx(arena, $BackLayer/Background.texture)
 				_arena_light(arena)
 				_arena_info = arena
@@ -345,10 +348,21 @@ func _ready() -> void:
 			$BackLayer.add_child(mat)
 			var at := mat.position
 			_neon = {"mat": mat.material, "zones": _find_neon(mat.texture, func(p: Vector2) -> Vector2: return at + p * k)}
-			$BackLayer.add_child(_steam(FFA_MID))
+			_arena3d = Arena3D.open("crossroads")
+			if _arena3d:   # (the painted one until it's loaded)
+				_arena3d.shown.connect(func():
+					await get_tree().create_timer(1.0).timeout
+					mat.visible = false)
+			else:
+				$BackLayer.add_child(_steam(FFA_MID))
 	elif str(online_start.get("mode", "")) == "coop":
 		_setup_coop_sides(online_start)
-	if not _ffa and not _coop and not _arena_info.is_empty():   # (the 1v1 board has corners free for them)
+	if _arena3d:   # (over its picture, under the weather)
+		_neon = {}
+		$BackLayer.add_child(_arena3d)
+		if _life:
+			$BackLayer.move_child(_arena3d, _life.get_index())
+	elif not _ffa and not _coop and not _arena_info.is_empty():   # (the 1v1 board has corners free for them)
 		_props = ArenaProps.make(_arena_info)
 		if _props:
 			$BackLayer.add_child(_props)
@@ -1984,7 +1998,7 @@ func _arena_fx(arena: Dictionary, tex: Texture2D) -> void:
 		var a: Vector2 = to_screen.call([r[0], r[1]])
 		return Rect2(a, Vector2(float(r[2]), float(r[3])) * k)
 	for e in arena.get("fx", []):
-		if not e is Dictionary:
+		if not e is Dictionary or (_arena3d and str(e.get("kind", "")) != "lightning"):   # (the rest belong to its picture)
 			continue
 		var col := Color(str(e.get("color", "#ffffff")))
 		match str(e.get("kind", "")):
@@ -3013,6 +3027,8 @@ func _ev_summon(ev: Dictionary) -> void:
 		Sfx.play("set")
 		await v.move_to(target, 1.0, v.home_rot, 0.3).finished
 		_ring(target, Color(0.6, 0.7, 1.0), 0.7)
+		if _arena3d:
+			_arena3d.strike(target, 0.25)
 	else:
 		var heavy: bool = c.authority >= 6 or int(c.get("rarity", 1)) >= 5
 		_show_detail(c)
@@ -3074,6 +3090,8 @@ func _ev_set(ev: Dictionary) -> void:
 	Sfx.play("set")
 	await v.move_to(target, 1.0, 0.0, 0.3).finished
 	_ring(target, Color(0.75, 0.5, 1.0), 0.6)
+	if _arena3d:
+		_arena3d.strike(target, 0.25)
 	v.z_index = 10
 
 
@@ -8012,6 +8030,8 @@ func _arena_react(power: float) -> void:
 		_life.react(power)
 	if _props and is_instance_valid(_props):
 		_props.react(power)
+	if _arena3d:
+		_arena3d.react(power)
 	for p in _drifts:
 		if is_instance_valid(p):
 			p.create_tween().tween_property(p, "speed_scale", 1.0, 1.2).from(1.0 + 2.5 * power).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
@@ -8149,6 +8169,8 @@ func _pulse_glow(v: CardView, color: Color) -> void:
 ## burst_light): fire throws orange on its neighbours, lightning a cold flash. Settings → Screen
 ## Shake & Flashes turns it down (off in Photosensitive mode).
 func _light_burst(at: Vector2, col: Color, power := 1.0) -> void:
+	if _arena3d:
+		_arena3d.strike(at, clampf(power * 0.6, 0.2, 1.0), col)
 	var k := power * _fx_level()
 	if k <= 0.0:
 		return
@@ -8284,6 +8306,8 @@ func _weather_look(w: Dictionary, secs: float) -> void:
 	var dark := float(w.get("dark", 1.0))
 	var base_mod: Color = _weather_base.mod
 	t.tween_property(bg, "modulate", Color(base_mod.r * dark, base_mod.g * dark, base_mod.b * dark, base_mod.a), secs)
+	if _arena3d:
+		_arena3d.dim_to(dark, secs)
 	if mat:
 		for k in _weather_base.alive:
 			t.tween_property(mat, "shader_parameter/" + k, _weather_base.alive[k] + float(w.get("alive", {}).get(k, 0.0)), secs)
@@ -8467,6 +8491,8 @@ func _age_scars(turn: int) -> void:
 ## Lightning (the arena's or a storm's): the cards catch the flash from the sky, and the thunder follows.
 func _on_sky_flash(strength: float) -> void:
 	var k := strength * _fx_level()
+	if _arena3d:
+		_arena3d.flash(strength)
 	if k > 0.0:
 		for v in cards_layer.get_children():
 			if v is CardView and v.visible:
@@ -8738,6 +8764,8 @@ func _cam_turn(side: String) -> void:
 	if not _ffa and not _coop:
 		lean = CAM_LEAN * k * (1.0 if side == "player" else -1.0)
 	_cam_rest = Vector2(960, 540 + lean)
+	if _arena3d:
+		_arena3d.turn_to(signf(lean))
 	if k <= 0.0:
 		_cam_reset(0.3)
 		return
@@ -10417,6 +10445,17 @@ func _clear_highlights() -> void:
 	queue_redraw()
 
 
+## Nothing of the match's own at this spot: no card, pile or panel, only the arena.
+func _arena_free(at: Vector2) -> bool:
+	if _view_at(at) or _pile_at(at) != []:
+		return false
+	for n in ["Detail", "OppPanel", "PlayerPanel", "PhaseBar", "TurnBox"]:
+		var p := get_node_or_null("HUD/UI/" + n) as Control
+		if p and p.is_visible_in_tree() and p.get_global_rect().has_point(at):
+			return false
+	return true
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_L:
 		_toggle_log()
@@ -10425,6 +10464,13 @@ func _unhandled_input(event: InputEvent) -> void:
 		_toggle_menu()
 		return
 	# Right-click a card you can see (when not in the middle of a play): zoom in, with a Striver's levels
+	if _arena3d and _arena3d.touch and event is InputEventMouse:   # (the arena answers to the pointer too, whoever's move it is)
+		var at := Game.pad.pointer(self)
+		var clear := _arena_free(at)
+		if event is InputEventMouseMotion:
+			_arena3d.touch.over(at, clear and not _dragging)
+		elif event.button_index == MOUSE_BUTTON_LEFT and event.pressed and clear and _mode == "idle":
+			_arena3d.touch.poke(at)
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT and event.pressed 			and not _dragging and not _mode in ["menu", "place", "target", "choose", "discard"] and _zoom_hovered():
 		return
 	if _watching() and not event is InputEventMouseMotion:

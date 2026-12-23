@@ -9,10 +9,12 @@ uniform vec3 tint : source_color = vec3(0.737);
 uniform float size = 2.0;       // metres a tile
 uniform float wet = 0.0;
 uniform float grime = 1.0;      // dirt: in the nooks, along the foot of a wall, run down it
+uniform float loose = 0.0;      // earth, ice, sand: no pattern to break, so it's laid twice, across itself, and never repeats
+uniform float around = 1.0;     // and past it, how bright the ground is
 uniform vec3 hot : source_color = vec3(0.0);   // what glows down in the cracks (lava)
 
 void fragment() {
-	vec3 n = normalize(out_way);
+	vec3 n = normalize(out_way) * (FRONT_FACING ? 1.0 : -1.0);      // (some of the floors were laid face down)
 	vec3 w = pow(abs(n), vec3(8.0));
 	w /= w.x + w.y + w.z;
 	vec4 c = vec4(0.0);
@@ -21,7 +23,12 @@ void fragment() {
 	for (int i = 0; i < 3; i++) {
 		if (w[i] < 0.02) { continue; }
 		vec2 uv = sheet[i] / size;
-		c += texture(color_map, uv) * w[i];
+		vec4 got = texture(color_map, uv);
+		if (loose > 0.0 && w[i] > 0.45) {
+			vec2 across = vec2(uv.x * 0.36 - uv.y * 0.27, uv.x * 0.27 + uv.y * 0.36) + 0.31;
+			got = mix(got, texture(color_map, across), loose * smoothstep(0.30, 0.70, lump(sheet[i] * 0.42 + 7.0)));
+		}
+		c += got * w[i];
 		orm += texture(orm_map, uv).rgb * w[i];
 		vec3 t = texture(normal_map, uv).rgb * 2.0 - 1.0;
 		t.z = sqrt(max(0.0, 1.0 - dot(t.xy, t.xy)));
@@ -51,15 +58,28 @@ void fragment() {
 	col *= 1.0 - 0.45 * damp;
 	rough = mix(mix(rough, rough * 0.55, damp), 0.045, pool);
 	m = normalize(mix(m, n, pool * 0.93));
-	if (!FRONT_FACING) { m = -m; }
-	ALBEDO = col;
+	float ours = 0.0;
+	vec3 art = vec3(0.0);
+	if (painted > 0.0 && n.y > 0.8 && at.y < 0.2) {
+		vec3 p = on_paint(at);
+		vec2 from = p.xy;
+		ours = p.z;
+		art = texture(paint, from).rgb;
+		// (its own light's in it: ours only leans on it. Its grain stands up a little)
+		vec3 fine = textureLod(paint, from + vec2(0.0007, 0.0010), 0.5).rgb;
+		float lift = dot(art - fine, vec3(0.6));
+		m = normalize(mix(m, normalize(vec3(-lift * 5.0, 1.0, -lift * 5.0)), ours));
+		col = mix(col * around, art, ours);
+		rough = mix(rough, 0.78, ours * (1.0 - pool * 0.6));
+	}
+	ALBEDO = col * mix(1.0, 0.55, ours);
 	ROUGHNESS = clamp(rough, 0.04, 1.0);
 	METALLIC = orm.b * (1.0 - pool);
-	SPECULAR = 0.5;
+	SPECULAR = mix(0.5, 0.2, ours);
 	NORMAL = normalize((VIEW_MATRIX * vec4(m, 0.0)).xyz);
 	AO = COLOR.a * orm.r;
 	AO_LIGHT_AFFECT = 0.35;
 	// (the baked light has no direction: lean it on the bumps a little, so they still show)
 	float relief = 1.0 + 0.9 * (dot(m, normalize(n + vec3(0.25, 0.55, 0.35))) - dot(n, normalize(n + vec3(0.25, 0.55, 0.35))));
-	EMISSION = col * mix(1.0, 0.45, METALLIC) * baked(COLOR) * orm.r * clamp(relief, 0.2, 1.8) + hot * hot * (1.0 - c.a) * (1.0 - c.a) * 3.2;
+	EMISSION = col * mix(1.0, 0.45, METALLIC) * baked(COLOR) * orm.r * clamp(relief, 0.2, 1.8) * mix(1.0, 0.35, ours) + art * ours * (0.42 + 0.55 * min(baked(COLOR), vec3(2.0))) + hot * hot * (1.0 - c.a) * (1.0 - c.a) * 3.2 * (1.0 - 0.9 * ours);
 }

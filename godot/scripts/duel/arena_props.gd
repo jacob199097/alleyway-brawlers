@@ -17,12 +17,14 @@ const RES := 1.5
 const FLOOR := 0.5                   # how far up its cell the ground is
 const BREAK_AT := 0.85               # a hit this hard counts toward breaking one
 const HITS := 3                      # and this many of them break one
+const PLACES := [[-3.75, -2.7, 0.5, 1.15], [-3.5, 3.55, 0.7, 1.0], [4.05, 3.45, -0.7, 1.0]]   # in a 3D arena: x, z, turn, size
 
 var _view: SubViewport
 var _props: Array = []               # {pivot, parts, tilt, vel, y, vy, broken, holder, pieces, shards, shadow}
 var _time := 0.0
 var _hard := 0
 var _still := 0.0
+var _in_place := false               # they stand in a 3D arena, which draws them itself
 var _alive := false                  # something on them moves all the time (a flame, an orrery)
 
 
@@ -36,6 +38,21 @@ static func make(arena: Dictionary) -> Node2D:
 			return null
 	var p := Self.new()
 	p._build(names.slice(0, SPOTS.size()), arena.get("light", {}) if arena.get("light") is Dictionary else {})
+	return p
+
+
+## The same three standing in a 3D arena (arena_3d.gd): in its own world, where at says ([x, z, turn, size] each).
+static func stand(names: Array, view: SubViewport, at := []) -> Node2D:
+	for n in names:
+		if not ResourceLoader.exists("res://assets/models/prop_%s.glb" % str(n)):
+			return null
+	var p := Self.new()
+	p._view = view
+	p._in_place = true
+	for i in mini(names.size(), PLACES.size()):
+		var a: Array = at[i] if i < at.size() and at[i] is Array else PLACES[i]
+		p._stand(str(names[i]), Vector3(a[0], 0, a[1]), float(a[2]), float(a[3]), null)
+	p._cut()
 	return p
 
 
@@ -76,19 +93,6 @@ func _build(names: Array, light: Dictionary) -> void:
 	for l in [[Vector3(float(from[0]) * 3.0, -float(from[1]) * 3.0 + 0.5, 1.5), tint.lightened(0.15), 0.95], [Vector3(1.5, 2.0, 4.0), Color(1.0, 0.95, 0.9), 0.22]]:
 		Fx.lamp(_view, l[0], l[1], l[2], l[2] > 0.9)
 	for i in n:
-		var pivot := Node3D.new()
-		pivot.position = Vector3((i - (n - 1) / 2.0) * CELL.x, 0, 0)
-		pivot.rotation.y = [0.35, 0.25, -0.35][i]
-		var model: Node3D = load("res://assets/models/prop_%s.glb" % str(names[i])).instantiate()
-		pivot.add_child(model)
-		Fx.light(model)
-		_view.add_child(pivot)
-		var parts := {}
-		for m in model.find_children("*", "MeshInstance3D", true, false):
-			for part in ["Flame", "Wheel", "Swing", "Fan", "Lid"]:
-				if str(m.name).begins_with(part):
-					parts[part] = m
-					_alive = _alive or part in ["Flame", "Wheel", "Fan"]
 		var shadow := Sprite2D.new()
 		shadow.texture = Totem.glow()
 		shadow.modulate = Color(0, 0, 0, 0.95)
@@ -102,10 +106,30 @@ func _build(names: Array, light: Dictionary) -> void:
 		s.scale = Vector2.ONE / RES
 		s.position = SPOTS[i] - Vector2(0, (CELL.y / 2.0 - FLOOR) * PX)
 		add_child(s)
-		_props.append({"pivot": pivot, "model": model, "parts": parts, "tilt": Vector2.ZERO, "vel": Vector2.ZERO, "y": 0.0, "vy": 0.0,
-			"swing": 0.0, "swing_vel": 0.0, "turn": pivot.rotation.y, "broken": false, "shards": [], "shadow": shadow})
+		_stand(str(names[i]), Vector3((i - (n - 1) / 2.0) * CELL.x, 0, 0), [0.35, 0.25, -0.35][i], 1.0, shadow)
 	# Cut up ready to break, one a frame, while the match is still opening
 	_cut()
+
+
+func _stand(which: String, at: Vector3, turn: float, big: float, shadow: Sprite2D) -> void:
+	var pivot := Node3D.new()
+	pivot.position = at
+	pivot.rotation.y = turn
+	pivot.scale = Vector3.ONE * big
+	var model: Node3D = load("res://assets/models/prop_%s.glb" % which).instantiate()
+	pivot.add_child(model)
+	Fx.light(model)
+	_view.add_child(pivot)
+	var parts := {}
+	for m in model.find_children("*", "MeshInstance3D", true, false):
+		if _in_place:
+			m.lod_bias = 100.0
+		for part in ["Flame", "Wheel", "Swing", "Fan", "Lid"]:
+			if str(m.name).begins_with(part):
+				parts[part] = m
+				_alive = _alive or part in ["Flame", "Wheel", "Fan"]
+	_props.append({"pivot": pivot, "model": model, "parts": parts, "tilt": Vector2.ZERO, "vel": Vector2.ZERO, "y": 0.0, "vy": 0.0,
+		"swing": 0.0, "swing_vel": 0.0, "turn": turn, "broken": false, "shards": [], "shadow": shadow, "big": big})
 
 
 func _cut() -> void:
@@ -145,7 +169,7 @@ func smash(p: Dictionary) -> void:
 	p.broken = true
 	p.model.visible = false
 	p.cut.holder.visible = true
-	Sfx.play_at("glass_smash", SPOTS[_props.find(p)], self, -4.0, 0.9)
+	Sfx.play_at("glass_smash", SPOTS[mini(_props.find(p), SPOTS.size() - 1)], self, -4.0, 0.9)
 	for n: Node3D in p.cut.pieces:
 		var out := Vector3(n.position.x, 0, n.position.z).normalized()
 		p.shards.append({"node": n, "vel": out * randf_range(0.4, 1.5) + Vector3(0, randf_range(1.2, 3.4), randf_range(0.0, 0.8)),
@@ -154,12 +178,14 @@ func smash(p: Dictionary) -> void:
 	t.tween_interval(6.0)
 	t.tween_callback(_wake)
 	t.tween_property(p.cut.holder, "scale", Vector3.ONE * 0.001, 0.8).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	t.parallel().tween_property(p.shadow, "modulate:a", 0.0, 0.8)
+	if p.shadow:
+		t.parallel().tween_property(p.shadow, "modulate:a", 0.0, 0.8)
 
 
 func _wake() -> void:
 	_still = 0.0
-	_view.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
+	if not _in_place:
+		_view.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
 	set_process(true)
 
 
@@ -217,5 +243,6 @@ func _process(delta: float) -> void:
 	else:
 		_still += delta
 		if _still > 0.5:   # (settled: the last picture stays up, and nothing's drawn until the next hit)
-			_view.render_target_update_mode = SubViewport.UPDATE_DISABLED
+			if not _in_place:
+				_view.render_target_update_mode = SubViewport.UPDATE_DISABLED
 			set_process(false)

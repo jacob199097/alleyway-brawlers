@@ -316,7 +316,7 @@ func _particles(area: Rect2, amount: int, tex: Texture2D) -> CPUParticles2D:
 ## A big moment in the fight (power 0..1, from duel.gd's shake): the lights flare up, water ripples and
 ## leaves sway harder, the particles swirl faster, and it all settles back over a second or so.
 func react(power: float) -> void:
-	if power <= 0.0 or not is_inside_tree():
+	if power <= 0.0 or not is_inside_tree() or _lights.size() + _warps.size() + _emitters.size() == 0:
 		return
 	if _react and _react.is_valid():
 		_react.kill()

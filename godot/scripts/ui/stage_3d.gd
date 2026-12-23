@@ -43,6 +43,9 @@ var _weather: GPUParticles3D
 var _veil: ColorRect
 var _lamps: Array = []              # [light, energy]
 var _wanted: Array = []             # paths being loaded
+var _match := false                  # a match's arena (arena_3d.gd), not a cutscene
+var _movers: Array = []             # what moves by itself: [node, how, how fast, where it was, a number of its own, how lately it was touched]
+var _gust := 0.0                    # and faster, for a moment
 var _kept := {}                     # path -> resource, for as long as this cutscene lasts
 var _shot := {}
 var _shots := 0
@@ -255,6 +258,9 @@ func go(id: String, keys: Array, ours: Array) -> void:
 
 ## The set's named materials become real ones, its marks lamps and props.
 func _dress(about: Dictionary) -> void:
+	for n: Node3D in _set.find_children("*_t", "Node3D", true, false) if not _match else []:   # (only there in a match)
+		n.get_parent().remove_child(n)
+		n.free()
 	for mi: MeshInstance3D in _set.find_children("*", "MeshInstance3D", true, false):
 		mi.layers = 1
 		mi.lod_bias = 100.0
@@ -274,6 +280,10 @@ func _dress(about: Dictionary) -> void:
 		l.light_specular = 1.0
 		n.add_child(l)
 		_lamps.append([l, l.light_energy])
+	_movers.clear()
+	for n: Node3D in _set.find_children("Move_*", "Node3D", true, false):
+		var p := str(n.name).split("_")      # Move_<how>_<how fast, in hundredths>_<n>
+		_movers.append([n, p[1], float(p[2]) / 100.0, n.transform, float(p[3]) * 1.7, 0.0])
 	for n: Node3D in _set.find_children("Prop_*", "Node3D", true, false):
 		var path := "res://assets/models/prop_%s.glb" % str(n.name).trim_prefix("Prop_").get_slice("_", 0)
 		if not ResourceLoader.exists(path):
@@ -304,6 +314,7 @@ static func skin(n: String, about := {}) -> Material:
 			m.set_shader_parameter("tint", Color(p[2]))
 			m.set_shader_parameter("grime", 0.0 if p[1] in ["snow", "ice", "lava", "grass"] else 0.45 if p[1] in ["canvas", "carpet", "marble"] else 1.0)
 			m.set_shader_parameter("wet", wet if p[1] in ["asphalt", "concrete", "roofing", "cobble", "planks", "soil", "tiles", "marble", "brick", "blocks", "plates"] else 0.0)
+			m.set_shader_parameter("loose", 0.9 if p[1] in ["snow", "ice", "sand", "soil", "rock", "lava", "grass", "asphalt", "concrete"] else 0.0)
 			if p[1] == "lava":
 				m.set_shader_parameter("hot", Color(1.0, 0.42, 0.1))
 			out = m
@@ -662,7 +673,44 @@ func _process(delta: float) -> void:
 	_t += delta
 	_ease_off(delta)
 	_tremble = maxf(0.0, _tremble - delta * 1.6)
+	_move(delta)
 	_aim()
+
+
+## What moves by itself: gears and wheels turning, fish swimming, a crowd on its feet, lamps and flags swinging.
+func _move(delta: float) -> void:
+	_gust = maxf(0.0, _gust - delta * 0.6)
+	for m in _movers:
+		m[5] = maxf(0.0, m[5] - delta * 0.55)
+		var gust := maxf(_gust, m[5])                # (all of it, or it's been touched)
+		var knock: float = m[5] * sin((1.4 - m[5]) * 13.0) * 0.6 if m[5] > 0.0 else 0.0
+		if m[1] == "swim":
+			m[4] += delta * 3.0 * m[5]               # (it darts off)
+		var n: Node3D = m[0]
+		var home: Transform3D = m[3]
+		var t: float = _t * m[2] + m[4]
+		match m[1]:
+			"spin":      # about the upright
+				n.rotate_object_local(Vector3.UP, m[2] * delta * (1.0 + 3.0 * gust))
+			"roll":      # facing us (not "wheel": the importer takes a name with that in it for a car's)
+				n.rotate_object_local(Vector3.BACK, m[2] * delta * (1.0 + 3.0 * gust))
+			"swing":     # hanging
+				n.transform = home * Transform3D(Basis(Vector3.BACK, sin(t) * (0.05 + 0.25 * _gust) + knock * 0.6), Vector3.ZERO)
+			"sway":      # rooted
+				n.transform = home * Transform3D(Basis(Vector3(0.6, 0, 1).normalized(), sin(t) * (0.02 + 0.06 * _gust) + knock * 0.12), Vector3.ZERO)
+			"flame":
+				var f := sin(t * 13.0) * 0.10 + sin(t * 23.0) * 0.06 if not Game.photosafe() else sin(t * 2.0) * 0.05
+				n.transform = home * Transform3D(Basis.from_scale(Vector3(1.0 - f * 0.5, 1.0 + f + 1.3 * gust, 1.0 - f * 0.5)), Vector3.ZERO)
+			"float":
+				n.transform = home * Transform3D(Basis(Vector3.UP, sin(t * 0.37) * 0.25), Vector3(0, sin(t) * 0.14 + 0.3 * _gust + absf(knock) * 0.5, 0))
+			"cheer":     # up and down on its feet, higher when it's just seen something
+				n.transform = home.translated(Vector3(0, absf(sin(t * 3.0)) * (0.02 + 0.22 * gust), 0))
+			"swim":      # round and about, nose first
+				var c := Vector3(sin(t) * 1.0 + sin(t * 2.3) * 0.25, 0, cos(t * 0.8) * 0.7)
+				var c2 := Vector3(sin(t + 0.05) + sin((t + 0.05) * 2.3) * 0.25, 0, cos((t + 0.05) * 0.8) * 0.7)
+				var way := c2 - c
+				n.transform = Transform3D(Basis(Vector3.UP, atan2(way.x, way.z) + sin(t * 14.0) * 0.12), home.origin + c * home.basis.get_scale().x)
+				n.scale = home.basis.get_scale()
 
 
 ## A computer that can't keep up gets a softer picture, then no shadows, rather than a slow one.

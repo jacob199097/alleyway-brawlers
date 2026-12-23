@@ -14,6 +14,7 @@ const COLS := 6
 const TILE := Vector2(290, 236)
 const GAP := Vector2(15, 16)
 const GRID := Vector2(52, 232)
+const Turf3D := preload("res://scripts/ui/turf_3d.gd")
 const ArenaRoulette := preload("res://scripts/ui/arena_roulette.gd")
 ## A gang's star rating: how it plays and what beating it is worth (index = stars; the server's
 ## GANG_STARS in backend/economy/territory.js and TURF_STAR_REWARD_SCALE in economy/postMatch.js).
@@ -33,6 +34,9 @@ var _starting := false
 var _spin: Label = null
 var _arena: Control = null   # the arena roulette while the match starts
 var _city := {}              # data/turf_city.json, when its picture is in the game ({}: the grid)
+var _map: TextureRect = null # the city itself in 3D (turf_3d.gd), where it can be shown: its painting isn't, then
+var _came_from: Array = []   # where its camera was before a district was opened
+var _pressed := Vector2.INF  # where the mouse went down on it
 var _hint: Control = null    # the district under the mouse, in brief
 
 
@@ -50,7 +54,11 @@ func _ready() -> void:
 	if _city.is_empty():
 		UI.background(self, "menu_background.jpg", 0.66)
 	else:
-		_city_backdrop()
+		_map = Turf3D.map()
+		if _map:
+			_city_3d()
+		else:
+			_city_backdrop()
 	Game.sound.ambience("city_rain")
 	UI.title(self, "TURF MAP")
 	UI.back_button(self, func(): Game.go("main_menu"))
@@ -58,6 +66,8 @@ func _ready() -> void:
 		return
 	var spin := UI.spinner(self, Vector2(960, 540), "LOADING THE CITY…")
 	await _load()
+	while _map and is_inside_tree() and not _map._up:   # (the city's still coming)
+		await get_tree().process_frame
 	spin.queue_free()
 	if _data.is_empty() or not is_inside_tree():
 		return
@@ -192,6 +202,11 @@ func _city_backdrop() -> void:
 	_pos = (Vector2(1920, 1080) - ts * _fit) / 2.0
 	_pos_to = _pos
 	_place_world()
+	_shades()
+
+
+## Shade at the top and bottom, so the title and the panels read.
+func _shades() -> void:
 	for edge in [[0.0, 150.0, 0.0], [1080.0 - 140.0, 140.0, 1.0]]:   # (top and bottom shade)
 		var g := Gradient.new()
 		g.set_color(0, Color(0, 0, 0, 0.78 if edge[2] == 0.0 else 0.0))
@@ -207,6 +222,21 @@ func _city_backdrop() -> void:
 		shade.size = Vector2(1920, edge[1])
 		shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(shade)
+
+
+## The city in 3D: _world is the screen, and the markers go where their districts are in it (_process).
+func _city_3d() -> void:
+	var under := ColorRect.new()
+	under.color = Color(0.04, 0.03, 0.09)
+	under.size = Vector2(1920, 1080)
+	under.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(under)
+	add_child(_map)
+	_world = Control.new()
+	_world.size = Vector2(1920, 1080)
+	_world.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_world)
+	_shades()
 
 
 ## Cars on a street: a pair of headlights one way, tail lights the other, now and then, with a
@@ -249,6 +279,14 @@ func _traffic(path: Array) -> void:
 func _place_world() -> void:
 	if _world == null:
 		return
+	if _map:
+		if _map._up:
+			for pin in _pins:
+				pin.position = _map.spot(pin.get_meta("district"))
+				if _map._zoom_to <= 1.05 and pin.position.y < 1100.0:
+					pin.position.y = minf(pin.position.y, 868.0)   # (clear of the panel along the bottom)
+				pin.scale = Vector2.ONE * (0.86 + 0.14 * minf(2.0, _map.zoomed()))
+		return
 	var s := _fit * _zoom
 	_world.scale = Vector2.ONE * s
 	_world.position = _pos
@@ -270,6 +308,9 @@ func _clamp_pos(p: Vector2, zoom: float) -> Vector2:
 func _process(delta: float) -> void:
 	if _world == null:
 		return
+	if _map:
+		_place_world()
+		return
 	var w := 1.0 - exp(-10.0 * delta)
 	var old := _fit * _zoom
 	_zoom = lerpf(_zoom, _zoom_to, w)
@@ -281,6 +322,9 @@ func _process(delta: float) -> void:
 
 func _gui_input(e: InputEvent) -> void:
 	if _world == null:
+		return
+	if _map:
+		_map_input(e)
 		return
 	if e is InputEventMouseButton and e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
 		var z := clampf(_zoom_to * (1.15 if e.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0 / 1.15), 1.0, ZOOM_MAX)
@@ -296,6 +340,42 @@ func _gui_input(e: InputEvent) -> void:
 		_pos_to = _clamp_pos(_drag_pos + (e.position - _drag_from), _zoom_to)
 		_pos = _pos_to
 		_place_world()
+
+
+## The 3D city: scroll to fly in, drag to look round, click a landmark to open its district.
+func _map_input(e: InputEvent) -> void:
+	if not _map._up or not e is InputEventMouse:
+		return
+	var at: Vector2 = e.position
+	if e is InputEventMouseButton and e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		_map.zoom_at(at, 1.18 if e.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0 / 1.18)
+		accept_event()
+	elif e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
+		if e.pressed:
+			_pressed = at
+			_drag_from = at
+		else:
+			if _pressed != Vector2.INF and _pressed.distance_to(at) < 8.0:
+				var id: String = _map.district_at(at)
+				var d: Array = _data.get("districts", []).filter(func(x): return str(x.get("id", "")) == id)
+				if d.is_empty():
+					_map.touch.poke(at)
+				else:
+					Sfx.play("click")
+					_open(d[0])
+			_pressed = Vector2.INF
+			_drag_from = Vector2.INF
+	elif e is InputEventMouseMotion:
+		if _drag_from != Vector2.INF and (_pressed == Vector2.INF or _pressed.distance_to(at) >= 8.0):
+			_map.drag(_drag_from, at)
+			_drag_from = at
+			_pressed = Vector2.INF
+		elif _drag_from == Vector2.INF:
+			var id: String = _map.district_at(at)
+			if id != _map._over and id != "":
+				Sfx.play("hover", 1.1, -16.0)
+			_map.point(id)
+			mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if id != "" else Control.CURSOR_ARROW
 
 
 func _build_city(districts: Array) -> void:
@@ -360,22 +440,25 @@ func _marker(d: Dictionary, anchor: Array, n: int) -> void:
 	var contested := (clans.size() >= 2 and top - int(clans[1].get("points", 0)) <= 2) \
 		or (top > 0 and absi(top - int(gang.get("strength", 0))) <= 2)
 	var mine: Dictionary = d.get("mine", {}) if d.get("mine") is Dictionary else {}
-	# The turf: a soft glow on the city in the holder's colour, breathing
-	var zone := Sprite2D.new()
-	zone.texture = ArenaLife._soft_dot()
-	zone.position = at
-	zone.scale = Vector2.ONE * (5.0 if holder != "" else 3.5) * (float(anchor[2]) if anchor.size() > 2 else 1.0)
-	var add := CanvasItemMaterial.new()
-	add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
-	zone.material = add
-	zone.modulate = Color(col, 0.0)
-	_world.add_child(zone)
-	var breathe := zone.create_tween().set_loops()
-	breathe.tween_property(zone, "modulate:a", 0.38 if holder != "" else 0.12, 1.6 + randf() * 0.8).set_trans(Tween.TRANS_SINE)
-	breathe.tween_property(zone, "modulate:a", 0.18 if holder != "" else 0.05, 1.6 + randf() * 0.8).set_trans(Tween.TRANS_SINE)
+	if _map:   # (in 3D its border's a wall of light)
+		_map.hold(str(d.id), col, holder != "", contested)
+	else:   # The turf: a soft glow on the city in the holder's colour, breathing
+		var zone := Sprite2D.new()
+		zone.texture = ArenaLife._soft_dot()
+		zone.position = at
+		zone.scale = Vector2.ONE * (5.0 if holder != "" else 3.5) * (float(anchor[2]) if anchor.size() > 2 else 1.0)
+		var add := CanvasItemMaterial.new()
+		add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+		zone.material = add
+		zone.modulate = Color(col, 0.0)
+		_world.add_child(zone)
+		var breathe := zone.create_tween().set_loops()
+		breathe.tween_property(zone, "modulate:a", 0.38 if holder != "" else 0.12, 1.6 + randf() * 0.8).set_trans(Tween.TRANS_SINE)
+		breathe.tween_property(zone, "modulate:a", 0.18 if holder != "" else 0.05, 1.6 + randf() * 0.8).set_trans(Tween.TRANS_SINE)
 	# The marker, on a pin that keeps its size on screen at any zoom
 	var pin := Control.new()
 	pin.position = at
+	pin.set_meta("district", str(d.id))
 	pin.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_world.add_child(pin)
 	_pins.append(pin)
@@ -437,10 +520,14 @@ func _marker(d: Dictionary, anchor: Array, n: int) -> void:
 		Sfx.play("hover", 1.2, -14.0)
 		m.create_tween().tween_property(m, "scale", Vector2.ONE * 1.15, 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		pin.z_index = 5
+		if _map:
+			_map.point(str(d.id))
 		_show_hint(d, m))
 	m.mouse_exited.connect(func():
 		m.create_tween().tween_property(m, "scale", Vector2.ONE, 0.14)
 		pin.z_index = 0
+		if _map and _map._over == str(d.id):
+			_map.point("")
 		if _hint:
 			_hint.queue_free()
 			_hint = null)
@@ -647,8 +734,12 @@ func _summary(at: Vector2) -> void:
 
 func _open(d: Dictionary) -> void:
 	_close()
+	if _map:
+		_came_from = [_map._at_to, _map._zoom_to]
+		_map.fly_to(str(d.get("id", "")))
+		_map.play(str(d.get("id", "")))
 	var veil := ColorRect.new()
-	veil.color = Color(0, 0, 0, 0.82)
+	veil.color = Color(0, 0, 0, 0.55 if _map else 0.82)
 	veil.size = Vector2(1920, 1080)
 	veil.z_index = 50
 	veil.gui_input.connect(func(e):
@@ -749,6 +840,10 @@ func _close() -> void:
 	if _detail and is_instance_valid(_detail):
 		UI.pop_close(_detail, _detail.get_meta("panel", null))
 	_detail = null
+	if _map and _came_from.size() == 2:   # (back to where the camera was)
+		_map._at_to = _came_from[0]
+		_map._zoom_to = _came_from[1]
+	_came_from = []
 
 
 # ── Last week's Karat ────────────────────────────────────────────────────────

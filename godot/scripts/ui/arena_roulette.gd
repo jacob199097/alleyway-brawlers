@@ -11,6 +11,7 @@ extends Control
 
 signal landed(id: String)
 
+const Arena3D := preload("res://scripts/duel/arena_3d.gd")
 const SIZE := Vector2(440, 290)
 const PIC := Vector2(412, 204)
 
@@ -175,6 +176,7 @@ func _run() -> void:
 	var final := find(_final)
 	if final.is_empty():
 		final = list[0]
+	Arena3D.warm(str(final.id))
 	UI.prefetch(str(final.get("image", "")))   # (the match's floor, full size, ready for the duel)
 	if not instant:   # every picture starts loading now, in the background
 		for a in list + [final]:

@@ -112,9 +112,17 @@ Everything 3D is built by scripts in `tools/blender` (Blender 5.3; each file's t
 | `make_cast.py` | Story Mode's people (`cast_looks.py` says who looks like what; the bodies start from Blender's CC0 base meshes, see `tools/blender/base/README.md`; `wardrobe.py` cuts their clothes and hair). The game draws them with `person3d.gdshader` and `hair3d.gdshader`. |
 | `make_micro.py` | The finest grain seen in close-ups (`micro_*`: skin, twill, knit, leather, metal...). |
 | `make_sets.py`, `set_places.py`, `set_dress.py` | The places its cutscenes are filmed in, their lighting worked out in Blender and kept on the mesh. |
+| `set_table.py` | What those places have only in a match (their nodes end in `_t`; cutscenes leave them out): the ground's design, what lies and hangs round the board, what moves, what can be touched (`s.touch`). |
+| `set_turf.py` | The turf map's city, every district the arena it is. |
 | `make_city.py` | The city; `-- lite` makes the phones' lighter one. |
 | `make_surfaces.py` | The brick, concrete, planks... sets and city are built of; `-- --small` only remakes the city's small copies. |
 | `make_pack.py` | The foil pack and its creases. |
+
+Matches are played in those places too (`scripts/duel/arena_3d.gd`): the ground under the cards is the arena's painting laid on the
+floor, the rest is the model, drawn with a painter's hand by `arena3d.gdshader`; each one's light and look is its `table` in
+`data/stage.json`. Clicking what's there does something (`arena_touch.gd`: every kind of touch is in its `TOUCH`). The turf map
+flies over its city the same way (`scripts/ui/turf_3d.gd`). Without the models (phones), with Settings → Display → 3D Arenas
+off, or for an arena without a set, it's the paintings, as before. `tests/arena_preview.tscn` takes pictures of all of it.
 
 A place that isn't an arena (`edge`, the end of the sea) says in `data/stage.json` which arena's picture stands in for
 it (`like`) in a build without the sets.

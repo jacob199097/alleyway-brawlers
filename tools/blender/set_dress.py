@@ -114,7 +114,7 @@ def leaves(s, places, tints, size=0.05, z=0.012):
         b.faces.new([b.verts.new(q @ Vector(p)) for p in ((-k, 0, 0), (-k * 0.1, -k * 0.45, k * 0.12), (k, 0, 0.0), (-k * 0.1, k * 0.45, k * 0.12))])
 
 
-def paper(s, places, tints=("d8d4c8", "c8c0a8"), w=0.21, h=0.29):
+def paper(s, places, tints=("98948a", "8c8470"), w=0.21, h=0.29):
     """Sheets and wrappers, blown about."""
     for x, y in places:
         m, q = S("plaster", s.r.choice(tints)), T(x, y, 0.012) @ RZ(s.r.uniform(0, TAU))
@@ -1101,7 +1101,7 @@ def graveyard(s):
     grass(s, dry, [(x, y, lie(x, y)) for x, y in spots(s, 170, -13, -4, 13, 15, path)], 0.42, 7, 0.14)
     grass(s, g, [(s.r.choice((-1, 1)) * s.r.uniform(1.45, 1.75), s.r.uniform(-6, 13), 0.03) for _ in range(120)], 0.16, 8, 0.10)
     for x in (-1.55, 1.55):
-        flagstone_edge(s, S("rock", "98a0a8"), x, -7, 13)
+        flagstone_edge(s, S("rock", "98a0a8"), x, 4.6, 13)                  # (not where the match's old flags lie: set_table.py)
     for x, y in spots(s, 420, -9, -4, 9, 13, None):
         leaves(s, [(x, y)], ["6a4a30", "4a3a30", "7a5838", "3c3430"], 0.055, 0.045 if path(x, y) else lie(x, y) + 0.05)
     st = "98a0ac"
@@ -1429,7 +1429,8 @@ def koi(s):
     for i in range(13):                                                      # the koi, their backs out of the water
         x, y = s.r.uniform(-5.6, 5.6), s.r.uniform(2.6, 6.6)
         a, b = s.r.choice([("f0ece4", "e05020"), ("e86020", None), ("f0ece4", "20202a"), ("e8a030", None), ("e86020", "f0ece4")])
-        fish(s, T(x, y, -0.135) @ RZ(s.r.uniform(0, TAU)), s.r.uniform(0.42, 0.7), a, b)
+        with s.moving("swim", s.r.uniform(0.22, 0.42), x * 0.8, min(max(y, 3.2), 6.0), -0.135):
+            fish(s, RZ(math.pi), s.r.uniform(0.42, 0.7), a, b)
     for i in range(6):                                                       # stepping stones out to the bridge
         s.rock(S("rock", "a0a49c"), -4.2 - 0.12 * i, 2.3 + 0.95 * i, -0.36, 0.8, 0.7, 0.62, i + 80, 0.18, 3, i)
     leaves(s, spots(s, 420, -9, -4, 9, 1.6, None), ["f0a0b8", "f8c8d4", "e888a8"], 0.026, 0.03)       # blossom come down

@@ -8,7 +8,10 @@
 # what they say (godot/shaders/set3d.gdshader and stage_3d.gd make them). The lamps' light is worked out here, with every
 # bounce and shadow, and kept on the corners of the mesh (its colours: the light, the square root of an eighth; alpha:
 # the shade in the corners). Empty nodes tell the game the rest: "Prop_<model>_<n>" (assets/models/prop_<model>.glb goes
-# there) and "Lamp_<colour>_<energy x10>_<range x10>_<n>" (a live lamp for the people and the props).
+# there), "Lamp_<colour>_<energy x10>_<range x10>_<n>" (a live lamp for the people and the props) and
+# "Move_<how>_<speed x100>_<n>" (what's under it moves by itself: stage_3d.gd _move says how; "roof" is taken off when a
+# match looks in from above). Matches are played in these places too (godot/scripts/duel/arena_3d.gd): set_table.py.
+import contextlib
 import math
 import os
 import random
@@ -89,11 +92,37 @@ class Set:
         self.bm = {}                       # material -> bmesh
         self.lamps, self.marks = [], []
         self.nook = 1.6                    # how far the shade in the corners reaches
+        self.movers = []                   # [how, how fast, where, material -> bmesh]
+        self.wide = False                  # a whole city (set_turf.py), not somewhere people stand
+        self.roads, self.names = [], {}    # its streets and its districts, for the game: [which way, x, y, z], name -> (x, y)
+        self.touches = []                  # [what, x, y, z, how big]: what a player can poke in a match (arena_3d.gd TOUCH)
+        self.under, self.table = self.bm, ""   # (what stands there without a match's own things)
 
     def mesh(self, m):
         if m.name not in self.bm:
             self.bm[m.name] = bmesh.new()
         return self.bm[m.name]
+
+    @contextlib.contextmanager
+    def moving(self, how, speed=1.0, x=0.0, y=0.0, z=0.0, turn=0.0):
+        """What's made inside moves together, round (x, y, z): make it as if that were the middle of the world."""
+        still, self.bm = self.bm, {}
+        yield
+        if self.bm:
+            self.movers.append((how, speed, T(x, y, z) @ RZ(turn), self.bm, self.table))
+        self.bm = still
+
+    @contextlib.contextmanager
+    def for_matches(self):
+        """What's made inside is only there in a match, not in a cutscene (its nodes' names end in _t)."""
+        self.under = self.bm
+        with self.moving("table"):
+            self.table = "_t"
+            yield
+        self.table = ""
+
+    def touch(self, what, x, y, z=0.4, r=0.6):
+        self.touches.append((what, x, y, z, r))
 
     # ── Shapes ───────────────────────────────────────────────────────────────
 
@@ -186,10 +215,10 @@ class Set:
             o.location = (x, y, z)
             bpy.context.collection.objects.link(o)
         if live:
-            self.lamps.append((x, y, z, colour, live, reach))
+            self.lamps.append((x, y, z, colour, live, reach, self.table))
 
     def prop(self, name, x, y, z=0.0, scale=1.0, turn=0.0):
-        self.marks.append((name, x, y, z, scale, turn))
+        self.marks.append((name, x, y, z, scale, turn, self.table))
 
     def neon(self, colour, pts, r=0.022, strength=2.6, n=0, holder=True, close=False):
         pts = list(pts) + ([pts[0]] if close else [])
@@ -425,7 +454,14 @@ class Set:
 
     def finish(self):
         objs = []
-        for name, bm in self.bm.items():
+        todo = [(name, bm, None) for name, bm in self.bm.items()]
+        for i, (how, speed, where, bms, only) in enumerate(self.movers):
+            e = bpy.data.objects.new("Move_%s_%d_%d%s" % (how, round(speed * 100), i, only), None)
+            e.matrix_world = where
+            bpy.context.collection.objects.link(e)
+            todo += [(name, bm, e) for name, bm in bms.items()]
+        bpy.context.view_layer.update()
+        for name, bm, under in todo:
             kind = name.split("|")[0]
             bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4])
             if kind == "S":
@@ -434,7 +470,7 @@ class Set:
                     for e in bm.edges:
                         mid = (e.verts[0].co + e.verts[1].co) / 2
                         far = max(abs(mid.x) / 9, abs(mid.y) / 9, mid.z / 6)
-                        if e.calc_length() > FINE * (1.0 if far < 1 else 2.0 if far < 1.6 else 5.0):
+                        if e.calc_length() > (2.2 if self.wide else FINE) * (1.0 if self.wide else 1.0 if far < 1 else 2.0 if far < 1.6 else 5.0):
                             long.append(e)
                     if not long or len(bm.verts) > 60000:
                         break
@@ -446,18 +482,33 @@ class Set:
             me.materials.append(bpy.data.materials[name])
             o = bpy.data.objects.new("Set_" + name.replace("|", "_"), me)
             bpy.context.collection.objects.link(o)
+            if under:
+                o.parent = under
             objs.append(o)
+        bpy.context.view_layer.update()
         self.light([o for o in objs if o.data.materials[0].name.split("|")[0] in ("S", "City")])
         for o in objs:
             if "Lit" not in o.data.color_attributes:
                 a = o.data.color_attributes.new("Lit", "FLOAT_COLOR", "POINT")
                 a.data.foreach_set("color", [0.35, 0.35, 0.35, 1.0] * len(o.data.vertices))
-        for i, (name, x, y, z, k, turn) in enumerate(self.marks):
-            e = bpy.data.objects.new("Prop_%s_%d" % (name, i), None)
+        for i, (way, x, y, z) in enumerate(self.roads):
+            e = bpy.data.objects.new("Road_%d_%d" % (way, i), None)
+            e.location = (x, y, z)
+            bpy.context.collection.objects.link(e)
+        for name, (x, y) in self.names.items():
+            e = bpy.data.objects.new("District_" + name, None)
+            e.location = (x, y, 0)
+            bpy.context.collection.objects.link(e)
+        for i, (what, x, y, z, r) in enumerate(self.touches):
+            e = bpy.data.objects.new("Touch_%s_%d_%d" % (what, round(r * 100), i), None)
+            e.location = (x, y, z)
+            bpy.context.collection.objects.link(e)
+        for i, (name, x, y, z, k, turn, only) in enumerate(self.marks):
+            e = bpy.data.objects.new("Prop_%s_%d%s" % (name, i, only), None)
             e.matrix_world = T(x, y, z) @ RZ(turn) @ Matrix.Scale(k, 4)
             bpy.context.collection.objects.link(e)
-        for i, (x, y, z, c, live, reach) in enumerate(self.lamps):
-            e = bpy.data.objects.new("Lamp_%s_%d_%d_%d" % (c, round(live * 10), round(reach * 10), i), None)
+        for i, (x, y, z, c, live, reach, only) in enumerate(self.lamps):
+            e = bpy.data.objects.new("Lamp_%s_%d_%d_%d%s" % (c, round(live * 10), round(reach * 10), i, only), None)
             e.location = (x, y, z)
             bpy.context.collection.objects.link(e)
         for o in list(bpy.data.objects):
@@ -487,38 +538,57 @@ class Set:
         sc.world.node_tree.links.new(bg.outputs[0], out.inputs[0])
         bg.inputs[0].default_value = (0, 0, 0, 1)
         bpy.ops.object.select_all(action="DESELECT")
+        # (all of it as one mesh, its corners in the same order: a set of a hundred pieces would take a hundred times as long)
+        bm, mats, at = bmesh.new(), [], []
         for o in objs:
-            for a in ("Light", "Shade"):
-                o.data.color_attributes.new(a, "FLOAT_COLOR", "POINT")
-            o.select_set(True)
-        bpy.context.view_layer.objects.active = objs[0]
-        got = {}
+            v, f = len(bm.verts), len(bm.faces)
+            bm.from_mesh(o.data)
+            bm.verts.ensure_lookup_table()
+            bm.faces.ensure_lookup_table()
+            m = o.matrix_world
+            for i in range(v, len(bm.verts)):
+                bm.verts[i].co = m @ bm.verts[i].co
+            for i in range(f, len(bm.faces)):
+                bm.faces[i].material_index = len(mats)
+            mats.append(o.data.materials[0])
+            at.append(v)
+            o.hide_render = True
+        whole = bpy.data.objects.new("Whole", bpy.data.meshes.new("Whole"))
+        bm.to_mesh(whole.data)
+        bm.free()
+        for m in mats:
+            whole.data.materials.append(m)
+        bpy.context.collection.objects.link(whole)
+        for a in ("Light", "Shade"):
+            whole.data.color_attributes.new(a, "FLOAT_COLOR", "POINT")
+        whole.select_set(True)
+        bpy.context.view_layer.objects.active = whole
         sc.render.bake.target = "VERTEX_COLORS"
         for what, name, samples in (("DIFFUSE", "Light", 384), ("AO", "Shade", 128)):
-            for o in objs:
-                o.data.color_attributes.active_color = o.data.color_attributes[name]
+            whole.data.color_attributes.active_color = whole.data.color_attributes[name]
             sc.cycles.samples = samples
             if what == "AO":
                 sc.world.light_settings.distance = self.nook
                 bpy.ops.object.bake(type="AO")
             else:
                 bpy.ops.object.bake(type="DIFFUSE", pass_filter={"DIRECT", "INDIRECT"})
-        for o in objs:
+        n = len(whole.data.vertices)
+        light, shade = np.empty(n * 4, np.float32), np.empty(n * 4, np.float32)
+        whole.data.color_attributes["Light"].data.foreach_get("color", light)
+        whole.data.color_attributes["Shade"].data.foreach_get("color", shade)
+        light, shade = light.reshape(-1, 4), shade.reshape(-1, 4)
+        for o, v in zip(objs, at):
             n = len(o.data.vertices)
-            a, b = np.empty(n * 4, np.float32), np.empty(n * 4, np.float32)
-            o.data.color_attributes["Light"].data.foreach_get("color", a)
-            o.data.color_attributes["Shade"].data.foreach_get("color", b)
-            a, b = a.reshape(-1, 4), b.reshape(-1, 4)
+            a, b = light[v:v + n].copy(), shade[v:v + n]
             a = self.calm(o, a)
             a[:, :3] = np.sqrt(np.clip(a[:, :3] / 8.0, 0, 1))
             a[:, 3] = np.clip(b[:, 0], 0, 1)
-            for k in ("Light", "Shade"):
-                o.data.color_attributes.remove(o.data.color_attributes[k])
             c = o.data.color_attributes.new("Lit", "FLOAT_COLOR", "POINT")
             c.data.foreach_set("color", a.ravel())
             o.data.color_attributes.active_color = c
             o.data.color_attributes.render_color_index = 0
-        del got
+            o.hide_render = False
+        bpy.data.objects.remove(whole)
 
     def calm(self, o, a):
         """Speckles out: each corner a little like its neighbours."""
@@ -534,6 +604,32 @@ class Set:
             np.add.at(w, e[:, 1], 1)
             a = a * 0.6 + (s / np.maximum(1, w)[:, None]) * 0.4 * (w > 0)[:, None] + a * 0.4 * (w == 0)[:, None]
         return a
+
+
+_add = mt.add
+
+
+def quick_add(bm, material, group="Body", bevel=0.0, smooth=False, matrix=None, turned=False):
+    """make_totems' add without its operators (each goes over the whole scene, and a set has thousands of parts)."""
+    if bevel > 0.0:
+        return _add(bm, material, group, bevel, smooth, matrix, turned)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    for f in bm.faces:
+        f.smooth = smooth
+    for e in bm.edges:
+        e.smooth = not (smooth and len(e.link_faces) == 2 and e.calc_face_angle(0.0) > math.radians(40))
+    if matrix is not None:
+        bm.transform(matrix)
+        if matrix.determinant() < 0.0:
+            bmesh.ops.reverse_faces(bm, faces=bm.faces)
+    me = bpy.data.meshes.new(group)
+    bm.to_mesh(me)
+    bm.free()
+    me.materials.append(material)
+    return bpy.data.objects.new(group, me)
+
+
+mt.add = quick_add
 
 
 def place(fn):

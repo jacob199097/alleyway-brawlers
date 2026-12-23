@@ -46,6 +46,10 @@
 - 3D models are built by the scripts in `tools/blender`, never edited by hand (list in `godot/README.md`, "3D models"), then sync_assets.
   Finishers, totems and arena props go by the clan's / arena's data; materials named "S|brick|tint", "Glow|colour|strength"... become the
   game's own shaders (`Stage3D.skin`, `city_3d.gd _skin`). Phones get `city_lite.glb` and no cast or sets (`LEFT_OUT` in build_android.mjs).
+- 3D arenas: matches play in the arena's set (`godot/scripts/duel/arena_3d.gd`, its look is `table` in `stage.json`, match-only dressing
+  `tools/blender/set_table.py`), clickable (`arena_touch.gd`); the turf map is a 3D city (`ui/turf_3d.gd`, `set_turf.py`). Phones, the "3D Arenas"
+  setting off and arenas without a set use the paintings, so those stay. A new arena: its set, its `table`, and a district in `set_turf.py` +
+  `stage.json` `turf.districts` (until then the turf map falls back to its painting). `tests/arena_preview.tscn` photographs them.
 - Rivalries (two players' record in the 1v1 opening, a little more XP at stake): `backend/economy/rivalry.js`, from the matches table.
 - Ranked seasons: `backend/economy/seasons.js` (numbers in `season_settings.js`, each season's prize card (Kingpin and Legend) in
   `shared/seasons.js`), `godot/scripts/ui/seasons.gd`. Rewards go by the highest rank reached, claimed in the game; a new

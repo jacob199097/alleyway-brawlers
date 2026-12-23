@@ -84,8 +84,8 @@ void fragment() {
 		float band = box2(f, vec2(0.10, 0.79), vec2(0.90, 0.95), w) * edge * step(0.35, hash2(id + 12.0));
 		vec2 g = vec2(f.x * 13.0, (f.y - 0.79) / 0.16);
 		float words = step(0.25, fract(g.x)) * step(0.30, hash2(vec2(floor(g.x), id.x))) * step(0.24, g.y) * step(g.y, 0.76);
-		vec3 paint = mix(clan, vec3(hash2(id + 1.0), hash2(id + 2.0), hash2(id + 3.0)) * vec3(1.2, 0.9, 1.4), 0.45);
-		glow += band * paint * (0.25 + 1.7 * words) * smoothstep(r3 * 0.92, r3 * 0.92 + 0.08, on);
+		vec3 dye = mix(clan, vec3(hash2(id + 1.0), hash2(id + 2.0), hash2(id + 3.0)) * vec3(1.2, 0.9, 1.4), 0.45);
+		glow += band * dye * (0.25 + 1.7 * words) * smoothstep(r3 * 0.92, r3 * 0.92 + 0.08, on);
 		base = mix(base, vec3(0.03), band);
 	}
 	float glass = pane * (1.0 - bar);

@@ -13,6 +13,20 @@ float lump(vec2 p) {
 	return mix(mix(hash2(i), hash2(i + vec2(1, 0)), f.x), mix(hash2(i + vec2(0, 1)), hash2(i + vec2(1, 1)), f.x), f.y);
 }
 
+// A match's ground: the arena's painting laid on it, as it's seen from the table's own camera, round the board
+// (scripts/duel/arena_3d.gd _paint). x, y: where in the painting; z: how much of it is used here
+uniform sampler2D paint : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform float painted = 0.0;
+uniform mat4 seen;                           // the world -> that camera's picture
+uniform vec2 paint_far = vec2(0.40, 0.40);   // how far from its middle it's used (its edges are things that stand there)
+vec3 on_paint(vec3 where) {
+	vec4 p = seen * vec4(where, 1.0);
+	vec2 q = vec2(p.x, -p.y) / p.w * 0.5;                 // the middle of the picture is 0
+	vec2 away = abs(q - vec2(0.045, -0.03)) / paint_far;
+	float edge = pow(pow(away.x, 4.0) + pow(away.y, 4.0), 0.25) + (lump(where.xz * 1.6) + lump(where.xz * 5.0) * 0.4 - 0.7) * 0.18;
+	return vec3(q * vec2(1.0, 0.84375) + 0.5, painted * (1.0 - smoothstep(0.86, 1.06, edge)) * step(0.0, p.w));   // (the painting's 3:2, cut to 16:9)
+}
+
 void vertex() {
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	out_way = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);

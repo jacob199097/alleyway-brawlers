@@ -34,8 +34,9 @@ const DEFAULT_SETTINGS := {
 	"sfx_volume": 0.8,
 	"window_mode": "fullscreen",    # windowed | fullscreen (borderless) | exclusive
 	"resolution": "1920x1080",      # the window's size when windowed (fit to the screen: window_size)
-	"graphics": "high",             # high | medium | low | custom: a preset for the two below (GRAPHICS)
+	"graphics": "high",             # high | medium | low | custom: a preset for the three below (GRAPHICS)
 	"arena_fx": 1.0,                # how much moves in the arenas and on the turf map: 1 full, 0.6 reduced, 0.25 minimal
+	"arena_3d": true,               # matches in live 3D arenas and the turf map a 3D city (computers), else their pictures
 	"card_motion": true,            # Epic / Legendary art that moves, and Legendary sparkles (UI.rarity_fx)
 	"vsync": true,
 	"fps_cap": 0,                   # 0 = unlimited
@@ -66,8 +67,8 @@ const OLD_SERVER_URL := "https://alleywaybrawlers.duckdns.org"
 const DISPLAY_KEYS := ["window_mode", "resolution"]
 var _display_pending := false
 ## Settings → Display → Graphics Quality: what each preset sets
-const GRAPHICS := {"high": {"arena_fx": 1.0, "card_motion": true}, "medium": {"arena_fx": 0.6, "card_motion": true},
-	"low": {"arena_fx": 0.25, "card_motion": false}}
+const GRAPHICS := {"high": {"arena_fx": 1.0, "arena_3d": true, "card_motion": true}, "medium": {"arena_fx": 0.6, "arena_3d": true, "card_motion": true},
+	"low": {"arena_fx": 0.25, "arena_3d": false, "card_motion": false}}
 const ErrorReport := preload("res://scripts/error_report.gd")
 const ERROR_SEND_SECS := 20.0
 const UPDATE_CHECK_SECS := 300.0   # while the game is open: is there a new version?
@@ -426,7 +427,7 @@ func set_setting(key: String, value) -> void:
 			settings[k] = GRAPHICS[value][k]
 	elif key == "text_size":   # (screens opened from now on get the new sizes)
 		UI.reset_theme()
-	elif key in ["arena_fx", "card_motion"]:   # a part changed by hand: the preset it matches, or custom
+	elif key in ["arena_fx", "arena_3d", "card_motion"]:   # a part changed by hand: the preset it matches, or custom
 		settings.graphics = "custom"
 		for g in GRAPHICS:
 			if GRAPHICS[g].keys().all(func(k): return settings[k] == GRAPHICS[g][k]):
@@ -564,6 +565,8 @@ func _load_settings() -> void:
 		return
 	for key in DEFAULT_SETTINGS:
 		settings[key] = cfg.get_value("settings", key, DEFAULT_SETTINGS[key])
+	if not cfg.has_section_key("settings", "arena_3d") and float(settings.arena_fx) < 0.5:   # (saved before there were 3D arenas, on low graphics)
+		settings.arena_3d = false
 	if int(cfg.get_value("settings", "display_version", 0)) < 1:   # (the old default window: to the new default display)
 		settings.window_mode = DEFAULT_SETTINGS.window_mode
 		settings.resolution = DEFAULT_SETTINGS.resolution
