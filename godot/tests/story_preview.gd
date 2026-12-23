@@ -2,6 +2,7 @@ extends Node
 ## Pictures of Story Mode for checking it by eye (not part of the test suite; needs a screen):
 ##   godot --path godot --fixed-fps 30 res://tests/story_preview.tscn -- <folder> [city|scene <clan> <chapter> <before|after> [from]|places <arena> ...|cast <key> ...|screens <server>|match <server> <clan> <chapter>
 ## |together <server> <clan> <chapter> <name>]   (run it twice, with two names: they find each other)
+## watch: a menu of every cutscene, to sit and watch them (no server needed; Escape skips one, and closes the menu).
 ## screens and match need tests/mock_server.mjs running (STORY_CLEARED=arsonists:5,militia:2 for some progress);
 ## match plays a chapter alone to its result (add --autoplay: the CPU plays your side too).
 
@@ -16,6 +17,7 @@ func _ready() -> void:
 	_out = args[0] if args.size() > 0 else "."
 	match args[1] if args.size() > 1 else "city":
 		"city": await _city()
+		"watch": await _watch()
 		"places": await _places(args.slice(2))
 		"cast": await _cast(args.slice(2))
 		"mugs": await _mugs(args.slice(2))
@@ -25,6 +27,68 @@ func _ready() -> void:
 		"together": await _match(args[2], args[3], int(args[4]), args[5])
 		"scene": await _scene(args[2], int(args[3]), args[4], int(args[5]) if args.size() > 5 else 0)
 	get_tree().quit()
+
+
+func _watch() -> void:
+	var over := [false]
+	var menu := Control.new()
+	menu.size = Vector2(1920, 1080)
+	add_child(menu)
+	UI.background(menu, "menu_background.jpg", 0.7)
+	UI.title(menu, "CUTSCENES")
+	var hint := UI.label("Click a scene to play it   ·   click or Space: next line   ·   Escape: skip the scene", 22, UI.MUTED)
+	hint.position = Vector2(0, 112)
+	hint.size = Vector2(1920, 30)
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	menu.add_child(hint)
+	var y := 172.0
+	for c in Cutscene.story().campaigns:
+		var clan := str(c.clan)
+		var col: Color = Cutscene.color_of(clan)
+		var name := UI.label(str(c.title).to_upper(), 30, col, true)
+		name.position = Vector2(50, y + 10)
+		menu.add_child(name)
+		var all: Array = []
+		for n in range(1, c.chapters.size() + 1):
+			var ch: Dictionary = c.chapters[n - 1]
+			var parts: Array = ["before", "after"].filter(func(p): return ch.get(p) is Array)
+			for p in parts:
+				all.append([n, p])
+			var at := Vector2(300 + (n - 1) * 268, y)
+			var word := UI.label("%d. %s" % [n, str(ch.title)], 19, Color.WHITE, true)
+			word.position = at
+			menu.add_child(word)
+			for i in parts.size():
+				var b := UI.button("OPENING" if parts[i] == "before" else "ENDING", _film.bind(menu, clan, [[n, parts[i]]]), Vector2(122, 52), col)
+				b.position = at + Vector2(i * 130, 32)
+				menu.add_child(b)
+		var whole := UI.button("PLAY ALL", _film.bind(menu, clan, all), Vector2(170, 62), UI.GOLD)
+		whole.position = Vector2(1690, y + 22)
+		menu.add_child(whole)
+		y += 124.0
+	var close := UI.button("CLOSE", func(): over[0] = true, Vector2(240, 60), UI.RED)
+	close.position = Vector2(840, 960)
+	menu.add_child(close)
+	print("cutscene menu ready")
+	while not over[0]:
+		await get_tree().process_frame
+		if menu.visible and Input.is_key_pressed(KEY_ESCAPE) and not _held:
+			over[0] = true
+		_held = Input.is_key_pressed(KEY_ESCAPE)
+
+
+var _held := false   # (the Escape that ended a scene doesn't close the menu too)
+
+
+func _film(menu: Control, clan: String, scenes: Array) -> void:
+	if not menu.visible:
+		return
+	menu.visible = false
+	for s in scenes:
+		print("playing ", clan, " ", s[0], " ", s[1])
+		await Cutscene.play_chapter(self, clan, s[0], s[1])
+	_held = Input.is_key_pressed(KEY_ESCAPE)
+	menu.visible = true
 
 
 func _sign_in(server: String, who := "shots") -> void:

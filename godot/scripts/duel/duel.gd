@@ -484,6 +484,10 @@ func _ready() -> void:
 			setup.decks.player = chosen.deck
 			setup.hideouts.player = chosen.get("hideout", [])
 			setup.leaders.player = chosen.get("leader", "")
+		if chosen.get("rival") is Dictionary:   # (a local match with a deck of its own for the CPU: tests/arena_preview.gd)
+			setup.decks.opponent = chosen.rival.deck
+			setup.hideouts.opponent = chosen.rival.hideout
+			setup.leaders.opponent = chosen.rival.leader
 		duel = DuelState.new(setup.decks, setup.hideouts, setup.leaders, str(chosen.get("first", "player")))
 		_plan_weather()   # (offline: its weather goes in the rules before the first turn)
 		_start_match_session(chosen.get("ranked", false))

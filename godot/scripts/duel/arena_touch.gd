@@ -318,13 +318,13 @@ func _stir(where: Vector3, reach: float, power: float) -> void:
 # ── What it looks like ───────────────────────────────────────────────────────
 
 func _puff(kind: String, where: Vector3, k := 1.0) -> void:
-	if _bursts >= MOST or _arena._eased >= 4 or Game.arena_level() < 0.3:
+	if _bursts >= MOST or _arena._eased >= 5 or Game.arena_level() < 0.3:
 		return
 	var f: Dictionary = PUFFS[kind]
 	var p := CPUParticles3D.new()
 	p.one_shot = true
 	p.explosiveness = 0.92 if f.life < 1.5 else 0.7
-	p.amount = maxi(4, int(f.n * clampf(k, 0.4, 1.5) * (0.5 if _arena._eased >= 2 else 1.0)))
+	p.amount = maxi(4, int(f.n * clampf(k, 0.4, 1.5) * (0.5 if _arena._eased >= 3 else 1.0)))
 	p.lifetime = f.life
 	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
 	p.emission_sphere_radius = (0.16 * k + (0.25 if f.life > 1.5 else 0.0)) * _k

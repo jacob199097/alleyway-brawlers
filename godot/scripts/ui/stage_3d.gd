@@ -57,6 +57,8 @@ var _dark := 0.0
 var _speaking := ""
 var _slow := 1.0 / 60.0             # a frame's length, evened out (see _ease_off)
 var _looked := 0
+var _fine := 1.25                    # drawn this much finer than the screen shows it, then smoothed down
+var _clock := 0                      # when the last picture was, by the computer's own clock
 var _eased := 0
 
 
@@ -102,7 +104,9 @@ func _build() -> void:
 	_view = SubViewport.new()
 	_view.own_world_3d = true
 	_view.mesh_lod_threshold = 0.0
-	_view.size = Vector2i(size * (0.6 if Game.mobile() else 1.0))
+	_view.size = Vector2i(size * 0.6) if Game.mobile() else Game.sharp_size(size, _fine)
+	if not Game.mobile():
+		Game.get_tree().root.size_changed.connect(_resized)
 	_view.msaa_3d = Viewport.MSAA_2X if Game.mobile() else Viewport.MSAA_4X
 	_view.render_target_update_mode = SubViewport.UPDATE_WHEN_PARENT_VISIBLE
 	_view.positional_shadow_atlas_size = 0
@@ -713,11 +717,25 @@ func _move(delta: float) -> void:
 				n.scale = home.basis.get_scale()
 
 
+## The window's another size (or the picture's to be drawn with fewer pixels).
+func _resized() -> void:
+	_view.size = Game.sharp_size(size, _fine)
+
+
+## How long the last picture really took (not the game's time: that's slowed, sped up or fixed). A hitch counts little.
+func _took() -> float:
+	var now := Time.get_ticks_usec()
+	var secs := (now - _clock) / 1000000.0
+	_clock = now
+	return minf(secs, 0.05)
+
+
 ## A computer that can't keep up gets a softer picture, then no shadows, rather than a slow one.
-func _ease_off(delta: float) -> void:
+func _ease_off(_delta: float) -> void:
+	var took := _took()
 	if _t < 0.7 or place == "" or _eased >= 3 or Engine.max_fps in range(1, 40):      # (a new shot, or slow because it's told to be)
 		return
-	_slow = lerpf(_slow, delta, 0.02)
+	_slow = lerpf(_slow, took, 0.02)
 	_looked += 1
 	if _looked < 90 or _slow < 1.0 / 38.0:
 		return
@@ -730,7 +748,9 @@ func _ease_off(delta: float) -> void:
 			if _lens:
 				_lens.set_shader_parameter("taps", 10)
 				_lens.set_shader_parameter("shade", 0.0)
-		2: _view.size = Vector2i(size * 0.66)
+		2:
+			_fine = 0.66
+			_resized()
 		3: _key.shadow_enabled = false
 
 

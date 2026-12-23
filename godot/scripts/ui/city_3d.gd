@@ -73,7 +73,7 @@ func _build() -> void:
 	_view = SubViewport.new()
 	_view.own_world_3d = true
 	_view.mesh_lod_threshold = 0.0   # (every model whole: simplified ones show their corners)
-	_view.size = Vector2i(size * (0.6 if Game.mobile() else 1.0))
+	_view.size = Vector2i(size * 0.6) if Game.mobile() else Game.sharp_size(size)
 	_view.msaa_3d = Viewport.MSAA_2X if Game.mobile() else Viewport.MSAA_4X
 	_view.render_target_update_mode = SubViewport.UPDATE_WHEN_PARENT_VISIBLE
 	add_child(_view)

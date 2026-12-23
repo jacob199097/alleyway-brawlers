@@ -499,6 +499,14 @@ var _mobile := -1
 
 
 ## Phones: Battery Saver (on unless turned off in Settings → Gameplay).
+## How many pixels a live 3D picture this big (in the 1920x1080 frame's units) is drawn with: what the screen really
+## shows it with, times k (above 1: drawn finer, then smoothed down, so no edge is a staircase), 2160 high at most.
+func sharp_size(frame: Vector2, k := 1.0) -> Vector2i:
+	var window := Vector2(DisplayServer.window_get_size())
+	var real := maxf(0.5, minf(window.x / 1920.0, window.y / 1080.0))
+	return Vector2i(frame * minf(real * k, maxf(real * minf(k, 1.0), 2160.0 / frame.y)))
+
+
 func battery_saver() -> bool:
 	return mobile() and bool(settings.get("battery_saver", true))
 

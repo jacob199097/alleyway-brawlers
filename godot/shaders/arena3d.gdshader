@@ -14,29 +14,35 @@ uniform float sky = 0.0;         // lightning
 float lum(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
 
 void fragment() {
-	vec2 px = TEXTURE_PIXEL_SIZE;
-	vec3 c = texture(TEXTURE, UV).rgb;
+	// (it's drawn with more pixels than are shown: smoothed down to them here, over the whole of each)
+	vec2 one = vec2(length(dFdx(UV)), length(dFdy(UV)));
+	vec2 px = vec2(1.0 / 1920.0, 1.0 / 1080.0);          // (how wide a stroke is doesn't go by the screen)
+	vec3 c = vec3(0.0);
+	for (int i = 0; i < 4; i++) {
+		vec2 d = i == 0 ? vec2(0.125, 0.375) : i == 1 ? vec2(-0.375, 0.125) : i == 2 ? vec2(-0.125, -0.375) : vec2(0.375, -0.125);
+		c += texture(TEXTURE, UV + d * one).rgb * 0.25;
+	}
 	if (ink > 0.0) {
 		// What stands out from round it, near (2 px) and wider (9): drawn up. Where dark meets light: a line of ink
 		vec3 near = vec3(0.0), wide = vec3(0.0);
-		float low = 9.0, high = 0.0;
-		for (int i = 0; i < 6; i++) {
-			float a = float(i) * 1.0472 + 0.3;
+		float low = lum(c), high = low;
+		for (int i = 0; i < 8; i++) {
+			float a = float(i) * 0.7854 + 0.3;
 			vec2 d = vec2(cos(a), sin(a));
-			vec3 s = texture(TEXTURE, UV + d * px * 1.6).rgb;
+			vec3 s = texture(TEXTURE, UV + d * px * 1.35).rgb;
 			near += s;
 			wide += texture(TEXTURE, UV + d.yx * px * 9.0).rgb;
 			float l = lum(s);
 			low = min(low, l);
 			high = max(high, l);
 		}
-		near /= 6.0;
-		wide /= 6.0;
+		near /= 8.0;
+		wide /= 8.0;
 		float l0 = lum(c);
-		float line = smoothstep(0.10, 0.45, (high - low) / (high + 0.10)) * smoothstep(0.62, 0.30, l0 / (high + 0.02));
-		float up = clamp((l0 - lum(near)) * 0.9 + (l0 - lum(wide)) * 0.55, -0.22, 0.22);
+		float line = smoothstep(0.12, 0.75, (high - low) / (high + 0.12)) * smoothstep(0.85, 0.25, l0 / (high + 0.02));
+		float up = clamp((l0 - lum(near)) * 0.45 + (l0 - lum(wide)) * 0.55, -0.22, 0.22);
 		c *= clamp(1.0 + ink * up / (l0 + 0.12), 0.45, 1.8);
-		c *= 1.0 - 0.6 * ink * line;
+		c *= 1.0 - 0.5 * ink * line;
 	}
 	float g = lum(c);
 	c = max(vec3(0.0), mix(vec3(g), c, rich * 1.12)) * light;

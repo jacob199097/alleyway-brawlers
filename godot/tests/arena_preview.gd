@@ -1,6 +1,8 @@
 extends Node
 ## Pictures of matches in their 3D arenas, for checking them by eye (not part of the test suite; needs a screen):
 ##   godot --path godot --fixed-fps 30 res://tests/arena_preview.tscn -- <folder> <bare|match> <arena> ... [--no-intro --autoplay]
+## play: a menu of the arenas, to play a match in one against the CPU; no server, nothing's recorded:
+##   godot --path godot res://tests/arena_preview.tscn -- . play menu --decks=<file: {clan: {deck, hideout, leader}}>
 ## touch: everything in it that can be touched is, then a picture a moment after. bare: only the arena. match: a few turns in, both sides played by the CPU's rules (with --no-intro --autoplay).
 
 const Arena := preload("res://scripts/duel/arena_3d.gd")
@@ -14,6 +16,9 @@ func _ready() -> void:
 		if id.begins_with("--"):
 			continue
 		var n: Node
+		if args[1] == "play":
+			await _play_menu()
+			break
 		if args[1] == "shaders":              # every shader there is, on something that's drawn
 			for file in DirAccess.get_files_at("res://shaders"):
 				if file.ends_with(".gdshader"):
@@ -66,11 +71,88 @@ func _ready() -> void:
 				if a.begins_with("--weather="):
 					n._weather_in(a.trim_prefix("--weather="), true)
 			await _frames(20)
+			var was := Time.get_ticks_usec()
+			await _frames(60)
+			print("%s: drawn at %s, eased %d, %.1f ms a frame" % [id, n._arena3d._view.size if n._arena3d else "-", n._arena3d._eased if n._arena3d else 0, (Time.get_ticks_usec() - was) / 60000.0])
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_jpg("%s/%s_%s.jpg" % [_out, args[1], id], 0.92)
 		n.queue_free()
 		await _frames(3)
 	get_tree().quit()
+
+
+func _play_menu() -> void:
+	Game.offline = true                   # (nothing goes to a server)
+	Game.player = {}
+	Game.settings.arena_3d = true
+	var decks: Dictionary = {}
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--decks="):
+			decks = JSON.parse_string(FileAccess.get_file_as_string(a.trim_prefix("--decks=")))
+	var tree := get_tree()
+	tree.current_scene = null             # (matches come and go: this stays)
+	var layer := CanvasLayer.new()
+	add_child(layer)
+	var menu := Control.new()
+	menu.size = Vector2(1920, 1080)
+	layer.add_child(menu)
+	UI.background(menu, "menu_background.jpg", 0.7)
+	UI.title(menu, "PICK AN ARENA")
+	# Whose decks, and how good the CPU is
+	var clans: Array = decks.keys()
+	var pick := {"you": 0, "rival": 1, "level": 1}
+	var levels := ["easy", "normal", "hard"]
+	var x := 330.0
+	for k in ["you", "rival", "level"]:
+		var b: Button
+		var words := func() -> String:
+			return {"you": "YOU:  ", "rival": "RIVAL:  ", "level": "CPU:  "}[k] + str(levels[pick[k]] if k == "level" else CardDB.clan(clans[pick[k]]).get("name", clans[pick[k]])).to_upper()
+		b = UI.button(words.call(), Callable(), Vector2(400, 56), UI.GOLD if k == "level" else UI.BLUE if k == "you" else UI.RED)
+		b.pressed.connect(func():
+			pick[k] = (pick[k] + 1) % (levels.size() if k == "level" else clans.size())
+			b.text = words.call())
+		b.position = Vector2(x, 118)
+		b.focus_mode = Control.FOCUS_NONE
+		menu.add_child(b)
+		x += 430.0
+	var asked := [""]
+	var list: Array = preload("res://scripts/ui/arena_roulette.gd").arenas()
+	for i in list.size():
+		var at := Vector2(75 + (i % 6) * 298, 200 + (i / 6) * 250)
+		var tile := UI.button("", func(): asked[0] = str(list[i].id), Vector2(280, 228), UI.PURPLE)
+		tile.position = at
+		menu.add_child(tile)
+		var pic := UI.texture_rect(preload("res://scripts/ui/arena_roulette.gd").thumb(str(list[i].image)), Vector2(264, 176), true)
+		pic.position = Vector2(8, 8)
+		pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tile.add_child(pic)
+		var name := UI.label(str(list[i].name).to_upper(), 20, Color.WHITE, true)
+		name.position = Vector2(8, 190)
+		name.size = Vector2(264, 28)
+		name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		tile.add_child(name)
+	var close := UI.button("CLOSE", func(): asked[0] = "close", Vector2(240, 60), UI.RED)
+	close.position = Vector2(840, 980)
+	menu.add_child(close)
+	print("arena menu ready")
+	while true:
+		await tree.process_frame
+		if menu.visible:
+			if asked[0] == "close":
+				return
+			if asked[0] != "":
+				var mine: Dictionary = decks[clans[pick.you]]
+				Game.duel_setup = {"arena": asked[0], "mode": "cpu", "difficulty": levels[pick.level], "first": "player" if randf() < 0.5 else "opponent",
+					"deck": mine.deck, "hideout": mine.hideout, "leader": mine.leader, "rival": decks[clans[pick.rival]]}
+				print("a match in ", asked[0])
+				asked[0] = ""
+				menu.visible = false
+				await Game.go("duel")
+		elif tree.current_scene and not tree.current_scene.scene_file_path in [Game.SCREENS.duel, Game.SCREENS.post_match]:
+			tree.current_scene.queue_free()   # (left, or done: back to the menu)
+			tree.current_scene = null
+			Game.duel_setup = {}
+			menu.visible = true
 
 
 ## A free-for-all, or Turf Defense with tests/online_bot.tscn as the partner (tests/mock_server.mjs): the whole table.

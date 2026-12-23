@@ -61,6 +61,7 @@ static func open(id: String, names := [], light := {}) -> TextureRect:
 
 
 func _build() -> void:
+	_fine = 1.5
 	super()
 	_veil.visible = false
 	_key.directional_shadow_max_distance = 34.0
@@ -70,7 +71,7 @@ func _build() -> void:
 	material = _grade
 	# (a graphics chip that's part of the processor starts with the lighter picture)
 	if RenderingServer.get_video_adapter_type() == RenderingDevice.DEVICE_TYPE_INTEGRATED_GPU:
-		for i in 2:
+		for i in 3:
 			_softer()
 
 
@@ -169,7 +170,7 @@ func _frame(delta: float) -> void:
 	_cam.look_at_from_position(pos, _shot.look + Vector3(_lean.x * LEAN.x * 0.25, 0, 0))
 	if _lens:
 		_lens.set_shader_parameter("focus", pos.distance_to(_shot.look))
-		_lens.set_shader_parameter("open", 0.007)
+		_lens.set_shader_parameter("open", 0.0)      # (all of it sharp, like the paintings)
 	_face.visible = false
 
 
@@ -194,12 +195,13 @@ func _process(delta: float) -> void:
 
 
 ## A computer that can't keep up: a softer picture, no shadows, and at last a still one.
-func _ease_off(delta: float) -> void:
-	if _t < 3.0 or _eased >= 4 or Engine.max_fps in range(1, 40) or Engine.time_scale < 0.5:
+func _ease_off(_delta: float) -> void:
+	var took := _took()
+	if _t < 3.0 or _eased >= 5 or Engine.max_fps in range(1, 40):
 		return
-	_slow = lerpf(_slow, delta / maxf(0.1, Engine.time_scale), 0.02)
+	_slow = lerpf(_slow, took, 0.02)
 	_looked += 1
-	if _looked >= 120 and _slow > 1.0 / 42.0:
+	if _looked >= 120 and _slow > 1.0 / 50.0:
 		_softer()
 
 
@@ -209,16 +211,20 @@ func _softer() -> void:
 	_slow = 1.0 / 60.0
 	match _eased:
 		1:
+			_fine = 1.0
+			_resized()
+		2:
 			_view.msaa_3d = Viewport.MSAA_2X
 			if _lens:
 				_lens.set_shader_parameter("taps", 8)
 				_lens.set_shader_parameter("shade", 0.0)
-		2:
-			_view.size = Vector2i(size * 0.66)
 		3:
+			_fine = 0.66
+			_resized()
+		4:
 			_key.shadow_enabled = false
 			_view.msaa_3d = Viewport.MSAA_DISABLED
-		4:
+		5:
 			_view.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 
