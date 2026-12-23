@@ -15,3 +15,6 @@ android/alleyway_push/local.properties
 android/alleyway_push/src/main/res/values/firebase.xml
 android/alleyway_push/google-services.json
 firebase-service-account*.json
+
+# Python cache (the Blender scripts)
+__pycache__/
