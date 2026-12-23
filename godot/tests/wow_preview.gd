@@ -13,6 +13,8 @@ func _ready() -> void:
 	_out = args[0] if args.size() > 0 else "."
 	match args[1] if args.size() > 1 else "totems":
 		"totems": await _totems()
+		"sheet": await _sheet(args[2], args.slice(3))
+		"close": await _close(args[2] if args.size() > 2 else "pirates")
 		"intro": await _intro()
 		"rivalry": await _rivalry()
 		"legendary": await _legendary()
@@ -55,6 +57,50 @@ func _totems() -> void:
 		i += 1
 	await get_tree().create_timer(2.0).timeout
 	await _shot("totems")
+
+
+## Up to 24 models side by side (prop_lamp, fin_ship...), in one picture.
+func _sheet(name: String, models: Array) -> void:
+	for i in models.size():
+		var t: Node2D = Totem.make("neutral", Color("9fb8ff"), 330.0)
+		t.position = Vector2(165 + 318 * (i % 6), 140 + 268 * (i / 6))
+		t.spin = 0.0
+		t.sway = 0.0
+		add_child(t)
+		t.pivot().visible = false
+		_fit(t.prop("res://assets/models/%s.glb" % models[i]), 2.3)
+	await get_tree().create_timer(1.2).timeout
+	await _shot(name)
+
+
+func _fit(p: Node3D, size: float) -> void:
+	var box := AABB()
+	for m: MeshInstance3D in p.find_children("*", "MeshInstance3D", true, false):
+		var b := m.transform * m.get_aabb()
+		box = box.merge(b) if box.size.length() > 0.0 else b
+	p.scale = Vector3.ONE * size / maxf(box.size.x, box.size.y)
+	p.position = -box.get_center() * p.scale.x
+	p.rotation.y = 0.35
+
+
+## One totem (or any model: fin_ship, prop_lamp) filling the screen, from the front and from one side.
+func _close(which: String) -> void:
+	for i in 2:
+		var t: Node2D = Totem.make(which if COLORS.has(which) else "neutral", Color(COLORS.get(which, "9fb8ff")), 1000.0)
+		t.position = Vector2(480 + 960 * i, 540)
+		t.spin = 0.0
+		t.sway = 0.0
+		add_child(t)
+		if not COLORS.has(which):
+			t.pivot().visible = false
+			var p: Node3D = t.prop("res://assets/models/%s.glb" % which)
+			_fit(p, 2.2)
+			p.rotation.y = 0.75 * i
+		else:
+			t.spin = 0.0
+			t._models.main.turn = 0.75 * i
+	await get_tree().create_timer(1.2).timeout
+	await _shot("close_" + which)
 
 
 func _duel(a: String, b: String) -> Node:

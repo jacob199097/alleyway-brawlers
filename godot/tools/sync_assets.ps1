@@ -33,9 +33,16 @@ foreach ($f in Get-ChildItem (Join-Path $src 'arena_thumbs\*.jpg')) {
         [IO.File]::WriteAllText($imp, "[remap]`n`nimporter=`"texture`"`ntype=`"CompressedTexture2D`"`n`n[params]`n`ncompress/mode=1`ncompress/lossy_quality=0.9`nmipmaps/generate=true`n")
     }
 }
-# The 3D clan totems (tools/blender/make_totems.py)
+# The 3D models: totems, the foil pack, finishers, arena props (tools/blender). Their textures stay inside them,
+# compressed for the graphics card (embedded_image_handling 2, Basis Universal: right for PCs and phones alike)
 New-Item -ItemType Directory -Force (Join-Path $dst 'models') | Out-Null
-Copy-Item (Join-Path $src 'models\*.glb') (Join-Path $dst 'models') -Force
+foreach ($f in Get-ChildItem (Join-Path $src 'models\*.glb')) {
+    Copy-Item $f.FullName (Join-Path $dst 'models') -Force
+    $imp = Join-Path $dst ('models\' + $f.Name + '.import')
+    if (-not (Test-Path $imp) -or -not (Select-String -Path $imp -Pattern 'embedded_image_handling=2' -Quiet)) {
+        [IO.File]::WriteAllText($imp, "[remap]`n`nimporter=`"scene`"`ntype=`"PackedScene`"`n`n[params]`n`ngltf/embedded_image_handling=2`n")
+    }
+}
 # Everything at the top level except the unused frame art and the menu video (Godot can't play mp4)
 Get-ChildItem $src -File | Where-Object { $_.Extension -in '.png', '.mp3' -and $_.Name -ne 'Cropped_Frame.png' } |
     Copy-Item -Destination $dst -Force

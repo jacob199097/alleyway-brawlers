@@ -12,7 +12,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy                                                    # noqa: E402,F401
 import bmesh                                                  # noqa: E402
 from mathutils import Matrix, Vector                          # noqa: E402
-from make_totems import TAU, FACE_FRONT, add, at, ball, box, gem, lathe, mat, plate, ring, star, tube  # noqa: E402
+import sculpt                                                  # noqa: E402
+from make_totems import TAU, FACE_FRONT, add, at, ball, bolt, box, fire, gem, lathe, mat, outline, plate, ring, shard, star, tube  # noqa: E402,F401
 from make_finishers import PIVOTS, build, put, slots          # noqa: E402
 
 R = random.Random(7)
@@ -56,23 +57,26 @@ def gold():
 
 def rock(r, material, matrix, seed=0, group="Body", flat=0.8):
     """A chipped boulder."""
-    rng = random.Random(seed)
-    bm = bmesh.new()
-    bmesh.ops.create_icosphere(bm, subdivisions=2, radius=r)
-    for v in bm.verts:
-        v.co *= rng.uniform(0.78, 1.12)
-        v.co.z *= flat
-    return add(bm, material, group, matrix=matrix)
+    return sculpt.boulder(r, material, matrix, seed, group, flat, 260 if r < 0.2 else 700)
 
 
-def flame(z, size=1.0, cols=((1.0, 0.07, 0.0), (1.0, 0.3, 0.0), (1.0, 0.75, 0.2)), x=0.0):
-    for n, (col, k) in enumerate(zip(cols, (1.0, 0.74, 0.46))):
-        fire = lit("Fire%d%d" % (n, int(col[2] * 9)), col, 0.85 + 0.12 * n)
-        for dx, h, lean, w in ((0, 0.7, 0.05, 0.17), (-0.12, 0.42, -0.1, 0.11), (0.13, 0.46, 0.11, 0.11)):
-            s = k * size
-            tube([(x + dx * 0.4 * s, 0, z), (x + dx * s, 0, z + h * 0.25 * s), (x + (dx + lean * 0.4) * s, 0, z + h * 0.55 * s), (x + (dx + lean) * s, 0, z + h * s)],
-                 [w * 0.55 * s, w * s, w * 0.6 * s, 0.002], fire, 8, True, put(0, -0.05 * n * size, 0), "Flame", 0.85)
+def flame(z, size=1.0, colour=(1.0, 0.27, 0.0), x=0.0):
+    fire(1.05 * size, 0.85 * size, colour, put(x, 0, z))
     PIVOTS["Flame"] = (x, 0, z)
+
+
+def rivets(r, z, n, material, size=0.014, matrix=None, group="Body"):
+    """A row of rivets round something."""
+    for i in range(n):
+        a = TAU * (i + 0.5) / n
+        ball(size, material, (matrix or Matrix.Identity(4)) @ put(r * math.cos(a), r * math.sin(a), z), group)
+
+
+def soft(o, amount=0.03, scale=0.12, seed=1):
+    """Something soft: rounded off and uneven."""
+    sculpt.change(o, "SUBSURF", levels=1)
+    sculpt.rough_up(o, amount, scale, seed)
+    return o
 
 
 # ── Street ───────────────────────────────────────────────────────────────────
@@ -101,11 +105,14 @@ def bin_():
         lathe([(0.32 + z * 0.06, z), (0.35 + z * 0.06, z + 0.02), (0.32 + z * 0.06, z + 0.04)], m, 16, False)
     lathe([(0.4, 0), (0.41, 0.03), (0.2, 0.13), (0.06, 0.16), (0, 0.16)], m, 16, False, put(0.06, 0, 0.88) @ ry(0.2), "Lid")
     PIVOTS["Lid"] = (0.35, 0, 0.88)
-    ball(0.16, mat("Bag", (0.02, 0.02, 0.025), 0.1, 0.35), put(-0.42, -0.1, 0.13), scale=(1.2, 1, 0.8), facets=2)
+    ball(0.16, mat("Bag", (0.02, 0.02, 0.025), 0.1, 0.35), put(-0.42, -0.1, 0.13), scale=(1.2, 1, 0.8))
+    sculpt.rough_up(bpy.context.view_layer.objects.active, 0.09, 0.09, 2)
 
 
 def barrel():
     m = rust()
+    rivets(0.335, 0.16, 18, m, 0.011)
+    rivets(0.335, 0.8, 18, m, 0.011)
     lathe([(0, 0), (0.33, 0), (0.33, 0.28), (0.36, 0.3), (0.33, 0.32), (0.33, 0.62), (0.36, 0.64), (0.33, 0.66), (0.33, 0.95), (0.29, 0.95), (0.29, 0.8), (0, 0.8)], m, 26)
     for a in range(5):
         box((0.08, 0.04, 0.1), lit("Coal", (1.0, 0.25, 0.02), 1.1), 0.0, rz(TAU * a / 5) @ put(0, -0.325, 0.16))
@@ -180,7 +187,9 @@ def sandbags():
     m = mat("Burlap", (0.27, 0.22, 0.12), 0.0, 0.95)
     for row, n in enumerate((4, 3, 2)):
         for i in range(n):
-            ball(0.21, m, put((i - (n - 1) / 2) * 0.36, R.uniform(-0.03, 0.03), 0.1 + row * 0.18) @ rz(R.uniform(-0.15, 0.15)), scale=(1.0, 0.72, 0.5), facets=3)
+            ball(0.21, m, put((i - (n - 1) / 2) * 0.36, R.uniform(-0.03, 0.03), 0.1 + row * 0.18) @ rz(R.uniform(-0.15, 0.15)), scale=(1.0, 0.72, 0.5))
+    for i, o in enumerate([o for o in bpy.context.scene.objects if o.type == "MESH"]):
+        sculpt.rough_up(o, 0.05, 0.16, i % 5 + 1)
     tube([(0.42, 0.1, 0.2), (0.5, 0.1, 1.15)], [0.018, 0.014], steel((0.12, 0.12, 0.14)), 6)
     plate([(0, 0), (0.42, 0.06), (0.34, 0.17), (0.42, 0.28), (0, 0.28)], 0.015, lit("LimeFlag", (0.3, 0.75, 0.05), 0.35), 0, put(0.5, 0.1, 0.85), "Swing")
     PIVOTS["Swing"] = (0.5, 0.1, 1.13)
@@ -258,7 +267,10 @@ def crystals(col=(0.45, 0.25, 1.0), name="Cry"):
     base = stone((0.08, 0.08, 0.12))
     rock(0.42, base, put(0, 0, 0.08), 3, flat=0.4)
     for x, y, h, w, lx, ly in ((0, 0, 1.25, 0.19, 0.05, 0), (0.25, -0.05, 0.8, 0.14, 0.4, -0.1), (-0.26, 0.02, 0.9, 0.15, -0.35, 0.0), (0.1, -0.24, 0.5, 0.11, 0.15, -0.5), (-0.14, -0.2, 0.42, 0.09, -0.35, -0.4)):
-        lathe([(0, 0), (w * 0.75, 0), (w, h * 0.68), (0, h)], m, 6, False, put(x, y, 0.08) @ ry(lx) @ rx(-ly))
+        shard(h, w * 1.9, m, put(x, y, 0.08) @ ry(lx) @ rx(-ly), foot=0.0)
+    for i in range(12):
+        a, q = i * 2.4, 0.16 + 0.02 * i
+        shard(R.uniform(0.16, 0.34), R.uniform(0.06, 0.1), m, put(q * math.cos(a), q * math.sin(a), 0.07) @ rz(a) @ ry(R.uniform(0.2, 0.8)), foot=0.0)
 
 
 def shards():
@@ -335,7 +347,7 @@ def coffin():
     plate([(p[0] * 0.98, p[1]) for p in pts], 0.07, w, 0.02, put(0.1, -0.16, 0) @ rx(-0.12) @ rz(0.12), "Lid")
     plate([(-0.03, 0.5), (0.03, 0.5), (0.03, 0.95), (0.14, 0.95), (0.14, 1.02), (0.03, 1.02), (0.03, 1.2), (-0.03, 1.2), (-0.03, 1.02), (-0.14, 1.02), (-0.14, 0.95), (-0.03, 0.95)], 0.03, g, 0, put(0.1, -0.21, 0) @ rx(-0.12) @ rz(0.12), "Lid")
     PIVOTS["Lid"] = (-0.3, -0.16, 0)
-    box((0.7, 0.02, 1.2), lit("GraveLight", (0.55, 0.15, 1.0), 0.8), 0, put(0, -0.115, 0.75) @ rx(-0.12))
+    box((0.7, 0.02, 1.2), lit("GraveLight", (0.4, 0.05, 0.9), 0.46), 0, put(0, -0.115, 0.75) @ rx(-0.12))
 
 
 def candles():
@@ -343,8 +355,11 @@ def candles():
     rock(0.45, stone((0.1, 0.1, 0.13)), put(0, 0, 0.1), 5, flat=0.35)
     for x, y, h, r in ((0, 0.05, 0.85, 0.1), (-0.25, -0.02, 0.55, 0.085), (0.24, -0.06, 0.62, 0.08), (0.06, -0.25, 0.3, 0.07), (-0.14, -0.24, 0.22, 0.06)):
         lathe([(0, 0), (r * 1.3, 0), (r, 0.08), (r, h), (r * 0.7, h - 0.03), (0, h - 0.02)], wax, 14, matrix=put(x, y, 0.12))
-        for k, col in ((1.0, (1.0, 0.3, 0.02)), (0.55, (1.0, 0.8, 0.3))):
-            lathe([(0, 0), (0.045 * k, 0.05 * k), (0.02 * k, 0.13 * k), (0, 0.2 * k)], lit("Wick%d" % int(k * 10), col, 1.0), 8, matrix=put(x, y - 0.02 * (1 - k), 0.12 + h), group="Flame")
+        tube([(x, y, 0.1 + h), (x + 0.004, y, 0.15 + h)], [0.006, 0.004], mat("Black", (0.02, 0.02, 0.02), 0, 0.6), 5)
+        for k in range(5):   # wax run down the sides
+            t = k * 1.9 + h * 7
+            tube([(x + r * 0.95 * math.cos(t), y + r * 0.95 * math.sin(t), 0.11 + h), (x + r * 1.03 * math.cos(t), y + r * 1.03 * math.sin(t), 0.12 + h * (0.5 + 0.08 * k))], [0.016, 0.02], wax, 8)
+        fire(0.26, 0.15, (1.0, 0.36, 0.03), put(x, y, 0.12 + h))
     PIVOTS["Flame"] = (0, 0, 0.5)
 
 
@@ -450,7 +465,12 @@ def bonsai():
     tube([(0.0, 0, 0.68), (0.25, 0, 0.72), (0.45, 0, 0.82)], [0.05, 0.035, 0.02], w, 7)
     tube([(-0.16, 0, 0.55), (-0.38, 0, 0.66)], [0.045, 0.02], w, 7)
     for i, (x, z, r) in enumerate(((0.05, 1.15, 0.27), (-0.15, 1.02, 0.18), (0.27, 1.02, 0.2), (0.47, 0.88, 0.2), (0.3, 0.86, 0.14), (-0.42, 0.72, 0.18), (-0.28, 0.78, 0.13))):
-        rock(r, leaf, put(x, R.uniform(-0.08, 0.08), z), i, flat=0.62)
+        c = Vector((x, R.uniform(-0.08, 0.08), z))
+        for k in range(int(r * 230)):   # a cloud of blossom, petal by petal
+            q, a = 1 - 2 * (k + 0.5) / int(r * 230), k * 2.399963
+            d = Vector((math.sqrt(1 - q * q) * math.cos(a), math.sqrt(1 - q * q) * math.sin(a), q * 0.62))
+            gem([(0, 0.05), (0.03, 0.015), (0.022, -0.03), (-0.022, -0.03), (-0.03, 0.015)], 0.018, leaf, matrix=Matrix.Translation(c + d * r * R.uniform(0.75, 1.05)) @ d.to_track_quat("-Y", "Z").to_matrix().to_4x4() @ ry(R.uniform(0, 6)))
+        ball(r * 0.78, leaf, Matrix.Translation(c), scale=(1, 1, 0.62))
 
 
 def bamboo():
@@ -486,13 +506,17 @@ def cactus():
 
 def cowskull():
     b = mat("DryBone", (0.72, 0.64, 0.48), 0.0, 0.6)
-    k = mat("Black", (0.02, 0.02, 0.02), 0, 0.6)
     t = put(0, 0, 0.42) @ rx(-0.5)
-    gem([(-0.26, 0.3), (0.26, 0.3), (0.3, 0.1), (0.13, -0.22), (0.1, -0.5), (-0.1, -0.5), (-0.13, -0.22), (-0.3, 0.1)], 0.42, b, (0, 0.05), t)
+    def side(m):
+        q = t @ m
+        return [tube([(0.02, -0.17, 0.2), (0.13, -0.17, 0.19), (0.24, -0.08, 0.2)], [0.05, 0.055, 0.045], b, matrix=q),
+                tube([(0.1, -0.16, -0.06), (0.2, -0.12, 0.0), (0.27, -0.03, 0.1)], [0.04, 0.045, 0.035], b, matrix=q),
+                tube([(0.05, -0.13, 0.1), (0.075, -0.17, -0.2), (0.07, -0.14, -0.5)], [0.07, 0.06, 0.045], b, matrix=q)]
+    parts = [ball(0.24, b, t @ put(0, 0.02, 0.2), scale=(1.05, 0.7, 0.75)), ball(0.12, b, t @ put(0, -0.05, -0.2), scale=(0.95, 0.75, 2.4))] + sculpt.both(side)
+    cuts = sculpt.both(lambda m: [ball(0.075, b, t @ m @ put(0.17, -0.17, 0.09), scale=(1.05, 1.4, 0.95)), ball(0.032, b, t @ m @ put(0.035, -0.18, -0.42), scale=(0.7, 1.5, 2.0))])
+    sculpt.fuse(parts, 0.012, 3, cuts, [(0.014, 0.1), (0.006, 0.03)], 5000)
     for f in (-1, 1):
-        ball(0.075, k, t @ put(0.16 * f, -0.12, 0.1), scale=(1, 0.6, 1.1))
-        tube([(0.22 * f, 0, 0.24), (0.5 * f, 0, 0.28), (0.72 * f, -0.03, 0.45), (0.76 * f, -0.05, 0.72)], [0.075, 0.06, 0.04, 0.004], b, 8, matrix=t)
-        ball(0.028, k, t @ put(0.05 * f, -0.09, -0.42))
+        tube([(0.18 * f, 0, 0.26), (0.36 * f, 0, 0.27), (0.54 * f, -0.01, 0.31), (0.7 * f, -0.03, 0.45), (0.76 * f, -0.05, 0.72)], [0.07, 0.066, 0.054, 0.036, 0.003], mat("HornBone", (0.2, 0.14, 0.09), 0.1, 0.4), 16, matrix=t)
     rock(0.45, mat("Sand", (0.4, 0.24, 0.11), 0, 1.0), put(0, 0.1, 0.0), 21, flat=0.35)
 
 
@@ -541,7 +565,7 @@ def snowman():
     s = mat("Snow", (0.8, 0.86, 0.95), 0.0, 0.7)
     k = mat("Black", (0.02, 0.02, 0.02), 0, 0.6)
     for z, r in ((0.32, 0.4), (0.84, 0.29), (1.24, 0.21)):
-        ball(r, s, put(0, 0, z), facets=3)
+        soft(ball(r, s, put(0, 0, z)), 0.045, 0.14, int(z * 5))
     lathe([(0, 0), (0.05, 0), (0, 0.3)], mat("Carrot", (0.9, 0.3, 0.03), 0, 0.6), 8, matrix=put(0, -0.19, 1.22) @ FACE_FRONT)
     for x in (-0.08, 0.08):
         ball(0.03, lit("CoalEye", (1.0, 0.25, 0.05), 1.2), put(x, -0.185, 1.31))
@@ -551,16 +575,20 @@ def snowman():
     lathe([(0.2, 0), (0.25, 0.04), (0.2, 0.08)], mat("Scarf", (0.55, 0.02, 0.04), 0, 0.9), 20, matrix=put(0, 0, 1.03))
 
 
-def brazier(col=None, cols=((1.0, 0.07, 0.0), (1.0, 0.3, 0.0), (1.0, 0.75, 0.2))):
+def brazier(colour=(1.0, 0.27, 0.0)):
     m = steel((0.08, 0.08, 0.09), 0.55)
     for a in range(3):
         tube([(0.12 * math.cos(TAU * a / 3 + 0.5), 0.12 * math.sin(TAU * a / 3 + 0.5), 0.55), (0.3 * math.cos(TAU * a / 3 + 0.5), 0.3 * math.sin(TAU * a / 3 + 0.5), 0)], [0.03, 0.03], m, 7)
     lathe([(0, 0.5), (0.16, 0.52), (0.36, 0.72), (0.4, 0.82), (0.36, 0.82), (0.3, 0.74), (0, 0.68)], m, 20)
-    flame(0.72, 1.15, cols)
+    for i in range(9):   # coals
+        a = i * 2.4
+        sculpt.boulder(0.07, mat("CoalRock", (0.03, 0.025, 0.025), 0, 0.9, tuple(colour), 1.6, kind="stone"), put(0.03 * i * math.cos(a), 0.03 * i * math.sin(a), 0.74), i, faces=70)
+    rivets(0.4, 0.8, 16, m)
+    flame(0.74, 1.15, colour)
 
 
 def bluebrazier():
-    brazier(cols=((0.0, 0.25, 1.0), (0.05, 0.55, 1.0), (0.6, 0.9, 1.0)))
+    brazier((0.05, 0.38, 1.0))
 
 
 def gear_shape(n, r, d):
@@ -615,7 +643,7 @@ def bell():
 
 
 def lavarock():
-    m = stone((0.045, 0.035, 0.035))
+    m = mat("CrustRock", (0.06, 0.045, 0.045), 0.0, 0.85, (1.0, 0.16, 0.0), 1.4, kind="stone")
     hot = lit("Lava", (1.0, 0.2, 0.0), 1.2)
     rock(0.5, hot, put(0, 0, 0.32), 31, flat=0.9)
     for i in range(22):

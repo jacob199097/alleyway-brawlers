@@ -17,10 +17,14 @@ mkdir -p "$dst/sfx"
 for f in "$src/sfx"/*.ogg "$src/sfx"/*.wav "$src/sfx"/*.mp3; do
     if [ -e "$f" ]; then cp "$f" "$dst/sfx/"; fi
 done
-# The 3D models: totems, the foil pack, finishers, arena props (tools/blender)
+# The 3D models: totems, the foil pack, finishers, arena props (tools/blender). Their textures stay inside them,
+# compressed for the graphics card (embedded_image_handling 2, Basis Universal: right for PCs and phones alike)
 mkdir -p "$dst/models"
 for f in "$src/models"/*.glb; do
-    if [ -e "$f" ]; then cp "$f" "$dst/models/"; fi
+    [ -e "$f" ] || continue
+    cp "$f" "$dst/models/"
+    imp="$dst/models/$(basename "$f").import"
+    grep -qs 'embedded_image_handling=2' "$imp" || printf '[remap]\n\nimporter="scene"\ntype="PackedScene"\n\n[params]\n\ngltf/embedded_image_handling=2\n' > "$imp"
 done
 # Everything at the top level except the unused frame art and the menu video (Godot can't play mp4)
 for f in "$src"/*.png "$src"/*.mp3; do

@@ -9,6 +9,7 @@ extends Node2D
 
 const Self := preload("res://scripts/duel/arena_props.gd")
 const Totem := preload("res://scripts/duel/totem.gd")
+const Fx := preload("res://scripts/ui/model_fx.gd")
 const SPOTS := [Vector2(492, 296), Vector2(612, 985), Vector2(1556, 1006)]   # where each stands on the board
 const CELL := Vector2(3.0, 2.7)      # a cell of the world (metres), with room to hop and fall apart
 const PX := 118.0                    # board pixels to the metre
@@ -42,6 +43,7 @@ func _build(names: Array, light: Dictionary) -> void:
 	var n := names.size()
 	_view = SubViewport.new()
 	_view.own_world_3d = true
+	_view.mesh_lod_threshold = 0.0   # (every model whole: simplified ones show their corners)
 	_view.transparent_bg = true
 	_view.size = Vector2i(int(CELL.x * n * PX * RES), int(CELL.y * PX * RES))
 	_view.msaa_3d = Viewport.MSAA_4X
@@ -72,17 +74,14 @@ func _build(names: Array, light: Dictionary) -> void:
 	# The arena's own light, from where it comes, and a dim one from the front
 	var from: Array = light.get("from", [-0.5, -1]) if light.get("from") is Array else [-0.5, -1]
 	for l in [[Vector3(float(from[0]) * 3.0, -float(from[1]) * 3.0 + 0.5, 1.5), tint.lightened(0.15), 0.95], [Vector3(1.5, 2.0, 4.0), Color(1.0, 0.95, 0.9), 0.22]]:
-		var d := DirectionalLight3D.new()
-		d.light_color = l[1]
-		d.light_energy = l[2]
-		d.look_at_from_position(l[0], Vector3.ZERO)
-		_view.add_child(d)
+		Fx.lamp(_view, l[0], l[1], l[2], l[2] > 0.9)
 	for i in n:
 		var pivot := Node3D.new()
 		pivot.position = Vector3((i - (n - 1) / 2.0) * CELL.x, 0, 0)
 		pivot.rotation.y = [0.35, 0.25, -0.35][i]
 		var model: Node3D = load("res://assets/models/prop_%s.glb" % str(names[i])).instantiate()
 		pivot.add_child(model)
+		Fx.light(model)
 		_view.add_child(pivot)
 		var parts := {}
 		for m in model.find_children("*", "MeshInstance3D", true, false):
@@ -116,7 +115,13 @@ func _cut() -> void:
 		await get_tree().process_frame
 		if not is_inside_tree():
 			return
-		p.cut = Totem.pieces_of(p.pivot, 14, 0.5, 0.65)
+		var cut := Fx.Cut.new(p.pivot, 14, 0.5, 0.65)
+		while not cut.ready():
+			await get_tree().process_frame
+			if not is_inside_tree():
+				return
+		cut.finish()
+		p.cut = cut
 
 
 ## A big moment: everything rocks and hops, the lamps swing, and enough heavy hits break something.

@@ -7,20 +7,37 @@ extends Node2D
 ## (No class_name: a patch can't add one. Use preload.)
 
 const Self := preload("res://scripts/duel/totem.gd")
+const Fx := preload("res://scripts/ui/model_fx.gd")
 const CLANS := ["arsonists", "militia", "nebula", "pirates", "underworld", "wildcard", "neutral"]
 const PIECES := 26          # how many pieces a smashed totem breaks into
 const CAM_Z := 4.4
 const CAM_FOV := 38.0
 
-## The light the metal reflects: a dark room with a bright strip above, one at each side, in the clan's colour
+## The light the metal reflects: a dark studio with a big softbox above, a window in front with bars across it (what
+## makes polished metal look polished), and a tall strip each side in the clan's colour
 const ROOM := "shader_type sky;
 uniform vec3 tint = vec3(1.0);
+float panel(vec2 p, vec2 half_size, float soft) {
+	vec2 d = abs(p) - half_size;
+	return 1.0 - smoothstep(0.0, soft, max(d.x, d.y));
+}
 void sky() {
 	vec3 d = EYEDIR;
-	float top = smoothstep(0.35, 0.95, d.y);
-	float side = smoothstep(0.72, 0.9, abs(d.x)) * smoothstep(-0.5, 0.1, d.y);
-	float front = smoothstep(0.55, 0.95, d.z) * smoothstep(-0.2, 0.5, d.y);
-	COLOR = vec3(0.10, 0.10, 0.14) + vec3(1.15, 1.1, 1.05) * top + mix(vec3(1.0), tint, 0.75) * side * 1.5 + vec3(0.75) * front + tint * 0.3 * smoothstep(0.1, -0.8, d.y);
+	vec3 c = mix(vec3(0.028, 0.03, 0.045), vec3(0.11, 0.115, 0.15), smoothstep(-0.6, 0.9, d.y));
+	c += tint * 0.16 * smoothstep(0.1, -0.9, d.y);
+	if (d.y > 0.05) {
+		vec2 p = d.xz / d.y;
+		c += vec3(2.7, 2.6, 2.45) * panel(p - vec2(-0.35, 0.35), vec2(0.75, 0.5), 0.45);
+	}
+	if (d.z > 0.05) {
+		vec2 p = d.xy / d.z;
+		float bars = 0.35 + 0.65 * smoothstep(0.02, 0.07, abs(fract(p.x * 1.6) - 0.5));
+		c += vec3(1.15, 1.15, 1.2) * panel(p - vec2(-0.95, 0.75), vec2(0.42, 0.55), 0.12) * bars;
+		c += vec3(0.4, 0.42, 0.5) * panel(p - vec2(1.25, 0.2), vec2(0.18, 0.9), 0.2);
+	}
+	float strip = smoothstep(0.80, 0.93, abs(d.x)) * smoothstep(-0.75, -0.2, d.y);
+	c += mix(vec3(0.9), tint, 0.8) * strip * 2.1;
+	COLOR = c;
 }"
 
 var color := Color.WHITE
@@ -95,8 +112,9 @@ func _build() -> void:
 
 	_view = SubViewport.new()
 	_view.own_world_3d = true
+	_view.mesh_lod_threshold = 0.0   # (every model whole: simplified ones show their corners)
 	_view.transparent_bg = true
-	var res := minf(_px, 512.0) if Game.mobile() else minf(_px * 1.25, 1280.0)
+	var res := minf(_px, 512.0) if Game.mobile() else minf(_px * 1.4, 1440.0)
 	_view.size = Vector2i(int(res * _wide), int(res))
 	_view.msaa_3d = Viewport.MSAA_2X if Game.mobile() else Viewport.MSAA_4X
 	_view.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
@@ -113,32 +131,26 @@ func _build() -> void:
 	sm.shader.code = ROOM
 	sm.set_shader_parameter("tint", Vector3(color.r, color.g, color.b))
 	sky.sky_material = sm
-	sky.radiance_size = Sky.RADIANCE_SIZE_128
+	sky.radiance_size = Sky.RADIANCE_SIZE_128 if Game.mobile() else Sky.RADIANCE_SIZE_256
 	env.sky = sky
 	env.background_mode = Environment.BG_CLEAR_COLOR
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
-	env.ambient_light_energy = 0.55
+	env.ambient_light_energy = 0.34
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.tonemap_white = 2.6      # (bone and cloth keep their shading instead of burning out)
+	env.tonemap_exposure = 1.15
 	var we := WorldEnvironment.new()
 	we.environment = env
 	_view.add_child(we)
-	_lamp(Vector3(-2.5, 3.0, 3.5), Color(1.0, 0.95, 0.88), 1.0)
-	_lamp(Vector3(3.0, 0.6, -2.0), color.lightened(0.25), 1.7)    # (rim lights in the clan's colour)
-	_lamp(Vector3(-3.0, -0.8, -1.5), color, 1.2)
+	Fx.lamp(_view, Vector3(-2.6, 3.4, 3.6), Color(1.0, 0.95, 0.87), 0.78, true)
+	Fx.lamp(_view, Vector3(3.2, 0.9, -2.2), color.lightened(0.2), 1.5)    # (rim lights in the clan's colour)
+	Fx.lamp(_view, Vector3(-3.2, -0.6, -1.8), color, 1.1)
 
 	_shown = Sprite2D.new()
 	_shown.texture = _view.get_texture()
 	_shown.scale = Vector2.ONE * _px / res
 	add_child(_shown)
-
-
-func _lamp(from: Vector3, col: Color, energy: float) -> void:
-	var l := DirectionalLight3D.new()
-	l.light_color = col
-	l.light_energy = energy
-	l.look_at_from_position(from, Vector3.ZERO)
-	_view.add_child(l)
 
 
 ## Another totem on the same stage (the finisher has two).
@@ -149,6 +161,7 @@ func put(key: String, clan: String) -> Node3D:
 	var turner := Node3D.new()
 	var model: Node3D = scene.instantiate()
 	turner.add_child(model)
+	Fx.light(model)
 	_view.add_child(turner)
 	var moving := {}
 	for m in model.find_children("*", "MeshInstance3D", true, false):
@@ -169,6 +182,8 @@ func _process(delta: float) -> void:
 		var m: Dictionary = _models[key]
 		if not is_instance_valid(m.pivot):
 			continue
+		if m.has("cut") and m.cut.ready():
+			m.cut.finish()
 		m.turn += spin * delta
 		m.pivot.rotation.y = m.turn + sin(_time * 1.3) * sway
 		if m.moving.has("Wheel"):
@@ -249,85 +264,22 @@ func _exit_tree() -> void:
 
 # ── Smashing one ─────────────────────────────────────────────────────────────
 
-## Cut a totem into pieces, ready but hidden (done early, while nothing is moving, so the hit itself is smooth):
-## every triangle goes to the nearest of PIECES random points.
+## Cut a totem into pieces, ready but hidden: worked out on another thread, early, so the hit itself is smooth.
 func crack(key: String) -> void:
 	var m: Dictionary = _models[key]
-	var cut := pieces_of(m.pivot, PIECES, 0.95, 0.0)
-	m.holder = cut.holder
-	m.pieces = cut.pieces
-
-
-## Everything under root cut into n pieces round its middle (radius r, y up), under a hidden holder:
-## {holder, pieces}. The arena's props break the same way (arena_props.gd).
-static func pieces_of(root: Node3D, n: int, r: float, y: float) -> Dictionary:
-	var seeds: Array[Vector3] = []
-	for i in n:
-		var a := i * 2.399963   # (the golden angle: evenly scattered)
-		var out := r * sqrt((i + 0.5) / n)
-		seeds.append(Vector3(cos(a) * out, y + sin(a) * out, randf_range(-0.15, 0.25)))
-	var pieces: Array = []
-	var holder := Node3D.new()
-	holder.visible = false
-	var built: Array = []
-	for i in n:
-		built.append({})
-	for mi: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
-		var xf: Transform3D = root.global_transform.affine_inverse() * mi.global_transform
-		for s in mi.mesh.get_surface_count():
-			var arrays := mi.mesh.surface_get_arrays(s)
-			var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-			var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
-			var index: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
-			var material: Material = mi.get_active_material(s)
-			for i in range(0, index.size(), 3):
-				var a := xf * verts[index[i]]
-				var b := xf * verts[index[i + 1]]
-				var c := xf * verts[index[i + 2]]
-				var mid := (a + b + c) / 3.0
-				var best := 0
-				var near := INF
-				for k in n:
-					var d := mid.distance_squared_to(seeds[k])
-					if d < near:
-						near = d
-						best = k
-				if not built[best].has(material):
-					built[best][material] = [PackedVector3Array(), PackedVector3Array()]
-				var into: Array = built[best][material]
-				into[0].append_array([a - seeds[best], b - seeds[best], c - seeds[best]])
-				into[1].append_array([xf.basis * normals[index[i]], xf.basis * normals[index[i + 1]], xf.basis * normals[index[i + 2]]])
-	for k in n:
-		if built[k].is_empty():
-			continue
-		var mesh := ArrayMesh.new()
-		for material in built[k]:
-			var arrays := []
-			arrays.resize(Mesh.ARRAY_MAX)
-			arrays[Mesh.ARRAY_VERTEX] = built[k][material][0]
-			arrays[Mesh.ARRAY_NORMAL] = built[k][material][1]
-			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-			var both: Material = material.duplicate() if material else StandardMaterial3D.new()
-			both.cull_mode = BaseMaterial3D.CULL_DISABLED   # (a piece is hollow: its inside shows)
-			mesh.surface_set_material(mesh.get_surface_count() - 1, both)
-		var bit := MeshInstance3D.new()
-		bit.mesh = mesh
-		bit.position = seeds[k]
-		holder.add_child(bit)
-		pieces.append(bit)
-	root.add_child(holder)
-	return {"holder": holder, "pieces": pieces}
+	if not m.has("cut"):
+		m.cut = Fx.Cut.new(m.pivot, PIECES, 0.95, 0.0)
 
 
 ## how: "out" (every way), "toward" (at you), "blast" (fast, every way), "ash" (drifting up as embers), "under"
 ## (dragged down) or "hole" (round and into the black hole).
 func smash(key: String, how := "out") -> void:
 	var m: Dictionary = _models[key]
-	if not m.has("holder"):
-		crack(key)
+	crack(key)
+	m.cut.finish()
 	for c in m.pivot.get_children():
-		c.visible = c == m.holder
-	for n: MeshInstance3D in m.pieces:
+		c.visible = c == m.cut.holder
+	for n: MeshInstance3D in m.cut.pieces:
 		var out := Vector3(n.position.x, n.position.y, 0.0).normalized()
 		var vel := out * randf_range(1.5, 4.2) + Vector3(0, randf_range(0.6, 2.4), randf_range(-0.5, 3.0))
 		match how:
@@ -354,21 +306,9 @@ func prop(path: String, gold := Color(0, 0, 0, 0)) -> Node3D:
 	if scene == null:
 		return null
 	var n: Node3D = scene.instantiate()
-	for mi: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
-		for i in mi.mesh.get_surface_count():
-			var was := mi.mesh.surface_get_material(i) as BaseMaterial3D
-			if was and was.resource_name.begins_with("Void"):   # (a black hole: nothing lights it, not even gold)
-				was.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-			elif gold.a > 0.0:
-				var m := StandardMaterial3D.new()
-				m.albedo_color = gold
-				m.metallic = 1.0
-				m.roughness = clampf(was.roughness if was else 0.3, 0.18, 0.45)
-				if was and was.emission_enabled:
-					m.emission_enabled = true
-					m.emission = gold
-					m.emission_energy_multiplier = was.emission_energy_multiplier
-				mi.set_surface_override_material(i, m)
+	Fx.light(n)
+	if gold.a > 0.0:
+		Fx.gild(n, gold)
 	_view.add_child(n)
 	return n
 

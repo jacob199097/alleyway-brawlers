@@ -12,7 +12,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy                                                    # noqa: E402
 import bmesh                                                  # noqa: E402
 from mathutils import Matrix, Vector                          # noqa: E402
-from make_totems import (OUT, TAU, FACE_FRONT, add, at, ball, box, gem, lathe, mat, plate, preview, ring, spike, star, tube)  # noqa: E402,F401
+import detail                                                 # noqa: E402
+import sculpt                                                 # noqa: E402
+from make_totems import (OUT, TAU, FACE_FRONT, add, at, ball, bolt, box, curve, fire, gem, lathe, mat, outline, plate, preview, ring, shard, spike, star, tube)  # noqa: E402,F401
 
 PIVOTS = {}
 ALONG_X = Matrix.Rotation(math.pi / 2, 4, "Y")   # a lathe's axis laid along X
@@ -28,6 +30,7 @@ def ship():
     trim = mat("Trim", (0.75, 0.42, 0.1), 1.0, 0.3)
     sail = mat("Sail", (0.05, 0.16, 0.15), 0.0, 0.85, (0.02, 0.35, 0.3), 0.18)
     iron = mat("Iron", (0.03, 0.035, 0.04), 0.9, 0.4)
+    rope = mat("Rope", (0.16, 0.11, 0.055), 0.0, 0.9)
     ghost = mat("Ghost", (0.1, 1.0, 0.75), 0.0, 0.5, (0.05, 0.9, 0.6), 1.3)
     # The hull: rounded ribs along X, higher at the bow and the stern
     bm = bmesh.new()
@@ -53,6 +56,9 @@ def ship():
     add(bm, wood, smooth=True)
     for z, r in ((0.1, 0.02), (-0.14, 0.013), (-0.3, 0.013)):
         tube([(-1.42 + 2.75 * i / 24, -0.43 * math.sin(math.pi * min(1.0, 0.18 + i / 24 * 0.92)) ** 0.6 - 0.005, z + 0.2 * max(0.0, i / 24 - 0.72)) for i in range(25)], [r] * 25, trim, 6)
+    for k in range(7):   # strakes: the planks' edges standing proud
+        a = 0.35 + k * 0.17
+        tube([(-1.4 + 2.7 * i / 30, -0.425 * math.sin(math.pi * min(1.0, 0.18 + i / 30 * 0.92)) ** 0.6 * (math.cos(a * 0.78) ** 0.35), 0.03 - 0.075 * k + 0.2 * max(0.0, i / 30 - 0.72) * (1 - k * 0.1)) for i in range(0, 31, 2)], [0.006] * 16, wood, 5)
     # Gun ports with the guns run out
     for i in range(7):
         x = -1.05 + i * 0.3
@@ -91,26 +97,47 @@ def ship():
             o = add(bm, sail, smooth=True)
             mod = o.modifiers.new("Solid", "SOLIDIFY")
             mod.thickness = 0.012
+    for x, top in ((-0.75, 1.75), (0.1, 2.15), (0.9, 1.7)):   # shrouds and ratlines
+        for side in (-1, 1):
+            for k in range(4):
+                tube([(x - 0.2 + 0.13 * k, 0.4 * side, 0.12), (x, 0, top * 0.8)], [0.006, 0.004], rope, 4)
+            for r in range(1, 9):
+                q = r / 10
+                tube([(x + (-0.2 + 0.39 * j) * (1 - q), 0.4 * side * (1 - q), 0.12 + (top * 0.8 - 0.12) * q) for j in (0, 1)], [0.0035, 0.0035], rope, 4)
+        lathe([(0.03, -0.05), (0.09, -0.03), (0.095, 0.04), (0.075, 0.04), (0.07, 0.0), (0, 0)], wood, 16, matrix=put(x, 0, top * 0.82))   # (a crow's nest)
+    for a, b in (((2.0, 0, 0.66), (0.9, 0, 1.68)), ((1.9, 0, 0.6), (0.1, 0, 2.12)), ((0.9, 0, 1.68), (0.1, 0, 2.1)), ((0.1, 0, 2.1), (-0.75, 0, 1.72)), ((-0.75, 0, 1.72), (-1.5, 0, 0.75))):
+        tube([a, b], [0.006, 0.006], rope, 4)
     plate([(0, 0), (0.42, 0.06), (0.36, 0.13), (0.44, 0.24), (0, 0.22)], 0.01, mat("Flag", (0.02, 0.02, 0.025), 0, 0.9), 0, put(0.12, 0, 1.9))
 
 
 def ballshot():
-    ball(0.13, mat("Shot", (0.03, 0.03, 0.035), 0.9, 0.35))
+    ball(0.13, mat("Shot", (0.06, 0.06, 0.07), 0.9, 0.4))
 
 
 def blackhole():
     """A black sphere, its bright photon ring, and an accretion disc of thin rings (Orbit_A turns)."""
     ball(0.46, mat("Void", (0.0, 0.0, 0.0), 0.0, 1.0))
-    ring(0.5, 0.022, mat("Photon", (1.0, 0.85, 1.0), 0, 1, (0.95, 0.8, 1.0), 1.5), steps=96, sides=8)
-    rng = random.Random(9)
-    for i in range(26):
-        r = 0.62 + i * 0.044
-        k = 1.0 - i / 26
-        col = (0.16 + 0.5 * k, 0.03 + 0.2 * k * k, 0.9)
-        m = mat("Disc%d" % (i // 3), col, 0, 1, col, 0.3 + 0.75 * k)
-        for _ in range(3):
-            a = rng.uniform(0, TAU)
-            ring(r + rng.uniform(-0.01, 0.01), 0.017, m, group="Orbit_A", steps=20, sides=4, flat=0.35, start=a, end=a + rng.uniform(1.2, 2.0), matrix=FACE_FRONT.inverted())
+    ring(0.485, 0.012, mat("FireRim", (0.95, 0.8, 1.0), 0, 1, (0.95, 0.8, 1.0), 1.0, kind="plain"), steps=128, sides=8)
+    # The disc round it, flat, and the light of its far side bent up over the top: sheets the game draws swirling
+    # (disc3d.gdshader); their UVs run round (U) and outward (V)
+    for name, group, inner, outer, turn in (("FireDisc", "Orbit_A", 0.56, 1.8, Matrix.Identity(4)), ("FireHalo", "Body", 0.47, 0.78, FACE_FRONT)):
+        bm = bmesh.new()
+        uv = bm.loops.layers.uv.new("UVMap")
+        n = 96
+        rows = [[bm.verts.new((r * math.cos(TAU * i / n), r * math.sin(TAU * i / n), 0)) for i in range(n)] for r in (inner, (inner + outer) / 2, outer)]
+        for k in range(2):
+            for i in range(n):
+                f = bm.faces.new((rows[k][i], rows[k][(i + 1) % n], rows[k + 1][(i + 1) % n], rows[k + 1][i]))
+                for loop, (u, v) in zip(f.loops, ((i, k), (i + 1, k), (i + 1, k + 1), (i, k + 1))):
+                    loop[uv].uv = (u / n, v / 2)
+        me = bpy.data.meshes.new(group)
+        bm.to_mesh(me)
+        bm.free()
+        me.transform(turn)
+        me.materials.append(mat(name, (0.3, 0.08, 1.0), 0, 1, (0.3, 0.08, 1.0), 1.0, kind="plain"))
+        o = bpy.data.objects.new(group, me)
+        bpy.context.collection.objects.link(o)
+        o["group"] = group
 
 
 def lighter():
@@ -127,11 +154,16 @@ def lighter():
     lathe([(0, -0.05), (0.08, -0.05), (0.08, 0.05), (0, 0.05)], dark, 18, False, put(0.22, 0, 0.23) @ FACE_FRONT)
     gem([(0, 0.3), (0.12, 0.08), (0.15, -0.1), (0.08, -0.22), (-0.08, -0.22), (-0.15, -0.1), (-0.05, 0.02)], 0.1, red, (0, -0.08), at(0, -0.15, -0.45))
     ring(0.3, 0.02, dark, at(0, -0.15, -0.45))
-    for n, (name, col, power, k) in enumerate((("FireRed", (1.0, 0.07, 0.0), 0.85, 1.0), ("FireOrange", (1.0, 0.27, 0.0), 1.0, 0.76), ("FireYellow", (1.0, 0.72, 0.15), 1.1, 0.48))):
-        fire = mat(name, col, 0.0, 1.0, col, power)
-        for x, h, lean, w in ((0, 0.95, 0.05, 0.2), (-0.12, 0.55, -0.1, 0.12), (0.12, 0.6, 0.12, 0.12)):
-            path = [(x * 0.35 * k, 0, 0.0), (x * k, 0, h * 0.22 * k), (x * k + lean * 0.35, 0, h * 0.52 * k), (x * k + lean * 0.05, 0, h * 0.78 * k), (x * k + lean, 0, h * k)]
-            tube(path, [w * 0.5 * k, w * k, w * 0.72 * k, w * 0.34 * k, 0.002], fire, 9, True, put(0, -0.04 * n, 0.2), "Flame", 0.8)
+    fire(1.15, 0.8, matrix=put(0, 0, 0.17))
+    # Engraving, screws and a hinge
+    for x, z in ((-0.35, -0.86), (0.35, -0.86), (-0.35, -0.08), (0.35, -0.08)):
+        ball(0.018, dark, put(x, -0.155, z), scale=(1, 0.5, 1))
+    for g, z0, z1 in (("Body", -0.86, -0.09), ("Lid", 0.06, 0.36)):
+        outline([(-0.35, z0), (0.35, z0), (0.35, z1), (-0.35, z1)], 0.006, dark, put(0, -0.152, 0), g)
+    for i in range(12):
+        t = TAU * i / 12
+        gem([(0, 0.06), (0.014, 0), (0, -0.05), (-0.014, 0)], 0.02, dark, matrix=at(0, -0.15, -0.45) @ Matrix.Rotation(t, 4, "Y") @ put(0, 0, 0.36))
+    lathe([(0.0, -0.13), (0.026, -0.13), (0.026, 0.13), (0, 0.13)], dark, 12, matrix=put(-0.41, 0, 0.0) @ FACE_FRONT)
 
 
 def missile():
@@ -139,7 +171,6 @@ def missile():
     olive = mat("Olive", (0.13, 0.2, 0.05), 0.35, 0.5)
     steel = mat("Steel", (0.35, 0.37, 0.36), 1.0, 0.35)
     lime = mat("LimeGlow", (0.5, 1.0, 0.1), 0.0, 0.5, (0.42, 1.0, 0.04), 1.0)
-    jet = mat("Jet", (1.0, 0.6, 0.2), 0, 1, (1.0, 0.45, 0.08), 1.4)
     lathe([(0, 1.05), (0.06, 1.0), (0.15, 0.82), (0.2, 0.6), (0.2, -0.6), (0.15, -0.72), (0.15, -0.8), (0, -0.8)], olive, 32, matrix=FACE_FRONT)
     for z, w in ((0.58, 0.035), (0.2, 0.02), (-0.55, 0.035)):
         lathe([(0.203, z - w), (0.212, z - w), (0.212, z + w), (0.203, z + w)], lime, 32, False, FACE_FRONT)
@@ -148,7 +179,14 @@ def missile():
         spin = Matrix.Rotation(TAU * i / 4 + math.pi / 4, 4, "Z")
         plate([(0.17, -0.75), (0.5, -0.85), (0.5, -0.62), (0.17, -0.3)], 0.03, steel, 0.008, FACE_FRONT @ spin)
         plate([(0.17, 0.25), (0.34, 0.2), (0.34, 0.3), (0.17, 0.48)], 0.02, steel, 0.005, FACE_FRONT @ spin)
-    lathe([(0, -0.8), (0.12, -0.8), (0.14, -1.0), (0.07, -1.45), (0, -1.7)], jet, 20, matrix=FACE_FRONT, group="Flame")
+    lathe([(0.1, -0.78), (0.135, -0.8), (0.15, -0.9), (0.135, -0.9), (0.1, -0.8), (0, -0.79)], steel, 24, matrix=FACE_FRONT)   # (the nozzle)
+    for z in (0.75, 0.42, 0.0, -0.3):   # panel seams, with their screws
+        ring_at = 0.2 if z < 0.6 else 0.17
+        lathe([(ring_at, z - 0.006), (ring_at + 0.005, z), (ring_at, z + 0.006)], steel, 32, matrix=FACE_FRONT)
+        for i in range(10):
+            a = TAU * i / 10
+            ball(0.01, steel, FACE_FRONT @ put(ring_at * math.cos(a), ring_at * math.sin(a), z - 0.03))
+    fire(1.35, 0.62, (1.0, 0.3, 0.02), FACE_FRONT @ put(0, 0, -0.84) @ Matrix.Rotation(math.pi, 4, "X"))
 
 
 def hand():
@@ -178,7 +216,15 @@ def hand():
     PIVOTS["Finger_5"] = (0.05, -0.3, -0.35)   # the thumb
     long_bone((0.05, -0.3, -0.35), (0.32, -0.46, -0.08), 0.062, "Finger_5")
     tube([(0.32, -0.46, -0.08), (0.48, -0.47, 0.1), (0.56, -0.42, 0.28)], [0.055, 0.042, 0.004], bone, 8, group="Finger_5")
-    ring(0.17, 0.02, soul, put(0, 0, -0.72) @ Matrix.Rotation(math.pi / 2, 4, "X"), sides=6)
+    for g in ["Body"] + ["Finger_%d" % i for i in range(1, 6)]:   # each part's bones worn into one another
+        sculpt.fuse([o for o in bpy.context.scene.objects if o.type == "MESH" and o["group"] == g], 0.014, 3, (), [(0.016, 0.09), (0.008, 0.035)], 4200 if g == "Body" else 1900)
+    iron = mat("GraveIron", (0.1, 0.09, 0.11), 0.95, 0.4)   # a shackle, its runes alight
+    lathe([(0.185, -0.07), (0.215, -0.07), (0.225, -0.05), (0.21, -0.04), (0.21, 0.04), (0.225, 0.05), (0.215, 0.07), (0.185, 0.07), (0.185, -0.07)], iron, 40, matrix=put(0, 0, -0.75))
+    for i in range(10):
+        m = put(0, 0, -0.75) @ Matrix.Rotation(TAU * i / 10, 4, "Z") @ put(0, -0.212, 0)
+        plate([(0, 0.028), (0.016, 0), (0, -0.028), (-0.016, 0)] if i % 2 else [(-0.018, 0.024), (0.018, 0.024), (0, -0.026)], 0.012, soul, 0, m)
+    for i in range(5):
+        ring(0.05, 0.015, iron, put(0.23 + 0.075 * i, -0.02, -0.79 - 0.06 * i) @ Matrix.Rotation(math.pi / 2 * (i % 2), 4, "X") @ Matrix.Rotation(0.6, 4, "Y"), steps=20, sides=8)
 
 
 SEVEN = [(-0.1, 0.13), (0.1, 0.13), (0.1, 0.08), (0.0, -0.13), (-0.055, -0.13), (0.035, 0.075), (-0.1, 0.075)]
@@ -242,6 +288,7 @@ def coin():
 
 
 MODELS = {"ship": ship, "shot": ballshot, "blackhole": blackhole, "lighter": lighter, "missile": missile, "hand": hand, "slots": slots, "coin": coin}
+SIZES = {"ship": (2048, 1.6), "slots": (2048, 1.0), "hand": (2048, 1.2), "lighter": (1024, 0.8), "missile": (1024, 1.0), "coin": (256, 0.25), "shot": (256, 0.25), "blackhole": (256, 1.0)}   # texture size, how big it is
 PIVOTS_FIXED = {"Lid": (-0.4, 0, 0.0), "Flame": None}
 
 
@@ -272,7 +319,7 @@ def finish_named(flame_at=None):
     return sum(len(p.vertices) - 2 for o in bpy.context.scene.objects if o.type == "MESH" for p in o.data.polygons)
 
 
-def build(models, prefix, flames=None):
+def build(models, prefix, flames=None, sizes=None):
     args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     shots = ""
     if "--preview" in args:
@@ -286,11 +333,13 @@ def build(models, prefix, flames=None):
         models[name]()
         tris = finish_named((flames or {}).get(name))
         path = os.path.join(OUT, prefix + name + ".glb")
-        bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", export_yup=True, export_apply=True, export_animations=False, export_texcoords=False)
+        px, size = (sizes or {}).get(name, (1024, 0.8))
+        detail.bake(name.capitalize(), px, size, 16)
+        detail.export(path)
         print("MODEL %s: %d triangles, %d KB" % (name, tris, os.path.getsize(path) // 1024))
         if shots:
             preview(os.path.join(shots, prefix + name + ".png"))
 
 
 if __name__ == "__main__":
-    build(MODELS, "fin_", {"lighter": (0, 0, 0.2), "missile": (0, 0.8, 0)})
+    build(MODELS, "fin_", {"lighter": (0, 0, 0.17), "missile": (0, 0.84, 0)}, SIZES)

@@ -40,6 +40,7 @@ static func make(tex: Texture2D, tint: Color, inside: Color, height: float, half
 func _build(scene: PackedScene, tex: Texture2D, tint: Color, inside: Color, height: float, half_span: float) -> void:
 	_view = SubViewport.new()
 	_view.own_world_3d = true
+	_view.mesh_lod_threshold = 0.0   # (every model whole: simplified ones show their corners)
 	_view.transparent_bg = true
 	var px := height * ROOM_K
 	var res := px * (0.8 if Game.mobile() else 1.35)
