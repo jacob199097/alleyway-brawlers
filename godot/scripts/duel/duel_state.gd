@@ -803,7 +803,7 @@ func statuses(c: Dictionary) -> Array:
 ## Turf Defense's boss goes last, after both players have had a turn, so it may attack on its first.
 func no_attacks_yet() -> bool:
 	var round: int = seats.size() if ffa else 1
-	return turn <= (round - 1 if rules.get("boss") != null else round)
+	return turn <= (round - 1 if ffa and rules.get("boss") != null else round)   # (a Story Mode foe, 1v1: the ordinary rule)
 
 
 func can_attack_with(side: String, slot: int) -> bool:

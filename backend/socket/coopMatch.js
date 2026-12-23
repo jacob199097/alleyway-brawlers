@@ -18,6 +18,10 @@
  * coop:invite_accept {fromPlayerId} starts the match for the two of them (each must have that level
  * open, as in the queue), coop:invite_decline tells the inviter. An invite lasts INVITE_SECS.
  *
+ * Story Mode with a friend (shared/story.js, economy/story.js) runs here too: boss is 'story-<clan>', level the
+ * chapter, and deck 'mine' plays your own deck (that clan's) instead of the one the story lends (coop:queue,
+ * coop:invite, coop:invite_accept). A friend you invite may help with a chapter that isn't open to them yet.
+ *
  *   client → server  coop:queue {boss, level}, coop:leave, coop:action {matchId, action},
  *                    coop:emote {matchId, key}, coop:concede {matchId}, coop:quit, coop:resync
  *                    coop:invite {targetPlayerId, boss, level}, coop:invite_accept {fromPlayerId},
@@ -56,6 +60,17 @@ const MAX_EMOTES = 60;
 const engine = import('../../shared/duel/DuelState.js');
 const cpu = import('../../shared/duel/DuelAI.js');
 const turf = import('../../shared/turf.js');
+const story = import('../../shared/story.js');
+
+/** The fight a client asked for: a Turf Defense boss's level or a story chapter → {boss, lv} (null: there's none). */
+async function fightOf(id, level) {
+    const { isStory, chapterFight } = await story;
+    if (isStory(id)) return chapterFight(id.slice('story-'.length), Number(level), 'coop');
+    const { findBoss, bossLevel } = await turf;
+    const boss = findBoss(String(id ?? ''));
+    const lv = bossLevel(boss, level);
+    return boss && lv ? { boss, lv } : null;
+}
 
 /** An invite as a phone notification (utils/push.js, required here so tests without a database load this file).
  *  → whether the player has a phone to send it to. */
@@ -137,10 +152,22 @@ function createCoopService(io, deps) {
         return Object.fromEntries([...queues.entries()].map(([k, q]) => [k, q.length]));
     }
 
+    /** A story chapter's player: the lent deck, or their own if it's the campaign's clan. guest: helping a friend. */
+    async function loadStoryEntry(playerId, boss, deck, guest) {
+        const allowed = await deps.storyEntry(playerId, boss.story, boss.chapter, guest);
+        if (allowed.error) return allowed;
+        const [setup, profile] = await Promise.all([
+            deck === 'mine' ? deps.loadSetup(playerId) : story.then(s => s.storyDeck(boss.story)), deps.loadProfile(playerId)]);
+        if (setup.error) return setup;
+        if (deck === 'mine' && await deckClan(setup) !== boss.story) return { error: "Your deck is another clan's: pick the story deck instead." };
+        return { entry: { playerId, setup, profile, since: Date.now() } };
+    }
+
     /** A player ready for a boss level (it's open to them, their deck loads): {entry} or {error}. */
-    async function loadEntry(playerId, boss, lv) {
+    async function loadEntry(playerId, boss, lv, deck = '', guest = false) {
         const { bossLevel } = await turf;
         try {
+            if (boss.story) return await loadStoryEntry(playerId, boss, deck, guest);
             const clears = await deps.loadClears(playerId);
             if (lv.level > 1 && !(clears?.[boss.id]?.[lv.level - 1]?.clears > 0)) {
                 return { error: `Beat ${boss.name} on ${bossLevel(boss, lv.level - 1).name} first.` };
@@ -153,13 +180,12 @@ function createCoopService(io, deps) {
         }
     }
 
-    async function queue(me, socket, bossId, level) {
+    async function queue(me, socket, bossId, level, deck) {
         if (busy(me) || deps.isBusyElsewhere?.(me)) return socket.emit('coop:error', { message: 'You are already in a match.' });
-        const { findBoss, bossLevel } = await turf;
-        const boss = findBoss(String(bossId ?? ''));
-        const lv = bossLevel(boss, level);
-        if (!boss || !lv) return socket.emit('coop:error', { message: 'That boss isn\'t on the streets.' });
-        const got = await loadEntry(me, boss, lv);
+        const fight = await fightOf(bossId, level);
+        if (!fight) return socket.emit('coop:error', { message: 'That boss isn\'t on the streets.' });
+        const { boss, lv } = fight;
+        const got = await loadEntry(me, boss, lv, deck);
         if (got.error) return socket.emit('coop:error', { message: got.error });
         const entry = got.entry;
         if (busy(me) || deps.isBusyElsewhere?.(me)) return;
@@ -194,12 +220,11 @@ function createCoopService(io, deps) {
     // ── With a friend ──
     const inMatch = (id) => byPlayer.has(id) || !!deps.isBusyElsewhere?.(id);
 
-    async function invite(me, myName, socket, targetPlayerId, bossId, level) {
+    async function invite(me, myName, socket, targetPlayerId, bossId, level, deck) {
         if (typeof targetPlayerId !== 'string' || targetPlayerId === me) return;
-        const { findBoss, bossLevel } = await turf;
-        const boss = findBoss(String(bossId ?? ''));
-        const lv = bossLevel(boss, level);
-        if (!boss || !lv) return socket.emit('coop:error', { message: 'That boss isn\'t on the streets.' });
+        const fight = await fightOf(bossId, level);
+        if (!fight) return socket.emit('coop:error', { message: 'That boss isn\'t on the streets.' });
+        const { boss, lv } = fight;
         if (inMatch(me)) return socket.emit('coop:error', { message: 'You are already in a match.' });
         const target = sockets.get(targetPlayerId);
         if (inMatch(targetPlayerId)) return socket.emit('coop:error', { message: 'That player is in a match.' });
@@ -210,9 +235,9 @@ function createCoopService(io, deps) {
         } catch (err) {
             return socket.emit('coop:error', { message: 'Could not check your friends list.' });
         }
-        const mine = await loadEntry(me, boss, lv);   // (the level is open to you and your deck is ready)
+        const mine = await loadEntry(me, boss, lv, deck);   // (the level is open to you and your deck is ready)
         if (mine.error) return socket.emit('coop:error', { message: mine.error });
-        const title = `${myName} needs a partner`, body = `Turf Defense against ${boss.name} (${lv.name}). Open Alleyway Brawlers to join them.`;
+        const title = `${myName} needs a partner`, body = `${boss.story ? 'Story Mode' : 'Turf Defense'} against ${boss.name} (${lv.name}). Open Alleyway Brawlers to join them.`;
         if (!target?.connected) {   // (not in the game: their phone hears about it, if they have one)
             if (await phoneInvite(targetPlayerId, title, body)) {
                 return socket.emit('coop:notice', { message: "They're offline. We've sent a notification to their phone." });
@@ -220,24 +245,23 @@ function createCoopService(io, deps) {
             return socket.emit('coop:error', { message: 'That player is offline.' });
         }
         if (target.data?.background) phoneInvite(targetPlayerId, title, body);   // (a phone with the game minimized)
-        invites.set(`${me}:${targetPlayerId}`, { boss: boss.id, level: lv.level, expires: Date.now() + INVITE_SECS * 1000 });
-        emitTo(targetPlayerId, 'coop:invite', { fromPlayerId: me, fromUsername: myName, boss: boss.id, level: lv.level,
+        invites.set(`${me}:${targetPlayerId}`, { boss: boss.id, level: lv.level, deck, expires: Date.now() + INVITE_SECS * 1000 });
+        emitTo(targetPlayerId, 'coop:invite', { fromPlayerId: me, fromUsername: myName, boss: boss.id, level: lv.level, story: boss.story || null,
             boss_name: boss.name, level_name: lv.name });
         socket.emit('coop:inviteSent', { targetPlayerId, boss: boss.id, level: lv.level });
     }
 
-    async function acceptInvite(me, myName, socket, fromPlayerId) {
+    async function acceptInvite(me, myName, socket, fromPlayerId, deck) {
         const key = `${fromPlayerId}:${me}`;
         const inv = invites.get(key);
         invites.delete(key);
         if (!inv || inv.expires < Date.now()) return socket.emit('coop:error', { message: 'That invite has expired.' });
         if (!sockets.get(fromPlayerId)?.connected) return socket.emit('coop:error', { message: 'Your friend went offline.' });
         if (inMatch(me) || inMatch(fromPlayerId)) return socket.emit('coop:error', { message: 'A player is already in a match.' });
-        const { findBoss, bossLevel } = await turf;
-        const boss = findBoss(inv.boss);
-        const lv = bossLevel(boss, inv.level);
-        if (!boss || !lv) return socket.emit('coop:error', { message: 'That boss isn\'t on the streets.' });
-        const [theirs, mine] = await Promise.all([loadEntry(fromPlayerId, boss, lv), loadEntry(me, boss, lv)]);
+        const fight = await fightOf(inv.boss, inv.level);
+        if (!fight) return socket.emit('coop:error', { message: 'That boss isn\'t on the streets.' });
+        const { boss, lv } = fight;
+        const [theirs, mine] = await Promise.all([loadEntry(fromPlayerId, boss, lv, inv.deck), loadEntry(me, boss, lv, deck, true)]);
         if (mine.error) {
             emitTo(fromPlayerId, 'coop:error', { message: `${myName} can't join: ${mine.error}` });
             return socket.emit('coop:error', { message: mine.error });
@@ -269,6 +293,7 @@ function createCoopService(io, deps) {
                 profile: { username: boss.name, level: lv.level, avatar_url: 'cpu' } },
         };
         for (const e of humans) {
+            if (e.setup.lent) continue;   // (a lent story deck: none of these cards are the player's)
             const ids = [...(e.setup?.deck || []), ...(e.setup?.hideout || [])].map(c => c?.id).concat(e.setup?.leader).filter(x => typeof x === 'string');
             e.vets = await deps.veteranTiers?.(e.playerId, ids)?.catch?.(() => ({})) ?? {};
             e.vetXp = await deps.veteranXp?.(e.playerId, ids)?.catch?.(() => ({})) ?? {};
@@ -280,7 +305,7 @@ function createCoopService(io, deps) {
         const edge = arenaBonus(boss.arena, 'coop');   // (the district's arena: its effect, as in Casual)
         const state = new DuelState(pick('deck'), pick('hideout'), pick('leader'), 'p1', seed, { ...turfRules(boss, lv), ...(edge ? { arena_bonus: edge } : {}), weather: weatherPlan(boss.arena, 'coop') });
         const match = { id: randomUUID(), mode: 'coop', state, seats: {}, over: false, timer: null, startedAt: Date.now(),
-            boss, lv, info: bossInfo(boss, lv) };
+            boss, lv, info: { ...bossInfo(boss, lv), ...(boss.story ? { story: boss.story, chapter: boss.chapter } : {}) } };
         for (const s of seats) {
             match.seats[s] = { ...entries[s], seat: s, connected: true, grace: null, idle: 0, kos: 0, promotes: 0, awakens: 0,
                 cardsPlayed: 0, damage: 0, settled: null, watching: !entries[s].bot, played: new Set(), vet: veterans.tracker() };
@@ -424,12 +449,17 @@ function createCoopService(io, deps) {
         const outcome = won ? 'win' : 'loss';
         s.settled = { won, rewards: null, achievements: [], mastery: null, veterans: [], turf: null };
         try {
-            s.settled.rewards = await deps.resolveTurf({ playerId: s.playerId, bossId: match.boss.id, level: match.lv.level, won, turns: st.turn });
+            s.settled.rewards = match.boss.story ? await deps.resolveStory({ playerId: s.playerId, clan: match.boss.story, chapter: match.boss.chapter,
+                won, turns: st.turn, difficulty: 'normal' }) : await deps.resolveTurf({ playerId: s.playerId, bossId: match.boss.id, level: match.lv.level, won, turns: st.turn });
         } catch (err) {
             console.error('[Turf] Rewards failed:', err.message);
         }
         if (s.setup?.deckId) deps.recordDeck?.(s.setup.deckId, outcome)?.catch?.(() => {});
         if (s.cardsPlayed > 0) deps.incrementDailyQuest?.(s.playerId, 'daily_play_10', Math.min(40, s.cardsPlayed))?.catch?.(() => {});
+        if (s.setup?.lent) {   // (a lent story deck earns the story's own achievements, and no clan's)
+            s.settled.achievements = await deps.checkAchievements?.(s.playerId)?.catch?.(() => []) ?? [];
+            return s.settled;
+        }
         const clan = await deckClan(s.setup);
         s.settled.achievements = await deps.recordMatch?.({
             playerId: s.playerId, outcome, mode: 'cpu_coop', difficulty: null,
@@ -437,7 +467,7 @@ function createCoopService(io, deps) {
         })?.catch?.(() => []) || [];
         s.settled.mastery = await deps.masteryProgress?.(s.playerId, clan, outcome)?.catch?.(() => null) ?? null;
         s.settled.veterans = await deps.recordVeterans?.(s.playerId, [...(s.played || [])], won, s.vet)?.catch?.(() => []) ?? [];
-        s.settled.turf = await deps.recordInfluence?.({ playerId: s.playerId, district: match.boss.arena, clan, mode: 'coop', outcome })?.catch?.(() => null) ?? null;
+        if (!match.boss.story) s.settled.turf = await deps.recordInfluence?.({ playerId: s.playerId, district: match.boss.arena, clan, mode: 'coop', outcome })?.catch?.(() => null) ?? null;
         return s.settled;
     }
 
@@ -472,10 +502,10 @@ function createCoopService(io, deps) {
         const me = playerData.playerId;
         sockets.set(me, socket);
 
-        socket.on('coop:queue', ({ boss, level } = {}) => queue(me, socket, boss, level));
+        socket.on('coop:queue', ({ boss, level, deck } = {}) => queue(me, socket, boss, level, deck));
 
-        socket.on('coop:invite', ({ targetPlayerId, boss, level } = {}) => invite(me, playerData.username, socket, targetPlayerId, boss, level));
-        socket.on('coop:invite_accept', ({ fromPlayerId } = {}) => acceptInvite(me, playerData.username, socket, fromPlayerId));
+        socket.on('coop:invite', ({ targetPlayerId, boss, level, deck } = {}) => invite(me, playerData.username, socket, targetPlayerId, boss, level, deck));
+        socket.on('coop:invite_accept', ({ fromPlayerId, deck } = {}) => acceptInvite(me, playerData.username, socket, fromPlayerId, deck));
         socket.on('coop:invite_decline', ({ fromPlayerId } = {}) => {
             if (invites.delete(`${fromPlayerId}:${me}`)) emitTo(fromPlayerId, 'coop:inviteDeclined', { byUsername: playerData.username });
         });

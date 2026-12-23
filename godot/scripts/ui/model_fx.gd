@@ -19,8 +19,18 @@ static func light(model: Node) -> void:
 				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			elif was and was.ao_enabled:
 				was.ao_light_affect = 0.55   # (its corners stay dark in the lamplight too)
+			if was and was.resource_name.ends_with("_Hair"):
+				mi.set_surface_override_material(i, hair(was))
 			if was and was.resource_name.begins_with("Void"):   # (a black hole: nothing lights it)
 				was.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+
+
+## A lock's hairs, drawn one by one (hair3d.gdshader); its own picture gives their colour.
+static func hair(was: BaseMaterial3D) -> Material:
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://shaders/hair3d.gdshader")
+	m.set_shader_parameter("color_map", was.albedo_texture)
+	return m
 
 
 ## name: Fire (a flame), or a black hole's FireDisc (the gas round it), FireHalo and FireRim (the light bent round it).

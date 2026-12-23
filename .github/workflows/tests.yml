@@ -37,6 +37,8 @@ jobs:
         run: node backend/socket/ffa.test.cjs
       - name: Turf Defense quick match and matches
         run: node backend/socket/coop.test.cjs
+      - name: Story Mode's campaigns (every line's speaker and place exists, the deals and foes can be played)
+        run: node shared/story.test.mjs
       - name: MARKED (reveal) shows only the viewer their opponents' hidden cards
         run: node backend/socket/reveal.test.cjs
       - name: Contracts in matches (shown at the start, paid when done, a match used up when not, Easy CPU left alone)
@@ -177,6 +179,20 @@ jobs:
           DB_PORT: 5432
           DB_USER: postgres
           DB_PASS: postgres
+      - name: Story Mode progress (chapters in order, rewards once)
+        run: node backend/economy/story.test.cjs
+        env:
+          DB_HOST: localhost
+          DB_PORT: 5432
+          DB_USER: postgres
+          DB_PASS: postgres
+      - name: Story Mode matches (solo and co-op, lent decks)
+        run: node backend/socket/story.test.cjs
+        env:
+          DB_HOST: localhost
+          DB_PORT: 5432
+          DB_USER: postgres
+          DB_PASS: postgres
       - name: Veteran cards and the turf map
         run: node backend/economy/territory.test.cjs
         env:
@@ -208,7 +224,11 @@ jobs:
         with:
           node-version: 20
       - name: Copy art and audio into the project
-        run: sh godot/tools/sync_assets.sh
+        # (not the filmed cutscenes' people and places: the tests draw nothing, and they take minutes to import;
+        # like on a phone, cutscenes then fall back to portraits)
+        run: |
+          sh godot/tools/sync_assets.sh
+          rm -rf godot/assets/models/cast_* godot/assets/models/set_* godot/assets/models/skins godot/assets/surfaces
       - name: Cache Godot
         id: cache-godot
         uses: actions/cache@v5

@@ -95,6 +95,7 @@ app.use('/api/craft',   craftRoutes);
 app.use('/api/achievements', achievementRoutes);
 app.use('/api/challenge', require('./routes/challenge'));   // this week's challenge (economy/challenge.js)
 app.use('/api/account', require('./routes/account'));   // account deletion
+app.use('/api/story', require('./routes/story'));   // Story Mode chapters and progress (economy/story.js)
 app.use('/api/turf', require('./routes/turf'));   // Turf Defense bosses and progress (economy/turf.js)
 app.use('/api/steam', require('./routes/steam'));   // Steam sign-in, linking and purchases (utils/steam.js)
 app.use('/api/territory', require('./routes/territory'));   // the turf map (economy/territory.js)
@@ -143,6 +144,9 @@ const online = createOnlineService(io, {
     loadSetup:   (playerId) => loadSetupFromDb(pool, playerId),
     loadProfile: (playerId) => loadProfileFromDb(pool, playerId),
     resolveMatch,
+    storyEntry: (playerId, clan, chapter) => require('./economy/story').entry(playerId, clan, chapter),
+    resolveStory: (m) => require('./economy/story').resolve(m),
+    checkAchievements: achievements.check,
     rivalry: (a, b) => require('./economy/rivalry').record(pool, a, b),
     masteryLevel: (playerId, clan) => require('./economy/mastery').level(playerId, clan),   // (a player's plate: their deck's clan mastery)
     resolveCpuMatch,
@@ -190,6 +194,9 @@ coop = createCoopService(io, {
     loadProfile: (playerId) => loadProfileFromDb(pool, playerId),
     loadClears:  (playerId) => turf.clearsOf(pool, playerId),
     resolveTurf: turf.resolve,
+    storyEntry: (playerId, clan, chapter, guest) => require('./economy/story').entry(playerId, clan, chapter, guest),
+    resolveStory: (m) => require('./economy/story').resolve(m),
+    checkAchievements: achievements.check,
     veteranTiers: (playerId, ids) => veterans.tiers(playerId, ids),
     animatedCards: (playerId, ids) => require('./economy/animated').owned(playerId, ids),
     veteranXp: (playerId, ids) => veterans.xpByCard(playerId, ids),

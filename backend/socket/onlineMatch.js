@@ -362,7 +362,7 @@ function createOnlineService(io, deps) {
     }
 
     // rules: the match's rules (DuelState) when there's no challenge: a turf map gang's edge
-    async function startMatch(a, b, mode, firstSeat = null, challenge = null, arena = null, rules = null, series = null) {
+    async function startMatch(a, b, mode, firstSeat = null, challenge = null, arena = null, rules = null, series = null, story = null) {
         const { DuelState } = await engine;
         rules = challenge ? challenge.rules : rules || {};
         const where = pickArena(arena);
@@ -380,7 +380,7 @@ function createOnlineService(io, deps) {
         const botLevel = [a, b].find(e => e.bot)?.level || null;
         const counts = contracts.eligible(mode, botLevel, challenge);
         for (const e of [a, b]) {
-            if (e.bot) continue;
+            if (e.bot || e.setup.lent) continue;   // (a lent story deck: none of these cards are the player's)
             e.vets = await deps.veteranTiers?.(e.playerId, deckIds(e.setup))?.catch?.(() => ({})) ?? {};
             e.vetXp = await deps.veteranXp?.(e.playerId, deckIds(e.setup))?.catch?.(() => ({})) ?? {};
             e.anim = await deps.animatedCards?.(e.playerId, deckIds(e.setup))?.catch?.(() => []) ?? [];   // (their animated cards: both see them move)
@@ -388,7 +388,7 @@ function createOnlineService(io, deps) {
             e.contract = c ? contracts.tracker(c) : null;
         }
         const match = {
-            id: randomUUID(), mode, state, startedAt: Date.now(), over: false, timer: null, challenge, arena: where, series,
+            id: randomUUID(), mode, state, startedAt: Date.now(), over: false, timer: null, challenge, arena: where, series, story,
             seats: {
                 player: { ...a, connected: true, grace: null, cardsPlayed: 0, idle: 0, kos: 0, promotes: 0, awakens: 0, drawn: new Set(), played: new Set(), vet: veterans.tracker() },
                 opponent: { ...b, connected: true, grace: null, cardsPlayed: 0, idle: 0, kos: 0, promotes: 0, awakens: 0, drawn: new Set(), played: new Set(), vet: veterans.tracker() },
@@ -418,7 +418,7 @@ function createOnlineService(io, deps) {
         return { username: seat.profile.username, level: seat.profile.level, avatar_url: seat.profile.avatar_url, rank: seat.profile.rank || null,
             clan: seat.profile.clan || null, clan_level: seat.profile.clan_level || null,
             title: seat.profile.title || null, card_back: seat.profile.card_back || null, vets: seat.vets || {}, vet_xp: seat.vetXp || {}, anim: seat.anim || [],
-            showcase: seat.profile.showcase || [], border_tier: seat.profile.border_tier || null,
+            showcase: seat.profile.showcase || [], champion: seat.profile.champion || [], border_tier: seat.profile.border_tier || null,
             ...(seat.profile.bot ? { bot: true, subtitle: seat.profile.subtitle || 'CPU OPPONENT', ...(seat.profile.stars ? { stars: seat.profile.stars } : {}) } : {}) };   // (a CPU: who it is; a turf gang's stars)
     }
 
@@ -430,6 +430,38 @@ function createOnlineService(io, deps) {
         const clan = bag.splice(Math.floor(Math.random() * bag.length), 1)[0];
         cpuClanBags.set(playerId, bag);
         return clan;
+    }
+
+    /** The deck a story match is played with: the one lent for its campaign (its clan's starter), or
+     *  (deck: 'mine') the player's own, if it's that clan's. → a match entry; throws with why not. */
+    async function storyEntry(playerId, clan, deck) {
+        const { storyDeck, findCampaign } = await import('../../shared/story.js');
+        if (deck !== 'mine') {
+            const profile = await deps.loadProfile(playerId);
+            return { playerId, setup: storyDeck(clan), profile: { ...profile, clan, clan_level: null } };
+        }
+        const e = await prepare(playerId);
+        if (await deckClan(e.setup) !== clan) {
+            const { clanList } = await import('../../shared/clans.js');
+            const name = clanList().find(c => c.id === clan)?.name || clan;
+            throw new Error(`${findCampaign(clan)?.title || 'This campaign'} is played with ${name} cards. Your deck is another clan's: pick the story deck instead.`);
+        }
+        return e;
+    }
+
+    /** Story Mode alone (shared/story.js): a chapter's foe on the other side of a 1v1 board. */
+    async function startStory(me, { campaign, chapter, deck } = {}) {
+        const { chapterFight, soloRules } = await import('../../shared/story.js');
+        const { bossSetup } = await import('../../shared/turf.js');
+        const got = chapterFight(String(campaign ?? ''), Number(chapter), 'solo');
+        if (!got || !deps.storyEntry) throw new Error("That chapter isn't in the story.");
+        const allowed = await deps.storyEntry(me, campaign, Number(chapter));
+        if (allowed.error) throw new Error(allowed.error);
+        const { boss, lv } = got;
+        const mine = await storyEntry(me, campaign, deck);
+        const foe = { playerId: `cpu:${randomUUID()}`, bot: true, level: lv.ai, setup: { ...bossSetup(boss, lv), clan: boss.clan },
+            profile: { username: boss.name, level: 1, avatar_url: `card:${boss.portrait}`, bot: true, subtitle: boss.title || 'CPU OPPONENT' } };
+        await startMatch(mine, foe, 'cpu_story', 'player', null, boss.arena, soloRules(boss, lv), null, got);
     }
 
     /** The server CPU's seat: a clan's starter deck (shared/clans.js), each clan in turn for this player.
@@ -466,7 +498,17 @@ function createOnlineService(io, deps) {
             challenge: match.challenge ? { name: match.challenge.name, text: match.challenge.text } : null,
             contract: contractView(s),   // (theirs only)
             rivalry: rivalryView(s.rivalry, match.mode),
+            story: storyInfo(match),
         });
+    }
+
+    /** A story match for the game's screen: the campaign and chapter, and its foe (shaped like Turf Defense's boss). */
+    function storyInfo(match) {
+        if (!match.story) return null;
+        const { boss, lv } = match.story;
+        const { levels, ...about } = boss;
+        return { campaign: boss.story, chapter: boss.chapter, foe: { ...about, level: lv.level, level_name: lv.name, morale: lv.morale,
+            draw: lv.draw || 0, authority: lv.authority || 0, phases: (lv.phases || []).map(p => ({ below: p.below, label: p.label })) } };
     }
 
     /** What a player sees of their contract in a match: its goal, payout, matches left and progress. */
@@ -614,7 +656,10 @@ function createOnlineService(io, deps) {
             // CPU match: only the human is rewarded, from the result the server saw
             const human = Object.values(match.seats).find(s => !s.bot);
             try {
-                rewards[human.playerId] = await deps.resolveCpuMatch?.({
+                rewards[human.playerId] = match.story ? await deps.resolveStory?.({
+                    playerId: human.playerId, clan: match.story.boss.story, chapter: match.story.boss.chapter,
+                    won: winner === human, turns: match.state.turn, difficulty: bot.level || 'normal',
+                }) || null : await deps.resolveCpuMatch?.({
                     playerId: human.playerId,
                     outcome: !winnerSeat ? 'draw' : winner === human ? 'win' : 'loss',
                     ranked: match.mode === 'cpu_ranked', turns: match.state.turn, difficulty: bot.level || 'normal', stars: bot.stars || null,
@@ -675,6 +720,10 @@ function createOnlineService(io, deps) {
             const s = match.seats[seat];
             if (s.bot || !deps.recordMatch) continue;
             const outcome = !winnerSeat ? 'draw' : winnerSeat === seat ? 'win' : 'loss';
+            if (s.setup?.lent) {   // (a lent story deck earns the story's own achievements, and no clan's)
+                unlocked[s.playerId] = await deps.checkAchievements?.(s.playerId)?.catch?.(() => []) ?? [];
+                continue;
+            }
             const clan = await deckClan(s.setup);
             unlocked[s.playerId] = await deps.recordMatch({
                 playerId: s.playerId, outcome,
@@ -685,7 +734,7 @@ function createOnlineService(io, deps) {
             const vetIds = [...s.played, ...(s.setup?.leader ? [s.setup.leader] : [])];   // (and its leader: a leader's quests)
             veterans[s.playerId] = await deps.recordVeterans?.(s.playerId, vetIds, outcome === 'win', s.vet)?.catch?.(() => []) ?? [];
             // (a CPU match past the daily reward cap wins no influence either)
-            if (!bot || (rewards[s.playerId] && !rewards[s.playerId].dailyCapReached)) {
+            if (!match.story && (!bot || (rewards[s.playerId] && !rewards[s.playerId].dailyCapReached))) {
                 turf[s.playerId] = await deps.recordInfluence?.({ playerId: s.playerId, district: match.arena, clan,
                     mode: match.mode, outcome, difficulty: bot?.level || null, stars: bot?.stars || null })?.catch?.(() => null) ?? null;
             }
@@ -843,13 +892,15 @@ function createOnlineService(io, deps) {
         // challenge: this week's challenge (shared/challenges.js): its rules twist, against a Hard CPU
         // district: started from the turf map (arena is the district): the CPU is the gang running it, as
         // hard as its star rating (difficulty is ignored)
-        socket.on('mp:cpu', async ({ ranked, difficulty, challenge, arena, district } = {}) => {
+        // story: { campaign, chapter, deck: 'story' | 'mine' }: a Story Mode chapter, alone
+        socket.on('mp:cpu', async ({ ranked, difficulty, challenge, arena, district, story } = {}) => {
             if (busy(me)) return socket.emit('mp:error', { message: 'You are already in a match.' });
             if (ranked === true) {   // (an older game's Ranked button)
                 return socket.emit('mp:error', { message: 'Ranked Brawl is against other players now. Update the game to play it.' });
             }
             leaveQueue(me);
             try {
+                if (story && typeof story === 'object') return await startStory(me, story);
                 const entry = await prepare(me);
                 if (challenge === true) {
                     const { weeklyChallenge } = await import('../../shared/challenges.js');
@@ -1136,6 +1187,7 @@ async function loadProfileFromDb(pool, playerId) {
     const { titleText } = require('../economy/achievements');
     const { border, ...p } = rows[0];
     return { ...p, title: await titleText(p.title, playerId).catch(() => null),
+        champion: await require('../economy/story').championsOf(playerId).catch(() => []),
         border_tier: await require('../economy/seasons').borderTier(playerId, border).catch(() => null),
         showcase: await require('../economy/showcase').get(playerId).catch(() => []) };
 }

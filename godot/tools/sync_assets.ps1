@@ -39,8 +39,26 @@ New-Item -ItemType Directory -Force (Join-Path $dst 'models') | Out-Null
 foreach ($f in Get-ChildItem (Join-Path $src 'models\*.glb')) {
     Copy-Item $f.FullName (Join-Path $dst 'models') -Force
     $imp = Join-Path $dst ('models\' + $f.Name + '.import')
+    if ($f.Name -like 'cast_*' -or $f.Name -like 'set_*') {   # (a cutscene's people and places: only ever seen close, so no simpler copies)
+        if (-not (Test-Path $imp) -or -not (Select-String -Path $imp -Pattern 'generate_lods=false' -Quiet)) {
+            [IO.File]::WriteAllText($imp, "[remap]`n`nimporter=`"scene`"`ntype=`"PackedScene`"`n`n[params]`n`nmeshes/generate_lods=false`nmeshes/create_shadow_meshes=false`nmeshes/light_baking=0`n")
+        }
+        continue
+    }
     if (-not (Test-Path $imp) -or -not (Select-String -Path $imp -Pattern 'embedded_image_handling=2' -Quiet)) {
         [IO.File]::WriteAllText($imp, "[remap]`n`nimporter=`"scene`"`ntype=`"PackedScene`"`n`n[params]`n`ngltf/embedded_image_handling=2`n")
+    }
+}
+# What Story Mode's sets are built of (tools/blender/make_surfaces.py) and its people's skins (make_cast.py): lossy
+# WebP too, with mipmaps (detect_3d 0: the editor doesn't swap them for the graphics card's kind, five times the size)
+foreach ($dir in 'surfaces', 'models\skins') {
+    New-Item -ItemType Directory -Force (Join-Path $dst $dir) | Out-Null
+    foreach ($f in Get-ChildItem (Join-Path $src "$dir\*.webp") -ErrorAction SilentlyContinue) {
+        Copy-Item $f.FullName (Join-Path $dst $dir) -Force
+        $imp = Join-Path $dst "$dir\$($f.Name).import"
+        if (-not (Test-Path $imp) -or -not (Select-String -Path $imp -Pattern 'compress_to=0' -Quiet)) {
+            [IO.File]::WriteAllText($imp, "[remap]`n`nimporter=`"texture`"`ntype=`"CompressedTexture2D`"`n`n[params]`n`ncompress/mode=1`ncompress/lossy_quality=0.9`nmipmaps/generate=true`ndetect_3d/compress_to=0`n")
+        }
     }
 }
 # Everything at the top level except the unused frame art and the menu video (Godot can't play mp4)

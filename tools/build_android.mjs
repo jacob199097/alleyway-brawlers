@@ -64,6 +64,10 @@ const LIGHTER = [
 
 ];
 
+// What a phone's build leaves out: Story Mode's filmed cutscenes (200 MB of people and places). Without them
+// godot/scripts/ui/cutscene.gd tells the same scenes with painted portraits.
+const LEFT_OUT = /^assets\/(models\/(cast_|set_|skins\/)|surfaces\/)/;
+
 const signing = debug || prepare ? null : releaseKey();
 const PUSH = join(ROOT, 'android', 'alleyway_push');
 
@@ -130,7 +134,7 @@ function sync(dir) {
     for (const e of readdirSync(dir, { withFileTypes: true })) {
         const from = join(dir, e.name);
         const rel = relative(SRC, from).replace(/\\/g, '/');
-        if (rel === '.godot' || rel === 'tests') continue;
+        if (rel === '.godot' || rel === 'tests' || LEFT_OUT.test(rel)) continue;
         const to = join(COPY, rel);
         if (e.isDirectory()) {
             mkdirSync(to, { recursive: true });

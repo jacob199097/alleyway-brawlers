@@ -24,7 +24,22 @@ for f in "$src/models"/*.glb; do
     [ -e "$f" ] || continue
     cp "$f" "$dst/models/"
     imp="$dst/models/$(basename "$f").import"
+    case "$(basename "$f")" in cast_*|set_*)     # (a cutscene's people and places: only ever seen close, so no simpler copies)
+        grep -qs 'generate_lods=false' "$imp" || printf '[remap]\n\nimporter="scene"\ntype="PackedScene"\n\n[params]\n\nmeshes/generate_lods=false\nmeshes/create_shadow_meshes=false\nmeshes/light_baking=0\n' > "$imp"
+        continue ;;
+    esac
     grep -qs 'embedded_image_handling=2' "$imp" || printf '[remap]\n\nimporter="scene"\ntype="PackedScene"\n\n[params]\n\ngltf/embedded_image_handling=2\n' > "$imp"
+done
+# What Story Mode's sets are built of (tools/blender/make_surfaces.py) and its people's skins (make_cast.py): lossy
+# WebP too, with mipmaps (detect_3d 0: the editor doesn't swap them for the graphics card's kind, five times the size)
+for dir in surfaces models/skins; do
+    mkdir -p "$dst/$dir"
+    for f in "$src/$dir"/*.webp; do
+        [ -e "$f" ] || continue
+        cp "$f" "$dst/$dir/"
+        imp="$dst/$dir/$(basename "$f").import"
+        grep -qs 'compress_to=0' "$imp" || printf '[remap]\n\nimporter="texture"\ntype="CompressedTexture2D"\n\n[params]\n\ncompress/mode=1\ncompress/lossy_quality=0.9\nmipmaps/generate=true\ndetect_3d/compress_to=0\n' > "$imp"
+    done
 done
 # Everything at the top level except the unused frame art and the menu video (Godot can't play mp4)
 for f in "$src"/*.png "$src"/*.mp3; do

@@ -55,6 +55,9 @@ const BASE = [
     { id: 'turf_1',       name: 'Turf Defender',    desc: 'Beat a Turf Defense boss with a partner.', stat: 'turf_clears', target: 1, reward: { karat: 200, title: 'Turf Defender' } },
     { id: 'turf_all',     name: 'Block Captain',    desc: 'Beat all four Turf Defense bosses.',       stat: 'turf_bosses', target: 4, reward: { dust: 500, title: 'Block Captain' } },
     { id: 'turf_nightmare', name: 'Nightmare Slayer', desc: 'Beat a Turf Defense boss on Nightmare.', stat: 'turf_nightmare', target: 1, reward: { dust: 600, title: 'Nightmare Slayer' } },
+    // Story Mode (economy/story.js); each campaign's own title is below, with the clans'
+    { id: 'story_1',      name: 'Lights Out',       desc: 'Finish a Story Mode chapter.',             stat: 'story_chapters', target: 1, reward: { karat: 50 } },
+    { id: 'story_all',    name: 'The Lamplighter',  desc: 'Finish all six Story Mode campaigns.',     stat: 'story_campaigns', target: 6, reward: { karat: 500, dust: 500, title: 'The Lamplighter' } },
 ];
 
 /** "a" or "an" before a word ("an Underworld deck"). */
@@ -71,6 +74,12 @@ async function definitions() {
         out.push({ id: `clan_${c.id}_50`, name: `${c.name} Legend`, desc: `Win 50 matches with ${article(c.name)} ${c.name} deck.`,
             stat: `wins_clan_${c.id}`, target: 50, clan: c.id,
             reward: { dust: 500, title: `${c.name} Legend` } });
+    }
+    const { CAMPAIGNS } = await import('../../shared/story.js');
+    for (const c of CAMPAIGNS) {   // (a title and, on the board, the clan's finisher in gold: match profiles' champion)
+        const name = clanList().find(x => x.id === c.clan)?.name || c.clan;
+        out.push({ id: `story_${c.clan}`, name: c.title, desc: `Finish the ${name} campaign in Story Mode.`,
+            stat: `story_done_${c.clan}`, target: 1, clan: c.clan, reward: { title: `${name} Champion` } });
     }
     return out;
 }

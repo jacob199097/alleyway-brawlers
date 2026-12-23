@@ -1,0 +1,52 @@
+// A set's walls and floors: one of assets/surfaces, laid on whichever way each face looks, tinted, wet if it's raining.
+shader_type spatial;
+render_mode cull_disabled;
+#include "res://shaders/set3d.gdshaderinc"
+uniform sampler2D color_map : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D normal_map : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D orm_map : filter_linear_mipmap, repeat_enable;
+uniform vec3 tint : source_color = vec3(0.737);
+uniform float size = 2.0;       // metres a tile
+uniform float wet = 0.0;
+uniform vec3 hot : source_color = vec3(0.0);   // what glows down in the cracks (lava)
+
+void fragment() {
+	vec3 n = normalize(out_way);
+	vec3 w = pow(abs(n), vec3(8.0));
+	w /= w.x + w.y + w.z;
+	vec4 c = vec4(0.0);
+	vec3 bump = vec3(0.0), orm = vec3(0.0);
+	vec2 sheet[3] = { vec2(at.z, -at.y), at.xz, vec2(at.x, -at.y) };
+	for (int i = 0; i < 3; i++) {
+		if (w[i] < 0.02) { continue; }
+		vec2 uv = sheet[i] / size;
+		c += texture(color_map, uv) * w[i];
+		orm += texture(orm_map, uv).rgb * w[i];
+		vec3 t = texture(normal_map, uv).rgb * 2.0 - 1.0;
+		t.z = sqrt(max(0.0, 1.0 - dot(t.xy, t.xy)));
+		vec3 g = sign(n);
+		bump += (i == 0 ? vec3(t.z * g.x, t.y, t.x) : i == 1 ? vec3(t.x, t.z * g.y, -t.y) : vec3(t.x, t.y, t.z * g.z)) * w[i];
+	}
+	// (the same tile over and over doesn't show: it's lighter and darker in patches bigger than it is)
+	float patches = lump(at.xz * 0.23 + at.y * 0.31) * 0.6 + lump(at.zx * 0.71 - at.y * 0.5) * 0.4;
+	vec3 col = c.rgb * tint * 2.0 * (0.72 + 0.56 * patches);
+	float rough = orm.g;
+	vec3 m = normalize(bump);
+	float up = smoothstep(0.75, 0.97, n.y);
+	float pool = up * smoothstep(0.50, 0.60, lump(at.xz * 0.55 + 3.7) * 0.65 + lump(at.xz * 1.9) * 0.35 + (0.4 - dot(c.rgb, vec3(0.5))) * 0.12) * wet;
+	float damp = wet * mix(0.55, 1.0, up);
+	col *= 1.0 - 0.45 * damp;
+	rough = mix(mix(rough, rough * 0.55, damp), 0.045, pool);
+	m = normalize(mix(m, n, pool * 0.93));
+	if (!FRONT_FACING) { m = -m; }
+	ALBEDO = col;
+	ROUGHNESS = clamp(rough, 0.04, 1.0);
+	METALLIC = orm.b * (1.0 - pool);
+	SPECULAR = 0.5;
+	NORMAL = normalize((VIEW_MATRIX * vec4(m, 0.0)).xyz);
+	AO = COLOR.a * orm.r;
+	AO_LIGHT_AFFECT = 0.35;
+	// (the baked light has no direction: lean it on the bumps a little, so they still show)
+	float relief = 1.0 + 0.9 * (dot(m, normalize(n + vec3(0.25, 0.55, 0.35))) - dot(n, normalize(n + vec3(0.25, 0.55, 0.35))));
+	EMISSION = col * mix(1.0, 0.45, METALLIC) * baked(COLOR) * orm.r * clamp(relief, 0.2, 1.8) + hot * hot * (1.0 - c.a) * (1.0 - c.a) * 3.2;
+}

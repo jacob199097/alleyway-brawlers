@@ -9,8 +9,10 @@
 # KIND: which surface a material is. Guessed from its name; mat(..., kind="stone") says so outright.
 # Materials whose names start with Fire (the game's own fire shader) or Void (a black hole) aren't baked.
 import math
+import os
 
 import bpy
+import numpy as np
 
 EMAX = 1.6            # the brightest glow the glow map can hold
 PLAIN = ("Fire", "Void")
@@ -321,15 +323,16 @@ def bone(s, c, m, r, **kw):
 
 def cloth(s, c, m, r, **kw):
     k = 1.0 / s.size
-    warp, weft = s.wave(s.own, 34.0 * k, "X", 0.6), s.wave(s.own, 34.0 * k, "Z", 0.6)
+    fine = 34.0 * k * (2.4 if s.size < 0.5 else 1.0)     # (a person's clothes: finer cloth than a flag's)
+    warp, weft = s.wave(s.own, fine, "X", 0.6), s.wave(s.own, fine, "Z", 0.6)
     weave = s.top(warp, weft)
     folds = s.noise(s.scaled(s.own, (5.0 * k, 5.0 * k, 1.6 * k)), 1.0, 3.0, 0.5, 0.8)
     dirt = s.lumps(4.0, 7.0, 0.7)
-    col = s.mix(weave, tone(c, 0.5), tone(pale(c, 0.05), 1.25))
+    col = s.mix(weave, tone(c, 0.62 if s.size < 0.5 else 0.5), tone(pale(c, 0.05), 1.25))
     col = s.mix(s.mul(s.step(dirt, 0.45, 0.7), 0.6), col, tone(c, 0.4))
-    col = s.mix(s.mul(s.edge, 0.35), col, pale(c, 0.3))
+    col = s.mix(s.mul(s.edge, 0.35 if s.size > 0.5 else 0.2), col, pale(c, 0.3 if s.size > 0.5 else 0.12))
     col = s.mix(s.mul(s.hollow, 0.8), col, tone(c, 0.16))
-    n = s.bump(weave, 0.003, s.bump(folds, 0.05))
+    n = s.bump(weave, 0.003 if s.size > 0.5 else 0.0012, s.bump(folds, 0.05))
     return {"color": col, "rough": min(1.0, r + 0.05), "metal": 0.0, "normal": n}
 
 
@@ -430,7 +433,131 @@ def glowing(s, c, m, r, **kw):
             "glow": s.mix(s.mul(heart, 0.6), glow, white), "power": s.mul(s.add(0.5, s.mul(heart, 0.6)), power)}
 
 
-KINDS = {"metal": metal, "paint": paint, "rust": rust, "wood": wood, "stone": stone, "bone": bone, "cloth": cloth, "velvet": velvet, "crystal": crystal,
+def _mask(s, name):
+    n = s.new("ShaderNodeAttribute", attribute_name=name)
+    c = s.new("ShaderNodeSeparateColor")
+    s.t.links.new(n.outputs["Color"], c.inputs[0])
+    return c.outputs
+
+
+def skin_(s, c, m, r, **kw):
+    """Someone's skin (body.py paints the masks): blood under it, pores, freckles, lines, shadows round the eyes,
+    lips, scars, and hair showing through where it's shaved or grows."""
+    spec = kw["spec"]
+    hair_c = tuple(spec.get("hair") or tone(c, 0.12))
+    dead = spec.get("dead", 0.0)
+    blush, lips, hairy = _mask(s, "mask")[:3]
+    age, dark, scar = _mask(s, "mask2")[:3]
+    k = 1.0 / s.size
+    big, mid = s.lumps(3.5, 5.0, 0.6), s.lumps(16.0, 5.0, 0.65)
+    pores = s.step(s.cells(s.at, 260.0 * k, "F1"), 0.05, 0.45, 1.0, 0.0)
+    fine = s.lumps(330.0, 2.0)
+    red = (min(1.0, c[0] * 1.12 + 0.03), c[1] * 0.56, c[2] * 0.5) if dead < 0.5 else (c[0] * 0.62, c[1] * 0.6, c[2] * 0.82)
+    col = s.mix(s.step(big, 0.3, 0.7), tone(c, 0.84), tone(pale(c, 0.03), 1.1))
+    col = s.mix(s.mul(s.step(mid, 0.45, 0.7), 0.4), col, red)
+    col = s.mix(s.mul(blush, 0.55), col, red)
+    if dead:
+        vein = s.step(s.cells(s.scaled(s.at, (1.0, 1.0, 0.6)), 9.0 * k), 0.0, 0.03, 1.0, 0.0)
+        col = s.mix(s.mul(s.mul(vein, s.step(s.lumps(6.0, 3.0), 0.45, 0.6)), 0.55 * dead), col, (0.05, 0.03, 0.11))
+    freckle = s.mul(s.step(s.cells(s.at, 75.0 * k, "F1"), 0.12, 0.26, 1.0, 0.0), s.step(mid, 0.5, 0.62))
+    col = s.mix(s.mul(freckle, spec.get("freckles", 0.12)), col, (c[0] * 0.45, c[1] * 0.3, c[2] * 0.22))
+    lip = tuple(spec["lips"]) if spec.get("lips") else (c[0] * 0.78, c[1] * 0.42, c[2] * 0.4)
+    col = s.mix(s.mul(lips, 0.8), col, s.mix(s.lumps(60.0, 2.0), tone(lip, 0.75), tone(lip, 1.15)))
+    sep = s.new("ShaderNodeSeparateXYZ")
+    s.t.links.new(s.at, sep.inputs[0])
+    lines = s.wave(s.scaled(s.at, (0.5, 0.5, 1.0)), 24.0, "Z", 5.0, 2.0)          # lines across the brow and round the eyes
+    lines = s.mul(s.mul(s.step(lines, 0.22, 0.0), age), s.step(s.lumps(9.0, 2.0), 0.36, 0.56))
+    folds = s.step(s.cells(s.scaled(s.at, (1.0, 1.0, 0.55)), 42.0 * k), 0.0, 0.05, 1.0, 0.0)
+    lines = s.top(lines, s.mul(s.mul(folds, 0.7), age))
+    col = s.mix(s.mul(lines, 0.5), col, tone(red, 0.4))
+    col = s.mix(s.mul(s.hollow, 0.42), col, tone(red, 0.28))
+    col = s.mix(dark, col, tuple(spec.get("shade") or (c[0] * 0.28, c[1] * 0.16, c[2] * 0.2)))
+    burn = s.step(s.lumps(24.0, 5.0, 0.7), 0.35, 0.65)
+    col = s.mix(s.mul(scar, 0.85), col, s.mix(burn, tone(red, 0.62), pale(c, 0.3)))
+    strands = s.step(s.noise(s.scaled(s.at, (150.0 * k, 150.0 * k, 45.0 * k)), 1.0, 3.0, 0.6), 0.36, 0.56)
+    col = s.mix(s.sat(s.mul(hairy, s.add(0.4, s.mul(strands, 0.75)))), col, hair_c)
+    if spec.get("dirt"):
+        col = s.mix(s.mul(s.step(s.lumps(5.0, 7.0, 0.7), 0.5, 0.66), spec["dirt"]), col, (0.05, 0.035, 0.028))
+    rough = s.add(r, s.sub(s.mul(s.sub(mid, 0.5), 0.2), s.mul(blush, 0.1)))
+    rough = s.sub(rough, s.mul(lips, 0.12))
+    h = s.sub(s.mul(fine, 0.2), s.add(s.mul(pores, 0.45), s.mul(lines, 1.5)))
+    h = s.add(h, s.add(s.mul(s.mul(burn, scar), 1.6), s.mul(s.mul(strands, hairy), 0.7)))
+    return {"color": col, "rough": s.step(rough, 0.0, 1.0, 0.12, 0.95), "metal": 0.0, "normal": s.bump(h, 0.0028, s.bump(s.lumps(26.0, 3.0), 0.004))}
+
+
+def hair_(s, c, m, r, **kw):
+    """Strands along each lock, darker at the root, lighter where the light catches."""
+    k = 1.0 / s.size
+    strand = s.noise(s.scaled(s.own, (330.0 * k, 330.0 * k, 5.0 * k)), 1.0, 3.0, 0.6)
+    fat = s.noise(s.scaled(s.own, (110.0 * k, 110.0 * k, 2.0 * k)), 1.0, 2.0)
+    streak = tuple(kw["spec"].get("streak") or pale(tone(c, 1.7), 0.05))
+    col = s.mix(s.step(strand, 0.32, 0.68), tone(c, 0.4), tone(pale(c, 0.03), 1.45))
+    col = s.mix(s.mul(s.step(fat, 0.5, 0.7), 0.5), col, streak)
+    col = s.mix(s.mul(s.step(s.part, 0.4, 0.9), 0.35), col, tone(c, 0.6))
+    col = s.mix(s.mul(s.hollow, 0.7), col, tone(c, 0.2))
+    a = s.new("ShaderNodeAttribute", attribute_name="strand")          # (across the lock, along it, which lock)
+    sep = s.new("ShaderNodeSeparateXYZ")
+    s.t.links.new(a.outputs["Vector"], sep.inputs[0])
+    x, t, which = sep.outputs
+    col = s.mix(s.step(t, 0.35, 0.0, 0.0, 0.55), col, tone(c, 0.35))
+    place = s.new("ShaderNodeCombineXYZ")
+    s.put(place.inputs[0], s.add(s.mul(x, 13.0), s.mul(which, 97.0)))
+    s.put(place.inputs[1], s.mul(t, 1.3))
+    s.put(place.inputs[2], which)
+    hairs = s.noise(place.outputs[0], 1.0, 2.0, 0.7)
+    side = s.mul(s.op("ABSOLUTE", x), 2.0)                             # 0 down the middle, 1 at its sides
+    gone = s.add(s.mul(s.step(side, 0.45, 1.0), 0.3), s.mul(s.step(t, 0.35, 1.0), 0.32))
+    see = s.step(s.sub(s.sub(hairs, 0.37), gone), -0.03, 0.05)
+    return {"color": col, "rough": s.add(r, s.mul(s.sub(strand, 0.5), 0.3)), "metal": 0.0, "normal": s.bump(s.add(strand, s.mul(fat, 0.6)), 0.007), "alpha": see}
+
+
+def leather(s, c, m, r, **kw):
+    grain = s.cells(s.at, 120.0 / s.size)
+    crease = s.step(s.cells(s.scaled(s.at, (1.0, 1.0, 1.5)), 13.0 / s.size), 0.0, 0.05, 1.0, 0.0)
+    crease = s.mul(crease, s.step(s.lumps(8.0, 4.0), 0.42, 0.6))
+    a, b = s.lumps(4.0, 6.0, 0.65), s.lumps(20.0, 6.0, 0.7)
+    worn = s.sat(s.add(s.mul(s.edge, s.step(b, 0.3, 0.55)), s.mul(s.step(a, 0.56, 0.74), 0.4)))
+    col = s.mix(s.step(a, 0.3, 0.7), tone(c, 0.6), tone(pale(c, 0.02), 1.25))
+    col = s.mix(s.mul(worn, 0.42), col, pale(tone(c, 2.0), 0.06))
+    col = s.mix(s.mul(crease, 0.6), col, tone(c, 0.3))
+    col = s.mix(s.mul(s.hollow, 0.8), col, tone(c, 0.15))
+    rough = s.add(s.sub(r, s.mul(worn, 0.05)), s.add(s.mul(s.sub(b, 0.5), 0.3), s.mul(crease, 0.15)))
+    n = s.bump(s.sub(s.mul(s.step(grain, 0.0, 0.2), 0.35), s.mul(crease, 0.9)), 0.004, s.bump(s.lumps(7.0, 3.0), 0.012))
+    return {"color": col, "rough": s.step(rough, 0.0, 1.0, 0.1, 0.95), "metal": 0.0, "normal": n}
+
+
+def eye(s, c, m, r, **kw):
+    """An eyeball ("loc" is its own place, 1 at its surface, looking along -Y): the white, its veins, iris and pupil."""
+    spec = kw["spec"]
+    sep = s.new("ShaderNodeSeparateXYZ")
+    s.t.links.new(s.own, sep.inputs[0])
+    x, y, z = sep.outputs
+    out = s.op("SQRT", s.add(s.mul(x, x), s.mul(z, z)))
+    fore = s.step(y, 0.1, -0.1)
+    ang = s.op("ARCTAN2", z, x)
+    ray = s.new("ShaderNodeCombineXYZ")
+    s.put(ray.inputs[0], s.mul(ang, 9.0))
+    s.put(ray.inputs[1], s.mul(out, 1.5))
+    rays = s.noise(ray.outputs[0], 1.0, 4.0, 0.6)
+    edge_ = 0.5
+    iris = s.mul(s.step(out, edge_ + 0.02, edge_ - 0.03), fore)
+    pupil = s.mul(s.step(out, 0.2, 0.17), fore)
+    ring = s.mul(s.step(out, 0.38, 0.5), iris)
+    white = tuple(spec.get("white") or (0.72, 0.68, 0.64))
+    vein = s.step(s.cells(s.own, 3.5), 0.0, 0.035, 1.0, 0.0)
+    col = s.mix(s.mul(vein, s.step(out, 0.55, 1.0, 0.0, 0.5)), white, (white[0] * 0.8, white[1] * 0.3, white[2] * 0.26))
+    col = s.mix(s.step(z, 0.25, 0.75, 0.0, 0.6), col, tone(white, 0.35))
+    col = s.mix(iris, col, s.mix(s.step(rays, 0.3, 0.7), tone(c, 0.55), pale(tone(c, 1.6), 0.08)))
+    col = s.mix(s.mul(ring, 0.8), col, tone(c, 0.12))
+    col = s.mix(pupil, col, (0.004, 0.004, 0.005))
+    got = {"color": col, "rough": 0.06, "metal": 0.0, "normal": s.bump(rays, 0.0002)}
+    if kw.get("glow"):
+        got["glow"] = kw["glow"]
+        got["power"] = s.mul(s.add(s.mul(iris, s.add(0.5, rays)), s.mul(s.step(out, 1.0, 0.4), 0.25)), kw["power"])
+    return got
+
+
+KINDS = {"skin": skin_, "hair": hair_, "leather": leather, "eye": eye, "metal": metal, "paint": paint, "rust": rust, "wood": wood, "stone": stone, "bone": bone, "cloth": cloth, "velvet": velvet, "crystal": crystal,
          "glass": glass, "earth": earth, "rubber": rubber, "plant": plant, "lacquer": lacquer, "glow": glowing}
 
 
@@ -444,7 +571,8 @@ def dress(material, size=1.0):
     tree.nodes.clear()
     s = Surface(tree, size)
     c = tuple(spec["color"])
-    got = KINDS[spec["kind"]](s, c, spec["metal"], spec["rough"], glow=tuple(spec["glow"]) if spec["glow"] else None, power=spec["power"])
+    got = KINDS[spec["kind"]](s, c, spec["metal"], spec["rough"], glow=tuple(spec["glow"]) if spec["glow"] else None, power=spec["power"],
+                             **({"spec": spec} if spec["kind"] in ("skin", "hair", "eye") else {}))
     b = s.new("ShaderNodeBsdfPrincipled")
     b.name = "Skin"
     s.put(b.inputs["Base Color"], got["color"])
@@ -466,7 +594,7 @@ def dress(material, size=1.0):
     s.new("ShaderNodeOutputMaterial").name = "Out"
     s.new("ShaderNodeTexImage").name = "Target"
     tree.nodes.active = tree.nodes["Target"]
-    return {"color": got["color"], "orm": orm.outputs[0], "glow": glow}
+    return {"color": got["color"], "orm": orm.outputs[0], "glow": glow, "alpha": got.get("alpha", (1.0, 1.0, 1.0))}
 
 
 def gpu():
@@ -498,6 +626,19 @@ def unwrap(objs, px):
     bpy.ops.uv.smart_project(angle_limit=math.radians(62), island_margin=0.0, area_weight=0.6)
     bpy.ops.uv.select_all(action="SELECT")
     bpy.ops.uv.average_islands_scale()
+    if any("uvk" in o.data.attributes for o in objs):   # (how much more of the texture a part gets, a face above all)
+        bpy.ops.object.mode_set(mode="OBJECT")
+        for o in objs:
+            if "uvk" in o.data.attributes:
+                me = o.data
+                uv, n = me.uv_layers[0].uv, len(me.loops)
+                got, at, k = np.empty(n * 2, np.float32), np.empty(n, np.int32), np.empty(len(me.vertices), np.float32)
+                uv.foreach_get("vector", got)
+                me.loops.foreach_get("vertex_index", at)
+                me.attributes["uvk"].data.foreach_get("value", k)
+                uv.foreach_set("vector", (got.reshape(-1, 2) * k[at][:, None]).ravel())
+        bpy.ops.object.mode_set(mode="EDIT")
+        bpy.ops.uv.select_all(action="SELECT")
     bpy.ops.uv.pack_islands(rotate=True, margin_method="FRACTION", margin=4.0 / px, shape_method="AABB")
     bpy.ops.object.mode_set(mode="OBJECT")
 
@@ -511,7 +652,7 @@ def bake(name, px=1024, size=1.0, samples=24):
         return
     unwrap(objs, px)
     outs = {m: dress(m, size) for m in mats}
-    alpha = {m: m["spec"]["alpha"] for m in mats}
+    alpha = {m: "Hair" if m["spec"]["kind"] == "hair" else m["spec"]["alpha"] for m in mats}
     scene.render.engine = "CYCLES"
     scene.cycles.device = gpu()
     scene.cycles.use_denoising = False
@@ -529,13 +670,15 @@ def bake(name, px=1024, size=1.0, samples=24):
         o.select_set(True)
     bpy.context.view_layer.objects.active = objs[0]
     maps = {}
-    for what in ("color", "orm", "glow", "normal"):
+    for what in ("color", "orm", "glow", "normal", "alpha"):
+        if what == "alpha" and "Hair" not in alpha.values():
+            continue
         if what == "glow" and not any(isinstance(o["glow"], bpy.types.NodeSocket) for o in outs.values()):
             continue
         side = px // 2 if what in ("orm", "glow") else px
-        im = bpy.data.images.new("%s_%s" % (name, what), side, side, alpha=False)
-        im.colorspace_settings.name = "sRGB" if what in ("color", "glow") else "Non-Color"
-        im.generated_color = (0.5, 0.5, 1.0, 1.0) if what == "normal" else (0.0, 0.0, 0.0, 1.0)
+        im = bpy.data.images.new("%s_%s" % (name, what), side, side, alpha=what == "color" and "Hair" in alpha.values())
+        im.colorspace_settings.name = "sRGB" if what in ("color", "glow") else "Non-Color"   # (alpha too)
+        im.generated_color = (0.5, 0.5, 1.0, 1.0) if what == "normal" else (0.0, 0.0, 0.0, 1.0) if what != "alpha" else (1.0, 1.0, 1.0, 1.0)
         maps[what] = im
         for m in bpy.data.materials:
             if not m.users or not m.node_tree or "Target" not in m.node_tree.nodes:
@@ -554,9 +697,17 @@ def bake(name, px=1024, size=1.0, samples=24):
         scene.cycles.samples = samples if what != "normal" else samples * 2
         bpy.ops.object.bake(type="NORMAL" if what == "normal" else "EMIT")
         im.pack()
+    if "alpha" in maps:       # (how see-through each hair is goes in with its colour)
+        a, c = (np.empty(px * px * 4, np.float32) for _ in range(2))
+        maps["alpha"].pixels.foreach_get(a)
+        maps["color"].pixels.foreach_get(c)
+        c[3::4] = a[0::4]
+        maps["color"].pixels.foreach_set(c)
+        maps["color"].update()
+        maps["color"].pack()
     done = {}
-    for see in sorted(set(alpha.values()), reverse=True):
-        done[see] = skin(name + ("" if see >= 1.0 else "_Glass"), maps, see)
+    for see in set(alpha.values()):
+        done[see] = skin(name + ("_Hair" if see == "Hair" else "" if see >= 1.0 else "_Glass"), maps, see)
     for o in objs:
         for slot in o.material_slots:
             if slot.material in alpha:
@@ -593,6 +744,9 @@ def skin(name, maps, alpha):
     def tex(what):
         n = s.new("ShaderNodeTexImage")
         n.image = maps[what]
+        if what == "color" and alpha == "Hair":
+            s.put(b.inputs["Alpha"], n.outputs[1])
+            m.surface_render_method = "DITHERED"
         return n.outputs[0]
 
     s.put(b.inputs["Base Color"], tex("color"))
@@ -614,12 +768,63 @@ def skin(name, maps, alpha):
     if "glow" in maps:
         s.put(b.inputs["Emission Color"], tex("glow"))
         b.inputs["Emission Strength"].default_value = EMAX
-    if alpha < 1.0:
+    if alpha != "Hair" and alpha < 1.0:
         b.inputs["Alpha"].default_value = alpha
         m.surface_render_method = "BLENDED"
     return m
 
 
-def export(path, quality=86):
-    bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", export_yup=True, export_apply=True, export_animations=False,
+def apart(path):
+    """Take the pictures out of a .glb and put them beside it (skins/<their name>.webp): the game keeps a loose WebP as
+    it is, but packs one that's inside a model for the graphics card, several times the size."""
+    import json
+    import struct
+    b = open(path, "rb").read()
+    n = struct.unpack_from("<I", b, 12)[0]
+    j = json.loads(b[20:20 + n])
+    data = b[28 + n:]
+    out = os.path.join(os.path.dirname(path), "skins")
+    os.makedirs(out, exist_ok=True)
+    views, keep = j["bufferViews"], bytearray()
+    gone = {}
+    for im in j.get("images", []):
+        if "bufferView" not in im:
+            continue
+        v = views[im["bufferView"]]
+        at = v.get("byteOffset", 0)
+        with open(os.path.join(out, im["name"] + ".webp"), "wb") as f:
+            f.write(data[at:at + v["byteLength"]])
+        gone[im.pop("bufferView")] = True
+        im["uri"] = "skins/" + im["name"] + ".webp"
+    if not gone:
+        return
+    index, left = {}, []
+    for i, v in enumerate(views):
+        if i in gone:
+            continue
+        at = v.get("byteOffset", 0)
+        while len(keep) % 4:
+            keep.append(0)
+        index[i] = len(left)
+        left.append({**v, "byteOffset": len(keep)})
+        keep += data[at:at + v["byteLength"]]
+    while len(keep) % 4:
+        keep.append(0)
+    for a in j["accessors"]:
+        if "bufferView" in a:
+            a["bufferView"] = index[a["bufferView"]]
+        for part in ("indices", "values"):
+            if part in a.get("sparse", {}):
+                a["sparse"][part]["bufferView"] = index[a["sparse"][part]["bufferView"]]
+    j["bufferViews"], j["buffers"] = left, [{"byteLength": len(keep)}]
+    t = json.dumps(j, separators=(",", ":")).encode()
+    t += b" " * (-len(t) % 4)
+    with open(path, "wb") as f:
+        f.write(struct.pack("<4sIIII", b"glTF", 2, 28 + len(t) + len(keep), len(t), 0x4E4F534A) + t + struct.pack("<II", len(keep), 0x004E4942) + keep)
+
+
+def export(path, quality=86, people=False):
+    """people: with their skeleton and expressions."""
+    bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", export_yup=True, export_apply=not people, export_animations=False,
+                              export_morph=people, export_morph_normal=people, export_skins=people,
                               export_texcoords=True, export_tangents=False, export_image_format="WEBP", export_image_quality=quality)

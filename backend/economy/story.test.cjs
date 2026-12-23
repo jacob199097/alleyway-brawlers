@@ -1,0 +1,101 @@
+'use strict';
+
+/**
+ * Story Mode progress and rewards (economy/story.js) against a real Postgres: chapters opening in order, the first
+ * clear's pay, repeats and defeats paid like a CPU match (with its daily limit), helping a friend ahead of your own
+ * story, finishing a campaign (its pack, title, and the clan's finisher in gold). Builds a scratch database like
+ * economy/progression.test.cjs:
+ *
+ *   DB_HOST=localhost DB_PORT=5432 DB_USER=postgres DB_PASS=... node backend/economy/story.test.cjs
+ */
+
+process.env.DB_NAME = process.env.DB_NAME || 'turf_war_story_test';
+const fs = require('fs');
+const path = require('path');
+const assert = require('assert');
+const { Client } = require('pg');
+
+const DB = path.join(__dirname, '../db');
+const conn = (database) => new Client({
+    host: process.env.DB_HOST || 'localhost', port: Number(process.env.DB_PORT || 5432),
+    user: process.env.DB_USER || 'turf_admin', password: process.env.DB_PASS || undefined, database,
+});
+
+(async () => {
+    const admin = conn('postgres');
+    await admin.connect();
+    await admin.query(`DROP DATABASE IF EXISTS ${process.env.DB_NAME}`);
+    await admin.query(`CREATE DATABASE ${process.env.DB_NAME}`);
+    await admin.end();
+    const c = conn(process.env.DB_NAME);
+    await c.connect();
+    await c.query(fs.readFileSync(path.join(DB, 'schema.sql'), 'utf8'));
+    await c.query(`ALTER TYPE pack_type ADD VALUE IF NOT EXISTS 'nebula'`);
+    await c.end();
+
+    const { pool } = require('../db/pool');
+    const { migrate } = require('../db/migrate');
+    await migrate(pool);
+    await migrate(pool);   // running it again changes nothing
+    const story = require('./story');
+    const achievements = require('./achievements');
+    const { loadProfileFromDb } = require('../socket/onlineMatch');
+    const { STORY } = await import('../../shared/story.js');
+    const { rows: [{ id: me }] } = await pool.query(`INSERT INTO players (username, email, password_hash) VALUES ('ann', 'ann@x', 'x') RETURNING id`);
+    const { rows: [{ id: pal }] } = await pool.query(`INSERT INTO players (username, email, password_hash) VALUES ('ben', 'ben@x', 'x') RETURNING id`);
+    const player = async (id = me) => (await pool.query('SELECT karat, xp, free_packs, wins, losses FROM players WHERE id = $1', [id])).rows[0];
+    const chapters = async (id = me) => (await story.status(id)).campaigns.find(x => x.clan === 'pirates').chapters;
+    const fight = (n, won, id = me) => story.resolve({ playerId: id, clan: 'pirates', chapter: n, won, turns: 12, difficulty: 'normal' });
+
+    // Nothing played: chapter 1 of every campaign is open, the rest aren't
+    for (const x of (await story.status(me)).campaigns) assert.deepEqual(x.chapters.map(y => y.unlocked), [true, false, false, false, false]);
+    assert.deepEqual(await story.entry(me, 'pirates', 1), { open: true });
+    assert.match((await story.entry(me, 'pirates', 2)).error, /chapter 1/);
+    assert.deepEqual(await story.entry(me, 'pirates', 2, true), { open: false }, 'a friend may help');
+    for (const [clan, n] of [['pirates', 6], ['pirates', 0], ['nobody', 1], [undefined, undefined]]) assert.ok((await story.entry(me, clan, n)).error);
+
+    // A defeat: paid like a CPU match, an attempt, nothing opens
+    let r = await fight(1, false);
+    assert.ok(!r.won && !r.first && r.karatEarned > 0);
+    assert.deepEqual((await chapters()).slice(0, 2).map(x => [x.unlocked, x.clears, x.attempts]), [[true, 0, 1], [false, 0, 0]]);
+
+    // The first clear pays the chapter's own, once
+    const before = await player();
+    r = await fight(1, true);
+    assert.ok(r.first && !r.finished && r.story === 'pirates' && r.chapter === 1);
+    assert.equal(r.karatEarned, STORY.rewards[0].karat);
+    assert.equal((await player()).karat, before.karat + STORY.rewards[0].karat);
+    assert.equal((await player()).xp, before.xp + STORY.rewards[0].xp);
+    assert.ok((await chapters())[1].unlocked);
+    r = await fight(1, true);
+    assert.ok(!r.first && r.karatEarned < STORY.rewards[0].karat, 'again: like a CPU match');
+    assert.equal((await achievements.check(me)).some(a => a.id === 'story_1'), true, 'the first chapter\'s achievement');
+
+    // Helping with a chapter that isn't open to you: paid, but not cleared for you
+    r = await fight(3, true, pal);
+    assert.ok(!r.first && !r.open && r.karatEarned > 0);
+    assert.ok((await chapters(pal)).every(x => x.clears === 0 && x.attempts === 0));
+
+    // The end of the campaign: its pack, the title, and the finisher in gold
+    assert.deepEqual(await story.championsOf(me), []);
+    for (const n of [2, 3, 4]) assert.ok((await fight(n, true)).first);
+    const packs = (await player()).free_packs;
+    r = await fight(5, true);
+    assert.ok(r.first && r.finished);
+    assert.equal((await player()).free_packs, packs + STORY.finish.packs + r.packsEarned);
+    assert.deepEqual(await story.championsOf(me), ['pirates']);
+    assert.deepEqual((await loadProfileFromDb(pool, me)).champion, ['pirates'], 'in the match profile');
+    const got = await achievements.check(me);
+    assert.ok(got.some(a => a.id === 'story_pirates' && a.reward.title === 'Pirates Champion'), "the campaign's title");
+    assert.ok((await story.status(me)).campaigns.find(x => x.clan === 'pirates').finished);
+
+    // The daily limit on CPU pay holds for repeats, and never for a first clear
+    for (let i = 0; i < 15; i++) await fight(1, true);
+    r = await fight(1, true);
+    assert.ok(r.dailyCapReached && r.karatEarned === 0);
+    r = await story.resolve({ playerId: me, clan: 'nebula', chapter: 1, won: true });
+    assert.ok(r.first && r.karatEarned === STORY.rewards[0].karat);
+    await assert.rejects(story.resolve({ playerId: me, clan: 'nebula', chapter: 9, won: true }));
+    console.log('story progress: all good');
+    await pool.end();
+})().catch(err => { console.error(err); process.exit(1); });
