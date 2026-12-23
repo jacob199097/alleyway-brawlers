@@ -17,7 +17,7 @@ mkdir -p "$dst/sfx"
 for f in "$src/sfx"/*.ogg "$src/sfx"/*.wav "$src/sfx"/*.mp3; do
     if [ -e "$f" ]; then cp "$f" "$dst/sfx/"; fi
 done
-# The 3D clan totems (tools/blender/make_totems.py)
+# The 3D models: totems, the foil pack, finishers, arena props (tools/blender)
 mkdir -p "$dst/models"
 for f in "$src/models"/*.glb; do
     if [ -e "$f" ]; then cp "$f" "$dst/models/"; fi

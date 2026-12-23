@@ -505,4 +505,5 @@ def main():
             preview(os.path.join(shots, clan + ".png"))
 
 
-main()
+if __name__ == "__main__":   # (the other Blender scripts import the helpers above)
+    main()

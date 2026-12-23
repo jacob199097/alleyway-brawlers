@@ -1,0 +1,11 @@
+{
+    "_about": "Each clan's finisher (scripts/duel/finisher.gd): how the winner's clan destroys the loser's totem at the end of a match. style: broadside, hole, torch, airstrike, grave, jackpot or strike (the totem itself comes down on it: any clan not listed here). name: the words under TURF TAKEN. Finishing a clan's Story Mode campaign turns that clan's finisher gold (backend/economy/story.js, the match profiles' champion).",
+    "clans": {
+        "arsonists": {"style": "torch", "name": "BURNED TO THE GROUND"},
+        "militia": {"style": "airstrike", "name": "DANGER CLOSE"},
+        "nebula": {"style": "hole", "name": "EVENT HORIZON"},
+        "pirates": {"style": "broadside", "name": "FULL BROADSIDE"},
+        "underworld": {"style": "grave", "name": "DRAGGED UNDER"},
+        "wildcard": {"style": "jackpot", "name": "JACKPOT"}
+    }
+}

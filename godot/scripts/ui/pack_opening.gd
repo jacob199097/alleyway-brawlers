@@ -14,6 +14,9 @@ extends Control
 ##   load("res://scripts/ui/pack_opening.gd").open(parent, pack, data, currency, from_rect)
 ## signal another(currency): the shop buys one more and calls next_pack(data), or buy_failed().
 
+const Pack3D := preload("res://scripts/ui/pack_3d.gd")     # (the pack in real foil; without its model, the flat one)
+const Totem := preload("res://scripts/duel/totem.gd")
+
 signal another(currency: String)
 signal closed
 
@@ -59,6 +62,7 @@ var _balance: Label
 
 # The pack
 var _pack_root: Control
+var _foil: Node2D = null            # the 3D pack (Pack3D), or null: the flat pictures below
 var _pack_whole: TextureRect
 var _pack_mat: ShaderMaterial
 var _pack_glow: TextureRect
@@ -279,6 +283,14 @@ func _build_pack() -> void:
 	_strip = UI.texture_rect(top, Vector2(PACK.x, sh))
 	_strip.visible = false
 	_pack_root.add_child(_strip)
+	# In real foil: the 3D pack takes the flat pictures' place (they stay, empty, for their sizes and places)
+	_foil = Pack3D.make(tex, _clan_col, _tease, PACK.y, (_span.y - _span.x) / PACK.x / 2.0 * 1.06)
+	if _foil:
+		for n in [_pack_whole, _body, _strip]:
+			n.texture = null
+		_foil.position = PACK / 2
+		_pack_root.add_child(_foil)
+		_pack_root.move_child(_foil, _pack_whole.get_index())
 	# A glint sliding along the seam: swipe here
 	_swipe = _glow(Color(1, 1, 1, 0.0), Vector2(90, 90))
 	_swipe.position = Vector2(_span.x - 45, sh - 45)
@@ -311,6 +323,8 @@ func _pack_entrance() -> void:
 		_pack_root.rotation = 0.35
 		_pack_root.scale = Vector2.ONE * 0.8
 	Sfx.play("whoosh", 0.75)
+	if _foil:
+		_foil.spin_in(0.95)
 	var t := create_tween().set_parallel()
 	t.tween_property(_pack_root, "position", home, 0.6).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	t.tween_property(_pack_root, "scale", Vector2.ONE, 0.6).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
@@ -350,6 +364,8 @@ func _idle_pack(delta: float) -> void:
 		_pack_root.position.y = STAGE.y - PACK.y / 2 + sin(_time * 1.8) * 7.0
 		var m := ((get_local_mouse_position() - STAGE) / (PACK * 0.6)).clamp(-Vector2.ONE, Vector2.ONE)
 		_tilt = _tilt.lerp(Vector2(-m.x, m.y) * 16.0, 1.0 - exp(-8.0 * delta))
+		if _foil:
+			_foil.lean(_tilt + Vector2(sin(_time * 0.9), cos(_time * 1.3) * 0.5) * 5.0)   # (never quite still: the light slides over it)
 		_pack_mat.set_shader_parameter("y_rot", _tilt.x)
 		_pack_mat.set_shader_parameter("x_rot", _tilt.y)
 		_pack_mat.set_shader_parameter("glare", clampf(_tilt.length() / 16.0, 0.0, 1.0))
@@ -459,6 +475,8 @@ func _tear_to(v: float) -> void:
 	_seam.position.x = _span.x if _tear_dir > 0.0 else head
 	_seam.modulate.a = 0.5 + 0.5 * _tear
 	_sparks.position.x = head
+	if _foil:
+		_foil.tear(_tear, _tear_dir)
 	_body.rotation = randf_range(-0.01, 0.01) * _tear
 	_shake = maxf(_shake, 2.0 + 3.0 * _tear)
 	_stage_mat.set_shader_parameter("rays", 0.12 + 0.6 * _tear)
@@ -490,6 +508,8 @@ func _finish_tear() -> void:
 	_phase = Phase.OPENING
 	_sparks.emitting = false
 	Sfx.play("pack_open")
+	if _foil:
+		_foil.fling(_tear_dir)
 	var fly := create_tween().set_parallel()
 	fly.tween_property(_strip, "position", _strip.position + Vector2(_tear_dir * 360.0, -420.0), 0.75).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	fly.tween_property(_strip, "rotation", _tear_dir * 2.8, 0.75)
@@ -515,6 +535,8 @@ func _open_up() -> void:
 	t.tween_property(_pack_glow, "scale", Vector2.ONE * 1.5, build)
 	t.tween_method(func(v: float):
 		_shake = maxf(_shake, v)
+		if _foil:
+			_foil.swell((v - 3.0) / (3.0 + 4.0 * _best))
 		_fx.aberration = v * 0.4
 		_stage_mat.set_shader_parameter("rays", 0.7 + v * 0.03), 3.0, 6.0 + 4.0 * _best, build).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	await t.finished
@@ -532,6 +554,10 @@ func _open_up() -> void:
 	_confetti(mouth, [_clan_col, _tease, UI.GOLD, Color.WHITE], 110)
 	_sparkle(mouth, _tease, 70)
 	_stage_to(0.6, 0.15, 0.8)
+	if _foil:
+		_foil.drop(_tear_dir)
+	if _best >= 5:
+		_totem_out(mouth)
 	var away := create_tween().set_parallel()
 	away.tween_property(_body, "position:y", _body.position.y + 320.0, 0.55).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	away.tween_property(_body, "rotation", _tear_dir * 0.25, 0.55)
@@ -551,6 +577,35 @@ func _open_up() -> void:
 	_reveal_btn = UI.button("REVEAL ALL", reveal_all, Vector2(240, 56), UI.PURPLE)
 	_reveal_btn.position = Vector2(1648, 996)
 	_ui.add_child(_reveal_btn)
+
+
+## A Legendary was inside: its clan's totem bursts out of the pack ahead of the cards, spinning, and is gone.
+func _totem_out(mouth: Vector2) -> void:
+	var clan := ""
+	for c in _result.get("cardsReceived", []):
+		if int(c.get("rarity", 1)) >= 5:
+			clan = _clan_id(c)
+	var totem: Node2D = Totem.make(clan, _tease, 760.0)
+	if totem == null:
+		return
+	totem.position = mouth
+	totem.scale = Vector2.ONE * 0.15
+	_layer.add_child(totem)
+	totem.whirl(2.0, 0.9)
+	Sfx.play("whoosh", 0.55)
+	var t := totem.create_tween()
+	t.tween_property(totem, "scale", Vector2.ONE, 0.45 if not _fast else 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	t.parallel().tween_property(totem, "position", STAGE + Vector2(0, -40), 0.45 if not _fast else 0.25).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
+	t.tween_interval(0.35 if not _fast else 0.1)
+	t.tween_callback(func(): totem.leave(0.4))
+
+
+## Whose totem a card brings (duel/totem.gd: a clan without one gets the street's crown).
+func _clan_id(c: Dictionary) -> String:
+	var tag := str(c.get("clanTag", c.get("clan_tag", "")))
+	if tag in Totem.CLANS:
+		return tag
+	return str(CardDB.get_card(str(c.get("art_url", c.get("cardId", "")))).get("clanTag", tag)).to_lower()
 
 
 # ── The cards ────────────────────────────────────────────────────────────────
@@ -854,6 +909,15 @@ func _big_reveal(k: Dictionary) -> void:
 	_stage_mat.set_shader_parameter("glow_color", col.lerp(clan, 0.4))
 	_stage_to(0.9, 0.8, 0.5)
 	Sfx.play("riser", 0.6)
+	var totem: Node2D = null
+	if r >= 5:   # (a Legendary: its clan's totem comes up behind it)
+		totem = Totem.make(_clan_id(k.c), clan.lightened(0.1), 1300.0)
+	if totem:
+		totem.position = at
+		totem.spin = 0.0
+		_layer.add_child(totem)
+		_layer.move_child(totem, root.get_index())
+		totem.rise(1.2)
 	var up := create_tween().set_parallel()
 	up.tween_property(root, "position", at - CARD / 2, 0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	up.tween_property(root, "scale", Vector2.ONE * 1.45, 0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
@@ -896,6 +960,8 @@ func _big_reveal(k: Dictionary) -> void:
 	_shockwave(at, 1.3)
 	_pulse("aberration", 12.0, 0.6)
 	_shake = maxf(_shake, 24.0)
+	if totem:
+		totem.knock(0.5)
 	_stage_mat.set_shader_parameter("pulse", 0.0)
 	_ring(at, col, 120.0, 900.0, 0.7, 12.0)
 	_ring(at, clan, 80.0, 650.0, 0.6, 7.0)
@@ -915,6 +981,8 @@ func _big_reveal(k: Dictionary) -> void:
 		waited += get_process_delta_time()
 	if not is_inside_tree():
 		return
+	if totem:
+		totem.leave()
 	# Back into the row
 	var back := create_tween().set_parallel()
 	back.tween_property(root, "position", k.home - CARD / 2, 0.4).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)

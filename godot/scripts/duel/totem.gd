@@ -183,8 +183,23 @@ func _process(delta: float) -> void:
 			m.moving.Flame.scale = Vector3(1.0 - f * 0.6, 1.0 + f, 1.0 - f * 0.6)
 			m.moving.Flame.rotation.z = sin(_time * 5.0) * (0.02 if calm else 0.06)
 	for s in _shards:
-		s.vel.y -= 7.0 * delta
-		s.node.position += s.vel * delta
+		if s.wait > 0.0:
+			s.wait -= delta
+			s.node.visible = s.wait <= 0.0
+			continue
+		if s.how == "hole":   # (falling into the black hole: round it, faster and closer, then gone)
+			s.age += delta
+			var k: float = clampf(s.age / s.life, 0.0, 1.0)
+			var a: float = s.from.x + s.turn * k * k * 1.3
+			var r: float = s.from.y * (1.0 - k * k)
+			s.node.position = Vector3(cos(a) * r, sin(a) * r * lerpf(1.0, 0.45, k), -1.3 * k)
+			s.node.scale = Vector3.ONE * maxf(0.001, 1.0 - k * k * k)
+		else:
+			s.vel.y -= {"ash": -1.6, "under": 11.0}.get(s.how, 7.0) * delta
+			s.node.position += s.vel * delta
+			if s.how == "ash":
+				s.vel *= 1.0 - 0.9 * delta
+				s.node.scale *= 1.0 - 0.75 * delta
 		s.node.rotate(s.axis, s.turn * delta)
 
 
@@ -200,6 +215,13 @@ func rise(secs := 0.6) -> void:
 	t.tween_property(p, "position:y", 0.0, secs)
 	t.tween_property(p, "scale", Vector3.ONE, secs)
 	t.tween_method(func(v: float): _models.main.turn = v, -2.6, 0.0, secs * 1.3)
+
+
+## Whirling round turns times, coming to rest facing you.
+func whirl(turns: float, secs: float) -> void:
+	spin = 0.0
+	var t := create_tween().set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT)
+	t.tween_method(func(v: float): _models.main.turn = v, -TAU * turns, 0.0, secs)
 
 
 ## The glow behind it changes colour (the winner's, once it has landed).
@@ -231,21 +253,27 @@ func _exit_tree() -> void:
 ## every triangle goes to the nearest of PIECES random points.
 func crack(key: String) -> void:
 	var m: Dictionary = _models[key]
+	var cut := pieces_of(m.pivot, PIECES, 0.95, 0.0)
+	m.holder = cut.holder
+	m.pieces = cut.pieces
+
+
+## Everything under root cut into n pieces round its middle (radius r, y up), under a hidden holder:
+## {holder, pieces}. The arena's props break the same way (arena_props.gd).
+static func pieces_of(root: Node3D, n: int, r: float, y: float) -> Dictionary:
 	var seeds: Array[Vector3] = []
-	for i in PIECES:
+	for i in n:
 		var a := i * 2.399963   # (the golden angle: evenly scattered)
-		var r := 0.95 * sqrt((i + 0.5) / PIECES)
-		seeds.append(Vector3(cos(a) * r, sin(a) * r, randf_range(-0.15, 0.25)))
+		var out := r * sqrt((i + 0.5) / n)
+		seeds.append(Vector3(cos(a) * out, y + sin(a) * out, randf_range(-0.15, 0.25)))
+	var pieces: Array = []
 	var holder := Node3D.new()
 	holder.visible = false
-	m.pivot.add_child(holder)
-	m.holder = holder
-	m.pieces = []
 	var built: Array = []
-	for i in PIECES:
+	for i in n:
 		built.append({})
-	for mi: MeshInstance3D in m.pivot.find_children("*", "MeshInstance3D", true, false):
-		var xf: Transform3D = m.pivot.global_transform.affine_inverse() * mi.global_transform
+	for mi: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+		var xf: Transform3D = root.global_transform.affine_inverse() * mi.global_transform
 		for s in mi.mesh.get_surface_count():
 			var arrays := mi.mesh.surface_get_arrays(s)
 			var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
@@ -259,7 +287,7 @@ func crack(key: String) -> void:
 				var mid := (a + b + c) / 3.0
 				var best := 0
 				var near := INF
-				for k in PIECES:
+				for k in n:
 					var d := mid.distance_squared_to(seeds[k])
 					if d < near:
 						near = d
@@ -269,7 +297,7 @@ func crack(key: String) -> void:
 				var into: Array = built[best][material]
 				into[0].append_array([a - seeds[best], b - seeds[best], c - seeds[best]])
 				into[1].append_array([xf.basis * normals[index[i]], xf.basis * normals[index[i + 1]], xf.basis * normals[index[i + 2]]])
-	for k in PIECES:
+	for k in n:
 		if built[k].is_empty():
 			continue
 		var mesh := ArrayMesh.new()
@@ -282,14 +310,18 @@ func crack(key: String) -> void:
 			var both: Material = material.duplicate() if material else StandardMaterial3D.new()
 			both.cull_mode = BaseMaterial3D.CULL_DISABLED   # (a piece is hollow: its inside shows)
 			mesh.surface_set_material(mesh.get_surface_count() - 1, both)
-		var n := MeshInstance3D.new()
-		n.mesh = mesh
-		n.position = seeds[k]
-		holder.add_child(n)
-		m.pieces.append(n)
+		var bit := MeshInstance3D.new()
+		bit.mesh = mesh
+		bit.position = seeds[k]
+		holder.add_child(bit)
+		pieces.append(bit)
+	root.add_child(holder)
+	return {"holder": holder, "pieces": pieces}
 
 
-func smash(key: String) -> void:
+## how: "out" (every way), "toward" (at you), "blast" (fast, every way), "ash" (drifting up as embers), "under"
+## (dragged down) or "hole" (round and into the black hole).
+func smash(key: String, how := "out") -> void:
 	var m: Dictionary = _models[key]
 	if not m.has("holder"):
 		crack(key)
@@ -297,8 +329,97 @@ func smash(key: String) -> void:
 		c.visible = c == m.holder
 	for n: MeshInstance3D in m.pieces:
 		var out := Vector3(n.position.x, n.position.y, 0.0).normalized()
-		_shards.append({"node": n, "vel": out * randf_range(1.5, 4.2) + Vector3(0, randf_range(0.6, 2.4), randf_range(-0.5, 3.0)),
-			"axis": Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)).normalized(), "turn": randf_range(3.0, 11.0)})
+		var vel := out * randf_range(1.5, 4.2) + Vector3(0, randf_range(0.6, 2.4), randf_range(-0.5, 3.0))
+		match how:
+			"toward": vel = out * randf_range(0.8, 3.0) + Vector3(0, randf_range(0.2, 1.8), randf_range(2.0, 5.5))
+			"blast": vel = out * randf_range(4.0, 8.5) + Vector3(0, randf_range(0.0, 2.0), randf_range(-1.0, 4.0))
+			"ash": vel = out * randf_range(0.4, 1.7) + Vector3(randf_range(-0.4, 0.4), randf_range(0.2, 1.2), randf_range(-0.3, 1.0))
+			"under": vel = out * randf_range(0.3, 1.4) + Vector3(0, randf_range(-3.0, 0.5), randf_range(0.0, 1.2))
+		_shard(n, vel, randf_range(3.0, 11.0), 0.0, how)
+
+
+func _shard(n: Node3D, vel: Vector3, turn: float, wait: float, how: String) -> void:
+	_shards.append({"node": n, "vel": vel, "axis": Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)).normalized(),
+		"turn": turn, "wait": wait, "how": how, "age": 0.0, "life": randf_range(0.55, 1.0),
+		"from": Vector2(atan2(n.position.y, n.position.x), Vector2(n.position.x, n.position.y).length())})
+
+
+# ── The finishers' props (scripts/duel/finisher.gd) ─────────────────────────
+
+## Another model on the stage, turned gold when gold has any alpha (its glowing parts keep glowing).
+func prop(path: String, gold := Color(0, 0, 0, 0)) -> Node3D:
+	if not ResourceLoader.exists(path):
+		return null
+	var scene: PackedScene = load(path)
+	if scene == null:
+		return null
+	var n: Node3D = scene.instantiate()
+	for mi: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
+		for i in mi.mesh.get_surface_count():
+			var was := mi.mesh.surface_get_material(i) as BaseMaterial3D
+			if was and was.resource_name.begins_with("Void"):   # (a black hole: nothing lights it, not even gold)
+				was.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			elif gold.a > 0.0:
+				var m := StandardMaterial3D.new()
+				m.albedo_color = gold
+				m.metallic = 1.0
+				m.roughness = clampf(was.roughness if was else 0.3, 0.18, 0.45)
+				if was and was.emission_enabled:
+					m.emission_enabled = true
+					m.emission = gold
+					m.emission_energy_multiplier = was.emission_energy_multiplier
+				mi.set_surface_override_material(i, m)
+	_view.add_child(n)
+	return n
+
+
+## Throw a prop (a coin): it flies and falls like the pieces, after wait seconds.
+func throw(n: Node3D, vel: Vector3, turn: float, wait := 0.0) -> void:
+	n.visible = wait <= 0.0
+	_shard(n, vel, turn, wait, "out")
+
+
+## Where a point on the stage is on the board.
+func to_screen(at: Vector3) -> Vector2:
+	return position + (_camera.unproject_position(at) - Vector2(_view.size) / 2.0) * _shown.scale * scale
+
+
+## The loser's totem shakes, harder and harder.
+func tremble(secs: float, power: float) -> void:
+	var p := pivot("main")
+	var t := create_tween()
+	t.tween_method(func(v: float): p.position = Vector3(randf_range(-1, 1), randf_range(-1, 1), 0) * power * v, 0.0, 1.0, secs)
+	t.tween_property(p, "position", Vector3.ZERO, 0.0)
+
+
+## Set alight: it glows hotter to the middle of v (0 to 1), then chars black, its pieces with it.
+func heat(key: String, v: float) -> void:
+	var m: Dictionary = _models[key]
+	if not m.has("heat"):
+		m.heat = StandardMaterial3D.new()
+		m.heat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.heat.emission_enabled = true
+		m.heat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		for mi: MeshInstance3D in m.pivot.find_children("*", "MeshInstance3D", true, false):
+			mi.material_overlay = m.heat
+	var hot := sin(PI * minf(v * 1.15, 1.0))
+	m.heat.albedo_color = Color(0.02, 0.012, 0.01, v * 0.88)
+	m.heat.emission = Color(1.0, 0.24, 0.02)
+	m.heat.emission_energy_multiplier = 0.25 + 1.1 * hot
+
+
+## The winner's totem takes the middle, once the loser's is gone.
+func crown(secs := 0.55) -> void:
+	var w := pivot("winner")
+	if w == null or w.visible:
+		return
+	w.visible = true
+	w.position = Vector3(0, 0, -0.6)
+	w.scale = Vector3.ONE * 0.05
+	var t := create_tween().set_parallel()
+	t.tween_property(w, "position", Vector3.ZERO, secs)
+	t.tween_property(w, "scale", Vector3.ONE, secs).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	t.tween_method(func(v: float): _models.winner.turn = v, -TAU, 0.0, secs * 1.5).set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT)
 
 
 ## Both totems of the finisher on one stage: the loser's in the middle, the winner's waiting out of sight.

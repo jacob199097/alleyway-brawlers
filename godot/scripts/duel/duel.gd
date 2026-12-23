@@ -101,6 +101,8 @@ const COOP_EMOTES := [["boss", "Hit the boss!"], ["help", "Help me!"], ["nice", 
 	["wait", "Hold on…"], ["thanks", "Thanks!"], ["go", "Go for it!"], ["gg", "GG"]]
 const TurfShow := preload("res://scripts/duel/turf_show.gd")
 const Totem := preload("res://scripts/duel/totem.gd")   # the clans' emblems in 3D
+const ArenaProps := preload("res://scripts/duel/arena_props.gd")
+const Finisher := preload("res://scripts/duel/finisher.gd")   # (how each clan ends a match)
 const Hype := preload("res://scripts/duel/hype.gd")     # the crowd's meter beside the board
 const COOP_BOSS_K := 0.74   # the boss's board is bigger than yours and your ally's
 const REPLAY_GAP := 0.35   # seconds between moves when watching a replay
@@ -259,6 +261,7 @@ var _neon := {}            # the mat whose neon stutters now and then: {mat: Sha
 # The arena reacting to big moments (_arena_react): its ArenaLife, the crowd's camera-flash spots, drifting
 # dust and embers, light pools
 var _life: ArenaLife = null
+var _props: Node2D = null   # the 3D objects round the board (ArenaProps)
 var _crowd: Array = []
 var _drifts: Array = []
 var _pools: Array = []
@@ -341,6 +344,10 @@ func _ready() -> void:
 			$BackLayer.add_child(_steam(FFA_MID))
 	elif str(online_start.get("mode", "")) == "coop":
 		_setup_coop_sides(online_start)
+	if not _ffa and not _coop and not _arena_info.is_empty():   # (the 1v1 board has corners free for them)
+		_props = ArenaProps.make(_arena_info)
+		if _props:
+			$BackLayer.add_child(_props)
 	# Card backs players chose (achievements): a clan, or none = their deck's clan back
 	_chosen_back.player = str(me.get("card_back")) if me.get("card_back") is String else ""
 	if _ffa:
@@ -485,6 +492,7 @@ func _make_leader_views() -> void:
 			v.show_badge = true
 			leaders[side] = v
 			Totem.warm(_clan_key(l))
+			Finisher.warm(_clan_key(l))
 			_leader_seen[side] = l
 
 
@@ -5677,7 +5685,17 @@ func _turf_finisher(won: bool) -> void:
 	stage.rise(0.6)
 	Sfx.play("riser", 0.6)
 	await _intro_wait(0.95)
-	await stage.strike(func():
+	var fin: Dictionary = Finisher.of(_clan_key(win_card))
+	var gold := _is_champion(by, _clan_key(win_card))
+	if gold:
+		col = Finisher.GOLD
+	await Finisher.run(self, stage, str(fin.style), gold, func(at: Vector2, power: float):
+		if power < 1.0:   # (a blow on the way: the ship's guns, the hands closing)
+			Sfx.play("hit", 0.8)
+			shake(30.0 * power)
+			_ring(at, col.lightened(0.4), 1.2)
+			_burst(at, col.lightened(0.4), 16, 460, 0.6, 500.0)
+			return
 		Sfx.play("glass_smash", 0.7)
 		Sfx.play("boom", 0.6)
 		Sfx.play("ko", 0.8)
@@ -5690,6 +5708,7 @@ func _turf_finisher(won: bool) -> void:
 		_light_burst(center, col.lightened(0.3), 1.6)
 		stage.recolor(col))
 	await _hit_stop(0.12)
+	stage.crown()
 	var title := _label(130, Color.WHITE, true)
 	title.label_settings.font = UI.font_of("title")
 	title.label_settings.outline_size = 16
@@ -5705,11 +5724,28 @@ func _turf_finisher(won: bool) -> void:
 	var tt := title.create_tween().set_parallel()
 	tt.tween_property(title, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tt.tween_property(title, "modulate:a", 1.0, 0.12)
+	var under := _label(30, col.lightened(0.45), true)   # (what the clan calls its finisher)
+	under.text = ("★  %s  ★" if gold else "%s") % str(fin.name)
+	under.size = Vector2(1920, 44)
+	under.position = Vector2(0, 1008)
+	under.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	under.modulate.a = 0.0
+	under.visible = str(fin.name) != ""
+	layer.add_child(under)
+	under.create_tween().tween_property(under, "modulate:a", 1.0, 0.25).set_delay(0.25)
 	await _intro_wait(1.7)
+	under.create_tween().tween_property(under, "modulate:a", 0.0, 0.3)
 	title.create_tween().tween_property(title, "modulate:a", 0.0, 0.3)
 	stage.leave(0.35)
 	hud.create_tween().tween_property(hud, "modulate:a", 1.0, 0.3)
 	layer.create_tween().tween_callback(layer.queue_free).set_delay(0.4)
+
+
+## Whether a side has finished its clan's Story Mode campaign (its finisher is gold): the server says, in the match
+## profiles' "champion" list; offline, never.
+func _is_champion(side: String, clan: String) -> bool:
+	var p = _profiles.get(side)
+	return p is Dictionary and p.get("champion") is Array and clan in p.champion
 
 
 ## A side's leader, wherever it is by now (still dormant, awakened, or beaten).
@@ -7911,6 +7947,8 @@ func _arena_react(power: float) -> void:
 	_react_at = Time.get_ticks_msec()
 	if _life and is_instance_valid(_life):
 		_life.react(power)
+	if _props and is_instance_valid(_props):
+		_props.react(power)
 	for p in _drifts:
 		if is_instance_valid(p):
 			p.create_tween().tween_property(p, "speed_scale", 1.0, 1.2).from(1.0 + 2.5 * power).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
