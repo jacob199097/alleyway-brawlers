@@ -28,6 +28,7 @@ download screen) and checks its version (see `docs/CARD_PIPELINE.md`).
 | Clan select | Choose your starting clan on first login. The server seeds your starter inventory and deck. |
 | Main menu | The player bar shows your level, XP, currencies and unread mail. It also has quests (with Claim buttons), Fight, Deck Editor, Card Library, Shop, Profile and Social. **Esc** opens Settings. |
 | Fight mode | Casual, Ranked (from level 5), VS CPU or Free-for-all. Every mode uses your saved active deck, which must have 40 cards. **How to Play** starts the tutorial. |
+| Story Mode | Six campaigns of five chapters (`scripts/screens/story.gd`), chosen on a 3D map of the city whose districts light up as you clear them. Each chapter opens and ends with a cutscene and is a boss match, alone or with a partner. |
 | Tutorial | A guided first duel (`scripts/duel/tutorial.gd`): a coach panel teaches Authority, summoning, attacking, Downed and K.O., DEF cards, leaders and Direct Attacks, then you finish the match. It picks cheap cards from the current card data and switches their effects off. The main menu offers it once to new players. |
 | Rock-paper-scissors | Decides who goes first. The winner picks. |
 | Duel | Uses your deck, leader and promoted forms, and opens a server match session. |
@@ -92,11 +93,29 @@ Right-click any card to zoom it.
 | `scripts/duel/card_view.gd` | One card on the board. It tilts in 3D toward the mouse and into its motion, recoils from hits, and flips over in 3D. |
 | `scripts/duel/attack_arrow.gd` | The curved targeting arrow. |
 | `scripts/duel/totem.gd` | The clans' 3D totems (`assets/models/*.glb`, made by `tools/blender/make_totems.py`): behind the leaders in the opening, awakenings, Legendary entrances, and the finisher that ends a 1v1. |
+| `scripts/ui/cutscene.gd` | Story Mode's cutscenes, from `data/story.json`: filmed live in 3D on `stage_3d.gd` (people and places in `data/stage.json`), with painted portraits where the models aren't in the build (phones). |
+| `scripts/ui/city_3d.gd` | The city in 3D: Story Mode's map, the fight screen's strip, the cutscenes' wide shots. |
+| `scripts/ui/pack_3d.gd` | The foil pack that the pack opening tears. |
 | `scripts/duel/hype.gd` | Crowd Hype, the D to S meter in 1v1 matches. Display only: it changes no rule and pays nothing. |
 | `shaders/card.gdshader` | 3D tilt, light sheen and holographic foil (Epic and Legendary) for every card, in the duel and the menus. |
 | `shaders/post.gdshader` | Full-screen hit effects: shockwaves, colour split, impact frames, and the red low-Morale vignette. |
 | `scripts/sfx.gd` | Sound effects. They are generated in code until real files are added to `assets/sfx/<name>.wav` or `.ogg`. |
 | `data/cards.json` | Card data, exported from `shared/cards.js`. |
+
+## 3D models
+Everything 3D is built by scripts in `tools/blender` (Blender 5.3; each file's top says how to run it) into
+`assets/models` and `assets/surfaces`, then copied in by `tools/sync_assets`:
+
+| Script | What it makes |
+|---|---|
+| `make_totems.py`, `make_finishers.py`, `make_props.py` | The clans' totems, each clan's finisher, the arenas' props. `detail.py` bakes their wear, dirt and shine into pictures (Cycles, on the graphics card). |
+| `make_cast.py` | Story Mode's people (`cast_looks.py` says who looks like what; the bodies start from Blender's CC0 base meshes, see `tools/blender/base/README.md`). |
+| `make_sets.py`, `set_places.py` | The places its cutscenes are filmed in, their lighting worked out in Blender and kept on the mesh. |
+| `make_city.py` | The city; `-- lite` makes the phones' lighter one. |
+| `make_surfaces.py` | The brick, concrete, planks... sets and city are built of; `-- --small` only remakes the city's small copies. |
+| `make_pack.py` | The foil pack and its creases. |
+
+To look at the city, a cutscene, a set or the story's screens: `tests/story_preview.tscn` (its first lines say how).
 
 ## Tests
 To look at the 3D totems, the opening, Crowd Hype and the finisher:

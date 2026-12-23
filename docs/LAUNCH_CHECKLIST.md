@@ -42,7 +42,7 @@ what to keep. My suggestion:
 | Accounts: email or Steam login, name, avatar | Collections and decks: back to their chosen clan's starter |
 | Friends and chat | Karat, Dust, packs, gifts in the mail |
 | Anything bought with real money (none so far: Stripe has been in test mode) | Level, XP, rank and Rank Points (`backend/scripts/reset_progress.js` does these two) |
-| | Achievements, quests, mastery, veteran cards, turf map, match history and replays |
+| | Achievements, quests, mastery, veteran cards, turf map, Story Mode progress, match history and replays |
 | | The auction house: every auction and bid (the cards in running auctions go with the collections) |
 
 The wipe script is `backend/scripts/launch_wipe.js` (run on the server). Without `--apply` it only shows what it

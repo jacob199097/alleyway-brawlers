@@ -38,6 +38,15 @@
   The Mac build (`tools/build_mac.mjs`) gets its own patch each update too: `make_patch.mjs <godot> --macos`.
 - Turf Defense (2 players vs a clan boss): bosses, levels, lines and rewards in `godot/data/bosses.json`
   (the server reads it via `shared/turf.js`); matches `backend/socket/coopMatch.js`, rewards `backend/economy/turf.js`.
+- Story Mode (six campaigns, alone or co-op): the whole story, its fights, decks, cutscenes and rewards are data in
+  `godot/data/story.json` (the server reads it via `shared/story.js`); progress and rewards `backend/economy/story.js`
+  (`story_progress`), matches `onlineMatch.js` alone / `coopMatch.js` with a partner (its boss id is `story-<clan>`, its level the chapter), screen `screens/story.gd`.
+  Cutscenes (`ui/cutscene.gd`) are filmed live in 3D on `ui/stage_3d.gd` (`godot/data/stage.json`: who, where, what light); a build without
+  the `cast_*` / `set_*` models (Android) shows painted portraits instead.
+- 3D models are built by the scripts in `tools/blender`, never edited by hand (list in `godot/README.md`, "3D models"), then sync_assets.
+  Finishers, totems and arena props go by the clan's / arena's data; materials named "S|brick|tint", "Glow|colour|strength"... become the
+  game's own shaders (`Stage3D.skin`, `city_3d.gd _skin`). Phones get `city_lite.glb` and no cast or sets (`LEFT_OUT` in build_android.mjs).
+- Rivalries (two players' record in the 1v1 opening, a little more XP at stake): `backend/economy/rivalry.js`, from the matches table.
 - Ranked seasons: `backend/economy/seasons.js` (numbers in `season_settings.js`, each season's prize card (Kingpin and Legend) in
   `shared/seasons.js`), `godot/scripts/ui/seasons.gd`. Rewards go by the highest rank reached, claimed in the game; a new
   season drops every rank two. Season 0 runs until launch. End one with `node backend/scripts/season.mjs end --apply`.
