@@ -256,7 +256,7 @@
         "fx": [
             {"kind": "glow", "mode": "breathe", "r": 120, "strength": 0.18, "color": "#feb14e", "points": [[463, 274], [398, 573], [1362, 542], [216, 609], [251, 936], [372, 12], [534, 27], [693, 36], [851, 39], [1009, 36], [1169, 27]]},
             {"kind": "glow", "mode": "breathe", "r": 120, "strength": 0.18, "color": "#fed191", "points": [[1322, 316]]},
-            {"kind": "koi", "rect": [260, 180, 1060, 640], "amount": 4, "size": 0.72},
+            {"kind": "koi", "rect": [560, 190, 690, 650], "amount": 9, "size": 0.72},
             {"kind": "ripples", "points": [[270, 196]], "every": 0.7, "r": 34, "color": "#ffffff", "rect": [320, 200, 960, 560], "drops": 2.6},
             {"kind": "leaves", "amount": 14, "color": "#ffb7d5", "color2": "#ff86b8"},
             {"kind": "fog", "rect": [0, 0, 1536, 1024], "color": "#dff3ea", "density": 0.12, "frame": 1, "drift": [0.01, 0.004]},

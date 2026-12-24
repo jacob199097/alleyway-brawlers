@@ -481,8 +481,8 @@ func _ready() -> void:
 
 	_dim_rect = ColorRect.new()
 	_dim_rect.color = Color(0, 0, 0, 0)
-	_dim_rect.position = Vector2(-100, -100)
-	_dim_rect.size = Vector2(2120, 1280)
+	_dim_rect.position = Vector2(-600, -600)   # (past the edges of any phone or tablet: its world is wider than the frame)
+	_dim_rect.size = Vector2(3120, 2280)
 	_dim_rect.z_index = 410
 	_dim_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	cards_layer.add_child(_dim_rect)
@@ -6961,8 +6961,8 @@ func _ev_promote(ev: Dictionary) -> void:
 	if fxk > 0.0:
 		var flash := ColorRect.new()
 		flash.color = Color(1, 1, 1, 0.95 * fxk)
-		flash.position = Vector2(-100, -100)
-		flash.size = Vector2(2120, 1280)
+		flash.position = Vector2(-600, -600)
+		flash.size = Vector2(3120, 2280)
 		flash.z_index = 470
 		flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		cards_layer.add_child(flash)

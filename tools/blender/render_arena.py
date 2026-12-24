@@ -1,7 +1,7 @@
 # Films the arenas matches are played in: each set (set_places.py, set_table.py, set_rim.py) is filmed once with Cycles through the camera the game has
 # (arena_3d.gd), given the comic's ink and paint (develop.py), and laid back over the same shapes in the game (film3d.gdshader). How a place is lit and what
 # its floor has been through is its line in LOOKS, below. Files: assets/film/<arena>*.webp|png|jpg, assets/models/set_<arena>.glb.
-#   blender --background --factory-startup --python tools/blender/render_arena.py -- <folder> <size: 1> <full|quick|look|spots> <arena>...
+#   blender --background --factory-startup --python tools/blender/render_arena.py -- <folder> <size: 1> <full|quick|look|spots|flat> <arena>...
 import json
 import math
 import os
@@ -269,6 +269,12 @@ def cycles(samples, denoise=True):
     f = sc.render.image_settings
     f.media_type = "MULTI_LAYER_IMAGE"
     f.file_format, f.color_depth, f.exr_codec = "OPEN_EXR_MULTILAYER", "16", "ZIP"
+
+
+def alive(name):
+    """The kinds of life the game gives an arena's still picture (arenas.json)."""
+    d = json.load(open(os.path.join(ROOT, "godot", "data", "arenas.json"), encoding="utf-8"))
+    return {e.get("kind") for a in (d if isinstance(d, list) else d["arenas"]) if a.get("id") == name for e in a.get("fx", [])}
 
 
 def shoot(name, w, h, over, table, seen, hidden, samples, out):
@@ -544,6 +550,18 @@ def arena(name, about, names, out, k, only):
     if only == "spots":                                                     # (just where its flames and lamps are)
         spots(got, table, shoot(name, 480, 320, 1280 / 1080, table, got.back + got.stands, rest, 4, out), pic(name + "_spots.json"))
         return
+
+    def flat():                                                             # (the still picture; where the game's own koi swim over it, none of the set's)
+        for o in swims:
+            o.hide_render = "koi" in alive(name)
+        for o in got.things:                                                # (the game stands those three in front of a still one itself)
+            o.hide_render = True
+        a = shoot(name, 2880, 1920, 1280 / 1080, table, got.back + got.stands + got.moves, got.things, 72, out)
+        develop.write(pic(name + "_flat.jpg"), burnt(develop.develop(a, {**look, "span": (1.5 / SHAPE * 1280 / 1080 / OVER, 1280 / 1080 / OVER)}, 1.1), a, got, table, 1280 / 1080), 90)
+        spots(got, table, a, pic(name + "_spots.json"))
+    if only == "flat":                                                      # (that one again)
+        flat()
+        return
     for o in got.things:                                                    # (not even their shadows: once one's in pieces there's nothing there)
         o.hide_render = True
     a = shoot(name, w, h, OVER, table, got.back + got.stands, rest, 110, out)
@@ -572,13 +590,7 @@ def arena(name, about, names, out, k, only):
         p = develop.develop(a, {**look, "thick": 0.0}, pen)
         develop.write(pic(name + "_m.webp"), fill(p, np.where(al > 0.9, 1.0, 0.0), 40 * k), 84)
     if only != "quick":
-        for o in swims:
-            o.hide_render = False
-        for o in got.things:                                                # (the game stands those three in front of a still one itself)
-            o.hide_render = True
-        a = shoot(name, 2880, 1920, 1280 / 1080, table, got.back + got.stands + got.moves, got.things, 72, out)
-        develop.write(pic(name + "_flat.jpg"), burnt(develop.develop(a, {**look, "span": (1.5 / SHAPE * 1280 / 1080 / OVER, 1280 / 1080 / OVER)}, 1.1), a, got, table, 1280 / 1080), 90)
-        spots(got, table, a, pic(name + "_spots.json"))
+        flat()
         camera(table, w, h)
     proxy([(o, False) for o in got.back] + [(o, True) for o in got.stands], got.moves, got.flames, s, pic("set_%s.glb" % name), 70000)
     print("%s: done in %.1f s" % (name, time.time() - t0), flush=True)
