@@ -64,6 +64,11 @@ func _prompt_check() -> void:
 	while duel_screen._playing:
 		await get_tree().process_frame
 	_check(duel_screen._mode == "choose", "prompt panel shown")
+	# A free-for-all's boards are smaller, and a new card takes its board's size: in the hand it's full size
+	for v in duel_screen.hand.player:
+		v.board_base = duel_screen.FFA_CARD_K
+	duel_screen._layout_hand("player")
+	_check(duel_screen.hand.player.size() > 0 and duel_screen.hand.player.all(func(v): return is_equal_approx(v.board_scale, 1.0)), "hand cards are full size whatever their board's is")
 	_first_enabled_button(duel_screen._menu).pressed.emit()
 	_check(answered == ["a"], "prompt answer reaches the rules")
 	_check(d.pending.is_empty(), "prompt cleared")

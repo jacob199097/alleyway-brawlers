@@ -344,7 +344,7 @@ const routes = {
         const pool = cards.filter(c => c.card_type !== 'leader' && (!b.packType || c.clan === b.packType));
         const pick = (list) => list[Math.floor(Math.random() * list.length)];
         const got = [pick(pool.filter(c => c.rarity <= 2)), pick(pool.filter(c => c.rarity === 3)),
-            pick(pool.filter(c => c.rarity >= (packsOpened === 0 ? 4 : 1)))].map((c, i) => c || pool[i]);
+            (packsOpened === 0 && pool.find(c => c.art_url === process.env.MOCK_PACK_CARD)) || pick(pool.filter(c => c.rarity >= (packsOpened === 0 ? 4 : 1)))].map((c, i) => c || pool[i]);
         packsOpened += 1;
         const fresh = got.map(c => !collected.has(c.id));
         got.forEach(c => { inventory.set(c.id, (inventory.get(c.id) || 0) + 1); collected.add(c.id); });
@@ -387,7 +387,7 @@ const routes = {
     'POST /api/social/friends/request': (b) => b.targetUsername === 'nobody' ? [404, { error: 'Player not found.' }] : [200, { success: true }],
     'PATCH /api/social/friends/:id/accept': (_b, id) => { const f = friends.find(x => x.friendship_id === id); if (f) f.status = 'accepted'; return [200, { success: true }]; },
     // Messages AlleyCat sent while the player was away (the chat tab's count and its pop-up)
-    'GET /api/social/unread': () => [200, [{ friend_id: friends[0].friend_id, username: 'AlleyCat', avatar_url: 'level:5', count: 2, last: 'GG! Rematch tonight?' }]],
+    'GET /api/social/unread': () => [200, process.env.MOCK_QUIET ? [] : [{ friend_id: friends[0].friend_id, username: 'AlleyCat', avatar_url: 'level:5', count: 2, last: 'GG! Rematch tonight?' }]],
     'GET /api/social/messages/:id': (_b, id) => [200, [
         { sender_id: id, body: 'You up for a brawl later?' }, { sender_id: player.id, body: 'Always. Bring your best deck.' }]],
     'GET /api/onboarding/clans': () => [200, [...pickableClans().map(c => ({ ...c, leader: starterRecipe(c.id).leader, blurb: clanBlurb(c.id) })), ...extraClans()]],

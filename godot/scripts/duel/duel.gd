@@ -7784,7 +7784,7 @@ func _layout_hand(side: String) -> void:
 		gap = minf(w + (10.0 if side == "player" else 4.0), (span - w) / (n - 1))
 	for i in n:
 		var v: CardView = views[i]
-		v.board_scale = 1.0
+		v.board_base = 1.0   # (not board_scale: its place, set next, works that out from this. A free-for-all's hand drew at its board's size)
 		v.home = Vector2(HAND_CX - (n - 1) * gap / 2.0 + i * gap, HAND_Y if side == "player" else OPP_HAND_Y)
 		v.home_scale = s
 		v.home_rot = 0.0
@@ -7800,6 +7800,7 @@ func _layout_hand(side: String) -> void:
 
 func _to_gutter(v: CardView, side: String) -> void:
 	v.show_badge = false
+	v.board_base = _sc(side)   # (from the hand: down to its pile's size)
 	v.stop_moving()
 	var t := create_tween().set_parallel().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	t.tween_property(v, "position", pile_pos(side, "gutter"), 0.32)

@@ -9,6 +9,7 @@
 //                                              (run it with APPDATA set to a short folder, e.g.
 //                                              C:\Users\<you>\gt, so the game's shaders draw right)
 //   node tools/site_shots.mjs <Godot exe> --only <mode>     just that tour, then the pictures
+//                                              (menus, online: just that part of the "site" tour)
 //
 // SHOTS says which screenshot becomes which picture, with the caption the site shows under it. The
 // "site" tour stages its matches (SITE_SCENES in screens_tour.gd: two clans each, one move played) and
@@ -28,6 +29,10 @@ const PORT = Number(process.env.PORT) || 3999;     // (two tours at once, with -
 
 // tour mode (its folder in builds/site_shots/) → the tour's flags
 const MODES = { site: ['--site', '--autoplay', '--no-intro'], 'turf-map': ['--turf-map'], veterans: ['--veteran-frames'] };
+// Parts of the "site" tour, to take again alone (--only menus: its menus, pack and results; --only online: its
+// Turf Defense and free-for-all)
+const PARTS = { menus: ['--site', '--menus-only'], online: ['--site', '--autoplay', '--no-intro', '--online-only'] };
+const PACK_CARD = 'card_arso_033';   // the Legendary in the pack it opens (the 'pack' picture's caption names it)
 const TURF_BOSS = 'veyr';   // (SITE_BOSS in screens_tour.gd)
 
 // [name on the site, screenshot, caption, what it shows (for screen readers), tags]
@@ -41,8 +46,8 @@ const SHOTS = [
         'A Militia against Underworld match in a military base, with the words DEPLOYMENT PHASE across the board.'],
     ['duel-brawl', 'site/site_brawl_30', 'Pirates against Militia on the docks: Hellstorm loses the brawl to Dreadmaw and goes Down.',
         'A match on the docks: a Militia character turned on its side under a DOWNED stamp after an attack by a Pirates Heavy.'],
-    ['duel-ko', 'site/site_ko_29', 'Hit a fighter while it\'s Down and it\'s KO\'d: the Herald of the Hollow Throne finishes Catherine.',
-        'A match in a graveyard: a Wildcard character bursts into playing cards under a K.O. stamp after an Underworld attack.'],
+    ['duel-ko', 'site/site_ko_22', 'Hit a fighter while it\'s Down and it\'s KO\'d: the Herald of the Hollow Throne finishes Catherine.',
+        'A match in a graveyard: a ring of runes opens as an Underworld attacker in a gold veteran frame, its 121 KOs on a tag, strikes a Wildcard character that is Down.'],
     ['duel-ambush', 'site/site_ambush_06', 'AMBUSH! A Militia attack runs into the Arsonists\' Inferno Wall.',
         'A match in a volcanic arena: the word AMBUSH! over a face-down Arsonists card turning up as the Militia attacks.'],
     ['awaken', 'site/site_awaken_09', 'Captain Marlow AWAKENS: when the moment comes, a leader takes the street himself.',
@@ -98,11 +103,12 @@ try {
 /** Plays the screenshot tour in each mode against the mock server; the PNGs land in builds/site_shots/<mode>/. */
 async function tours() {
     if (!existsSync(godot)) throw new Error(`No Godot at ${godot}`);
-    if (only && !(only in MODES)) throw new Error(`--only takes one of: ${Object.keys(MODES).join(', ')}`);
+    if (only && !(only in PARTS) && !(only in MODES)) throw new Error(`--only takes one of: ${Object.keys({ ...MODES, ...PARTS }).join(', ')}`);
     // (a short free-for-all lobby; turns long enough for the tour, which plays its own seat (--autoplay)
     // after showing the other players' moves, not to be put out for being away)
     const mock = spawn(process.execPath, [join(ROOT, 'godot/tests/mock_server.mjs'), String(PORT)], {
-        env: { ...process.env, FFA_LOBBY_SECS: '5', FFA_TURN_SECS: '25', FFA_AWAY_SECS: '15' }, stdio: ['ignore', 'pipe', 'inherit'],
+        env: { ...process.env, FFA_LOBBY_SECS: '5', FFA_TURN_SECS: '25', FFA_AWAY_SECS: '15',
+            MOCK_QUIET: '1', MOCK_PACK_CARD: PACK_CARD }, stdio: ['ignore', 'pipe', 'inherit'],
     });
     try {
         await new Promise((ok, fail) => {
@@ -110,12 +116,13 @@ async function tours() {
             mock.on('exit', (code) => fail(new Error(`The mock server stopped (exit ${code}): is port ${PORT} taken?`)));
             setTimeout(() => fail(new Error('The mock server did not start.')), 15_000).unref();
         });
-        for (const [mode, flags] of Object.entries(MODES)) {
-            if (only && mode !== only) continue;
+        const part = PARTS[only];
+        for (const [mode, flags] of part ? [['site', part]] : Object.entries(MODES)) {
+            if (only && !part && mode !== only) continue;
             const out = join(TOURS, mode);
             mkdirSync(out, { recursive: true });
             console.log(`Tour "${mode}"...`);
-            const partner = mode === 'site' ? spawn(godot, ['--headless', '--path', join(ROOT, 'godot'), 'res://tests/online_bot.tscn', '--',
+            const partner = mode === 'site' && only !== 'menus' ? spawn(godot, ['--headless', '--path', join(ROOT, 'godot'), 'res://tests/online_bot.tscn', '--',
                 'ashfall@example.com', `http://127.0.0.1:${PORT}`, `--turf=${TURF_BOSS}:1`, '--autoplay'], { stdio: 'ignore' }) : null;
             const r = spawnSync(godot, ['--path', join(ROOT, 'godot'), '--audio-driver', 'Dummy', '--rendering-driver', 'opengl3_angle', 'res://tests/screens_tour.tscn',
                 '--', out.replace(/\\/g, '/'), `http://127.0.0.1:${PORT}`, ...flags], { stdio: 'ignore', timeout: 2_400_000 });

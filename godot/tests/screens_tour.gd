@@ -212,6 +212,9 @@ func _site_shots() -> void:
 		Game.player = r.data.player
 	Game.settings.tutorial_offered = true
 	Game.settings.last_seen_version = str(ProjectSettings.get_setting("application/config/version", ""))
+	if "--menus-only" in OS.get_cmdline_user_args():   # (just the menus, the pack and the results again)
+		await _site_menus()
+		return
 	if not "--online-only" in OS.get_cmdline_user_args():   # (--online-only: just Turf Defense and the free-for-all again)
 		for s in SITE_SCENES:
 			await _site_scene(s)
@@ -449,7 +452,7 @@ func _site_online() -> void:
 		await get_tree().create_timer(0.5).timeout
 		waited += 0.5
 	if _screen().name == "Duel":
-		for i in 16:
+		for i in 28:   # (its boards fill slowly)
 			await _shot("site_ffa_%02d" % i, 7.0)
 
 
@@ -527,15 +530,15 @@ func _turf_map_shots() -> void:
 		for i in 5:
 			tm._gui_input(ev)
 		await _shot("t02b_zoomed", 1.5)
-		tm._zoom_to = 1.0
-		tm._pos_to = tm._clamp_pos(tm._pos_to, 1.0)
-		await _until(func() -> bool: return tm._zoom < 1.01)
-		await get_tree().create_timer(1.0).timeout
+		ev.button_index = MOUSE_BUTTON_WHEEL_DOWN
+		for i in 10:
+			tm._gui_input(ev)
+		await get_tree().create_timer(2.5).timeout
 	tm._open(tm._data.districts[0])
 	await _shot("t03_district", 0.8)
 	tm._close()
 	tm._claim()
-	await _shot("t04_claimed", 1.2)
+	await _shot("t04_claimed", 5.0)   # (after its "+150 KARAT" has gone)
 	Game.go("card_library")
 	await get_tree().create_timer(2.5).timeout
 	var lib = _screen()
