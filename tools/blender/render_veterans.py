@@ -2,10 +2,11 @@
 # styles, one for each kind of clan (godot/data/veterans.json says which clan wears which), in three tiers: bronze, then
 # steel with more to it, then gold with the clan's emblem on top. Built with the totems' tools, lit like a jeweller's window, painted and
 # inked like the cards (develop.py), seen straight on.
-#   blender --background --factory-startup --python tools/blender/render_veterans.py -- <folder> <full|look> [style[:tier]]...   (none: all)
+#   blender --background --factory-startup --python tools/blender/render_veterans.py -- <folder> <full|look> [style[:tier]]... [tag]   (none: all)
 # -> <style>_<tier>.webp: its colour and what it covers (its shadow on the card too); <style>_<tier>_n.webp: which way each part faces
 # (red across, green up) and how much it glows (blue). They go to assets/veteran. Both show the card and a little round it:
 # SPAN card widths wide and high (the same numbers as in card_core.gdshaderinc).
+# tag: the plate a veteran's knockouts are counted on (ui/ko_tag.gd): tag.webp, a row for each tier, its middle made to be stretched.
 import math
 import os
 import random
@@ -123,6 +124,31 @@ def emblem(k, fn, size, z=0.0, y=-0.32, flat=0.5, glow=0.35):
         if "spec" in m and not m.name.startswith("Vet"):
             m["spec"] = {**m["spec"].to_dict(), "power": m["spec"]["power"] * glow}
     done(Matrix.Translation((0, y, H + z)) @ Matrix.Diagonal((size, size * flat, size, 1)))
+
+
+TAG = (5.0, 1.9)                            # what a row of tag.webp shows, in the metalwork's own units
+
+
+def tag(k):
+    """A dog tag riveted to the card, a skull on its end: the number goes on the dark plate beside it."""
+    face = [(-1.5, 0.50), (1.86, 0.50), (2.14, 0.22), (2.14, -0.22), (1.86, -0.50), (-1.5, -0.50)]
+    plate(face, 0.18, k.dark, 0.03, at(0, -0.09, 0))
+    outline(face, 0.085, k.main, at(0, -0.18, 0))
+    for x, z in face:
+        ball(0.083, k.main, at(x, -0.18, z))
+    outline([(x * (0.955 if x > 0 else 1), z * 0.70) for x, z in face], 0.022, k.dull, at(0, -0.19, 0))
+    if k.t > 1:
+        for z in (-1, 1):                    # (a spike off its end)
+            gem([(0, 0.30), (0.10, 0.0), (0, -0.12), (-0.10, 0.0)], 0.2, k.main, matrix=at(2.12, -0.14, 0.36 * z, 1.57 - 0.6 * z))
+    m = at(-1.55, -0.42, -0.06, -0.05, 1.30 if k.t < 3 else 1.22) @ Matrix.Rotation(-0.10, 4, "X")
+    sculpt.human_skull(k.main, k.dark, None, m, 9000)
+    for s in (-1, 1):
+        ball(0.07, k.glow, m @ Matrix.Translation((0.152 * s, -0.275, 0.06)), scale=(1.0, 0.5, 0.8))
+    if k.t == 3:                             # (and a crown on the last one)
+        for i in range(5):
+            a = (i - 2) * 0.50
+            gem([(0, 0.34 - 0.05 * abs(i - 2)), (0.085, 0.0), (0, -0.05), (-0.085, 0.0)], 0.12, k.main, matrix=m @ at(0.36 * math.sin(a), -0.34 * math.cos(a), 0.56 - 0.04 * abs(i - 2), a * 0.5))
+        ring(0.40, 0.045, k.main, m @ Matrix.Translation((0, 0.02, 0.50)) @ Matrix.Rotation(math.pi / 2 - 0.16, 4, "X"), steps=40, sides=8)
 
 
 def tongue(length, width, bend, n=14):
@@ -610,14 +636,18 @@ def studio(glow):
 
 
 def shoot(name, t, out, quick):
+    """A style's metalwork in a tier; name "tag": that tier's row of tag.webp, given back."""
     t0 = time.time()
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    fn, glow, stone = STYLES[name]
+    tagged = name == "tag"
+    fn, glow, stone = (tag, (1.0, 0.09, 0.03), (0.4, 0.02, 0.02)) if tagged else STYLES[name]
+    wide, high = TAG if tagged else (SPAN[0] * U, SPAN[1] * U)
     random.seed(7)
     mt.own_place.count = 0
     k = Kit(t, glow, stone)
     fn(k)
-    stars(k)
+    if not tagged:
+        stars(k)
     for m in bpy.data.materials:
         if "spec" in m:
             dressed(m)
@@ -635,20 +665,32 @@ def shoot(name, t, out, quick):
     v = bpy.context.view_layer
     v.use_pass_z = v.use_pass_normal = v.use_pass_emit = v.use_pass_ambient_occlusion = True
     sc.render.film_transparent = True
-    px = 832 if quick else 1664                  # (twice its size: brought down, its lines come out clean)
+    px = 832 if quick and not tagged else 1000 if tagged else 1664      # (twice its size: brought down, its lines come out clean)
     cam = bpy.data.cameras.new("cam")
-    cam.type, cam.sensor_fit, cam.ortho_scale = "ORTHO", "HORIZONTAL", SPAN[0] * U
+    cam.type, cam.sensor_fit, cam.ortho_scale = "ORTHO", "HORIZONTAL", wide
     c = ra.put("cam", cam)
     c.matrix_world = Matrix.Translation((0, -20, 0)) @ Vector((0, -1, 0)).to_track_quat("Z", "Y").to_matrix().to_4x4()
     sc.camera = c
-    sc.render.resolution_x, sc.render.resolution_y, sc.render.resolution_percentage = px, round(px * SPAN[1] / SPAN[0]), 100
+    sc.render.resolution_x, sc.render.resolution_y, sc.render.resolution_percentage = px, round(px * high / wide), 100
     f = os.path.join(out, "%s_%d.exr" % (name, t))
     sc.render.filepath = f
     bpy.ops.render.render(write_still=True)
     a = develop.read(f)
     os.remove(f)
-    finish(a, os.path.join(out, "%s_%d" % (name, t)), px)
+    got, face = finish(a, px / 1664 * SPAN[0] * U / wide * (1.5 if tagged else 1.0))     # (the tag's seen small: heavier lines)
     print("%s %d: done in %.1f s" % (name, t, time.time() - t0), flush=True)
+    if tagged:
+        return half(got)
+    if px > 900:
+        got, face = half(got), half(half(face))
+    # One sheet (card_core.gdshaderinc, `vet_sheet`): the metal, and right of it how each part of it faces and glows, half as big
+    h, w = got.shape[:2]
+    sheet = np.zeros((h, w + w // 2, 4), np.float32)
+    sheet[:, w:] = (0.5, 0.5, 0.0, 1.0)
+    sheet[:, :w] = got
+    sheet[:h // 2, w:, :3] = face[:h // 2, :w // 2]
+    sheet[..., :3] = plain(sheet)
+    develop.write(os.path.join(out, "%s_%d.webp" % (name, t)), sheet, 90)
 
 
 def half(a):
@@ -657,39 +699,40 @@ def half(a):
     return (a[::2, ::2] + a[1::2, ::2] + a[::2, 1::2] + a[1::2, 1::2]) / 4
 
 
-def finish(a, path, px):
+def finish(a, k):
+    """The metal developed like the arenas (k: how big a line is), and how each part of it faces. Colour times cover, so it can be brought down."""
     al = np.clip(a["alpha"], 0, 1)
     solid = np.clip(develop.ease(np.linalg.norm(a["Normal"], axis=-1), 0.3, 0.9) * (a["Depth"] < 19.995), 0, 1)     # (the metal; the rest of the alpha is shadow)
     a["Combined"] = a["Combined"][..., :3] / np.maximum(al, 0.05)[..., None]
     z = np.where(solid > 0.5, a["Depth"], 20.0)
     a["Depth"] = z * 0.45                        # (its ink is drawn as if it were on an arena's table)
-    p = develop.develop(a, {"exposure": 1.0, "thick": 0.0, "edge": 0.0, "rich": 1.15, "ink": 0.85, "fold": 0.55}, px / 1664 * 1.05)
+    p = develop.develop(a, {"exposure": 1.0, "thick": 0.0, "edge": 0.0, "rich": 1.15, "ink": 0.85, "fold": 0.55}, k * 1.05)
     p = ra.fill(p, np.where(solid > 0.9, 1.0, 0.0), 10)
     # A dark line round it all, then the shadow it throws
-    ink = develop.ease(develop.blur(solid, 2.6 * px / 1664), 0.06, 0.45)
+    ink = develop.ease(develop.blur(solid, 2.6 * k), 0.06, 0.45)
     shade = np.clip(al * (1 - solid), 0, 1) * 0.9
     cover = np.maximum(solid, np.maximum(ink * 0.92, shade))
     rgb = p * solid[..., None] + np.array((0.02, 0.014, 0.03), np.float32) * (1 - solid[..., None])
     got = np.concatenate([rgb * cover[..., None], cover[..., None]], -1)
     n = a["Normal"] / np.maximum(np.linalg.norm(a["Normal"], axis=-1, keepdims=True), 1e-4)
     glow = np.clip(develop.lum(np.clip(a["Emission"], 0, 1.5)) * 1.6, 0, 1) if "Emission" in a else np.zeros_like(solid)
-    face = np.stack([n[..., 0] * 0.5 * solid + 0.5, n[..., 2] * 0.5 * solid + 0.5, glow * solid], -1)
-    if px > 900:
-        got, face = half(got), half(half(face))
-    got[..., :3] = np.where(got[..., 3:] > 0.004, got[..., :3] / np.maximum(got[..., 3:], 0.004), 0)
-    # One sheet (card_core.gdshaderinc, `vet_sheet`): the metal, and right of it how each part of it faces and glows, half as big
-    h, w = got.shape[:2]
-    sheet = np.zeros((h, w + w // 2, 4), np.float32)
-    sheet[:, w:] = (0.5, 0.5, 0.0, 1.0)
-    sheet[:, :w] = got
-    sheet[:h // 2, w:, :3] = face[:h // 2, :w // 2]
-    develop.write(path + ".webp", sheet, 90)
+    return got, np.stack([n[..., 0] * 0.5 * solid + 0.5, n[..., 2] * 0.5 * solid + 0.5, glow * solid], -1)
+
+
+def plain(a):
+    """Its colour without its cover."""
+    return np.where(a[..., 3:] > 0.004, a[..., :3] / np.maximum(a[..., 3:], 0.004), 0)
 
 
 if __name__ == "__main__":
     args = sys.argv[sys.argv.index("--") + 1:]
     os.makedirs(args[0], exist_ok=True)
-    want = args[2:] or list(STYLES)
+    want = args[2:] or list(STYLES) + ["tag"]
+    if "tag" in want:
+        want.remove("tag")
+        rows = np.concatenate([shoot("tag", tier, os.path.abspath(args[0]), args[1] == "look") for tier in (1, 2, 3)])
+        rows[..., :3] = plain(rows)
+        develop.write(os.path.join(os.path.abspath(args[0]), "tag.webp"), rows, 92)
     for w in want:
         s, _, only = w.partition(":")
         for tier in ((int(only),) if only else (1, 2, 3)):

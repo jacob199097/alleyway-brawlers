@@ -87,6 +87,16 @@ var side := "player"
 ## card's tier: its frame (UI.veteran_fx)
 var vets: Dictionary = {}
 var veteran := 0
+## Its owner's cards' knockouts (card id → how many: the duel's own dictionary, which it counts on), shown on a
+## veteran's metal tag (ui/ko_tag.gd)
+var vet_kos: Dictionary = {}
+const KoTag := preload("res://scripts/ui/ko_tag.gd")
+var _tag: Node2D
+var _tag_pop := 0.0:
+	set(v):
+		_tag_pop = v
+		if _tag:
+			_tag.queue_redraw()
 ## Its owner's animated cards (card id → true, the match's profiles' anim; set before setup) and whether this
 ## one moves (its art animation, UI.art_anim_fx). anim_uids: every card on the table that moves, by uid
 ## (the duel's detail panel asks).
@@ -281,8 +291,43 @@ func set_face(up: bool) -> void:
 	_mat.set_shader_parameter("parallax", 1.0 if shown else 0.0)   # (the art behind its window; a back has none)
 	if _fallback:
 		_fallback.visible = shown and _front.texture == null
+	_show_tag()
 	queue_redraw()
 	_status_layer.queue_redraw()
+
+
+## How many it has knocked out in its owner's hands: a veteran's only (0: no tag).
+func kos() -> int:
+	return int(vet_kos.get(str(card.get("id", "")), 0)) if veteran > 0 else 0
+
+
+func _show_tag() -> void:
+	var on := face_up and kos() > 0
+	if on and _tag == null:
+		_tag = Node2D.new()
+		_body.add_child(_tag)      # (it turns over with the card)
+		_tag.draw.connect(_draw_tag)
+	if _tag:
+		_tag.visible = on
+		_tag.queue_redraw()
+
+
+## Its tag ticks over: it has just knocked one out (duel.gd _count_ko).
+func count_ko() -> void:
+	_show_tag()
+	if _tag:
+		create_tween().tween_property(self, "_tag_pop", 0.0, 0.55).from(1.0).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+
+
+## On the right, at the foot of its picture (in from the edge: a neighbour lying sideways reaches over that); level on screen
+## when the card itself lies sideways, in its bottom corner.
+func _draw_tag() -> void:
+	var sideways := absf(sin(rotation)) > 0.7
+	_tag_rot = rotation
+	_tag.draw_set_transform(Vector2.ZERO, -rotation if sideways else 0.0, Vector2.ONE)
+	KoTag.paint(_tag, Vector2(SIZE.y / 2.0 + 3.0, SIZE.x / 2.0 - 15.0) if sideways else Vector2(SIZE.x / 2.0 - 6.0, 2.0),
+		16.0 if Game.mobile() else 14.0, veteran, kos(), _tag_pop)
+var _tag_rot := 0.0
 
 
 ## MARKED CARDS: a hidden card its viewer may see anyway (duel.gd _update_peek). Only its look changes:
@@ -488,6 +533,8 @@ func _process(delta: float) -> void:
 	_names_open = move_toward(_names_open, 1.0 if hovered and not busy else 0.0, delta * 7.0)
 	if not statuses.is_empty() or downed:
 		_status_layer.queue_redraw()
+	if _tag and _tag.visible and absf(_tag_rot - rotation) > 0.02:   # (it's turning)
+		_tag.queue_redraw()
 	_update_sheet(delta)
 	for e in _status_fx.values():
 		e.emitting = not busy

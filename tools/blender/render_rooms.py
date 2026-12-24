@@ -13,12 +13,13 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bmesh                                # noqa: E402
 import bpy                                  # noqa: E402
 import numpy as np                          # noqa: E402
-from mathutils import Matrix, Vector        # noqa: E402
+from mathutils import Matrix, Vector, noise   # noqa: E402
 import develop                              # noqa: E402
 import film                                 # noqa: E402
 import render_arena as ra                   # noqa: E402
 from make_sets import Glow, RX, RY, RZ, S, Set, T, TAU, paint                                   # noqa: E402
 from set_dress import HALF, bags, bottle, cans, cartons, cloth, figure, fusebox, grid, leaves, pallet, paper, poster, screen, shelf, slab, spots, text, tyres, vent, wallL, wallR   # noqa: E402
+from set_dress import folk, wreck   # noqa: E402
 from set_table import bike, chain                                                               # noqa: E402
 
 ra.ASIDE = 0.0                                # (the arenas' camera stands a little to one side: not here)
@@ -1061,6 +1062,664 @@ def pack(s):
         s.lamp(sx * 3.4, 2.2, 3.2, "ffffff", 60, 0.35, 0)
 
 
+# ── Out of doors: the main menu's alley, the rooftop behind the fight modes, the yard where people wait for a fight ──────────────
+
+NEONS = ("ff2a9a", "8a3cff", "28c8ff", "ff5a2a", "4060ff", "28e0c0")
+BOLD = "BarlowCondensed-ExtraBoldItalic.ttf"
+
+
+def night(s, low, high, cloud, far=230.0, lift=0.0):
+    """The sky, seen from below: what colour it is over the roofs, overhead, and where the town lights the clouds."""
+    s.turned(paint("Night|%.3g|%s|%s|%s" % (lift, low, high, cloud)), 0, 0, -60, [(far, 0), (far, 240)], 64, None, True)
+
+
+def tag(s, line, q, size, face, edge="141018", lean=0.0):
+    """Sprayed on a wall: a fat dark outline, a light one inside it, then the colour."""
+    q = q @ RY(lean) @ Matrix.Diagonal((1, 0.02, 1, 1))                      # (paint, not letters standing off it)
+    light = "".join("%02x" % min(255, int(int(face[i:i + 2], 16) * 0.55 + 118)) for i in (0, 2, 4))
+    text(s, S("plaster", edge), line, q @ T(0, -0.003, 0), size, 0.002, None, size * 0.075, BOLD)
+    text(s, S("plaster", light), line, q @ T(0, -0.10 - size * 0.075, 0), size, 0.002, None, size * 0.030, BOLD)
+    text(s, S("plaster", face), line, q @ T(0, -0.25 - size * 0.105, 0), size, 0.002, None, 0.0, BOLD)
+
+
+def pane_in(s, q, w=1.1, h=1.75, lit=None, ac=False, blind=0.0):
+    """A sash window on a wall: q's its middle, facing -Y; blind: how far down it's pulled."""
+    st, fr = S("concrete", "8c8078"), S("planks", "3a3430")
+    slab(s, st, q, w + 0.42, 0.26, 0.13, (0, -0.10, -h / 2 - 0.10))
+    slab(s, st, q, w + 0.34, 0.18, 0.22, (0, -0.06, h / 2 + 0.13))
+    slab(s, Glow(lit, 0.34) if lit else paint("Glass|10141c"), q, w, 0.02, h, (0, -0.012, 0))
+    for x in (-w / 2, 0, w / 2):
+        slab(s, fr, q, 0.06, 0.07, h, (x, -0.035, 0))
+    for z in (-h / 2, 0, h / 2):
+        slab(s, fr, q, w, 0.08, 0.06, (0, -0.035, z))
+    if lit:                                                                  # curtains, what's on the sill
+        for sx in (-1, 1):
+            cloth(s, S("canvas", s.r.choice(["7a4a3c", "6a5a48", "4c4a60"])), q @ T(sx * w * 0.36, -0.020, h / 2), w * 0.28, h * 0.98, 3, 0.012, 0, 0, sx + h, 14, 4, 0.2)
+        s.turned(S("canvas", "141014"), 0, 0, 0, [(0, 0), (0.07, 0.0), (0.09, 0.14), (0, 0.15)], 12, q @ T(w * 0.12, -0.03, -h / 2 + 0.02))
+        s.rock(S("canvas", "141c14"), *(q @ Vector((w * 0.12, -0.03, -h / 2 + 0.16))), 0.26, 0.08, 0.30, 3, 0.4, 2, 0, True)
+    if blind:
+        slab(s, S("canvas", "8a7c68"), q, w - 0.05, 0.01, h * blind, (0, -0.026, h / 2 - h * blind / 2))
+    if ac:
+        slab(s, S("plates", "8c9098"), q, 0.74, 0.62, 0.46, (0, -0.30, -h / 2 + 0.24))
+        for i in range(8):
+            slab(s, S("canvas", "101014"), q, 0.62, 0.01, 0.022, (0, -0.615, -h / 2 + 0.08 + 0.046 * i))
+
+
+def stairs_out(s, q, floors, first=3.2, up=3.0, tint="54504e"):
+    """A fire escape: q stands at the wall's foot, facing -Y. Gratings, rails, steps, the ladder that's never quite let down."""
+    m = S("plates", tint)
+    P = lambda a, b, c: q @ Vector((a, b, c))                                # noqa: E731
+    for f in range(floors):
+        z = first + up * f
+        for k in range(19):
+            slab(s, m, q, 0.022, 1.15, 0.05, (-1.62 + 0.18 * k, -0.60, z))
+        for y in (-0.05, -1.17):
+            slab(s, m, q, 3.4, 0.05, 0.10, (0, y, z - 0.03))
+        for h_ in (0.52, 1.0):
+            s.tube(m, [P(-1.68, -0.02, z + h_), P(-1.68, -1.17, z + h_), P(1.68, -1.17, z + h_), P(1.68, -0.02, z + h_)], 0.020, 6)
+        for a in [-1.68 + 0.28 * k for k in range(13)]:
+            s.tube(m, [P(a, -1.17, z), P(a, -1.17, z + 1.0)], 0.011, 4)
+        for a in (-1.5, 1.5):
+            s.tube(m, [P(a, -1.1, z - 0.05), P(a, 0.0, z - 0.95)], 0.024, 6)
+        if f < floors - 1:
+            d = 1 if f % 2 else -1
+            for y in (-0.30, -0.86):
+                a, b = P(-1.25 * d, y, z), P(1.15 * d, y, z + up)
+                s.tube(m, [a, b], 0.032, 6)
+                s.tube(m, [a + Vector((0, 0, 0.85)), b + Vector((0, 0, 0.85))], 0.014, 5)
+            for k in range(11):
+                t = (k + 0.5) / 11
+                slab(s, m, q, 0.24, 0.56, 0.025, ((-1.25 + 2.4 * t) * d, -0.58, z + up * t))
+    for a in (0.9, 1.3):                                                     # its ladder
+        s.tube(m, [P(a, -1.05, 1.75), P(a, -1.05, first + 1.0)], 0.020, 6)
+    for k in range(8):
+        s.tube(m, [P(0.9, -1.05, 1.9 + 0.3 * k), P(1.3, -1.05, 1.9 + 0.3 * k)], 0.014, 5)
+
+
+def shopfront(s, q, w, h, line=None, colour="8a8078", seed=0):
+    """A roller shutter in its box, down, somebody's name on it."""
+    m = S("plates", colour)
+    n = int(h / 0.10)
+    for i in range(n):
+        slab(s, m, q, w, 0.05, 0.088, (0, -0.05 - 0.018 * (i % 2), 0.05 + 0.10 * i))
+    for sx in (-1, 1):
+        slab(s, S("plates", "4c4a4c"), q, 0.14, 0.16, h + 0.1, (sx * (w / 2 + 0.05), -0.07, h / 2))
+    slab(s, S("plates", "5c585a"), q, w + 0.3, 0.42, 0.42, (0, -0.16, h + 0.2))
+    slab(s, S("concrete", "7c7672"), q, w + 0.5, 0.5, 0.14, (0, -0.1, h + 0.5))
+    if line:
+        tag(s, line[0], q @ T(0, -0.10, h * 0.48), min(h * 0.44, w / max(2, len(line[0])) * 1.5), line[1], "100c14", -0.05)
+
+
+def blade(s, colour, x, y, z, w, h, word, sx=0):
+    """A sign standing out from a wall, read from the street: a dark box, its letters in tubes, a line of light round it."""
+    q = T(x, y, z + h / 2)
+    slab(s, S("plates", "24222c"), q, w, 0.18, h)
+    slab(s, S("plates", "3c3a46"), q, w + 0.06, 0.12, h + 0.06, (0, 0.03, 0))
+    n = len(word)
+    for i, c in enumerate(word):
+        text(s, Glow(colour, 3.0), c, q @ T(0, -0.13, h * (0.5 - (i + 0.5) / n)), min(h / n * 0.62, w * 0.72), 0.02, None, 0.020)
+    a, b = w / 2 - 0.06, h / 2 - 0.06
+    s.neon(colour, [q @ Vector((u, -0.115, v)) for u, v in ((-a, -b), (a, -b), (a, b), (-a, b))], 0.016, 2.0, close=True, holder=False)
+    for dz in (-0.32, 0.32):
+        s.box(S("plates", "303036"), x + math.copysign(w / 2 + 0.2, x), y, z + h * (0.5 + dz), 0.5, 0.05, 0.05, bevel=0)
+    s.lamp(x, y - 0.8, z + h / 2, colour, 70, 0.4, 0)
+
+
+def skip(s, x, y, turn, tint="3c5a4c", full=True):
+    """A dumpster with its lid up."""
+    q, g = T(x, y, 0) @ RZ(turn), S("plates", tint)
+    for a, b, c, w, d, h in ((0, 0.62, 0.78, 2.1, 0.07, 1.12), (0, -0.62, 0.68, 2.1, 0.07, 0.92), (-1.05, 0, 0.72, 0.07, 1.24, 1.0), (1.05, 0, 0.72, 0.07, 1.24, 1.0), (0, 0, 0.26, 2.0, 1.2, 0.10)):
+        slab(s, g, q, w, d, h, (a, b, c))
+    for i in range(6):
+        slab(s, g, q, 0.07, 0.07, 0.86, (-0.9 + 0.36 * i, -0.68, 0.68))
+    slab(s, g, q, 2.2, 0.12, 0.09, (0, -0.66, 1.14))
+    for sx in (-1, 1):
+        slab(s, S("plates", "2c2c30"), q, 0.10, 0.5, 0.16, (sx * 1.14, 0, 0.84))
+        for sy in (-1, 1):
+            s.turned(S("canvas", "121214"), 0, 0, 0, [(0, -0.04), (0.10, -0.04), (0.10, 0.04), (0, 0.04)], 16, q @ T(sx * 0.85, sy * 0.5, 0.10) @ RX(HALF))
+    slab(s, S("canvas", "1a1a20"), q @ T(0, 0.64, 1.34) @ RX(-0.75), 2.14, 1.26, 0.05, (0, -0.62, 0))
+    if full:
+        for i in range(7):
+            p = q @ Vector((s.r.uniform(-0.8, 0.8), s.r.uniform(-0.35, 0.3), 1.02))
+            s.rock(S("canvas", "18181e"), p.x, p.y, p.z, 0.62, 0.55, 0.42, i, 0.25, 2, i, True)
+
+
+def drum_fire(s, x, y, k=1.0, tall=1.0, power=130):
+    """A fire in an oil drum."""
+    s.turned(S("plates", "6a4434"), x, y, 0, [(a * k, b * k) for a, b in ((0.29, 0), (0.30, 0.3), (0.32, 0.31), (0.30, 0.33), (0.30, 0.6), (0.32, 0.61), (0.30, 0.63), (0.30, 0.90), (0.27, 0.90), (0.27, 0.6))], 28)
+    for i in range(5):
+        a = TAU * i / 5 + 0.4
+        slab(s, Glow("ff6a18", 2.0), T(x, y, 0.20 * k) @ RZ(a) @ T(0, -0.296 * k, 0), 0.05 * k, 0.02, 0.11 * k)
+    s.turned(Glow("ff7a20", 2.0, "lava"), x, y, 0.76 * k, [(0, 0.03), (0.27 * k, 0)], 20)
+    s.fires += [(x + 0.03, y, 0.74 * k, tall, "ffa040"), (x - 0.08, y + 0.02, 0.74 * k, tall * 0.8, "ff9030")]
+    s.lamp(x, y - 0.1, 1.45 * k, "ff8a30", power, 0.14, 0)
+
+
+def lattice(s, m, a, b, r=0.05, w=0.5, n=8):
+    """Two bars with bracing between them."""
+    a, b = Vector(a), Vector(b)
+    side = (b - a).cross(Vector((0, 1, 0))).normalized() * w / 2
+    for k in (-1, 1):
+        s.tube(m, [a + side * k, b + side * k], r, 7)
+    for i in range(n):
+        p, q = a.lerp(b, i / n), a.lerp(b, (i + 1) / n)
+        s.tube(m, [p + side * (1 if i % 2 else -1), q - side * (1 if i % 2 else -1)], r * 0.55, 5)
+
+
+def neon_town(s, y0, y1, x0, x1, low, high, n, seed, z=-20, tint="4a4868"):
+    """Towers a way off, some with light up their edges, some with signs on them."""
+    r = random.Random(seed)
+    for i in range(n):
+        x, y = x0 + (x1 - x0) * (i + r.uniform(-0.35, 0.35)) / n, r.uniform(y0, y1)
+        w, d, h = r.uniform(4, 8.5), r.uniform(4, 8), r.uniform(low, high)
+        s.front(x, y, w, d, h - z, tint, 0, z, roof=False)
+        top, k = h, r.random()
+        if k < 0.5:                                                          # stepped, a mast on it
+            for j in range(r.randint(1, 3)):
+                w, d = w * 0.68, d * 0.68
+                e = r.uniform(1.4, 4.5)
+                s.box(paint("City|" + tint), x, y, top, w, d, e, 0, 0)
+                top += e
+            s.tube(S("plates", "4a4a58"), [(x, y, top), (x, y, top + r.uniform(3, 8))], [0.12, 0.03], 5)
+            s.turned(Glow("ff2a20", 5), x, y, top + 3.0, [(0, -0.12), (0.14, 0), (0, 0.12)], 8)
+        c = r.choice(NEONS)
+        if r.random() < 0.55:
+            for sx in (-1, 1) if r.random() < 0.5 else (r.choice((-1, 1)),):
+                s.box(Glow(c, r.uniform(1.2, 2.6)), x + sx * w * 0.42, y - d / 2 - 0.08, r.uniform(-2, h * 0.4), 0.16, 0.1, h * r.uniform(0.35, 0.6), bevel=0)
+        if r.random() < 0.35:                                                # a sign down its front: marks, no words
+            zz, ww = h * r.uniform(0.35, 0.8), r.uniform(1.0, 1.8)
+            s.box(S("plates", "1c1c28"), x, y - d / 2 - 0.2, zz - 3.2, ww, 0.2, 5.2, bevel=0)
+            for j in range(5):
+                s.box(Glow(c, 1.7), x + r.uniform(-0.1, 0.1), y - d / 2 - 0.34, zz - 2.9 + j, ww * r.uniform(0.45, 0.8), 0.05, 0.5, bevel=0)
+
+
+def crowd(s, places, up=0.25, k=(0.92, 1.06), tops=("1c1826", "18202c", "2a1a1a", "1c2420", "261622", "2c2a32", "3a1c24", "1c2c3c"), dark=False):
+    """People: (x, y, z, which way they face), dressed for the night: coats, hoods, caps. dark: they stand against the light, shapes and an edge."""
+    r = s.r
+    for x, y, z, a in places:
+        top, legs = r.choice(tops), r.choice(["14141a", "1a1c28", "1e1a18"])
+        who = r.choice(folk(s))
+        crown = max(v.co.z for v in who.vertices)
+        mats = {"skin": S("plaster", r.choice(["6a4a3c", "8c6852", "4c3228", "7a5644"])), "top": S("canvas", top), "legs": S("canvas", legs), "shoes": S("canvas", "0c0c10"), "hair": S("canvas", r.choice(["100c0c", "1a120e", "38241a", "4a1a2a"]))}
+        if dark:
+            top = r.choice(["08080e", "0a0c12", "100a0e", "0c0a0a"])
+            mats = {k_: S("canvas", c) for k_, c in {"skin": "20140e", "top": top, "legs": "07070a", "shoes": "050507", "hair": "060405"}.items()}
+        arms = tuple(r.uniform(0.55, 1.05) if r.random() < up else r.uniform(0.0, 0.08) for _ in (0, 1))
+        coat = r.random() < 0.45
+        q = T(x, y, z) @ RZ(a + r.uniform(-0.25, 0.25)) @ Matrix.Scale(r.uniform(*k), 4)
+        figure(s, q, lambda w, m=mats: m[w], arms, r.uniform(0.86, 0.98), 0.045 if coat else 0.030, r.uniform(0.42, 0.60) if coat else 0.88, who)
+        # A jacket or a coat hanging off the shoulders
+        hem, wide, sd = (r.uniform(0.40, 0.62) if coat else r.uniform(0.80, 0.90)), r.uniform(0.96, 1.08), r.uniform(0, 50)
+        rows = []
+        for j in range(13):
+            v = j / 12
+            zz = 1.44 + (hem - 1.44) * v
+            rad = wide * (0.118 + 0.112 * min(1.0, v / 0.14) ** 0.6 + 0.004 * math.sin(v * 9) + (0.045 * v if coat else 0.012 * v))
+            row = []
+            for i in range(28):
+                a_ = TAU * i / 28
+                f = 1 + 0.085 * v * math.sin(a_ * 7 + 2.4 * noise.noise(Vector((a_, v * 2, sd)))) + 0.10 * noise.noise(Vector((math.cos(a_) * 1.6, math.sin(a_) * 1.6 + v * 2.2, sd)))
+                row.append(q @ Vector((rad * f * math.cos(a_), rad * f * math.sin(a_) * 0.86 - 0.006, zz)))
+            rows.append(row + row[:1])
+        grid(s, mats["top"], rows)
+        w = r.random()
+        if w < 0.24:                                                         # a hood up
+            s.turned(mats["top"], 0, 0, 0, [(0.158, 1.39), (0.136, 1.46), (0.122, crown - 0.24), (0.120, crown - 0.14), (0.100, crown - 0.05), (0.055, crown + 0.005), (0, crown + 0.022)], 18, q @ T(0, 0.045, 0) @ Matrix.Diagonal((0.88, 1.04, 1, 1)))
+        elif w < 0.72:                                                       # a cap, or a woollen one
+            m = S("canvas", r.choice(["0c0c12", "2a0c10", "0c1420"] if dark else ["2c2c34", "6a1c24", "1c3048", "3c3420"]))
+            s.turned(m, 0, 0, 0, [(0.106, crown - 0.125), (0.110, crown - 0.085), (0.092, crown - 0.02), (0.05, crown + 0.012), (0, crown + 0.02)], 18, q @ T(0, 0.012, 0) @ Matrix.Diagonal((0.92, 1.08, 1, 1)))
+            if w < 0.60:
+                slab(s, m, q @ T(0, -0.150, crown - 0.112) @ RX(0.14), 0.17, 0.12, 0.012)
+
+
+@room(file="menu_background", eye=(1.15, -8.2, 1.55), at=(-3.05, 4.0, 2.45), fov=50.0, sky=0.10, lamps=3.0, fill=("6070c8", 60), wet=0.9, exposure=1.45, glow=1.8, rich=1.24, edge=0.24, window=(1.0, 1.65), front=0.10, lit=2.4,
+      haze=(0.085, 0.026, 0.115), clear_to=17.0, thick=0.018)
+def alley(s):
+    """Where it all starts. The street's at the far end, right of the middle: it shines up the wet floor between the menu's signs."""
+    s.fires = []
+    night(s, "4a1c70", "070a1c", "7a30a0")
+    s.ground(S("asphalt", "8c8c98"), -4.6, -12, 4.6, 36, 0, 0.035, 1.4)
+    for i in range(130):                                                     # setts down the middle, where the water runs
+        for k in range(3):
+            s.box(S("blocks", "7c7a84"), 0.55 + 0.20 * (k - 1) + s.r.uniform(-0.01, 0.01), -11.6 + 0.36 * i + 0.12 * (k % 2), -0.030, 0.185, 0.33, 0.05, s.r.uniform(-0.03, 0.03), 0.012)
+    for sx in (-1, 1):
+        s.box(S("concrete", "8c8a8c"), sx * 4.15, 12, 0, 1.0, 48, 0.13, bevel=0.02)
+    # The left side: a shop with its shutter down, a door with a lamp, a loading bay
+    lw = S("brick", "a88c84")
+    s.wall(lw, -4.65, -12, -4.65, 9.0, 15, 0.4, 0, ())
+    s.wall(S("brick", "8c8490"), -4.95, 9.0, -4.95, 21.0, 11, 0.4)
+    s.wall(S("blocks", "7c7884"), -4.55, 21.0, -4.55, 36, 17, 0.4)
+    for y in (-2.9, 3.3, 9.0):
+        s.box(S("brick", "9c8078"), -4.40, y, 0, 0.24, 0.55, 15, 0, 0.015)
+    s.box(S("concrete", "847c78"), -4.42, -1.5, 3.55, 0.26, 21, 0.26, 0, 0.02)
+    shopfront(s, wallL(-4.44, 0.15, 0.13), 3.6, 2.75, ("NO KINGS", "e02c80"), "8c8890")
+    shopfront(s, wallL(-4.73, 12.3, 0.13), 3.0, 2.7, ("OWED", "28a8c8"), "7c7880")
+    q = wallL(-4.44, 6.2, 0.13)                                              # the door
+    slab(s, S("plates", "4c6468"), q, 1.15, 0.07, 2.2, (0, -0.03, 1.1))
+    for a in (-0.68, 0.68):
+        slab(s, S("concrete", "8c847c"), q, 0.20, 0.14, 2.5, (a, -0.04, 1.25))
+    slab(s, S("concrete", "8c847c"), q, 1.7, 0.30, 0.20, (0, -0.10, 2.55))
+    slab(s, S("canvas", "0c0c10"), q, 0.34, 0.02, 0.24, (0, -0.075, 1.72))
+    slab(s, S("plates", "b0b0b4"), q, 0.05, 0.07, 0.16, (0.42, -0.10, 1.05))
+    s.turned(S("plates", "2c3038"), -4.12, 6.2, 2.95, [(0.03, 0.20), (0.20, 0.03), (0.19, 0.03)], 22)
+    s.turned(Glow("ffb868", 6), -4.12, 6.2, 2.96, [(0, 0), (0.06, 0.02), (0.05, 0.09)], 14)
+    s.lamp(-4.0, 6.2, 2.78, "ffa850", 80, 0.08, 0)
+    beam(s, -4.05, 6.2, 2.95, 0.9, 2.7, "ffb060", 0.07, 0.16)
+    for i in range(3):
+        s.box(S("concrete", "8a8684"), -3.95 + 0.0 * i, 6.2, 0.13, 0.55 - 0.16 * i, 1.7, 0.0 + 0.10 * (i + 1), 0, 0.012)
+    stairs_out(s, wallL(-4.45, 3.4, 0), 4, 3.95, 3.1)
+    stairs_out(s, wallL(-4.75, 15.6, 0), 3, 3.4, 3.0)
+    lit = {(0, 0): "ffb060", (2, 1): "ffc890", (4, 0): "a0c0ff", (3, 2): "ffa850", (5, 1): "ff70b0", (1, 2): "ffb868", (6, 0): "ffc070"}
+    for i, y in enumerate((-4.6, -1.0, 1.6, 4.9, 7.4, 11.0, 14.0, 18.2)):
+        for j, z in enumerate((5.05, 8.15, 11.2)):
+            pane_in(s, wallL(-4.45 if y < 9 else -4.75, y, z), 1.15, 1.8, lit.get((i, j)), (i * 3 + j) % 4 == 1, s.r.choice([0, 0, 0.3, 0.6]))
+    for (i, j), c in lit.items():
+        s.lamp(-3.9, (-4.6, -1.0, 1.6, 4.9, 7.4, 11.0, 14.0, 18.2)[i], (5.05, 8.15, 11.2)[j], c, 16, 0.4, 0)
+    # The right side
+    s.wall(S("brick", "8c848c"), 4.65, 7.0, 4.65, -12, 13, 0.4)
+    s.wall(S("brick", "a0887c"), 4.95, 19.5, 4.95, 7.0, 16, 0.4)
+    s.wall(S("blocks", "6c6876"), 4.6, 36, 4.6, 19.5, 12, 0.4)
+    for y in (-1.6, 7.0, 13.2):
+        s.box(S("brick", "8c7c80"), 4.42, y, 0, 0.26, 0.6, 13, 0, 0.015)
+    stairs_out(s, wallR(4.45, 3.0, 0), 4, 3.4, 3.0)
+    stairs_out(s, wallR(4.75, 16.0, 0), 3, 3.8, 3.0)
+    shopfront(s, wallR(4.73, 10.2, 0.13), 3.4, 2.8, ("RUN IT", "ff6a28"), "84807c")
+    for i, y in enumerate((-0.2, 1.4, 4.8, 9.0, 11.6, 16.8)):
+        for j, z in enumerate((4.7, 7.7, 10.7)):
+            pane_in(s, wallR(4.45 if y < 7 else 4.75, y, z), 1.1, 1.75, {(1, 0): "ffb868", (3, 1): "a0c0ff", (4, 0): "ffb060", (2, 2): "ff80c0", (5, 1): "ffc070"}.get((i, j)), (i + j * 2) % 4 == 2, s.r.choice([0, 0, 0.4]))
+    # The street at the end of it, the town going up behind
+    s.ground(S("asphalt", "6c6c7c"), -34, 36, 40, 50, -0.03)
+    r = random.Random(5)
+    for x, y, w, h, c in ((-9.5, 56, 9, 30, "8a3cff"), (-0.5, 60, 7, 46, "ff2a9a"), (7.0, 54, 6, 24, "28c8ff"), (14, 62, 9, 40, "8a3cff"), (-20, 60, 10, 38, "28c8ff"), (24, 58, 10, 28, "ff2a9a"), (3.4, 74, 8, 62, "28c8ff"), (-7, 78, 8, 54, "ff2a9a"), (13, 82, 10, 70, "ff2a9a")):
+        s.front(x, y, w, 7, h + 4, "50486c", 0, -4, roof=False)
+        for sx in (-1, 1):
+            s.box(Glow(c, 2.6), x + sx * (w / 2 - 0.5), y - 3.6, 1, 0.20, 0.12, h * r.uniform(0.55, 0.9), bevel=0)
+        for k in range(int(h / 6)):
+            if r.random() < 0.5:
+                s.box(Glow(r.choice(NEONS), 1.8), x + r.uniform(-w * 0.2, w * 0.2), y - 3.62, 3 + 6 * k, r.uniform(0.8, 2.4), 0.1, r.uniform(0.5, 3.2), bevel=0)
+    neon_town(s, 92, 150, -70, 90, 34, 86, 22, 4, -10)
+    for x, y, c, a, n in ((-1.6, 38.5, "ff2a9a", 0.0, "a"), (3.0, 39, "28c8ff", 0, "b"), (0.6, 37.5, "ffb060", 0, "c")):
+        s.lamp(x, y, 3.2, c, 900, 0.9, 0)
+    s.lamp(1.0, 33, 4.0, "ff5ac0", 520, 0.9, 0)
+    s.lamp(0.4, 24, 5.6, "8a60ff", 190, 0.8, 0)
+    q = T(0.7, 50, 6.0)                                                      # the board over the street
+    slab(s, S("plates", "1c1826"), q, 9.6, 0.4, 5.0)
+    slab(s, Glow("ff2a9a", 0.10), q, 9.2, 0.1, 4.6, (0, -0.2, 0))
+    text(s, Glow("fff0e0", 2.6), "ALLEYWAY", q @ T(0, -0.35, 1.05), 1.75, 0.05, 8.6, 0.0, BOLD)
+    text(s, Glow("ff50b0", 3.0), "BRAWLERS", q @ T(0, -0.35, -1.05), 1.75, 0.05, 8.6, 0.0, BOLD)
+    s.neon("28c8ff", [q @ Vector((u, -0.35, v)) for u, v in ((-4.6, -2.3), (4.6, -2.3), (4.6, 2.3), (-4.6, 2.3))], 0.07, 2.4, close=True, holder=False)
+    for x in (-2.4, 3.8):
+        s.tube(S("plates", "3c3a46"), [(x, 50.4, 0), (x, 50.4, 4)], 0.22, 8)
+    wreck(s, -1.9, 38.2, 0, 0.10, "2c3c5a", 0.0, 3)                          # a car waiting across the way out, its lamps on
+    for yy in (-0.58, 0.58):
+        s.turned(Glow("fff0d0", 7), 0, 0, 0, [(0, 0.04), (0.10, 0.0)], 16, T(0.22, 38.2 + yy, 0.62) @ RY(HALF))
+    s.lamp(1.4, 38.2, 0.8, "ffe8c8", 380, 0.1, 0)
+    crowd(s, [(0.9, 33.0, 0, 0.3), (1.35, 33.4, 0, 0.0), (-2.4, 31, 0, 1.2), (2.7, 27.5, 0, -1.4)], 0.0)
+    for sx, x, y0 in ((-1, -4.33, 22.6), (1, 4.38, 21.2)):
+        w_ = wallL if sx < 0 else wallR
+        for i in range(5):
+            y = y0 + 2.7 * i
+            s.box(S("concrete", "6c6872"), x, y + 1.35, 0, 0.22, 0.4, 16, 0, 0.015)
+            for j in range(4):
+                pane_in(s, w_(x, y, 3.6 + 3.0 * j), 1.1, 1.7, s.r.choice(["ffb060", "ffb060", "a0c0ff", "ff80c0"]) if s.r.random() < 0.28 else None, s.r.random() < 0.35, s.r.choice([0, 0.4]))
+        for z in (2.3, 8.2):
+            s.box(S("concrete", "7c7680"), x, y0 + 5.4, z, 0.30, 14, 0.20, 0, 0.015)
+        shopfront(s, w_(x, y0 + 2.0, 0.13), 2.3, 1.9, None, "6c6a74")
+    # Signs down the walls, small and further off
+    for (x, y, z, w, h, c, a, line) in ((-3.95, 9.6, 4.2, 0.75, 2.5, "28c8ff", 0, "BAR"), (3.95, 13.6, 4.4, 0.8, 3.0, "ff2a9a", 0, "ROOMS"), (3.85, 6.6, 3.9, 0.7, 1.9, "ffa030", 0, "24H"), (-3.75, 21.6, 5.0, 0.9, 3.4, "a040ff", 0, "CLUB")):
+        blade(s, c, x, y, z, w, h, line)
+    s.neon("ff2a9a", [(-4.40, -2.4, 3.42), (-4.40, 2.7, 3.42)], 0.022, 2.4, holder=False)
+    s.lamp(-4.0, 0.2, 3.3, "ff2a9a", 60, 0.8, 0)
+    s.neon("28b0ff", [(4.36, 4.6, 0.7), (4.36, 4.6, 2.9), (4.36, 1.0, 2.9)], 0.020, 2.4, holder=False)
+    s.lamp(3.9, 2.8, 2.4, "28b0ff", 70, 0.6, 0)
+    # Pipes, boxes, wires, washing
+    for x, y, h in ((-4.35, 2.55, 14), (-4.35, -3.4, 14), (4.35, 5.6, 12), (4.35, -0.95, 12), (-4.62, 10.1, 11), (4.62, 8.0, 15)):
+        s.pipe(S("plates", s.r.choice(["7a6a60", "6c6c74"])), [(x, y, 0.1), (x, y, h)], s.r.uniform(0.06, 0.10))
+    s.pipe(S("plates", "7c7470"), [(-4.33, -6, 3.9), (-4.33, 5.2, 3.9), (-4.33, 5.2, 9.0)], 0.07)
+    for q, k in ((wallL(-4.44, 4.35, 1.55), 1.15), (wallL(-4.44, -2.25, 1.6), 0.9), (wallR(4.45, 6.3, 1.5), 1.1), (wallR(4.45, -2.3, 1.5), 1.2)):
+        fusebox(s, q, k)
+    for q in (wallL(-4.44, 7.9, 2.9), wallR(4.45, 0.2, 2.7), wallR(4.73, 12.6, 3.4)):
+        vent(s, q, 0.9, 0.6)
+    for a, b, z0, z1, sag in ((-5.0, -3.4, 6.6, 6.0, 0.7), (-1.0, 1.5, 7.2, 7.6, 0.8), (3.0, 2.0, 5.6, 6.6, 0.6), (6.5, 9.0, 6.4, 6.0, 0.9), (10, 11.5, 7.5, 6.8, 0.8), (14, 13, 5.8, 6.4, 0.7), (17, 19, 7.0, 7.4, 0.9), (22, 24, 6.0, 6.6, 0.7), (1.0, -2.0, 9.6, 10.0, 0.8)):
+        s.cable((-4.5, a, z0), (4.5, b, z1), sag, s.r.uniform(0.010, 0.020))
+    for a, z in ((8.0, 5.4), (17.5, 5.6), (0.6, 8.9)):
+        s.cable((-4.5, a, z), (4.5, a + 0.7, z + 0.2), 0.35)
+        for i in range(5):
+            t = 0.18 + 0.15 * i
+            cloth(s, S("canvas", s.r.choice(["b0a8a0", "4a5a7a", "7a3a3a", "8a8a70", "5c3c6a"])), T(-4.5 + 9 * t, a + 0.7 * t, z + 0.2 * t - 1.4 * t * (1 - t)), 0.62, s.r.uniform(0.5, 1.0), 2, 0.05, 0.12, 0, i + a, 12, 8)
+    # On the walls
+    tag(s, "RATS", wallL(-4.44, -4.3, 1.55), 1.05, "28c8a0", lean=0.08)
+    tag(s, "ALLEY CATS", wallR(4.45, 0.0, 1.55), 0.72, "b040ff", lean=0.05)
+    tag(s, "KEEP OUT", wallL(-4.74, 17.6, 1.7), 0.8, "ffb030")
+    for i, (sx, y, z) in enumerate(((-1, 5.15, 1.75), (-1, 7.35, 1.7), (-1, 7.95, 1.6), (-1, -2.75, 1.0), (1, 4.0, 1.7), (1, 5.0, 1.55), (1, 7.7, 1.7), (-1, 9.6, 1.7), (1, -1.3, 2.3))):
+        poster(s, (wallL if sx < 0 else wallR)(sx * (4.44 if abs(y) < 9 and not (sx > 0 and y > 7) else 4.73), y, z) @ RY(0.05 * (i % 3 - 1)), 1.15, i + 1)
+    # On the ground: a skip, bags, crates, somebody's moped, a cat on a lid
+    skip(s, -3.35, 9.3, HALF + 0.05)
+    skip(s, 3.35, 7.5, -HALF - 0.06, "5a3c34")
+    s.prop("bin", -3.75, 4.75, 0.13, 1.12, 0.5)
+    s.prop("bin", -3.70, -2.35, 0.13, 1.12, 2.4)
+    s.prop("bin", 3.65, 1.75, 0.13, 1.12, -0.6)
+    s.prop("bin", 3.55, 5.75, 0.0, 1.1, 1.2)
+    s.prop("hydrant", 3.55, 10.2, 0.13, 0.95, 0.4)
+    bags(s, [(-3.2, 4.2), (-3.5, 7.7), (-3.0, 7.95), (3.1, 5.3), (3.4, 2.5), (-3.2, 11.1), (2.9, 9.2), (-3.3, -2.9)], 1.15)
+    for x, y, z, k, a in ((-3.7, 1.9, 0.13, 0.74, 0.2), (-3.75, 1.95, 0.87, 0.56, -0.2), (-3.2, 2.5, 0, 0.6, 0.5), (3.6, 3.6, 0.13, 0.8, -0.3), (3.62, 3.62, 0.93, 0.6, 0.1), (3.4, 12.6, 0, 0.9, 0.2), (-3.4, 13.0, 0, 0.8, -0.3), (2.45, -3.15, 0, 0.7, 0.35)):
+        s.crate(x, y, z, k, a, "9a7c60")
+    cartons(s, [(-3.4, 3.3), (3.2, 4.4), (-3.65, 8.4), (2.95, 2.95), (2.9, 11.6)])
+    pallet(s, -4.05, -0.1, 0.13, 0.12)
+    pallet(s, 3.9, 0.7, 0.13, 0.05)
+    tyres(s, 3.45, 14.5, 4, 1.1)
+    bike(s, -2.75, 0.9, 1.25, "a82830", 1.15)
+    drum_fire(s, -2.55, 14.6, 1.05, 1.0, 150)
+    crowd(s, [(-3.2, 14.9, 0, HALF - 0.2), (-2.6, 15.7, 0, 0.1)], 0.0)
+    bottle(s, 2.6, -3.1, 0.70, "2c5030", False, 1.2)
+    bottle(s, 2.45, -2.95, 0.70, "6a3a14", False, 1.15)
+    s.crate(-2.95, -1.25, 0, 0.78, 0.28, "a08468")                          # the cat
+    cat(s, T(-2.92, -1.30, 0.78) @ RZ(0.42) @ Matrix.Scale(1.35, 4))
+    s.lamp(-3.45, -0.75, 1.75, "ff50a8", 12, 0.12, 0)
+    s.lamp(-2.3, -2.1, 1.7, "8090ff", 7, 0.25, 0)
+    paper(s, spots(s, 44, -3.9, -4, 3.9, 20, None))
+    cans(s, spots(s, 22, -3.6, -4, 3.6, 14, None))
+    leaves(s, spots(s, 120, -4, -5, 4, 16, None), ["6a4a28", "4a3a28", "7a5a30"], 0.035)
+    s.rubble(S("brick", "a09088"), -3.9, -3, 3.9, 16, 50, 0.03, 0.10)
+    for x, y in ((-0.75, -0.6), (0.8, 9.0)):
+        s.turned(S("plates", "6c6a70"), x, y, 0.0, [(0, 0.012), (0.34, 0.012), (0.36, 0.0)], 32)
+        for i in range(5):
+            slab(s, S("canvas", "101014"), T(x, y, 0.013), 0.5 - 0.05 * abs(i - 2), 0.025, 0.002, (0, -0.22 + 0.11 * i, 0))
+
+
+def cat(s, q, tint="3c3a48", eyes="ffc030"):
+    """Sitting, watching you."""
+    m = S("canvas", tint)
+    s.turned(m, 0, 0, 0, [(0.0, 0.0), (0.105, 0.005), (0.125, 0.06), (0.115, 0.14), (0.085, 0.23), (0.055, 0.29), (0, 0.31)], 22, q @ Matrix.Diagonal((0.86, 1.12, 1, 1)))
+    h = q @ T(0, -0.055, 0.345)
+    s.turned(m, 0, 0, 0, [(0, -0.062), (0.045, -0.050), (0.068, -0.012), (0.066, 0.022), (0.040, 0.050), (0, 0.058)], 20, h)
+    s.turned(m, 0, 0, 0, [(0, -0.024), (0.026, -0.014), (0.028, 0.008), (0, 0.022)], 14, h @ T(0, -0.055, -0.016))
+    for sx in (-1, 1):
+        s.turned(m, 0, 0, 0, [(0.028, 0), (0.014, 0.038), (0, 0.066)], 6, h @ T(sx * 0.040, 0.004, 0.036) @ RY(sx * 0.28))
+        s.turned(Glow(eyes, 2.4), 0, 0, 0, [(0, 0.004), (0.013, 0.0)], 12, h @ T(sx * 0.027, -0.0655, 0.008) @ RX(HALF) @ RY(sx * 0.35))
+        s.turned(m, 0, 0, 0, [(0.022, 0), (0.026, 0.02), (0.020, 0.20), (0, 0.22)], 10, q @ T(sx * 0.042, -0.095, 0))
+        s.turned(m, 0, 0, 0, [(0, -0.05), (0.05, -0.03), (0.055, 0.03), (0, 0.06)], 14, q @ T(sx * 0.085, 0.01, 0.045))
+    s.tube(m, [q @ Vector(p) for p in ((0.05, 0.10, 0.03), (0.17, 0.08, 0.02), (0.20, -0.04, 0.00), (0.16, -0.12, -0.06), (0.17, -0.14, -0.18), (0.14, -0.15, -0.26))], [0.024, 0.024, 0.022, 0.020, 0.018, 0.010], 9, 22)
+
+
+@room(file="arena_rooftop", eye=(0.0, -8.4, 2.35), at=(0.0, 6.0, 3.55), fov=50.0, sky=0.12, lamps=2.6, fill=("6070d8", 70), wet=0.95, exposure=1.36, glow=1.7, rich=1.24, edge=0.24, window=(0.95, 1.55), front=0.09, lit=2.2,
+      haze=(0.075, 0.030, 0.125), clear_to=40.0, thick=0.0075)
+def rooftop(s):
+    """Up over the town: its lights, a tank on legs, dishes, somebody's evening. The tiles cover its middle: what's seen is the sky, both sides and the floor."""
+    s.fires = []
+    night(s, "c0486a", "070a20", "8450d0", lift=0.10)
+    s.ground(S("roofing", "8c8c9c"), -13, -12, 13, 8.2, 0, 0.02)
+    for i in range(9):                                                       # felt, in strips, its seams tarred
+        s.box(S("roofing", "5c5c6a"), -12 + 3.0 * i, -2, 0.002, 0.10, 21, 0.008, 0, 0)
+    cap = S("concrete", "8c8c94")
+    s.wall(S("brick", "a08c88"), -13, 8.2, 13, 8.2, 0.95, 0.36, cap=cap)
+    s.wall(S("brick", "a08c88"), -13, -12, -13, 8.2, 0.95, 0.36, cap=cap)
+    s.wall(S("brick", "a08c88"), 13, 8.2, 13, -12, 0.95, 0.36, cap=cap)
+    for x, line_, c, a in ((-3.7, "WE RUN THIS", "e02c80", 0.02), (0.05, "UP HERE", "28b8d8", -0.03), (5.35, "NO KINGS", "8a50ff", 0.02)):
+        tag(s, line_, T(x, 8.01, 0.47), 0.62, c, lean=a)
+    # The town, in three rows, and the water with a bridge over it
+    neon_town(s, 34, 60, -62, 62, -6, 13, 20, 11, -26)
+    neon_town(s, 66, 105, -115, 115, 8, 40, 26, 12, -30)
+    neon_town(s, 125, 190, -190, 190, 26, 88, 32, 13, -34, "464468")
+    for x, h, c in ((-37, 58, "a03cff"), (-24, 44, "28c8ff"), (33, 62, "28c8ff"), (46, 50, "ff2a9a"), (21, 38, "8a3cff"), (-52, 66, "ff2a9a"), (60, 70, "8a3cff"), (-11, 36, "ff2a9a"), (9, 31, "28c8ff")):       # the ones everybody knows
+        s.front(x, 82, 8, 8, h + 30, "50486c", 0, -30, roof=False)
+        s.box(paint("City|50486c"), x, 82, h, 5.4, 5.4, 6, 0, 0)
+        s.box(paint("City|50486c"), x, 82, h + 6, 3.0, 3.0, 5, 0, 0)
+        s.tube(S("plates", "50505c"), [(x, 82, h + 11), (x, 82, h + 24)], [0.35, 0.06], 6)
+        s.turned(Glow("ff2a20", 6), x, 82, h + 24, [(0, -0.35), (0.38, 0), (0, 0.35)], 10)
+        for sx in (-1, 1):
+            s.box(Glow(c, 3.0), x + sx * 3.6, 77.9, 0, 0.34, 0.2, h * 0.92, bevel=0)
+            s.box(Glow(c, 2.4), x + sx * 2.4, 79.2, h, 0.24, 0.2, 5.6, bevel=0)
+    for i in range(3):                                                       # airships going over
+        x, y, z = ((-30, 96, 41), (13, 120, 52), (44, 100, 33))[i]
+        q = T(x, y, z) @ RZ(0.25 * (i - 1)) @ RY(HALF)
+        s.turned(S("plates", "4a4c5c"), 0, 0, 0, [(0, -6.5), (1.1, -5.4), (1.9, -2.5), (2.0, 0.5), (1.6, 3.6), (0.7, 5.8), (0, 6.6)], 26, q)
+        slab(s, S("plates", "34343e"), T(x, y, z - 2.2), 3.0, 0.9, 0.7)
+        for k in range(5):
+            slab(s, Glow("ffc070", 3), T(x - 1.2 + 0.6 * k, y - 0.47, z - 2.15), 0.34, 0.05, 0.26)
+        slab(s, Glow(NEONS[i], 2.0), T(x, y - 1.95, z), 6.5, 0.05, 0.34)
+        s.turned(Glow("ff2020", 5), x - 6.4, y, z, [(0, -0.2), (0.22, 0), (0, 0.2)], 8)
+    # The tank, left
+    steel, wood = S("plates", "5c5450"), S("planks", "7a5038")
+    x, y, h = -7.6, 4.1, 3.2
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            s.tube(steel, [(x + sx * 1.35, y + sy * 1.35, 0), (x + sx * 1.05, y + sy * 1.05, h)], 0.085, 8)
+            s.box(S("concrete", "7c7a80"), x + sx * 1.35, y + sy * 1.35, 0, 0.5, 0.5, 0.22, 0, 0.02)
+        for a, b in ((0.4, 1.7), (1.7, 3.0)):
+            for k in (-1, 1):
+                s.tube(steel, [(x + sx * 1.25, y - 1.25 * k, a), (x + sx * 1.15, y + 1.15 * k, b)], 0.030, 6)
+                s.tube(steel, [(x - 1.25 * k, y + sx * 1.25, a), (x + 1.15 * k, y + sx * 1.15, b)], 0.030, 6)
+    for z in (1.7, h):
+        for sx in (-1, 1):
+            s.box(steel, x, y + sx * 1.15, z - 0.06, 2.5, 0.10, 0.14, 0, 0)
+            s.box(steel, x + sx * 1.15, y, z - 0.06, 0.10, 2.5, 0.14, 0, 0)
+    s.turned(S("planks", "4c3830"), x, y, h, [(0, 0.0), (1.78, 0.0), (1.78, 0.12), (0, 0.12)], 40)
+    n = 44
+    for i in range(n):                                                       # staves
+        a = TAU * i / n
+        t = s.r.choice(["7a5038", "6c4632", "845a40", "5c4030"])
+        slab(s, S("planks", t), T(x, y, h + 1.72) @ RZ(a) @ T(0, -1.60, 0), 0.224, 0.07, 3.2)
+    for k in range(7):
+        s.ring(S("plates", "8c6c58"), x, y, h + 0.38 + 0.46 * k, 1.645, 0.024, RX(HALF), 64)
+    s.turned(S("corrugated", "7c6c6c"), x, y, h + 3.30, [(1.82, 0.0), (1.80, 0.06), (0.22, 1.05), (0.16, 1.22), (0, 1.26)], 40)
+    s.tube(steel, [(x + 0.4, y - 1.62, h - 0.1), (x + 0.4, y - 1.8, h + 0.4)], 0.02, 5)
+    for dx in (-0.2, 0.2):
+        s.tube(steel, [(x + 1.0 + dx, y - 1.55, 0.2), (x + 1.0 + dx, y - 1.42, h + 3.3)], 0.022, 6)
+    for k in range(20):
+        s.tube(steel, [(x + 0.8, y - 1.545 + 0.004 * k, 0.4 + 0.31 * k), (x + 1.2, y - 1.545 + 0.004 * k, 0.4 + 0.31 * k)], 0.014, 5)
+    s.pipe(S("plates", "7c7478"), [(x, y, h), (x, y, 0.35), (x + 3.4, y + 0.6, 0.35), (x + 3.4, 7.9, 0.35)], 0.11)
+    s.turned(Glow("ff2a20", 5), x, y, h + 4.62, [(0, -0.09), (0.10, 0), (0, 0.09)], 12)
+    s.lamp(x + 2.6, y - 2.4, 0.9, "ff9a48", 210, 0.3, 0)                       # lit from below
+    s.lamp(x + 2.4, y - 1.9, 5.2, "b050ff", 110, 0.5, 0)
+    # The stair house, right: its door's lamp, dishes and a mast on its roof
+    bx, by = 8.5, 5.0
+    s.box(S("brick", "8c7674"), bx, by, 0, 4.6, 3.8, 3.15, 0, 0.02)
+    s.box(cap, bx, by, 3.15, 5.0, 4.2, 0.22, 0, 0.03)
+    q = T(bx - 0.9, by - 1.9, 0)
+    slab(s, S("plates", "5a4448"), q, 1.1, 0.10, 2.15, (0, -0.02, 1.08))
+    slab(s, S("plates", "8c8c94"), q, 0.05, 0.08, 0.16, (0.38, -0.10, 1.05))
+    slab(s, S("concrete", "8c8a90"), q, 1.5, 0.5, 0.12, (0, -0.2, 2.30))
+    slab(s, Glow("ffb868", 5), q, 0.44, 0.14, 0.12, (0, -0.16, 2.17))
+    s.lamp(bx - 0.9, by - 2.5, 2.05, "ffa850", 120, 0.12, 0)
+    beam(s, bx - 0.9, by - 2.15, 2.2, 1.0, 2.1, "ffb060", 0.06, 0.22)
+    tag(s, "3RD FLOOR FALLS", T(bx + 1.0, by - 1.92, 1.9), 0.34, "ffb030", lean=0.06)
+    fusebox(s, T(bx + 0.35, by - 1.91, 1.35), 1.1)
+    vent(s, T(bx + 1.5, by - 1.91, 1.0), 0.9, 0.6)
+    poster(s, T(bx - 1.85, by - 1.92, 1.5), 1.05, 4)
+    dish_m, frame_m = S("plates", "9a9ca8"), S("plates", "4c4c54")
+    for dx, dy, z, r_, az, el in ((-0.9, -0.5, 3.37, 1.35, 0.55, 0.95), (1.35, 0.2, 3.37, 0.95, 0.85, 1.05), (-2.55, -3.1, 0.0, 0.85, 0.40, 1.0)):
+        x, y = bx + dx, by + dy
+        s.tube(frame_m, [(x, y, z), (x, y, z + r_ * 1.1)], 0.07 * r_ + 0.02, 10)
+        for k in range(3):
+            a = TAU * k / 3 + 0.4
+            s.tube(frame_m, [(x + 0.55 * r_ * math.cos(a), y + 0.55 * r_ * math.sin(a), z), (x, y, z + 0.6 * r_)], 0.022, 6)
+        p = T(x, y, z + r_ * 1.25) @ RZ(az) @ RX(el)
+        s.turned(dish_m, 0, 0, 0, [(0, 0.0), (0.35 * r_, 0.035 * r_), (0.7 * r_, 0.15 * r_), (r_, 0.33 * r_), (1.015 * r_, 0.33 * r_), (0.70 * r_, 0.125 * r_), (0.35 * r_, 0.005 * r_), (0, -0.03 * r_)], 48, p)
+        for k in range(3):
+            a = TAU * k / 3
+            s.tube(frame_m, [p @ Vector((0.92 * r_ * math.cos(a), 0.92 * r_ * math.sin(a), 0.30 * r_)), p @ Vector((0, 0, 0.86 * r_))], 0.013, 5)
+        s.turned(frame_m, 0, 0, 0, [(0, -0.08 * r_), (0.08 * r_, -0.08 * r_), (0.08 * r_, 0.06 * r_), (0, 0.06 * r_)], 14, p @ T(0, 0, 0.86 * r_))
+    lattice(s, frame_m, (bx + 1.5, by + 1.1, 3.3), (bx + 1.5, by + 1.1, 9.4), 0.028, 0.36, 14)
+    for k in range(5):
+        s.tube(frame_m, [(bx + 0.7, by + 1.1, 6.2 + 0.6 * k), (bx + 2.3, by + 1.1, 6.2 + 0.6 * k)], 0.012, 4)
+    s.turned(Glow("ff2a20", 6), bx + 1.5, by + 1.1, 9.5, [(0, -0.09), (0.10, 0), (0, 0.09)], 12)
+    s.lamp(bx - 3.2, by - 3.2, 4.8, "28b0ff", 150, 0.6, 0)
+    # Machines that hum, a skylight somebody's awake under
+    for x, y, a, k in ((3.4, 6.6, 0.0, 1.35), (-7.6, 6.9, 0.1, 1.2), (10.4, -0.6, -0.5, 1.5), (-10.4, -0.4, 0.5, 1.5)):
+        s.prop("aircon", x, y, 0, k, a)
+    for x, y in ((2.6, 6.9), (-1.7, 7.0), (-9.9, 2.2), (6.3, 1.0)):
+        s.turned(S("plates", "9a9aa2"), x, y, 0, [(0.17, 0), (0.17, 0.75), (0.32, 0.80), (0.32, 0.92), (0.02, 1.08)], 20)
+    for x, y, a, on in ((-3.4, 2.3, 0.12, True), (3.3, 2.6, -0.1, False)):
+        q = T(x, y, 0) @ RZ(a)
+        slab(s, S("concrete", "7c7c84"), q, 2.3, 1.6, 0.34, (0, 0, 0.17))
+        b = s.mesh(Glow("ffa050", 0.13) if on else paint("Glass|202838"))
+        v = [b.verts.new(q @ Vector(p)) for p in ((-1.05, -0.7, 0.35), (1.05, -0.7, 0.35), (1.05, 0.7, 0.35), (-1.05, 0.7, 0.35), (-0.7, 0, 0.92), (0.7, 0, 0.92))]
+        for f in ((0, 1, 5, 4), (2, 3, 4, 5), (1, 2, 5), (3, 0, 4)):
+            b.faces.new([v[i] for i in f])
+        for c, d in (((-1.05, -0.7, 0.35), (-0.7, 0, 0.92)), ((1.05, -0.7, 0.35), (0.7, 0, 0.92)), ((1.05, 0.7, 0.35), (0.7, 0, 0.92)), ((-1.05, 0.7, 0.35), (-0.7, 0, 0.92)), ((-0.7, 0, 0.92), (0.7, 0, 0.92)), *[((-1.05 + 0.35 * i, -0.7, 0.35), (-0.7 + 0.2333 * i, 0, 0.92)) for i in range(1, 6)], ((-0.93, -0.467, 0.54), (0.93, -0.467, 0.54)), ((-0.82, -0.233, 0.73), (0.82, -0.233, 0.73)), ((-1.05, -0.7, 0.35), (1.05, -0.7, 0.35))):
+            s.tube(S("plates", "50505a"), [q @ Vector(c), q @ Vector(d)], 0.026, 6)
+        if on:
+            s.lamp(x, y - 0.2, 1.3, "ffb860", 130, 0.5, 0)
+    # Somebody's evening: bulbs on a line, crates to sit on, a brazier
+    for a, b in (((-6.2, 3.0, 4.4), (-1.2, 7.9, 3.3)), ((-1.2, 7.9, 3.3), (4.4, 7.9, 3.4)), ((4.4, 7.9, 3.4), (6.3, 3.2, 3.5))):
+        bulbs(s, a, b, 0.42, 9, "ffc070", 6)
+    for x in (-1.2, 4.4):
+        s.tube(steel, [(x, 7.95, 0.9), (x, 7.95, 3.4)], 0.035, 7)
+    drum_fire(s, 4.35, 0.1, 0.95, 0.9, 120)
+    for x, y, k, a in ((3.75, -1.0, 0.55, 0.3), (5.5, -1.0, 0.6, -0.4), (-5.4, -1.0, 0.75, 0.2), (-5.35, -1.0, 0.0, 0.0), (-6.4, -1.6, 0.6, 0.6)):
+        if k:
+            s.crate(x, y, 0, k, a, "9a7c60")
+    bottle(s, 3.70, -0.95, 0.55, "6a3a14", False, 1.2)
+    bottle(s, 3.87, -1.10, 0.55, "2c5030", False, 1.2)
+    crowd(s, [(1.35, 7.35, 0, math.pi + 0.15), (1.95, 7.4, 0, math.pi - 0.3)], 0.0)      # two of them looking at it all
+    for i in range(7):                                                       # pigeons along the edge
+        x = s.r.uniform(-5.4, 6.0)
+        p = T(x, 8.15, 1.12) @ RZ(s.r.uniform(0, TAU))
+        s.turned(S("canvas", "5a5c6a"), 0, 0, 0, [(0, -0.13), (0.045, -0.09), (0.062, 0.0), (0.045, 0.07), (0, 0.11)], 12, p @ T(0, 0, 0.09) @ RX(HALF - 0.35))
+        s.turned(S("canvas", "4a5c58"), 0, 0, 0, [(0, -0.035), (0.032, 0), (0, 0.035)], 10, p @ T(0, -0.10, 0.17))
+    for x, y in ((-10.9, 5.6), (10.9, 1.8)):                                 # pots
+        for k in range(3):
+            s.box(S("planks", "7a6048"), x + 0.0, y - 0.9 * k, 0, 0.5, 0.8, 0.36, 0, 0.012)
+    for a, b in (((-9.5, -1.0), (-3.2, 3.2)), ((9.6, -1.2), (4.4, 6.0)), ((-2.6, 6.4), (2.2, 6.6))):
+        s.cable((*a, 0.03), (*b, 0.03), 0.0, 0.020)
+    s.pipe(S("plates", "8c8a92"), [(12.4, -1.0, 0.24), (6.9, -0.6, 0.24), (6.9, 3.0, 0.24)], 0.10)
+    paper(s, spots(s, 18, -8, -5, 8, 7, None))
+    cans(s, spots(s, 12, -8, -5, 8, 7, None))
+    leaves(s, spots(s, 90, -9, -6, 9, 7.6, None), ["5a4a38", "4a4038"], 0.035)
+    s.rubble(S("roofing", "a0a0a8"), -10, -6, 10, 7.6, 90, 0.02, 0.06)
+
+
+@room(file="arena_lobby", eye=(0.0, -8.0, 2.05), at=(0.0, 5.0, 2.35), fov=50.0, sky=0.07, lamps=1.7, fill=("5060c8", 34), wet=0.95, exposure=1.24, glow=1.7, rich=1.26, edge=0.30, window=(1.0, 1.7), front=0.10, lit=2.0,
+      haze=(0.055, 0.022, 0.095), clear_to=16.0, thick=0.016, rims=("28a0ff", "ff3a6a", 190))
+def yard(s):
+    """Behind the shops, where the fights are: a lamp over a bare patch of wet ground, everybody round it, waiting for two names."""
+    s.fires = []
+    night(s, "44206c", "060a1c", "5c30a0")
+    s.ground(S("asphalt", "8c8c98"), -11, -12, 11, 26, 0, 0.03, 1.3)
+    s.turned(S("concrete", "8c8a90"), 0, 3.4, 0.0, [(0, 0.014), (3.55, 0.014), (3.7, 0.0)], 72)
+    s.ring(S("plaster", "d8c8b8"), 0, 3.4, 0.016, 3.05, 0.035, RX(HALF), 96)
+    for a in (0.7, 2.1, 3.6, 5.2):                                           # (chalk: it's been scuffed)
+        slab(s, S("concrete", "8c8a90"), T(0, 3.4, 0.03) @ RZ(a) @ T(0, -3.05, 0), 0.6, 0.12, 0.03)
+    s.wall(S("brick", "6c5a60"), -8.3, -12, -8.3, 16, 12, 0.4)
+    s.wall(S("brick", "60586a"), 8.3, 16, 8.3, -12, 13, 0.4)
+    # The back: an old works, its yard door up, cars nosed in with their lamps on
+    s.wall(S("brick", "6a565c"), -8.3, 16, 8.3, 16, 9.0, 0.4, 0, [(1.4, 0, 4.4, 3.9), (10.8, 0, 4.4, 3.9)])
+    s.box(S("concrete", "7c7680"), 0, 15.8, 9.0, 17, 0.7, 0.4, 0, 0.03)
+    for x, c in ((-4.7, "ff3a4a"), (4.7, "ff6a30")):
+        s.box(S("brick", "8c6c70"), x, 21, 0, 4.8, 0.2, 4.6, 0, 0)
+        for sx in (-1, 1):
+            s.box(S("brick", "7c6468"), x + sx * 2.35, 18.5, 0, 0.2, 5, 4.6, 0, 0)
+        s.box(S("concrete", "4c4850"), x, 18.5, 4.4, 4.8, 5, 0.2, 0, 0)
+        for k in range(3):
+            slab(s, Glow(c, 3.0), T(x - 1.4 + 1.4 * k, 18.2, 4.2), 0.9, 0.10, 0.06)
+        s.lamp(x, 18.0, 3.2, c, 900, 0.5, 0)
+        for k in range(6):
+            s.box(S("corrugated", "6a6c74"), x, 15.9, 3.35 + 0.11 * k, 4.4, 0.08, 0.10, 0, 0.01)
+    for x in (-1.9, 0.0, 1.9):
+        pane_in(s, T(x, 15.78, 6.2), 1.3, 2.0, {-1.9: "ffb060", 0.0: None, 1.9: "a0b8ff"}[x])
+    for x in (-6.4, -4.2, 4.2, 6.4):
+        pane_in(s, T(x, 15.78, 6.5), 1.3, 1.9, "ffa850" if x == 6.4 else None, x == -4.2, 0.4)
+    words(s, "ff2a50", "ONE ON ONE", T(0, 15.72, 4.5), 0.95, 130, 2.4, 0.030, "221c26")
+    for x, a, t in ((-2.7, HALF + 0.22, "5a1c24"), (2.9, HALF - 0.26, "24405a")):
+        wreck(s, x, 12.6, 0, a, t, 0.0, 3)
+        for d in (-0.58, 0.58):
+            p = T(x, 12.6, 0) @ RZ(a) @ Vector((-2.13, d, 0.62))
+            s.turned(Glow("fff0d0", 8), 0, 0, 0, [(0, 0.03), (0.10, 0.0)], 16, T(*p) @ RZ(a) @ RY(-HALF))
+        p = T(x, 12.6, 0) @ RZ(a) @ Vector((-3.1, 0, 0.7))
+        s.lamp(p.x, p.y, p.z, "ffe8c8", 760, 0.10, 0)
+    # The town over the roofs
+    neon_town(s, 34, 60, -60, 60, 12, 34, 18, 7, -4)
+    neon_town(s, 75, 130, -110, 110, 34, 84, 24, 9, -6)
+    # Wire down the left, on posts; a walkway over the right with people on it
+    m = S("plates", "7c7c88")
+    for i in range(8):
+        y = -6 + 2.2 * i
+        s.tube(m, [(-6.35, y, 0), (-6.35, y, 3.1), (-6.0, y, 3.45)], 0.045, 8)
+    for z in (0.08, 1.6, 3.05):
+        s.tube(m, [(-6.35, -6, z), (-6.35, 9.4, z)], 0.026, 6)
+    for i in range(150):
+        y = -6 + 0.206 * i
+        for d in (-1, 1):
+            a, b = max(-6, min(9.4, y if d > 0 else y)), y + d * 3.0
+            t = max(0.0, min(1.0, ((9.4 if d > 0 else -6) - a) / (b - a)))
+            if t > 0.01 and a < 9.4:
+                s.tube(S("plates", "9a9aa8"), [(-6.35 + 0.006 * d, a, 0.08), (-6.35 + 0.006 * d, a + (b - a) * t, 0.08 + 3.0 * t)], 0.0085, 3)
+    for k in range(3):
+        s.tube(m, [(-6.28 + 0.12 * k, -6, 3.15 + 0.13 * k), (-6.28 + 0.12 * k, 9.4, 3.15 + 0.13 * k)], 0.010, 4)
+    plank = S("planks", "7a6048")
+    for i in range(24):
+        s.box(plank, 7.35, -5.6 + 0.62 * i, 3.0, 1.75, 0.56, 0.07, s.r.uniform(-0.02, 0.02), 0.008)
+    for y in [-5.8 + 2.5 * i for i in range(7)]:
+        for x in (6.55, 8.1):
+            s.tube(m, [(x, y, 0), (x, y, 5.6 if x < 7 else 3.0)], 0.04, 8)
+        s.tube(m, [(6.55, y, 0.3), (8.1, y, 2.7)], 0.026, 6)
+    for z in (3.55, 4.05):
+        s.tube(m, [(6.55, -5.8, z), (6.55, 9.2, z)], 0.030, 7)
+    stairs_out(s, wallL(-8.1, 11.4, 0), 3, 3.4, 3.0)
+    stairs_out(s, wallL(-8.1, 2.0, 0), 3, 3.9, 3.0)
+    for i, y in enumerate((-2.0, 1.2, 4.6, 8.0, 12.6)):
+        for j, z in enumerate((5.4, 8.6)):
+            pane_in(s, wallL(-8.1, y, z), 1.15, 1.8, {(1, 0): "ffb060", (3, 0): "ff80b8", (4, 1): "ffb868"}.get((i, j)), (i + j) % 3 == 1, 0.3 * (i % 2))
+            pane_in(s, wallR(8.1, y, z + 0.4), 1.15, 1.8, {(0, 0): "a0b8ff", (2, 0): "ffb060", (3, 1): "ffc070"}.get((i, j)), (i + j) % 3 == 2, 0.4 * (i % 2))
+    # What hangs over it: a big tin lamp, bulbs strung across, flags
+    pendant(s, 0, 3.4, 5.1, "ffd8a0", 470, 11.0, "3c4048", 2.1, 0.15)
+    s.cable((-8.2, 3.0, 8.6), (8.2, 3.8, 8.9), 0.9, 0.022)
+    for a, b in (((-8.1, 5.6, 6.0), (0, 3.6, 7.0)), ((0, 3.6, 7.0), (8.1, 6.4, 6.0)), ((-8.1, -0.6, 5.6), (0, 3.2, 7.0)), ((0, 3.2, 7.0), (8.1, 0.2, 5.8)), ((-8.1, 12, 5.6), (8.1, 12.8, 5.8))):
+        bulbs(s, a, b, 0.5, 13, "ffb868", 1.6)
+    for i in range(30):
+        t = (i + 0.5) / 30
+        x, z = -8 + 16 * t, 6.4 - 2.4 * t * (1 - t)
+        b = s.mesh(S("canvas", ["c03040", "d8a030", "2c70a8", "d8d0c0"][i % 4]))
+        b.faces.new([b.verts.new(p) for p in ((x - 0.16, 9.4, z), (x + 0.16, 9.4, z), (x + s.r.uniform(-0.05, 0.05), 9.34, z - 0.42))])
+    # Everybody
+    ring_ = []
+    for i in range(34):
+        a = math.pi * (-0.20 + 1.40 * (i + s.r.uniform(-0.25, 0.25)) / 33)
+        d = 4.35 + s.r.uniform(-0.15, 0.35) + (i % 2) * 0.75
+        ring_.append((d * 1.10 * math.cos(a), 3.4 + d * math.sin(a), 0, a - HALF))
+    crowd(s, ring_, 0.30, dark=True)
+    crowd(s, [(s.r.uniform(-5.6, 5.6), s.r.uniform(9.4, 11.0), 0, 0.0) for _ in range(12)], 0.3, dark=True)
+    crowd(s, [(7.0 + s.r.uniform(-0.15, 0.5), y, 3.07, -HALF) for y in (-0.9, -0.1, 1.5, 2.4, 3.1, 4.9, 6.0, 7.2)], 0.4, dark=True)
+    crowd(s, [(-7.2, y, 0, HALF) for y in (0.2, 1.1, 2.6, 4.4, 5.2, 7.3)], 0.2, dark=True)
+    crowd(s, [(-5.3, -0.7, 0, HALF), (5.05, -0.5, 0, -HALF)], 0.12, (0.98, 1.06), dark=True)
+    # Fires, signs, what they've brought
+    drum_fire(s, -5.55, 1.3, 1.15, 1.15, 210)
+    drum_fire(s, 5.65, 1.2, 1.15, 1.15, 210)
+    drum_fire(s, 3.6, 9.6, 1.0, 1.0, 120)
+    words(s, "28c8ff", "PLACE YOUR BETS", wallL(-8.08, 0.9, 3.1), 0.50, 90, 2.4, 0.018, "1c1c26")
+    blade(s, "ff2a9a", 7.2, 9.7, 4.4, 0.9, 3.0, "PIT")
+    line(s, "a040ff", [(-8.05, 6.6, 1.0), (-8.05, 6.6, 4.4)], 70)
+    line(s, "ff2a9a", [(8.05, -1.0, 0.8), (8.05, -1.0, 2.8)], 70)
+    tag(s, "HOUSE RULES", wallL(-8.08, 5.4, 1.5), 0.8, "28b8d8", lean=0.05)
+    tag(s, "TWO GO IN", wallR(8.08, 3.6, 1.5), 1.1, "e02c80", lean=0.04)
+    tag(s, "ONE WALKS", wallR(8.08, 8.6, 1.6), 1.1, "ffb030", lean=-0.04)
+    for i, (sx, y, z) in enumerate(((-1, 9.0, 1.9), (-1, 9.8, 1.7), (1, 0.2, 1.8), (1, -0.3, 2.3), (-1, -2.7, 1.9), (1, 11.6, 1.8))):
+        poster(s, (wallL if sx < 0 else wallR)(sx * 8.08, y, z) @ RY(0.05 * (i % 3 - 1)), 1.3, i)
+    for x, y, z, k, a in ((-3.95, -3.5, 0, 0.80, 0.25), (-4.9, -3.35, 0, 0.95, -0.15), (-4.85, -3.35, 0.95, 0.62, 0.2), (4.15, -3.55, 0, 0.84, -0.3), (6.6, -3.0, 0, 1.0, 0.1), (6.6, -3.0, 1.0, 0.7, 0.4), (-6.0, 9.8, 0, 1.0, 0.1), (5.7, 10.2, 0, 1.0, -0.2)):
+        s.crate(x, y, z, k, a, "9a7c60")
+    q = T(4.15, -3.55, 0.84) @ RZ(-0.3)                                      # the bank: a tin of money, a slate, dice
+    slab(s, S("plates", "3c4438"), q, 0.44, 0.30, 0.13, (0.05, 0.10, 0.065))
+    for i in range(6):
+        notes(s, q @ T(-0.22 + 0.11 * (i % 3), -0.18 + 0.10 * (i // 3), 0) @ RZ(0.3 * i) @ Matrix.Scale(0.6, 4), s.r.randint(1, 4))
+    bottle(s, -4.05, -3.55, 0.80, "2c5030", False, 1.25)
+    bottle(s, -3.82, -3.40, 0.80, "6a3a14", False, 1.25)
+    glove(s, -4.75, -3.45, 1.60, 0.6, "b02028", 1.1)
+    tyres(s, -6.9, -2.4, 4, 1.1)
+    bike(s, 5.3, 8.3, 2.3, "a82830", 1.15)
+    bike(s, -4.9, 10.6, 0.9, "2c5a90", 1.15, "a0d0ff")
+    for x, y in ((-5.9, 8.2), (6.2, 9.2), (-7.4, 9.9)):
+        s.prop("bin", x, y, 0, 1.1, x)
+    bags(s, [(-6.9, 8.8), (-7.3, -1.0), (6.9, 10.6)], 1.15)
+    grid_ = T(-3.3, -2.6, 0.010)                                             # steam comes up here
+    slab(s, S("canvas", "08080a"), grid_, 1.3, 0.8, 0.004)
+    for i in range(13):
+        slab(s, S("plates", "70707a"), grid_, 0.03, 0.8, 0.02, (-0.6 + 0.1 * i, 0, 0.008))
+    paper(s, spots(s, 40, -6, -4, 6, 11, lambda x, y: math.hypot(x, y - 3.4) < 3.0))
+    cans(s, spots(s, 24, -6, -4, 6, 11, lambda x, y: math.hypot(x, y - 3.4) < 3.2))
+    s.rubble(S("brick", "a09088"), -7, -4, 7, 14, 40, 0.03, 0.09)
+
+
 # ── Filming them ─────────────────────────────────────────────────────────────
 
 def air(m, colour, power, z, deep):
@@ -1080,10 +1739,47 @@ def air(m, colour, power, z, deep):
     s.t.links.new(a.outputs[0], s.new("OutputMaterial").inputs[0])
 
 
+def props(s):
+    """The arenas' own things that stand about in it (assets/models/prop_*.glb)."""
+    out = []
+    for i, (name, x, y, z, k, turn, _) in enumerate(s.marks):
+        was = set(bpy.data.objects)
+        bpy.ops.import_scene.gltf(filepath=os.path.join(ra.ROOT, "assets", "models", "prop_%s.glb" % name))
+        e = ra.put("Prop_%d" % i, None)
+        e.matrix_world = T(x, y, z) @ RZ(turn) @ Matrix.Scale(k, 4)
+        for o in [o for o in bpy.data.objects if o not in was and o is not e]:
+            if o.parent is None:
+                o.parent = e
+            if o.type == "MESH":
+                out.append(o)
+    bpy.context.view_layer.update()
+    return out
+
+
+def heavens(m, low, high, cloud, lift):
+    """The night sky: the town's glow along the bottom of it, dark overhead, clouds lit from below."""
+    s = film.Nodes(m.node_tree)
+    s.n.clear()
+    way = s.vec("NORMALIZE", s.new("NewGeometry").outputs["Position"])
+    x, y, z = s.split(way)[:3]
+    up = s.sub(z, lift)
+    flat = s.join(s.math("DIVIDE", x, s.add(s.math("MAXIMUM", up, 0.0), 0.16)), s.math("DIVIDE", y, s.add(s.math("MAXIMUM", up, 0.0), 0.16)), 0.0)
+    base = s.mix(s.math("POWER", s.step(up, -0.03, 0.42), 0.6), film.lin(low), film.lin(high))
+    n = s.noise(s.vec("ADD", flat, s.vec("SCALE", s.join(s.noise(flat, 0.9, 4), s.noise(flat, 1.1, 4), 0.0), 0.9)), 0.62, 11, 0.60)
+    puff = s.mul(s.step(n, 0.50, 0.74), s.step(up, 0.70, 0.05))
+    under = s.mul(s.step(n, 0.60, 0.50), s.step(n, 0.44, 0.52))               # (the town's light catches their edges)
+    c = s.vec("ADD", base, s.vec("SCALE", film.lin(cloud), s.add(s.mul(puff, 0.30), s.mul(under, 0.16))))
+    e = s.new("Emission")
+    s.put(e.inputs[0], c)
+    s.put(e.inputs[1], 1.0)
+    s.t.links.new(e.outputs[0], s.new("OutputMaterial").inputs[0])
+
+
 def shot(name, out, k, look_only):
     t0 = time.time()
     bpy.ops.wm.read_factory_settings(use_empty=True)
     s, look = Set(name, sum(map(ord, name))), dict(LOOKS[name])
+    name_ = look.get("file", "bg_" + name)                                   # (what the picture's called)
     ROOMS[name](s)
     objs = []
     for key, bm in list(s.bm.items()) + [(key, bm) for how, _, where, bms, _ in s.movers for key, bm in bms.items() if not bmesh.ops.transform(bm, matrix=where, verts=bm.verts)]:
@@ -1097,8 +1793,12 @@ def shot(name, out, k, look_only):
         if p[0] == "Beam":
             m.use_nodes = True
             air(m, p[4], float(p[1]), float(p[2]), float(p[3]))
+        elif p[0] == "Night":
+            m.use_nodes = True
+            heavens(m, *p[2:5], float(p[1]))
         elif p[0] in ("S", "Glow", "City", "Water", "Glass"):
             film.make(m, look)
+    objs += props(s)
     ra.light({"ambient": look.get("ambient", "504878"), "level": 1.0, "power": 0.0}, look)
     v = bpy.context.view_layer
     v.use_pass_z = v.use_pass_normal = v.use_pass_emit = v.use_pass_ambient_occlusion = True
@@ -1138,14 +1838,18 @@ def shot(name, out, k, look_only):
     if fires:
         sheet = develop.read_picture(os.path.join(ra.ROOT, "assets", "live", "fx.webp"))[..., 0]
         pic = develop.burn(pic, a["Depth"], sorted(fires, key=lambda f: -f[2]), sheet)
+    # (the ink's lines reach round from the far edge: its first and last rows are taken from beside them)
+    rim = math.ceil(6 * h / 2160)
+    pic[:rim], pic[-rim:] = pic[rim], pic[-rim - 1]
+    pic[:, :rim], pic[:, -rim:] = pic[:, rim:rim + 1], pic[:, -rim - 1:-rim]
     if look_only:
-        develop.write(os.path.join(out, "bg_%s_look.webp" % name), pic, 90)
+        develop.write(os.path.join(out, "%s_look.webp" % name_), pic, 90)
     else:
-        develop.write(os.path.join(out, "bg_%s.jpg" % name), pic, 90)
+        develop.write(os.path.join(out, "%s.jpg" % name_), pic, 90)
         far = np.clip(np.log(np.clip(a["Depth"], 1.5, 45.0) / 1.5) / math.log(30.0), 0, 1)[::4, ::4]
         half = lambda c: develop.blur(np.clip(c, 0, 1), 2)[::4, ::4]         # noqa: E731
         glow = develop.ease(develop.lum(a["Emission"]), 0.6, 2.0)
-        develop.write(os.path.join(out, "bg_%s_z.png" % name), np.stack([far, half(a["wet"]), half(glow)], -1))
+        develop.write(os.path.join(out, "%s_z.png" % name_), np.stack([far, half(a["wet"]), half(glow)], -1))
     print("%s: done in %.1f s" % (name, time.time() - t0), flush=True)
 
 

@@ -21,7 +21,7 @@ var _last_tick := -1
 
 func _ready() -> void:
 	back_to = ""
-	UI.background(self, "arena_lobby.jpg" if UI.tex("arena_lobby.jpg") else "menu_background.jpg", 0.62)   # (the crowd waiting for a fight)
+	UI.background(self, "arena_lobby.jpg" if UI.tex("arena_lobby.jpg") else "menu_background.jpg", 0.42)   # (the crowd waiting for a fight)
 	Game.sound.ambience("crowd")
 	UI.title(self, "FREE-FOR-ALL", ACCENT)
 	var sub := UI.label("4 players · every one for themselves · last one standing wins", 24, UI.MUTED)
@@ -41,6 +41,12 @@ func _ready() -> void:
 	_clock.position = Vector2(860, 668)
 	_clock.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	add_child(_clock)
+	var plate := Panel.new()   # (the yard's lamp shines on the ground right behind these two lines)
+	plate.add_theme_stylebox_override("panel", UI.box(Color(0.03, 0.03, 0.08, 0.72), Color(1, 1, 1, 0.08), 1, 12))
+	plate.position = Vector2(960 - 520, 780)
+	plate.size = Vector2(1040, 88)
+	plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(plate)
 	_status = UI.label("CONNECTING…", 24, UI.MUTED, true)
 	_status.size = Vector2(1920, 34)
 	_status.position = Vector2(0, 790)

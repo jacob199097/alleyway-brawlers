@@ -228,6 +228,7 @@ function forSeat(v, seat) {
  * @param {(playerId, cardIds) => Promise<object>} [deps.veteranTiers]  their veteran cards' tiers {cardId: tier}
  * @param {(playerId, cardIds) => Promise<string[]>} [deps.animatedCards]  which of these cards they own animated (economy/animated.js)
  * @param {(playerId, cardIds) => Promise<object>} [deps.veteranXp]  their cards' card XP {cardId: xp}
+ * @param {(playerId, cardIds) => Promise<object>} [deps.veteranKos]  their cards' knockouts {cardId: kos}
  * @param {(playerId, cardIds, won, tracker) => Promise<Array>} [deps.recordVeterans]  cards played + what they did (veterans.track) → new veteran tiers
  * @param {(m) => Promise<object|null>} [deps.recordInfluence]  turf map influence won in the match's district
  * @param {(district) => object|null} [deps.districtGang]  the gang running a district ({name, district, seed}): a turf map fight's CPU
@@ -385,6 +386,7 @@ function createOnlineService(io, deps) {
             if (e.bot || e.setup.lent) continue;   // (a lent story deck: none of these cards are the player's)
             e.vets = await deps.veteranTiers?.(e.playerId, deckIds(e.setup))?.catch?.(() => ({})) ?? {};
             e.vetXp = await deps.veteranXp?.(e.playerId, deckIds(e.setup))?.catch?.(() => ({})) ?? {};
+            e.vetKos = await deps.veteranKos?.(e.playerId, deckIds(e.setup))?.catch?.(() => ({})) ?? {};
             e.anim = await deps.animatedCards?.(e.playerId, deckIds(e.setup))?.catch?.(() => []) ?? [];   // (their animated cards: both see them move)
             const c = counts ? await deps.activeContract?.(e.playerId)?.catch?.(() => null) ?? null : null;
             e.contract = c ? contracts.tracker(c) : null;
@@ -419,7 +421,7 @@ function createOnlineService(io, deps) {
     function profileOf(seat) {
         return { username: seat.profile.username, level: seat.profile.level, avatar_url: seat.profile.avatar_url, rank: seat.profile.rank || null,
             clan: seat.profile.clan || null, clan_level: seat.profile.clan_level || null,
-            title: seat.profile.title || null, card_back: seat.profile.card_back || null, vets: seat.vets || {}, vet_xp: seat.vetXp || {}, anim: seat.anim || [],
+            title: seat.profile.title || null, card_back: seat.profile.card_back || null, vets: seat.vets || {}, vet_xp: seat.vetXp || {}, vet_kos: veterans.kosNow(seat.vetKos, seat.vet), anim: seat.anim || [],
             showcase: seat.profile.showcase || [], champion: seat.profile.champion || [], crew: seat.profile.crew || null, border_tier: seat.profile.border_tier || null,
             ...(seat.profile.bot ? { bot: true, subtitle: seat.profile.subtitle || 'CPU OPPONENT', ...(seat.profile.stars ? { stars: seat.profile.stars } : {}) } : {}) };   // (a CPU: who it is; a turf gang's stars)
     }

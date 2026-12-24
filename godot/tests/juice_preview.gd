@@ -4,6 +4,7 @@ extends Node
 ##   godot --path godot res://tests/juice_preview.tscn -- <folder> land <arena>...   a light and a heavy card landing
 ##   godot --path godot res://tests/juice_preview.tscn -- <folder> enter <clan>...   a Legendary's entrance
 ##   godot --path godot res://tests/juice_preview.tscn -- <folder> drag              a card carried about
+##   godot --path godot res://tests/juice_preview.tscn -- <folder> tag               veterans' KO tags on the table, one ticking over to a round number
 
 const COLORS := {"nebula": "#8b4dff", "militia": "#7a9a3a", "wildcard": "#ffcf4a", "underworld": "#9a4dff", "arsonists": "#ff6a2a", "pirates": "#2ac8c0", "neutral": "#c0c0c8"}
 var _out := ""
@@ -43,6 +44,38 @@ func _card(clan: String, heavy := false, legend := false) -> Dictionary:
 		if best.is_empty() or (int(c.get("authority", 0)) > int(best.get("authority", 0))) == heavy:
 			best = c
 	return best.duplicate(true)
+
+
+func _tag(_what: String) -> void:
+	var d := await _duel()
+	var had := {"player": {}, "opponent": {}}
+	var ranks := {"player": {}, "opponent": {}}
+	var clans := ["arsonists", "militia", "wildcard", "pirates", "underworld", "nebula"]
+	var put: Array = []
+	for side in ["player", "opponent"]:
+		for i in 5:
+			var clan: String = clans[(i + (0 if side == "player" else 2)) % 6]
+			var id := str(_card(clan, i % 2 == 1).id)
+			ranks[side][id] = 1 + (i + 2) % 3
+			had[side][id] = [9, 24, 3, 131, 1046][i]
+	d._vets = ranks
+	d._vet_kos = had
+	for side in ["player", "opponent"]:
+		for i in 5:
+			var v: CardView = _put(d, clans[(i + (0 if side == "player" else 2)) % 6], side, i, i % 2 == 1)
+			if i in [1, 4]:   # (in DEF)
+				v.home_rot = PI / 2.0
+				v.rotation = PI / 2.0
+			put.append(v)
+	await get_tree().create_timer(1.0).timeout
+	await _sheet("tag_table", 1, 0.1, Rect2(0, 0, 1920, 1080), 1, 1.0)
+	d._count_ko({"type": "attack", "side": "player", "card": put[0].card})
+	d._count_ko({"type": "ko", "side": "opponent", "slot": 0, "card": put[5].card})
+	assert(int(had.player[str(put[0].card.id)]) == 10)
+	await _sheet("tag_tick", 12, 0.1, Rect2(put[0].position - Vector2(150, 200), Vector2(300, 320)), 6, 1.1)
+	d._count_ko({"type": "phase"})
+	d._count_ko({"type": "ko", "side": "opponent", "slot": 1, "card": put[6].card})
+	print("tag: ", "ok" if int(had.player[str(put[0].card.id)]) == 10 else "FAIL: a KO after the attack was counted")
 
 
 func _put(d: Node, clan: String, side: String, slot: int, heavy := false) -> Node2D:

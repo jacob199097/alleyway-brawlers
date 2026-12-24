@@ -24,10 +24,10 @@ import { fileURLToPath } from 'node:url';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const TOURS = join(ROOT, 'builds/site_shots');   // (builds/ is not in git: the screenshots are 4 MB each)
 const SITE = join(ROOT, 'website');
-const PORT = 3999;
+const PORT = Number(process.env.PORT) || 3999;     // (two tours at once, with --only: a port each)
 
 // tour mode (its folder in builds/site_shots/) → the tour's flags
-const MODES = { site: ['--site', '--autoplay', '--no-intro'], 'turf-map': ['--turf-map'] };
+const MODES = { site: ['--site', '--autoplay', '--no-intro'], 'turf-map': ['--turf-map'], veterans: ['--veteran-frames'] };
 const TURF_BOSS = 'veyr';   // (SITE_BOSS in screens_tour.gd)
 
 // [name on the site, screenshot, caption, what it shows (for screen readers), tags]
@@ -48,7 +48,9 @@ const SHOTS = [
     ['awaken', 'site/site_awaken_09', 'Captain Marlow AWAKENS: when the moment comes, a leader takes the street himself.',
         'A Pirates leader card in a burst of rays under the words CAPTAIN MARLOW AWAKENS.', ['gallery']],
     ['legendary', 'site/site_deploy_10', 'A Legendary takes the street: Iron Lieutenant Kessler drops in for the Militia.',
-        'A Militia card in a burst of golden rays under the words LEGENDARY · IRON LIEUTENANT KESSLER.', ['gallery']],
+        'A comic panel bursts over the board: Iron Lieutenant Kessler of the Militia, bullet holes in the page, under the lettering RATATATAT!', ['gallery']],
+    ['veteran', 'veterans/v05_zoom', 'Veteran cards wear their fights: Red Annie Rourke in her clan\'s steel, Battle-Scarred.',
+        'A Pirates card close up, framed in steel rope with an anchor on top, claw marks torn across its picture, beside its three mastery quests.', ['gallery']],
     ['inferno', 'site/site_inferno_25', 'Inferno Shockwave: the whole Nebula line catches fire at once.',
         'An Arsonists Hustle sets every Nebula character on the board burning, with Cinder, the Arsonists\' leader, on the field.', ['gallery']],
     ['turf-boss', 'site/site_turf_intro_08', 'Turf Defense: you and a partner against Veyr, the Hollow King, and his army of the dead.',
@@ -72,7 +74,7 @@ const SHOTS = [
     ['card-library', 'site/site_card_library', 'The Card Library: every card, and how many you own.',
         'A grid of cards in the Card Library.'],
     ['turf-map', 'turf-map/t04_claimed', 'The turf map: every district of the city, and who holds it this week.',
-        'A painted map of the city at night with a clan emblem over each district.'],
+        'The city from above at night, streets, river and all, with a clan emblem over each district.'],
     ['fight-mode', 'site/site_fight_mode', 'Five ways to play.',
         'The battle mode screen: Casual Brawl, Ranked Brawl, VS CPU, Free-for-all and Turf Defense.'],
     ['rank-up', 'site/site_rank_up', 'Ranking up to Underboss.',
@@ -115,8 +117,8 @@ async function tours() {
             console.log(`Tour "${mode}"...`);
             const partner = mode === 'site' ? spawn(godot, ['--headless', '--path', join(ROOT, 'godot'), 'res://tests/online_bot.tscn', '--',
                 'ashfall@example.com', `http://127.0.0.1:${PORT}`, `--turf=${TURF_BOSS}:1`, '--autoplay'], { stdio: 'ignore' }) : null;
-            const r = spawnSync(godot, ['--path', join(ROOT, 'godot'), '--rendering-driver', 'opengl3_angle', 'res://tests/screens_tour.tscn',
-                '--', out.replace(/\\/g, '/'), `http://127.0.0.1:${PORT}`, ...flags], { stdio: 'ignore', timeout: 900_000 });
+            const r = spawnSync(godot, ['--path', join(ROOT, 'godot'), '--audio-driver', 'Dummy', '--rendering-driver', 'opengl3_angle', 'res://tests/screens_tour.tscn',
+                '--', out.replace(/\\/g, '/'), `http://127.0.0.1:${PORT}`, ...flags], { stdio: 'ignore', timeout: 2_400_000 });
             partner?.kill();
             if (r.error) throw new Error(`Tour "${mode}": ${r.error.message}`);
             console.log(`  ${readdirSync(out).filter((f) => f.endsWith('.png')).length} screenshots in builds/site_shots/${mode}/`);

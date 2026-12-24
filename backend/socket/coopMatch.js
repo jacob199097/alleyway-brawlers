@@ -114,6 +114,7 @@ function actionFrom(action, seat) {
  * @param {(playerId, clan, outcome) => Promise} [deps.masteryProgress]
  * @param {(playerId, cardIds) => Promise<object>} [deps.veteranTiers]  veteran cards' tiers {cardId: tier}
  * @param {(playerId, cardIds) => Promise<object>} [deps.veteranXp]  the cards' card XP {cardId: xp}
+ * @param {(playerId, cardIds) => Promise<object>} [deps.veteranKos]  the cards' knockouts {cardId: kos}
  * @param {(playerId, cardIds, won, tracker) => Promise<Array>} [deps.recordVeterans]  cards played + what they did (veterans.track) → new veteran tiers
  * @param {(m) => Promise<object|null>} [deps.recordInfluence]  turf map influence won in the boss's district
  * @param {(deckId, outcome) => Promise} [deps.recordDeck]
@@ -135,7 +136,7 @@ function createCoopService(io, deps) {
     function profileOf(e) {
         const p = e.profile || {};
         return { username: p.username, level: p.level, avatar_url: p.avatar_url, title: p.title || null,
-            card_back: p.card_back || null, cpu: !!e.bot, boss: !!e.bot, vets: e.vets || {}, vet_xp: e.vetXp || {}, anim: e.anim || [], border_tier: p.border_tier || null };
+            card_back: p.card_back || null, cpu: !!e.bot, boss: !!e.bot, vets: e.vets || {}, vet_xp: e.vetXp || {}, vet_kos: veterans.kosNow(e.vetKos, e.vet), anim: e.anim || [], border_tier: p.border_tier || null };
     }
 
     // ── Quick match ──
@@ -301,6 +302,7 @@ function createCoopService(io, deps) {
             const ids = [...(e.setup?.deck || []), ...(e.setup?.hideout || [])].map(c => c?.id).concat(e.setup?.leader).filter(x => typeof x === 'string');
             e.vets = await deps.veteranTiers?.(e.playerId, ids)?.catch?.(() => ({})) ?? {};
             e.vetXp = await deps.veteranXp?.(e.playerId, ids)?.catch?.(() => ({})) ?? {};
+            e.vetKos = await deps.veteranKos?.(e.playerId, ids)?.catch?.(() => ({})) ?? {};
             e.anim = await deps.animatedCards?.(e.playerId, ids)?.catch?.(() => []) ?? [];
         }
         const seats = ['p1', 'p2', 'boss'];

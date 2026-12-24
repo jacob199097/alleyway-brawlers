@@ -198,6 +198,8 @@ var _names := {}          # side -> name, for a spectator's texts
 var _chosen_back := {"player": "", "opponent": ""}   # side -> card back the player chose ("" = their clan's)
 var _vets := {}   # side -> that player's veteran cards {card id: tier} (the match's profiles): their marks
 var _anims := {}   # side -> that player's animated cards {card id: true} (the match's profiles' anim): they move
+var _vet_kos := {}   # side -> that player's cards' knockouts {card id: kos} (the profiles' vet_kos, counted on here: _count_ko)
+var _ko_by := {}   # whose attack it is: {side, id}
 var _vet_xp := {}   # side -> that player's card XP {card id: xp} (the profiles' vet_xp; none from an older server)
 var _replay_next := 0     # next update to play
 var _replay_wait := 0.0
@@ -413,6 +415,9 @@ func _ready() -> void:
 		var px = profs[side].get("vet_xp") if profs[side] is Dictionary else null
 		if px is Dictionary:
 			_vet_xp[side] = px
+		var pk = profs[side].get("vet_kos") if profs[side] is Dictionary else null
+		if pk is Dictionary:
+			_vet_kos[side] = pk.duplicate()
 	var watched: bool = online_start.get("spectate", false) or online_start.get("replay", false)
 	if not watched:   # (watching or a replay: the watched player's plate, below)
 		_build_panel("player", $HUD/UI/PlayerPanel, str(me.get("username", "YOU")).to_upper().left(14),
@@ -2747,9 +2752,43 @@ func _note_play(ev: Dictionary) -> void:
 	PlayOfMatch.note(_play_log, ev, duel.turn, seen)
 
 
+## A veteran's KOs (ui/ko_tag.gd), counted on through the match by the server's rule (backend/economy/veterans.js, track): a KO
+## is the card's whose attack it came in, until the phase or the turn changes; one sent out of the game is nobody's.
+func _count_ko(ev: Dictionary) -> void:
+	match ev.type:
+		"attack":
+			_ko_by = {"side": ev.side, "id": str(ev.card.get("id", ""))} if ev.get("card") is Dictionary else {}
+		"phase", "turn":
+			_ko_by = {}
+		"ko":
+			if _ko_by.is_empty() or ev.side == _ko_by.side or ev.get("exiled", false) or not _vet_kos.has(_ko_by.side):
+				return
+			var id: String = _ko_by.id
+			var n := int(_vet_kos[_ko_by.side].get(id, 0)) + 1
+			_vet_kos[_ko_by.side][id] = n
+			if int(_vets.get(_ko_by.side, {}).get(id, 0)) > 0:
+				_tick_tag(_ko_by.side, id, n)
+
+
+## The tag of the card that did it ticks over as the KO lands; a round number is called out.
+func _tick_tag(side: String, id: String, n: int) -> void:
+	await _wait(0.4)
+	var told := false
+	for v in cards_layer.get_children():
+		if v is CardView and v.side == side and v.veteran > 0 and str(v.card.get("id", "")) == id and v.face_up:
+			v.count_ko()
+			if not told:
+				told = true
+				Sfx.play("anvil", 1.5, -15.0)
+				if CardView.KoTag.MILESTONES.has(n):
+					_float_text(v.position - Vector2(0, 118.0 * v.scale.y), "%d KOs" % n, UI.VETERAN_COLORS[mini(v.veteran, 3)], 34)
+					Sfx.play("anvil", 0.8, -5.0)
+
+
 ## Bookkeeping for the post-match screen: cards the player played and morale dealt per card.
 func _track(ev: Dictionary) -> void:
 	_note_play(ev)
+	_count_ko(ev)
 	match ev.type:
 		"summon", "set", "hustle":
 			if ev.side == "player" and not ev.get("set", false):
@@ -7681,6 +7720,7 @@ func _new_view(c: Dictionary, side: String, up: bool) -> CardView:
 	cards_layer.add_child(v)
 	v.board_base = _sc(side)
 	v.vets = _vets.get(side, {})
+	v.vet_kos = _vet_kos.get(side, {})   # (the same dictionary: it's counted on in _count_ko)
 	v.anims = _anims.get(side, {})
 	v.setup(c, side, up)
 	v.scale = Vector2.ONE * v.board_scale   # (starts at its board's size: FFA opponents' are smaller)
@@ -10423,6 +10463,8 @@ func _zoom_hovered() -> bool:
 	zc.anim = v.animated   # (and its owner's animated version)
 	if _vet_xp.has(v.side) and not v.card.get("token", false):
 		zc.vet_xp = int(_vet_xp[v.side].get(str(v.card.get("id", "")), 0))   # (and its owner's card XP)
+	if _vet_kos.has(v.side) and not v.card.get("token", false):
+		zc.vet_kos = int(_vet_kos[v.side].get(str(v.card.get("id", "")), 0))
 	zc.mine = v.side == "player" and _replay.is_empty() and not _spectating   # (yours: the zoom shows its card XP)
 	if v.card.has("uid"):
 		zc.uid = v.card.uid   # (a token zooms in on the same one of its artworks as on the field)

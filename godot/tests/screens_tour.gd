@@ -7,6 +7,7 @@ extends Node
 ## --auction (the auction house's tabs: against a local backend/server.js with auctions in its database,
 ## as the mock server has none).
 ## --obtain: the Card Library's HOW TO GET IT for each kind of card.
+## --backdrops: the screens over the filmed street, rooftop and yard. --veteran-frames: veteran cards, in the library and the zoom.
 ## --site: the pictures on the website (tools/site_shots.mjs turns them into website/shots).
 
 var _out := "user://tour"
@@ -17,6 +18,7 @@ func _ready() -> void:
 	if args.size() > 0:
 		_out = args[0]
 	Game.settings.server_url = args[1] if args.size() > 1 and not args[1].begins_with("--") else "http://127.0.0.1:3999"
+	Game.settings.show_fps = false   # (the pictures don't show it)
 	DirAccess.make_dir_recursive_absolute(_out)
 	_run()
 
@@ -275,6 +277,10 @@ func _site_scene(s: Dictionary) -> void:
 		d._pile_backs[key].rect.queue_free()
 	d._pile_backs.clear()
 	d._vets = {"player": you.get("vets", {}), "opponent": foe.get("vets", {})}
+	for side in d._vets:   # (and how many each has knocked out: more, the higher its rank)
+		d._vet_kos[side] = {}
+		for id in d._vets[side]:
+			d._vet_kos[side][id] = [0, 7, 33, 118][int(d._vets[side][id])] + absi(hash(id)) % 9
 	d._make_leader_views()
 	d._build_from_view()
 	d.counts = st._counts()
@@ -1122,6 +1128,7 @@ func _run() -> void:
 		var theirs: Dictionary = CardDB.get_card(wordiest).duplicate()
 		theirs.veteran = 1
 		theirs.vet_xp = 31
+		theirs.vet_kos = 24
 		theirs.mine = false
 		UI.card_zoom(_screen(), theirs, true)
 		await _shot("zoom_theirs", 0.8)
@@ -1231,6 +1238,7 @@ func _run() -> void:
 			for i in 4:
 				var tile := CardTile.make(picks[clan], Vector2(176, 249))
 				tile.veteran = i
+				tile.kos = [0, 8, 47, 1250][i]
 				tile.position = Vector2(30 + (row % 2) * 950 + i * 228, 20 + (row / 2) * 262)
 				veil.add_child(tile)
 			row += 1
@@ -1241,7 +1249,7 @@ func _run() -> void:
 		var some: Array = lib.find_children("*", "Control", true, false).filter(func(n): return n is CardTile)
 		for i in some.size():
 			var id := str(some[i].card.get("id", ""))
-			Game.veterans[id] = {"tier": i % 4, "kos": 2, "wins": 1}
+			Game.veterans[id] = {"tier": i % 4, "kos": [3, 9, 36, 128][i % 4] + i % 7, "wins": 4 + i % 19, "plays": 9 + (i * 5) % 31}
 		lib._detail_id = ""
 		lib._render()
 		await _shot("v02_library", 1.5)
@@ -1257,8 +1265,16 @@ func _run() -> void:
 		var z: Dictionary = CardDB.get_card("card_pira_013").duplicate()
 		z.veteran = 2
 		z.mine = true
+		z.vet_kos = 58
+		Game.veterans["card_pira_013"] = {"tier": 2, "kos": 58, "wins": 27, "plays": 44, "effects": 12}
 		UI.card_zoom(lib, z, true)
 		await _shot("v05_zoom", 1.2)
+		get_tree().quit()
+		return
+	if "--backdrops" in OS.get_cmdline_user_args():   # (the screens over the filmed street, rooftop and yard)
+		for s in ["main_menu", "fight_mode", "matchmaking", "rps", "ffa_lobby", "nearby"]:
+			Game.go(s)
+			await _shot("bd_" + s, 2.2)
 		get_tree().quit()
 		return
 	if "--turf-map" in OS.get_cmdline_user_args():   # (the turf map, veteran cards, a CPU match in a district)

@@ -575,6 +575,7 @@ static func tex_size(t: Texture2D) -> Vector2:
 ## Tilt it with set_shader_parameter("y_rot" / "x_rot"); rarity 4+ gets holographic foil.
 ## The Wildcard back's roulette wheel as its own layer (shaders/card.gdshader roulette)
 const ROULETTE_TEX := preload("res://shaders/wildcard_roulette.png")
+const KoTag := preload("res://scripts/ui/ko_tag.gd")   # (their knockouts, on a tag)
 const VeteranLook := preload("res://scripts/ui/veteran_look.gd")   # (veteran cards: metalwork, scars, figures stepping out)
 const LiveArt := preload("res://scripts/ui/live_art.gd")   # (animated cards whose pictures are alive)
 
@@ -1234,11 +1235,20 @@ static func veteran_quests(id: String) -> Array:
 
 ## A card's mastery for the zoom and the library: its three quests in order, each done one earning the next
 ## veteran frame, with the one being worked on and how far along it is. `theirs`: a card in a duel that isn't
-## yours: only its owner's tier (their_xp: unused since the quests). try_on(tier): buttons to see the card at each rank.
-static func veteran_box(id: String, tier: int, theirs := false, width := 560.0, their_xp := -1, try_on := Callable()) -> Control:
+## yours: only its owner's tier and its KOs (their_xp: unused since the quests). kos: its knockouts so far in the duel (-1:
+## yours, as the server last said). try_on(tier): buttons to see the card at each rank.
+static func veteran_box(id: String, tier: int, theirs := false, width := 560.0, their_xp := -1, try_on := Callable(), kos := -1) -> Control:
 	var t := mini(tier, 3)
 	if theirs:
-		return label("VETERAN  ·  %s" % VETERAN_NAMES[t], 19, VETERAN_COLORS[t]) if tier > 0 else null
+		if tier <= 0:
+			return null
+		var told := HBoxContainer.new()
+		told.add_theme_constant_override("separation", 12)
+		told.add_child(label("VETERAN  ·  %s" % VETERAN_NAMES[t], 19, VETERAN_COLORS[t]))
+		if kos > 0:
+			told.add_child(KoTag.make(t, kos, 24.0))
+			told.add_child(label("KO" if kos == 1 else "KOs", 19, VETERAN_COLORS[t]))
+		return told
 	var quests := veteran_quests(id)
 	if quests.size() < 3:
 		return null
@@ -1260,6 +1270,24 @@ static func veteran_box(id: String, tier: int, theirs := false, width := 560.0, 
 	top.add_child(gap)
 	top.add_child(label("VETERAN  ·  %s" % VETERAN_NAMES[t] if tier > 0 else "NOT A VETERAN YET", 18, col, true))
 	v.add_child(top)
+	# What it's done so far: its KOs (on its tag, once it's a veteran), its matches and wins
+	var plays := int(row.get("plays", 0))
+	var had := maxi(kos, int(row.get("kos", 0)))
+	if plays > 0 or had > 0:
+		var did := HBoxContainer.new()
+		did.add_theme_constant_override("separation", 8)
+		if had > 0 and tier > 0:
+			did.add_child(KoTag.make(t, had, 24.0))
+		var said: Array = []
+		if had > 0:
+			said.append(("KO" if had == 1 else "KOs") if tier > 0 else "%d KO%s" % [had, "" if had == 1 else "s"])
+		if plays > 0:
+			said.append("%d MATCH%s" % [plays, "" if plays == 1 else "ES"])
+			said.append("%d WIN%s" % [int(row.get("wins", 0)), "" if int(row.get("wins", 0)) == 1 else "S"])
+		var said_l := label("  ·  ".join(said), 17, Color(0.9, 0.92, 0.96), true)
+		said_l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		did.add_child(said_l)
+		v.add_child(did)
 	for i in 3:
 		var qd: Dictionary = quests[i] if quests[i] is Dictionary else {}
 		var need := int(qd.get("need", 1))
@@ -1382,7 +1410,7 @@ static func card_zoom(parent: Control, c: Dictionary, instant := false) -> void:
 	kind_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART   # (a long type line wraps, not off the edge)
 	kind_line.custom_minimum_size = Vector2(560, 0)
 	info.add_child(kind_line)
-	var vet_box := veteran_box(vet_id, vet, c.has("veteran") and not c.get("mine", false), 560.0, int(c.get("vet_xp", -1)), func(i: int): VeteranLook.try_on(art, mat, i, c))
+	var vet_box := veteran_box(vet_id, vet, c.has("veteran") and not c.get("mine", false), 560.0, int(c.get("vet_xp", -1)), func(i: int): VeteranLook.try_on(art, mat, i, c), int(c.get("vet_kos", -1)))
 	if vet_box:
 		info.add_child(vet_box)
 	if kind in ["gang_member", "leader"] and c.get("attack") != null:

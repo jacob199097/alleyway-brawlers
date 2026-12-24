@@ -14,9 +14,9 @@ from PIL import Image, ImageFilter
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from make_layers import MODEL, ROOT, arr, read_depth
 
-PICTURES = ['menu_background', 'arena_lobby', 'arena_rooftop', 'bg_achievements', 'bg_auction_house', 'bg_card_library', 'bg_deck_builder', 'bg_shop']
+PICTURES = ['bg_achievements', 'bg_auction_house', 'bg_card_library', 'bg_deck_builder', 'bg_shop']
 SIZE = (960, 540)
-FLOOR = {'bg_deck_builder': 1.0, 'arena_rooftop': 0.80}   # how far down the wet floor starts, where it isn't simply what's level (1: there's none, it's a table)
+FLOOR = {'bg_deck_builder': 1.0}   # how far down the wet floor starts, where it isn't simply what's level (1: there's none, it's a table)
 
 
 def soft(a, r):

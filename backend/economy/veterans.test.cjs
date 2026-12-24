@@ -64,6 +64,9 @@ const conn = (database) => new Client({
     for (const ev of evs) vet.track(t, ev, 'player');
     assert.deepEqual(t.cards[brawler.id], { downs: 1, kos: 1 });
     assert.deepEqual(t.cards[striver.id], { effects: 1, promotes: 1 });
+    // (its tag, for somebody joining midway: what it had, and this match's own)
+    assert.deepEqual(vet.kosNow({ [brawler.id]: 6, other: 2 }, t), { [brawler.id]: 7, other: 2 });
+    assert.deepEqual(vet.kosNow(undefined, vet.tracker()), {});
 
     const p = (await q(`INSERT INTO players (username, email, password_hash) VALUES ('sam', 'sam@test.local', 'x') RETURNING id`)).rows[0].id;
     // A brawler's first quest: Down or KO 5 enemy characters with it (one match: 2, then 3 more)
@@ -81,6 +84,7 @@ const conn = (database) => new Client({
     assert.equal((await vet.tiers(p))[brawler.id], 3, '8 wins, and its KOs already there: Street Legend');
     const o = await vet.overview(p);
     assert.equal(o.cards[brawler.id].kos, 34);
+    assert.deepEqual(await vet.kosByCard(p, [brawler.id, striver.id, brawler.id, null]), { [brawler.id]: 34 }, 'the KOs on its tag');
     assert.equal(o.cards[brawler.id].wins, 8);
     assert.equal(o.cards[brawler.id].tier, 3);
 

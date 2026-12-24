@@ -15,6 +15,7 @@ var count_badge := ""    # bottom-left, e.g. "×2"
 var dimmed := false: set = set_dimmed
 var selected := false: set = set_selected   # outlined in gold (the Card Library's crafting pick)
 var rest_rotation := 0.0: set = set_rest_rotation   # degrees: laid by hand on a table; it straightens on hover
+var kos := -1            # its knockouts, on a veteran's tag (ui/ko_tag.gd); -1: yours (Game.veterans)
 var veteran := 0         # its veteran tier (Game.veterans; UI.veteran_fx): set before it's added
 
 var _art: TextureRect
@@ -244,6 +245,10 @@ func _draw_overlay() -> void:
 	var f := UI.font()
 	# (on a veteran at the foot of its picture: its metal's crest is at the top)
 	UI.draw_level_stars(_overlay, Vector2(size.x / 2, 3.0 if veteran == 0 else size.y * 0.548), CardDB.striver_stage(card), clampf(size.x / 18.0, 6.0, 11.0))
+	if veteran > 0 and size.x >= 100.0:
+		var n := kos if kos >= 0 else Game.veteran_kos(str(card.get("art_url", card.get("cardId", card.get("id", "")))))
+		if n > 0:
+			UI.KoTag.paint(_overlay, Vector2(size.x + 1.0, size.y * 0.468), clampf(size.x * 0.112, 13.0, 30.0), veteran, n)
 	if badge != "":   # (on the art's top right corner, just under the name strip, so the name stays readable)
 		var br := Rect2(size.x - 64, size.y * 0.135, 58, 28)
 		_overlay.draw_style_box(_pill(UI.GOLD), br)

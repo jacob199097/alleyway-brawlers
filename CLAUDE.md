@@ -92,7 +92,8 @@
   sit behind their frame's window (card.gdshader `parallax`, `UI.card_material(..., face)`). The 1v1 board has a slight table
   perspective (`duel.gd _depth`: the far rows smaller and closer together; cards size to their home slot, `CardView.depth_at`).
 - Menu backdrops: `assets/bg_<screen>.jpg` (+ `assets/film/bg_<screen>_z.png`, its depth) by `UI.background` / `living_bg.gd` / `room.gdshader`; rooms are
-  filmed by `tools/blender/render_rooms.py`, painted ones get their depth from `tools/live_art/make_rooms.py`. Icons: `assets/icons` (`render_icons.py`), shown for
+  filmed by `tools/blender/render_rooms.py` (the main menu's alley, `menu_background`; the battle modes' rooftop, `arena_rooftop`; the waiting rooms' yard,
+  `arena_lobby`, too), painted ones get their depth from `tools/live_art/make_rooms.py`. The TURF MAP sign's city: `tools/make_turf_sign.py` (a new district: run it again). Icons: `assets/icons` (`render_icons.py`), shown for
   the emoji in `UI.SIGNS` at the start of a button or heading, or with `UI.icon` / `sign_line` / `purse`: don't put bare emoji in the interface.
 - UI conventions: panels open/close with `UI.pop_open` / `UI.pop_close`; text sizes snap to `UI.TYPE_SCALE` (two faces:
   Barlow Condensed display, Barlow body, `UI.font_of`); phone haptics via `Game.buzz` (Android, vibrate permission since 0.9.172).
@@ -105,7 +106,9 @@
   → bronze / steel / gold) are `backend/economy/veterans.js`. How they look: `ui/veteran_look.gd` + `card_core.gdshaderinc`, by the clan's style in
   `godot/data/veterans.json` (metalwork `tools/blender/render_veterans.py` → `assets/veteran`; scars `tools/live_art/make_scars.py`), and per card
   `veteran_cards.json` + `assets/live/<id>_c.webp` (who steps out of the frame at gold, where the scars go: `tools/live_art/make_cuts.py`, run it for
-  new cards). A new rank is forged on after the match (`ui/veteran_forge.gd`). Pictures: `tests/veteran_preview.tscn`.
+  new cards). A new rank is forged on after the match (`ui/veteran_forge.gd`). Pictures: `tests/veteran_preview.tscn`. Each veteran's KOs hang on it on a tag
+  (`ui/ko_tag.gd`, `assets/veteran/tag.webp`): the server's count (the match profiles' `vet_kos`), counted on in the match by the same rule
+  (`duel.gd _count_ko` = `track()` in veterans.js: change them together).
 - Crews (up to 20 players; influence won on the turf map counts for the crew too: a weekly goal that pays its members, its standing, the
   districts it leads): `backend/economy/crews.js` (every number at its top) + `routes/crews.js`, `screens/crew.gd`, `ui/crew_badge.gd`.
 - Game feel in a match: cards by their weight (`duel/weight_fx.gd`; what a landing throws up is an arena's `ground`, how its sounds ring

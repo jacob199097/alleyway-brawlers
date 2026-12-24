@@ -1,5 +1,15 @@
 [
     {
+        "version": "0.9.195",
+        "notes": [
+            "Veterans keep count. Every veteran card now wears a tag in its own metal with a skull on the end, and on it the number of characters it has KO'd in your hands. It hangs on the card in your matches, where your opponent sees it too, and in your collection.",
+            "It ticks over on the table the moment a KO lands, and round numbers are called out: 10, 25, 50, 100...",
+            "Zoom in on any card, or open it in the Card Library, for its record: KOs, matches and wins.",
+            "The main menu, the battle modes and the waiting rooms have been filmed like the arenas: the alley itself, with somebody watching you from a crate; a rooftop over the city; and the yard where the fights are, with everybody round the ring.",
+            "The TURF MAP sign shows the real city now: its 18 districts, and the river between them."
+        ]
+    },
+    {
         "version": "0.9.194",
         "notes": [
             "Veteran cards, remade. A veteran used to get a coloured frame; now it wears its clan's own metalwork: flames for the Arsonists, armour and cartridges for the Militia, chips and suits, rope and tentacles, bone, crystal, chain and spikes.",

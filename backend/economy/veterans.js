@@ -7,7 +7,8 @@
  * onlineMatch.js, coopMatch.js), and at the end record() adds them to the card's row, with a play for every
  * card the player played (summoned, set, used, their leader) and a win if they won. Purely cosmetic: both
  * players see the frames in a duel (the match profiles' `vets`), and each other's card XP in the card zoom
- * (`vet_xp`, xpByCard: plays + 2 a win, as before the quests).
+ * (`vet_xp`, xpByCard: plays + 2 a win, as before the quests), and the knockouts counted on a veteran's metal
+ * tag (`vet_kos`, kosByCard; the game counts the match's own on from there, by track()'s rule).
  * Tiers earned by card XP before the quests (0.9.185) are kept (legacy_tier, migrate_veteran_quests.sql).
  */
 
@@ -145,6 +146,21 @@ async function xpByCard(playerId, cardIds) {
     return Object.fromEntries(rows.map(r => [r.card_id, xpOf(r.wins, r.plays)]));
 }
 
+/** How many KOs each of these cards has for the player: {cardId: kos}, none left out (a duel's profiles, `vet_kos`). */
+async function kosByCard(playerId, cardIds) {
+    const ids = [...new Set(cardIds || [])].filter(validId);
+    if (!playerId || !ids.length) return {};
+    const { rows } = await db().query(`SELECT card_id, kos FROM card_veterans WHERE player_id = $1 AND card_id = ANY($2::text[]) AND kos > 0`, [playerId, ids]);
+    return Object.fromEntries(rows.map(r => [r.card_id, Number(r.kos)]));
+}
+
+/** Those KOs with this match's own so far on top (somebody joining it midway: a dropped connection, a watcher). */
+function kosNow(before, t) {
+    const out = { ...(before || {}) };
+    for (const [id, c] of Object.entries(t?.cards || {})) if (c.kos) out[id] = (out[id] || 0) + c.kos;
+    return out;
+}
+
 /** Every card a player has played: {tiers: TIERS, cards: {cardId: {wins, plays, xp, tier, kos, downs, direct,
  *  effects, promotes, awakens}}} (GET /api/veterans; the game words each card's quests from veteran_quests.json). */
 async function overview(playerId) {
@@ -156,4 +172,4 @@ async function overview(playerId) {
     }])) };
 }
 
-module.exports = { record, tiers, xpByCard, overview, tracker, track, tierOf, questKind, statOf, xpOf, TIERS, KINDS };
+module.exports = { record, tiers, xpByCard, kosByCard, kosNow, overview, tracker, track, tierOf, questKind, statOf, xpOf, TIERS, KINDS };

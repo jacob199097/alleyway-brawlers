@@ -22,7 +22,7 @@ var _count := 0
 
 func _ready() -> void:
 	back_to = "" if Net.near.on() else "fight_mode"
-	UI.background(self, "arena_lobby.jpg" if UI.tex("arena_lobby.jpg") else "menu_background.jpg", 0.66)
+	UI.background(self, "arena_lobby.jpg" if UI.tex("arena_lobby.jpg") else "menu_background.jpg", 0.46)
 	Game.play_menu_music()
 	UI.title(self, "NEARBY", ACCENT)
 	var sub := UI.label("Play the people around you  ·  no internet needed  ·  no rewards", 24, UI.MUTED)

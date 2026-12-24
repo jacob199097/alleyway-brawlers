@@ -662,6 +662,12 @@ func veteran_tier(id: String) -> int:
 	return int(v.get("tier", 0)) if v is Dictionary else 0
 
 
+## How many a card has knocked out in this player's hands.
+func veteran_kos(id: String) -> int:
+	var v = veterans.get(id)
+	return int(v.get("kos", 0)) if v is Dictionary else 0
+
+
 # ── Duel decks ───────────────────────────────────────────────────────────────
 
 ## The player's active deck, ready for DuelState:
