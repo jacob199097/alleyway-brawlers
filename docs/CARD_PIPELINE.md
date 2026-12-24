@@ -36,6 +36,32 @@ gunfire flashes, ghost wisps, the sea rippling, stars in space); a new game buil
 A Forge card left on "Automatic" keeps the one it has (import_forge.mjs); setting one in the Forge replaces it.
 Players see a card move once they own its animated version (crafted for Dust, or bought in the shop's daily rotation).
 
+### Living art
+
+Since 0.9.192 an animated card is its picture brought to life rather than an effect over it, and `artFx` is only what a card
+falls back on (a new card, until the steps below have been done for it):
+- **Layers** (`assets/live`): how near each part of the picture is, and what's behind the near things, so the card is a relief
+  you can look round as it tilts. `tools/live_art/make_layers.py` makes them from the card's picture with a depth model that runs on
+  this PC (nothing is sent anywhere).
+- **Effects** (`assets/live/fx.webp`, `props.webp`): fire, smoke and explosions simulated in Blender (`tools/blender/make_live_fx.py`),
+  water, lightning and sparks drawn by `tools/live_art/pack_fx.py`, and 17 tumbling things (cards, chips, coins, casings, bones...),
+  all inked in comic colours by the shader. They burn at their own depth: behind a shoulder, in front of a hand, out over the frame.
+- **Directions** (`godot/data/live_art.json`): one line per card saying what happens where in its own picture, in a small language
+  its `_about` explains.
+
+The game side is `godot/scripts/ui/live_art.gd` + `shaders/card_live.gdshader` (both shaders share `card_core.gdshaderinc`; ordinary
+cards don't pay for it). It stays still with Animated Card Art off and in Photosensitive mode.
+
+For new or repainted animated cards, after step 2 below:
+```
+python tools/live_art/make_layers.py                      # only makes what's new or changed (pip install onnxruntime numpy pillow)
+python tools/live_art/set_lines.py my_lines.txt           # "pira_054 | lamp .2 .3 .5 gold; rain 1" per line; it checks each
+godot/tools/sync_assets                                    # then let Godot import
+godot --path godot --resolution 1920x1080 res://tests/live_preview.tscn -- <folder> pira_054      # pictures of them, tilted both ways
+```
+It ships with a game update (a patch will do). `tests/live_test.tscn` checks every line. A card whose picture changes needs its layers
+made again, or the old relief stays under the new picture.
+
 ## 2. Import on the PC
 ```
 node tools/import_forge.mjs path/to/alleyway-cards.zip

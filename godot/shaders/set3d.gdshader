@@ -14,6 +14,7 @@ uniform float around = 1.0;     // and past it, how bright the ground is
 uniform vec3 hot : source_color = vec3(0.0);   // what glows down in the cracks (lava)
 
 void fragment() {
+	if (cleared(at)) { discard; }
 	vec3 n = normalize(out_way) * (FRONT_FACING ? 1.0 : -1.0);      // (some of the floors were laid face down)
 	vec3 w = pow(abs(n), vec3(8.0));
 	w /= w.x + w.y + w.z;

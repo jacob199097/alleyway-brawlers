@@ -4,7 +4,7 @@ extends "res://scripts/ui/stage_3d.gd"
 ## and feels the fight (react, flash). duel.gd shows the arena's picture until this is loaded, and instead of it on a
 ## phone, with Settings → 3D Arenas off, or without the models.
 ## data/stage.json: a place's "table" says how it's seen from there: eye, look, fov, light (how bright), calm (how far
-## the ground under the cards is turned down), key (where the light comes from), and anything else the place has.
+## the ground under the cards is turned down), key (where the light comes from), and anything else the place has. clear: how high off the floor still counts as painted on it, and is left out under the cards.
 ## (No class_name: a patch can't add one. Use preload.)
 
 const Arena := preload("res://scripts/duel/arena_3d.gd")
@@ -90,6 +90,7 @@ func go(id: String) -> void:
 	for k in ["rich", "ink", "deep"]:
 		_grade.set_shader_parameter(k, float(table.get(k, 1.0)))
 	_paint(table)
+	_clear(float(table.get("clear", 0.045)))
 	var from: Array = table.get("key", [0.28, 1.0, 0.42])
 	_key.look_at_from_position(Vector3(from[0], from[1], from[2]) * 5.0, Vector3.ZERO)
 	_key.light_energy = float(table.get("power", _key.light_energy))
@@ -99,6 +100,22 @@ func go(id: String) -> void:
 			add_child(props)
 	touch = Touch.make(self)
 	add_child(touch)
+
+
+## Nothing written or painted on the floor under the cards: rings, emblems and words pull the eye off them. up: how high
+## off the ground still counts as painted on it.
+func _clear(up: float) -> void:
+	if up <= 0.0:
+		return
+	for mi: MeshInstance3D in _set.find_children("Set_*", "MeshInstance3D", true, false):
+		for i in mi.mesh.get_surface_count():
+			var from := mi.mesh.surface_get_material(i)
+			var n := from.resource_name if from else ""
+			if not (n.begins_with("S|") or n.begins_with("Glow")) or n.get_slice("|", 1) in GROUND:
+				continue
+			var mat: ShaderMaterial = mi.get_surface_override_material(i).duplicate()
+			mat.set_shader_parameter("clear", up)
+			mi.set_surface_override_material(i, mat)
 
 
 ## The ground the cards lie on is the arena's painting (what of it is ground), so it's as fine as that is; what stands on

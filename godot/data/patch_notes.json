@@ -1,5 +1,16 @@
 [
     {
+        "version": "0.9.192",
+        "notes": [
+            "Animated cards, remade: all 339 of them. Each card's own picture comes to life now, instead of an effect playing over it: the bottle in Cinder's hand burns, lanterns swing and light the faces near them, seas break, wheels and engines glow, cards, coins and shell casings tumble past.",
+            "The pictures have depth. Tilt an animated card and you look round the people in it, with flames, smoke and sparks burning behind and in front of them, and some reaching out over the frame.",
+            "Every card has its own directions, and it shows everywhere the card does: your collection, the shop, packs and matches, where your opponent sees yours too.",
+            "Prefer them still? Settings, Display, Animated Card Art. Photosensitive mode keeps them still as well.",
+            "Cards on the table are sharper, animated or not: small cards keep their outlines, and effects on them are fewer and bolder.",
+            "3D arenas: the big words, rings and emblems painted on the floor are gone, so nothing competes with the cards."
+        ]
+    },
+    {
         "version": "0.9.191",
         "notes": [
             "Nearby: play the people around you with no internet (PLAY, then NEARBY). One device hosts and the others join over the same Wi-Fi, a phone's hotspot, or Bluetooth tethering. HOW TO CONNECT on that screen has the steps.",

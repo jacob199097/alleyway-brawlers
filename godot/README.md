@@ -92,6 +92,7 @@ Right-click any card to zoom it.
 | `scripts/duel/duel.gd` | The duel screen. It plays each event as an animation. |
 | `scripts/duel/card_view.gd` | One card on the board. It tilts in 3D toward the mouse and into its motion, recoils from hits, and flips over in 3D. |
 | `scripts/duel/attack_arrow.gd` | The curved targeting arrow. |
+| `scripts/ui/live_art.gd` | Animated cards: the picture as a relief with its own fire, water, lamps... in it (`shaders/card_live.gdshader`, `data/live_art.json`). |
 | `scripts/duel/totem.gd` | The clans' 3D totems (`assets/models/*.glb`, made by `tools/blender/make_totems.py`): behind the leaders in the opening, awakenings, Legendary entrances, and the finisher that ends a 1v1. |
 | `scripts/ui/cutscene.gd` | Story Mode's scenes as comic pages, from `data/story.json`: panels (`comic_panel.gd`, `shaders/comic.gdshader`) from the card art and the painted city, balloons (`comic_balloon.gd`), questions. `data/comic.json` has each card's face, places' pictures and lettered sounds. |
 | `scripts/duel/weight_fx.gd` | How heavy a card is, and what it throws up where it lands (an arena's `ground`). |
@@ -125,6 +126,7 @@ Everything 3D is built by scripts in `tools/blender` (Blender 5.3; each file's t
 | `make_city.py` | The city; `-- lite` makes the phones' lighter one. |
 | `make_surfaces.py` | The brick, concrete, planks... sets and city are built of; `-- --small` only remakes the city's small copies. |
 | `make_pack.py` | The foil pack and its creases. |
+| `make_live_fx.py` | The fire, smoke, explosions and tumbling things in animated cards (`tools/live_art/pack_fx.py` packs them; docs/CARD_PIPELINE.md, "Living art"). |
 
 Matches are played in those places too (`scripts/duel/arena_3d.gd`): the ground under the cards is the arena's painting laid on the
 floor, the rest is the model, drawn with a painter's hand by `arena3d.gdshader`; each one's light and look is its `table` in
@@ -180,6 +182,8 @@ godot --headless --fixed-fps 60 --path godot res://tests/near_test.tscn    # nea
 godot --headless --fixed-fps 60 --path godot res://tests/near_bot.tscn -- host --near-key=host --players=2 --autoplay    # and, beside it, a guest:
 godot --headless --fixed-fps 60 --path godot res://tests/near_bot.tscn -- guest --near-key=anna --find --autoplay
 ```
+
+Animated cards: `tests/live_test.tscn` checks every card's directions, `tests/live_preview.tscn` photographs them.
 
 ## Notes
 - Cards use the compatibility renderer, with mipmaps and BC7 compression on import, so card art

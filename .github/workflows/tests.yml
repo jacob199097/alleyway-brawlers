@@ -272,6 +272,8 @@ jobs:
         run: timeout 600 ~/godot/godot --headless --path godot res://tests/ui_smoke.tscn
       - name: Nearby play (codes, decks from other devices, whole matches, a party over the network)
         run: timeout 300 ~/godot/godot --headless --path godot res://tests/near_test.tscn
+      - name: Living card art (every card's line can be read; still when it should be)
+        run: timeout 120 ~/godot/godot --headless --path godot res://tests/live_test.tscn
       - name: Tutorial smoke test
         run: timeout 600 ~/godot/godot --headless --path godot res://tests/tutorial_smoke.tscn
       - name: Touch controls (Android)

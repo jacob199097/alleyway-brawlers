@@ -23,6 +23,9 @@
 - Animated card art: a card's `artFx` ({kind: fire|neon|energy|storm|fog|stars|wisps|glitch (light only) or water|heat|sway|drift (small warps), amp, speed, mask,
   key, tol, sparks, spark, tint, parts: embers|ash|snow|rain|bubbles|motes, partsAmt, partsColor}, the Forge's "Art animation"
   section) drives `card.gdshader`'s `art_anim` uniforms through `UI.art_anim_fx` (every card material goes through `UI.rarity_fx`).
+  That's now only the fallback: a card with layers in `assets/live` is living art (`scripts/ui/live_art.gd`, `card_live.gdshader`, which shares
+  `card_core.gdshaderinc` with `card.gdshader`): its picture as a relief, with Blender-made effects placed by its own line in
+  `godot/data/live_art.json`. New or repainted cards: `tools/live_art/make_layers.py` + `set_lines.py` ("Living art" in `docs/CARD_PIPELINE.md`).
   Only owned animated versions move (`backend/economy/animated.js`: crafted for Dust, bought for Contraband; `Game.anim_card`,
   the match profiles' `anim`); the Card Library's big card shows it still, with a SHOW ANIMATED switch.
 - New cards come from the Card Forge (or Card Forge 2, more art storage, numbers from 501): `node tools/import_forge.mjs <zip>`, then on the server

@@ -192,6 +192,7 @@ if (added.length) console.log(`  new: ${added.join(', ')}`);
 if (removed.length) console.log(`  removed: ${removed.join(', ')} (their image files are left in place)`);
 if (skipped.length) console.log(`  left out (--skip-clan ${[...SKIP].join(',')}): ${skipped.length} cards`);
 for (const w of warnings) console.log(`  ! ${w}`);
+if (added.length || updated.length) console.log('\nAnimated cards: tools/live_art/make_layers.py makes the new and changed ones\' living art (docs/CARD_PIPELINE.md, "Living art"; it needs a game update).');
 console.log(`\nNext: commit and push, then on the server:\n  git pull && node backend/scripts/sync_cards.mjs && sudo systemctl restart alleyway-backend`);
 
 // ── helpers ──────────────────────────────────────────────────────────────────

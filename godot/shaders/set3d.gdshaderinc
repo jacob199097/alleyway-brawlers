@@ -50,3 +50,7 @@ void light() {
 	vec3 f0 = mix(vec3(0.04), ALBEDO, METALLIC);
 	SPECULAR_LIGHT += min(ggx * vis, 40.0) * nl * mix(f0, vec3(1.0), f) * ATTENUATION * LIGHT_COLOR / PI;
 }
+
+// What's painted on the floor where the cards lie (a match's arena: the middle's kept clear for them)
+uniform float clear = 0.0;       // how high above the floor still counts, 0 leaves it
+bool cleared(vec3 p) { return clear > 0.0 && p.y > 0.004 && p.y < clear && length((p.xz - vec2(0.0, -1.2)) * vec2(1.0, 1.05)) < 4.7; }

@@ -490,6 +490,7 @@ static func tex_size(t: Texture2D) -> Vector2:
 ## Tilt it with set_shader_parameter("y_rot" / "x_rot"); rarity 4+ gets holographic foil.
 ## The Wildcard back's roulette wheel as its own layer (shaders/card.gdshader roulette)
 const ROULETTE_TEX := preload("res://shaders/wildcard_roulette.png")
+const LiveArt := preload("res://scripts/ui/live_art.gd")   # (animated cards whose pictures are alive)
 
 
 ## Bottom-left while you wait for a match: the deck you'll play (its leader, name and record).
@@ -557,6 +558,10 @@ static func rarity_fx(m: ShaderMaterial, rarity: int, seed := 0.0, card := {}) -
 	m.set_shader_parameter("art_fx", 0.0 if rarity < 4 or not motion else 1.0 if rarity == 4 else 2.0)
 	m.set_shader_parameter("sparkle", 1.0 if rarity >= 5 and motion else 0.0)
 	m.set_shader_parameter("shine_seed", seed)
+	if LiveArt.apply(m, card if motion else {}):   # (an animated card whose picture is alive: it needs none of the rest)
+		m.set_shader_parameter("art_fx", 0.0)
+		m.set_shader_parameter("art_anim", 0.0)
+		return
 	art_anim_fx(m, card if motion else {})
 
 

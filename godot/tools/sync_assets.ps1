@@ -61,6 +61,17 @@ foreach ($dir in 'surfaces', 'surfaces\small') {
         }
     }
 }
+# Living card art (tools/live_art): each animated card's depth, what's behind it, its cleaned picture; the effects' sheets
+$live = Join-Path $dst 'live'
+New-Item -ItemType Directory -Force $live | Out-Null
+foreach ($f in Get-ChildItem (Join-Path $src 'live\*.webp') -ErrorAction SilentlyContinue) {
+    Copy-Item $f.FullName $live -Force
+    $imp = Join-Path $live "$($f.Name).import"
+    $mips = if ($f.Name -like '*_p.webp' -or $f.Name -in 'fx.webp', 'props.webp') { 'true' } else { 'false' }
+    if (-not (Test-Path $imp)) {
+        [IO.File]::WriteAllText($imp, "[remap]`n`nimporter=`"texture`"`ntype=`"CompressedTexture2D`"`n`n[params]`n`ncompress/mode=1`ncompress/lossy_quality=0.85`nmipmaps/generate=$mips`ndetect_3d/compress_to=0`n")
+    }
+}
 # Everything at the top level except the unused frame art and the menu video (Godot can't play mp4)
 Get-ChildItem $src -File | Where-Object { $_.Extension -in '.png', '.mp3' -and $_.Name -ne 'Cropped_Frame.png' } |
     Copy-Item -Destination $dst -Force

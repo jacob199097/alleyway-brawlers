@@ -59,6 +59,10 @@ const LIGHTER = [
       params: { 'process/size_limit': 1920 } },
     { test: (p) => p === 'assets/quests.png.import',   // (only its frame, 1068 of its 2400 pixels, is drawn)
       params: { 'process/size_limit': 2400 } },
+    { test: (p) => p.startsWith('assets/live/card_') && p.endsWith('.webp.import') && !p.endsWith('_p.webp.import'),   // animated cards' depth
+      params: { 'process/size_limit': 640 } },
+    { test: (p) => p === 'assets/live/fx.webp.import',   // and their effects
+      params: { 'process/size_limit': 2048 } },
     { test: (p) => p.endsWith('.png.import'),   // everything else: the menu signs, title, card backs, ... are
       params: { 'process/size_limit': 1024 } },  // never drawn bigger than this
 

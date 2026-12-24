@@ -41,6 +41,15 @@ for dir in surfaces surfaces/small; do
         grep -qs 'compress_to=0' "$imp" || printf '[remap]\n\nimporter="texture"\ntype="CompressedTexture2D"\n\n[params]\n\ncompress/mode=1\ncompress/lossy_quality=0.9\nmipmaps/generate=true\ndetect_3d/compress_to=0\n' > "$imp"
     done
 done
+# Living card art (tools/live_art): each animated card's depth, what's behind it, its cleaned picture; the effects' sheets
+mkdir -p "$dst/live"
+for f in "$src"/live/*.webp; do
+    [ -e "$f" ] || continue
+    cp "$f" "$dst/live/"
+    imp="$dst/live/$(basename "$f").import"
+    case "$(basename "$f")" in *_p.webp|fx.webp|props.webp) mips=true ;; *) mips=false ;; esac
+    [ -e "$imp" ] || printf '[remap]\n\nimporter="texture"\ntype="CompressedTexture2D"\n\n[params]\n\ncompress/mode=1\ncompress/lossy_quality=0.85\nmipmaps/generate=%s\ndetect_3d/compress_to=0\n' "$mips" > "$imp"
+done
 # Everything at the top level except the unused frame art and the menu video (Godot can't play mp4)
 for f in "$src"/*.png "$src"/*.mp3; do
     [ "$(basename "$f")" = "Cropped_Frame.png" ] || cp "$f" "$dst/"
