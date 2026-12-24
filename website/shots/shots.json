@@ -121,8 +121,8 @@
   },
   {
     "name": "ffa",
-    "caption": "Free-for-all: four players, one board. One is out already, and Matt & Mike open fire on the next.",
-    "alt": "A four-player match, each player with a corner of the board: one corner is dark and marked OUT, 4TH, as a beam of light runs from one player's character to another's.",
+    "caption": "Free-for-all: four players, one board. Matt & Mike open fire across the table.",
+    "alt": "A four-player match, each player with a corner of the board: a beam of violet light runs from one player's character into another player's corner.",
     "w": 1600,
     "h": 900,
     "tags": [

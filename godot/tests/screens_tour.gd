@@ -216,8 +216,15 @@ func _site_shots() -> void:
 		await _site_menus()
 		return
 	if not "--online-only" in OS.get_cmdline_user_args():   # (--online-only: just Turf Defense and the free-for-all again)
+		var only := ""   # (--scene=inferno: just that staged move again)
+		for a in OS.get_cmdline_user_args():
+			if a.begins_with("--scene="):
+				only = a.trim_prefix("--scene=")
 		for s in SITE_SCENES:
-			await _site_scene(s)
+			if only == "" or str(s.name) == only:
+				await _site_scene(s)
+		if only != "":
+			return
 		await _site_menus()
 	await _site_online()
 
@@ -248,6 +255,7 @@ func _site_scene(s: Dictionary) -> void:
 		waited += 0.2
 	d._queue.clear()
 	d._playing = false
+	d._close_menu()   # (a card the warm-up match was still asking about)
 	st.turn = int(s.get("turn", 8))
 	st.active = "player"
 	st.phase = str(s.get("phase", "brawl"))

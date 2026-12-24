@@ -9,7 +9,8 @@
 //                                              (run it with APPDATA set to a short folder, e.g.
 //                                              C:\Users\<you>\gt, so the game's shaders draw right)
 //   node tools/site_shots.mjs <Godot exe> --only <mode>     just that tour, then the pictures
-//                                              (menus, online: just that part of the "site" tour)
+//                                              (menus, online: just that part of the "site" tour; one
+//                                              staged match again: the tour's own --scene=<name>)
 //
 // SHOTS says which screenshot becomes which picture, with the caption the site shows under it. The
 // "site" tour stages its matches (SITE_SCENES in screens_tour.gd: two clans each, one move played) and
@@ -56,7 +57,7 @@ const SHOTS = [
         'A comic panel bursts over the board: Iron Lieutenant Kessler of the Militia, bullet holes in the page, under the lettering RATATATAT!', ['gallery']],
     ['veteran', 'veterans/v05_zoom', 'Veteran cards wear their fights: Red Annie Rourke in her clan\'s steel, her 58 KOs counted on a tag.',
         'A Pirates card close up, framed in steel rope with an anchor on top, claw marks torn across its picture, beside its record (58 KOs, 44 matches, 27 wins) and its three mastery quests.', ['gallery']],
-    ['inferno', 'site/site_inferno_25', 'Inferno Shockwave: the whole Nebula line catches fire at once.',
+    ['inferno', 'site/site_inferno_19', 'Inferno Shockwave: the whole Nebula line catches fire at once.',
         'An Arsonists Hustle sets every Nebula character on the board burning, with Cinder, the Arsonists\' leader, on the field.', ['gallery']],
     ['turf-boss', 'site/site_turf_intro_08', 'Turf Defense: you and a partner against Veyr, the Hollow King, and his army of the dead.',
         'The entrance of a Turf Defense boss: Veyr, the Hollow King, Sovereign of the Dead, with his card and his first line.', ['gallery']],
@@ -66,8 +67,8 @@ const SHOTS = [
         'A card in a shower of gold under the word LEGENDARY!, just turned over after opening an Arsonists booster pack.', ['gallery']],
     ['stasis', 'site/site_stasis_22', 'Hull Breach: a Nebula Ambush locks the whole Underworld line in STASIS.',
         'On a frozen board, rings of light lock each Underworld character in STASIS after a Nebula Ambush springs.', ['gallery']],
-    ['ffa', 'site/site_ffa_23', 'Free-for-all: four players, one board. One is out already, and Matt & Mike open fire on the next.',
-        'A four-player match, each player with a corner of the board: one corner is dark and marked OUT, 4TH, as a beam of light runs from one player\'s character to another\'s.', ['gallery']],
+    ['ffa', 'site/site_ffa_19', 'Free-for-all: four players, one board. Matt & Mike open fire across the table.',
+        'A four-player match, each player with a corner of the board: a beam of violet light runs from one player\'s character into another player\'s corner.', ['gallery']],
     ['victory', 'site/site_victory', 'Victory, and the match\'s most valuable card.',
         'The Victory screen after a match, with the match numbers and the most valuable card.', ['gallery']],
     ['main-menu', 'site/site_main_menu', 'The main menu.',
