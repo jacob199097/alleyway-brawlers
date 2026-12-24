@@ -128,6 +128,7 @@ Everything 3D is built by scripts in `tools/blender` (Blender 5.3; each file's t
 | `set_turf.py` | The turf map's city, every district the arena it is. |
 | `render_turf.py` | Films it (as `render_arena.py` does an arena), and says where its districts and streets are in the still picture. |
 | `render_rooms.py` | Films the rooms behind the menus (the vault, the locker room, the bar...), each a function in it, and what's out of doors: the main menu's alley, the battle modes' rooftop, the waiting rooms' yard. |
+| `set_cards.py` | What's in the rooms that's to do with cards: the game's real ones, packs, card backs and emblems, printed on things (`film.py`'s `Pic|...`), and the furniture they lie in (cases, binders, long boxes, easels, frames, belts, sofas). |
 | `render_veterans.py` | Veteran cards' metalwork: seven styles (`godot/data/veterans.json` says which clan wears which), each in bronze, steel and gold (`-- <folder> full [style[:tier]]`, about 35 s each, into `assets/veteran`). `tag`: the plate their KOs are counted on (`tag.webp`, `scripts/ui/ko_tag.gd`). |
 | `render_icons.py` | The small pictures of things: coins, Dust, trophies, a padlock... (256 pixels), and the gloves of Scissors Paper Rock (`rock paper scissors`, 512) |
 | `make_city.py` | Story Mode's city, every district a clan's. |
@@ -164,10 +165,10 @@ first), copy `city_*.webp` and `city_*_z.png` to `assets/city`, `story_city.json
 of its own keeps the whole city's.
 
 A menu screen's backdrop is `assets/bg_<screen>.jpg` if there is one (`UI.background`), and it has depth if `assets/film/bg_<screen>_z.png`
-says how far off everything in it is. `render_rooms.py` makes both for a filmed room (`-- <folder> 1 full <screen>`: some minutes);
-`tools/live_art/make_rooms.py` reads the second from a painted backdrop. The pack opening's room is one of them (`bg_pack.jpg`), lit by the pack itself
+says how far off everything in it is. `render_rooms.py` makes both for a filmed room (`-- <folder> 1 full <screen>`: about a minute; `0.5 look` for a small one first, `1 map` for the second file alone);
+they show whatever cards and packs are in `assets` that day. `tools/live_art/make_rooms.py <picture>` reads the second from a painting, should one stand in for a room. The pack opening's room is one of them (`bg_pack.jpg`), lit by the pack itself
 (`shaders/pack_stage.gdshader`). Three have names of their own, not `bg_`: `alley` makes `menu_background`, `rooftop` `arena_rooftop`, `yard` `arena_lobby`
-(shared by several screens). `tests/room_preview.tscn` photographs them, leaning.
+(shared by several screens). `tests/room_preview.tscn` photographs them, leaning (`MAPS=<folder>`: with the depth maps there, to judge new ones by).
 
 The icons are `assets/icons/<name>.png`. A button or a heading that begins with an emoji in `UI.SIGNS` (🪙 💼 💎 🏆 🔒...) shows its
 picture instead by itself; elsewhere it's `UI.icon(name, size)`, `UI.sign_line(text)` or, for what the player has to spend, `UI.purse(y)`.

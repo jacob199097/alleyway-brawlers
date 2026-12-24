@@ -752,6 +752,7 @@ static func glass(p: Control, tint := Color(0.03, 0.03, 0.08, 0.58), blur := 9.0
 		m.set_shader_parameter("cut", Plate.cut_for(radius, p.size))   # (the plate's cut corners)
 		frost.queue_redraw()
 	p.resized.connect(fit)
+	p.tree_entered.connect(fit)   # (a size given before it joined the screen says nothing by itself)
 	p.add_child(frost)
 	fit.call()
 	return p

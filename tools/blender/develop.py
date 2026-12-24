@@ -181,6 +181,6 @@ def develop(shot, look, k=1.0):
     e = e * (1 - 0.72 * ease(blur(e, 5 * k), 0.16, 0.42))    # (where it's all edges, grass and netting, the pen lifts)
     p = p * (1 - 0.86 * e[..., None] * look.get("ink", 1.0))
     if ao is not None:
-        nook = ease(ao, 0.55, 0.12)[..., None]
+        nook = (ease(blur(ao, 2.5 * k), 0.55, 0.12) * lit)[..., None]           # (what glows has no shade of its own: Blender calls that all shade)
         p = p * (1 - 0.55 * nook * look.get("ink", 1.0))
     return np.clip(p, 0, 1)

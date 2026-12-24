@@ -1196,11 +1196,13 @@ func _show_hint(text: String, sub: String) -> void:
 	_hint.size = Vector2(1920, 40)
 	_hint.position = Vector2(0, 852)
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_hint_sub = UI.label(sub, 18, UI.MUTED)
+	_hint_sub = UI.label(sub, 18, Color(0.86, 0.87, 0.96))
 	_hint_sub.size = Vector2(1920, 26)
 	_hint_sub.position = Vector2(0, 894)
 	_hint_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	for l in [_hint, _hint_sub]:
+		l.label_settings.outline_size = 8   # (over a table lit by any clan's colour)
+		l.label_settings.outline_color = Color(0.0, 0.0, 0.03, 0.85)
 		l.modulate.a = 0.0
 		_ui.add_child(l)
 		var t: Tween = l.create_tween()

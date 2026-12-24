@@ -1,12 +1,12 @@
-"""The menus' painted backdrops, read as rooms: how far off everything in them is (room.gdshader moves them by it).
+"""A painted backdrop, read as a room: how far off everything in it is (room.gdshader moves it by it).
 
-  python tools/live_art/make_rooms.py [picture ...]
+  python tools/live_art/make_rooms.py <picture>...   (assets/<picture>.jpg)
 
-For every backdrop in assets/ named in PICTURES (or given), writes assets/film/<picture>_z.png, a quarter of its size:
+For every picture named, writes assets/film/<picture>_z.png, a quarter of its size:
   red    how far off (black: nearest)
   green  the wet floor (what's reflected in it wavers)
   blue   lamps, neon and lit windows (they ebb and flow)
-The rooms filmed in Blender (tools/blender/render_rooms.py) come with theirs. The depth model is make_layers.py's.
+The menus' own are all filmed in Blender now (tools/blender/render_rooms.py) and come with theirs: this is for a painting that stands in for one. The depth model is make_layers.py's.
 """
 import os, sys
 import numpy as np
@@ -14,9 +14,8 @@ from PIL import Image, ImageFilter
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from make_layers import MODEL, ROOT, arr, read_depth
 
-PICTURES = ['bg_achievements', 'bg_auction_house', 'bg_card_library', 'bg_deck_builder', 'bg_shop']
 SIZE = (960, 540)
-FLOOR = {'bg_deck_builder': 1.0}   # how far down the wet floor starts, where it isn't simply what's level (1: there's none, it's a table)
+FLOOR = {}         # picture: how far down the wet floor starts, where it isn't simply what's level (1: there's none, it's a table)
 
 
 def soft(a, r):
@@ -57,7 +56,7 @@ def main():
     o = ort.SessionOptions()
     o.intra_op_num_threads = 4
     net = ort.InferenceSession(MODEL, o, providers=['CPUExecutionProvider'])
-    for name in sys.argv[1:] or PICTURES:
+    for name in sys.argv[1:]:
         im = Image.open(os.path.join(ROOT, 'assets', name + '.jpg')).convert('RGB').resize(SIZE, Image.LANCZOS)
         near = read_depth(net, im)
         c = arr(im)

@@ -131,6 +131,18 @@ function deckSummary(d) {
         card_count: [...d.cards.values()].reduce((s, n) => s + n, 0) };
 }
 
+// Auctions: twelve lots from all over the catalogue (one yours, one you lead, a few with Buy Now), ending minutes and hours apart
+const AUCTION = _require('../../backend/economy/auction_settings.js');
+const lots = [...cards].sort((a, b) => b.rarity - a.rarity).filter((c, i) => i % 23 === 0).slice(0, 12).map((c, i) => {
+    const { min, max } = AUCTION.PRICES[c.rarity], bids = [4, 0, 7, 1, 0, 2, 0, 3, 0, 0, 5, 1][i] ?? 0, high = bids ? Math.min(max, min + 25 * bids) : null;
+    return { id: i + 1, card: c.art_url, name: c.name, rarity: c.rarity, seller: ['AlleyCat', 'Brickhouse', 'Lucky', 'NewKid'][i % 4], mine: i === 5, startPrice: min, highBid: high, bids,
+        minBid: high ? Math.min(max, high + AUCTION.MIN_RAISE) : min, buyNow: i % 3 === 1 ? max - 10 : null, canBuyNow: i % 3 === 1 && !bids, maxPrice: max, leading: i === 2,
+        status: 'active', endsAt: new Date(Date.now() + [4, 38, 95, 170, 240, 300, 420, 560, 700, 860, 1100, 1380][i] * 60e3).toISOString(), settledAt: null, saleFee: null };
+});
+const auctionInfo = () => ({ eligible: true, reasons: [], karat: player.karat, limits: { ...AUCTION.LIMITS.regular, activeUsed: 1, todayUsed: 1, leadingBids: AUCTION.MAX_LEADING_BIDS },
+    rules: { minLevel: AUCTION.MIN_LEVEL, minAccountDays: AUCTION.MIN_ACCOUNT_DAYS, durationHours: AUCTION.DURATION_HOURS, snipeSeconds: AUCTION.SNIPE_SECONDS, prices: AUCTION.PRICES,
+        listingFeePct: AUCTION.LISTING_FEE_PCT, listingFeeMin: AUCTION.LISTING_FEE_MIN, saleFeePct: AUCTION.SALE_FEE_PCT }, prizes: [] });
+
 const routes = {
     'GET /health': () => [200, { status: 'ok' }],
     'POST /api/auth/login': (b) => {
@@ -371,6 +383,10 @@ const routes = {
         player.contraband += q.rewardContraband || 0;
         return [200, { success: true, karat: player.karat, contraband: player.contraband }];
     },
+    // The auction house (backend/economy/auction.js shapes): something to look at, and bids that count here only
+    'GET /api/auction': () => [200, auctionInfo()],
+    'GET /api/auction/browse': () => [200, { auctions: lots.filter(l => !l.mine) }],
+    'GET /api/auction/mine': () => [200, { selling: lots.filter(l => l.mine), bidding: lots.filter(l => l.leading) }],
     'GET /api/mail': () => [200, { messages: mail, unread: mail.filter(m => !m.read_at).length }],
     'POST /api/mail/read-all': () => { mail.forEach(m => m.read_at ??= new Date().toISOString()); return [200, { success: true }]; },
     'POST /api/mail/:id/read': (_b, id) => { const m = mail.find(x => x.id === id); if (m) m.read_at ??= new Date().toISOString(); return [200, { success: true }]; },

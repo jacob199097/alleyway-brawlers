@@ -91,9 +91,10 @@
   `duel.gd WEATHER` draws them. Big moments leave marks on the board for a few turns (`duel.gd _scar`); card faces
   sit behind their frame's window (card.gdshader `parallax`, `UI.card_material(..., face)`). The 1v1 board has a slight table
   perspective (`duel.gd _depth`: the far rows smaller and closer together; cards size to their home slot, `CardView.depth_at`).
-- Menu backdrops: `assets/bg_<screen>.jpg` (+ `assets/film/bg_<screen>_z.png`, its depth) by `UI.background` / `living_bg.gd` / `room.gdshader`; rooms are
+- Menu backdrops: `assets/bg_<screen>.jpg` (+ `assets/film/bg_<screen>_z.png`, its depth) by `UI.background` / `living_bg.gd` / `room.gdshader`; every one is
   filmed by `tools/blender/render_rooms.py` (the main menu's alley, `menu_background`; the battle modes' rooftop, `arena_rooftop`; the waiting rooms' yard,
-  `arena_lobby`, too), painted ones get their depth from `tools/live_art/make_rooms.py`. The TURF MAP sign's city: `tools/make_turf_sign.py` (a new district: run it again). Icons: `assets/icons` (`render_icons.py`), shown for
+  `arena_lobby`, too), with the game's own cards, packs and card backs in them (`set_cards.py`, by listing `assets`; people's portraits by `comic.json`'s
+  faces). A painting standing in for one gets its depth from `tools/live_art/make_rooms.py`. The TURF MAP sign's city: `tools/make_turf_sign.py` (a new district: run it again). Icons: `assets/icons` (`render_icons.py`), shown for
   the emoji in `UI.SIGNS` at the start of a button or heading, or with `UI.icon` / `sign_line` / `purse`: don't put bare emoji in the interface.
 - UI conventions: panels open/close with `UI.pop_open` / `UI.pop_close`; text sizes snap to `UI.TYPE_SCALE` (two faces:
   Barlow Condensed display, Barlow body, `UI.font_of`); phone haptics via `Game.buzz` (Android, vibrate permission since 0.9.172).

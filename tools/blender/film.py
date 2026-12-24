@@ -139,6 +139,10 @@ def surface(m, kind, tint, look):
     s.n.clear()
     geo = s.new("NewGeometry")
     at, flat = geo.outputs["Position"], geo.outputs["Normal"]
+    if kind == "planks" and look.get("boards"):              # (boards this wide laid along X: each starts somewhere else, or their joints would line up)
+        w = s.new("TexWhiteNoise", noise_dimensions="1D")
+        s.put(w.inputs["W"], s.math("FLOOR", s.math("DIVIDE", s.sub(s.split(at)[1], look["boards"][1]), look["boards"][0])))
+        at = s.vec("ADD", at, s.join(s.mul(w.outputs[0], 2.0), 0.0, 0.0))
     soft = kind in ("grass", "canvas", "snow", "carpet")
     r = s.new("Bevel", samples=6)
     r.inputs["Radius"].default_value = 0.03 if kind in ("blocks", "rock", "concrete") else 0.014
@@ -210,6 +214,9 @@ def surface(m, kind, tint, look):
         metal = s.mul(metal, s.inv(pool))
         k = s.inv(pool)
         tell(s, "wet", pool)
+    if look.get("polish") and kind in ("planks", "tiles", "marble"):       # (waxed: a floor or a table that gives the lamps back, duller where it's walked on)
+        lies = s.mul(s.step(up, 0.85, 0.98), look["polish"])
+        rough = s.mix(lies, rough, s.add(0.10, s.mul(s.step(s.noise(at, 0.9, 6), 0.35, 0.75), 0.24)))
     if look.get("ripples"):                                  # (sunlight bent by the water over it, in a net on the bottom)
         under = s.step(s.split(at)[2], -0.10, -0.30)
         net = None
@@ -235,7 +242,7 @@ def surface(m, kind, tint, look):
         b.inputs["Subsurface Radius"].default_value = (0.05, 0.09, 0.14)
         b.inputs["Subsurface Scale"].default_value = 0.6
     if kind in ("grass", "canvas"):
-        b.inputs["Sheen Weight"].default_value = 0.25
+        b.inputs["Sheen Weight"].default_value = look.get("sheen", 0.25)   # (0: cloth under lamps keeps its colour)
     if lit is not None and kind != "lava":
         s.put(b.inputs["Emission Color"], lit)
         b.inputs["Emission Strength"].default_value = 1.0
@@ -550,6 +557,41 @@ def glass(m, tint, look):
     s.t.links.new(b.outputs[0], s.new("OutputMaterial").inputs[0])
 
 
+def art(name):
+    """One of the game's own pictures: a card, a pack, a card back, an emblem (assets/)."""
+    top = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "assets")
+    for f in (("cards", name + ".png"), (name + ".png",), ("emblems", name + ".png")):
+        if os.path.exists(os.path.join(top, *f)):
+            return bpy.data.images.load(os.path.abspath(os.path.join(top, *f)), check_existing=True)
+    raise FileNotFoundError(name)
+
+
+def printed(m, name, lit, how, look):
+    """That picture on something with a place on it for it (its uv). how: card (laminated), foil (a pack), photo (grey and brown, behind glass),
+    cloth. lit: how much it shows by itself, in a room this dark."""
+    s = Nodes(m.node_tree)
+    s.n.clear()
+    t = s.new("TexImage", image=art(name), interpolation="Cubic", extension="EXTEND")
+    c, at = t.outputs[0], s.new("NewGeometry").outputs["Position"]
+    if how == "photo":
+        g = s.vec("DOT_PRODUCT", c, (0.30, 0.55, 0.15), 1)
+        c = s.vec("SCALE", (1.0, 0.80, 0.58), s.mul(s.math("POWER", g, 1.15), 1.5))
+    b = s.new("BsdfPrincipled")
+    s.put(b.inputs["Base Color"], c)
+    b.inputs["Roughness"].default_value = {"card": 0.46, "foil": 0.30, "photo": 0.40, "cloth": 0.9}[how]
+    b.inputs["Specular IOR Level"].default_value = 0.5 if how == "foil" else 0.03       # (any more and a lamp near it washes the picture out)
+    if how == "foil":
+        b.inputs["Metallic"].default_value = 0.35
+        n = s.new("Bump")
+        n.inputs["Strength"].default_value, n.inputs["Distance"].default_value = 0.55, 0.02
+        s.put(n.inputs["Height"], s.noise(at, 22.0, 4, 0.55))
+        s.put(b.inputs["Normal"], n.outputs[0])
+    s.put(b.inputs["Emission Color"], c)
+    b.inputs["Emission Strength"].default_value = lit
+    s.put(b.inputs["Alpha"], s.step(t.outputs[1], 0.35, 0.65))
+    s.t.links.new(b.outputs[0], s.new("OutputMaterial").inputs[0])
+
+
 def make(m, look):
     """The material m, by its name."""
     m.use_nodes = True
@@ -572,3 +614,5 @@ def make(m, look):
         water(m, look.get("water", p[1]), look)
     elif p[0] == "Glass":
         glass(m, p[1], look)
+    elif p[0] == "Pic":
+        printed(m, p[1], float(p[2]), p[3], look)

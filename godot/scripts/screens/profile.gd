@@ -497,6 +497,10 @@ func _recent_matches(parent: Control, who := "") -> void:
 	var head := UI.label("RECENT MATCHES", 26, UI.GOLD, true)
 	head.position = Vector2(900, 700)
 	parent.add_child(head)
+	var back := UI.glass(UI.panel(Color(UI.BLUE, 0.35)))
+	back.position = Vector2(884, 738)
+	back.size = Vector2(916, 260)
+	parent.add_child(back)
 	# The server keeps your last 3: SAVE one to keep it, OPEN to watch a saved one
 	var open := UI.button("OPEN SAVED REPLAY", _open_saved, Vector2(250, 40), UI.GOLD)
 	open.position = Vector2(1538, 1004)   # (under the list: the best cards sit beside the heading)

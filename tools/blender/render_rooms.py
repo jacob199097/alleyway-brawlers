@@ -1,8 +1,9 @@
 # Films the rooms behind the menus: a screen without a picture of its own (assets/bg_<screen>.jpg, ui.gd background()) gets the place it would be in.
 # Built with the arenas' tools (make_sets.py, set_dress.py), filmed and inked like them (render_arena.py, film.py, develop.py). What a screen shows covers
 # the middle, so a room keeps that dark and calm and puts what there is to see at its sides, above and below.
-#   blender --background --factory-startup --python tools/blender/render_rooms.py -- <folder> <size: 1> <full|look> <screen>...
-# Files: bg_<screen>.jpg, and bg_<screen>_z.png (how far off everything is, what's wet, what burns: living_bg.gd moves the picture by it).
+#   blender --background --factory-startup --python tools/blender/render_rooms.py -- <folder> <size: 1> <full|look|map> <screen>...
+# Files: bg_<screen>.jpg, and bg_<screen>_z.png (how far off everything is, what's wet, what burns: living_bg.gd moves the picture by it);
+# "look" makes one small picture to judge it by, "map" only the second file again.
 import math
 import os
 import random
@@ -17,6 +18,7 @@ from mathutils import Matrix, Vector, noise   # noqa: E402
 import develop                              # noqa: E402
 import film                                 # noqa: E402
 import render_arena as ra                   # noqa: E402
+import set_cards as kit                     # noqa: E402
 from make_sets import Glow, RX, RY, RZ, S, Set, T, TAU, paint                                   # noqa: E402
 from set_dress import HALF, bags, bottle, cans, cartons, cloth, figure, fusebox, grid, leaves, pallet, paper, poster, screen, shelf, slab, spots, text, tyres, vent, wallL, wallR   # noqa: E402
 from set_dress import folk, wreck   # noqa: E402
@@ -65,9 +67,9 @@ def bulbs(s, a, b, sag=0.4, n=9, colour="ffb060", power=9):
             s.lamp(p.x, p.y - 0.05, p.z - 0.16, colour, power, 0.05, 0)
 
 
-def words(s, colour, line, q, size, power=60, strength=2.6, thick=0.014, back=None):
-    """In neon, on a wall (q faces -Y)."""
-    text(s, Glow(colour, strength), line, q @ T(0, -0.07, 0), size, 0.02, None, thick)
+def words(s, colour, line, q, size, power=60, strength=2.6, thick=0.014, back="1c1c26"):
+    """In neon, on a dark board on a wall (q faces -Y)."""
+    text(s, Glow(colour, strength * 0.72), line, q @ T(0, -0.07, 0), size, 0.02, None, thick * 0.62)
     text(s, S("plates", "2c2c34"), line, q @ T(0, -0.03, 0), size, 0.02, None, thick * 0.8)
     if back:
         slab(s, S("plates", back), q, len(line) * size * 0.56 + 0.3, 0.05, size * 1.5, (0, 0.0, 0))
@@ -203,8 +205,8 @@ def round_hole(s, m, x0, x1, z0, z1, y, cx, cz, r, n=64):
             slab(s, m, T(x, y + 0.02, z), 1.2, 0.02, 1.2, (-math.copysign(0.6, x), 0, 0.6 if z == z0 else -0.6))
 
 
-def case(s, x, y, z, turn=0.0, tint="34343e", colour=None, k=1.0, ajar=1.95, power=14):
-    """A hard case; open, what's in it lights the lid."""
+def case(s, x, y, z, turn=0.0, tint="34343e", colour=None, k=1.0, ajar=1.95, power=14, inside=None):
+    """A hard case; open, what's in it lights the lid. inside(q): what that is, if it isn't contraband."""
     q = T(x, y, z) @ RZ(turn) @ Matrix.Scale(k, 4)
     m, e = S("plates", tint), S("plates", "8c8c98")
     slab(s, m, q, 0.90, 0.56, 0.20, (0, 0, 0.10))
@@ -222,9 +224,11 @@ def case(s, x, y, z, turn=0.0, tint="34343e", colour=None, k=1.0, ajar=1.95, pow
             slab(s, e, lid, 0.08, 0.08, 0.10, (sx * 0.42, -0.03 - 0.5 * sy, 0.05))
     if colour:
         slab(s, S("canvas", "141018"), q, 0.80, 0.46, 0.01, (0, 0, 0.202))
-        slab(s, Glow(colour, 0.35), lid, 0.78, 0.44, 0.006, (0, -0.28, -0.001))
+        slab(s, Glow(colour, 0.24), lid, 0.78, 0.44, 0.006, (0, -0.28, -0.001))
         r = random.Random(x * 7 + y)
-        for i in range(7):
+        if inside:
+            inside(q)
+        for i in range(0 if inside else 7):
             for j in range(2):
                 for l in range(r.randint(1, 3)):
                     b = q @ T(-0.33 + 0.11 * i, -0.11 + 0.22 * j, 0.222 + 0.042 * l) @ RZ(r.uniform(-0.08, 0.08))
@@ -336,7 +340,7 @@ def desk_lamp(s, x, y, z, turn=0.0, colour="ffb060", power=30, tint="2c4a3c"):
 
 # ── The rooms ────────────────────────────────────────────────────────────────
 
-@room(sky=0.05, fill=("8060d0", 130), wet=0.55, exposure=1.7, glow=1.8, rich=1.25, edge=0.25, rims=("8a40ff", "ff8a40", 90))
+@room(sky=0.05, fill=("8060d0", 130), wet=0.55, exposure=1.36, glow=1.8, rich=1.25, edge=0.25, rims=("8a40ff", "ff8a40", 90))
 def contraband(s):
     """The strongroom, its door open."""
     s.ground(S("tiles", "6c6878"), -8, -10, 8, 7.2, 0)
@@ -421,7 +425,7 @@ def contraband(s):
     paper(s, spots(s, 14, -4, -4, 4, 5, None))
 
 
-@room(sky=0.06, fill=("7088b8", 110), wet=0.6, exposure=1.6, glow=1.8, rich=1.2, edge=0.25, rims=("28a0ff", "ff2a8a", 110))
+@room(sky=0.06, fill=("7088b8", 110), wet=0.6, exposure=1.28, glow=1.8, rich=1.2, edge=0.25, rims=("28a0ff", "ff2a8a", 110))
 def profile(s):
     """A locker room, the way out to the ring at the end of it."""
     shell(s, S("tiles", "7c8488"), S("tiles", "8c9c98"), S("brick", "8a807c"), 5.6, 7.0, 4.4, [(4.15, 0, 2.9, 3.1)])
@@ -501,7 +505,7 @@ def profile(s):
     cloth(s, S("canvas", "b84048"), T(-3.55, -4.10, 0.46), 0.42, 0.34, 1, 0.03, 0.1, 0, 5, 10, 6)
 
 
-@room(sky=0.05, fill=("a060b0", 100), wet=0.35, exposure=1.5, glow=1.8, rich=1.2, edge=0.25, rims=("ff3a8a", "ff9a40", 80))
+@room(sky=0.05, fill=("a060b0", 100), wet=0.35, exposure=1.2, glow=1.8, rich=1.2, edge=0.25, rims=("ff3a8a", "ff9a40", 80))
 def social(s):
     """The bar everybody ends up in."""
     shell(s, S("planks", "6a4a3c"), S("planks", "5a3834"), S("brick", "7a5c58"), 6.6, 7.0, 4.4, [(9.8, 1.2, 2.6, 2.4)], "3c2824", left=[(9.6, 1.2, 4.0, 2.3)])
@@ -611,7 +615,7 @@ def social(s):
     bulbs(s, (-6.4, 2.8, 4.1), (6.4, 2.4, 4.1), 0.35, 15)
 
 
-@room(sky=0.05, fill=("9080a8", 120), exposure=1.8, glow=1.8, rich=1.12, edge=0.25, rims=("ffa050", "a040ff", 100))
+@room(sky=0.05, fill=("9080a8", 120), exposure=1.44, glow=1.8, rich=1.12, edge=0.25, rims=("ffa050", "a040ff", 100))
 def mailbox(s):
     """The lobby of somebody's old hotel: a wall of brass letterboxes, a desk to read at."""
     shell(s, S("tiles", "7a6a5c"), S("planks", "5c3c30"), S("planks", "543830"), 6.2, 6.6, 4.4, [], "3c2824", right=[(4.2, 1.2, 4.6, 2.5)])
@@ -694,7 +698,7 @@ def mailbox(s):
     s.ground(S("carpet", "5a1c24"), -1.6, -9, 1.6, 6.0, 0.012)
 
 
-@room(sky=0.04, lamps=1.3, fill=("6050c0", 50), wet=0.5, exposure=1.15, glow=1.8, rich=1.2, edge=0.25, rims=("28a0ff", "ff2a8a", 60))
+@room(sky=0.04, lamps=1.3, fill=("6050c0", 50), wet=0.5, exposure=0.92, glow=1.8, rich=1.2, edge=0.25, rims=("28a0ff", "ff2a8a", 60))
 def leaderboard(s):
     """The stage where they crown them."""
     s.ground(S("concrete", "5c5868"), -11, -10, 11, 12, 0)
@@ -759,7 +763,7 @@ def leaderboard(s):
         slab(s, S("plaster", s.r.choice(["f0c040", "ff4a90", "40b0ff", "e8e0d0"])), T(x, y, z + (0.5 if y > 3 and z < 0.1 else 0)) @ RZ(s.r.uniform(0, 3)) @ RX(s.r.uniform(-1, 1) if z > 0.1 else 0), 0.05, 0.03, 0.002)
 
 
-@room(sky=0.06, fill=("6080c0", 110), wet=0.7, exposure=1.45, glow=1.8, rich=1.2, edge=0.25, rims=("a040ff", "ff7a30", 90))
+@room(sky=0.06, fill=("6080c0", 110), wet=0.7, exposure=1.16, glow=1.8, rich=1.2, edge=0.25, rims=("a040ff", "ff7a30", 90))
 def crew(s):
     """A crew's place: a warehouse with a map of the city on the wall."""
     shell(s, S("concrete", "7a7674"), S("brick", "8a6a60"), S("brick", "7c625c"), 7.4, 7.6, 5.4, [(10.2, 0, 3.4, 3.6)], "4a3a34", left=[(8.4, 2.2, 5.6, 2.2)])
@@ -855,7 +859,7 @@ def crew(s):
     paper(s, spots(s, 26, -5, -4, 6, 7, None))
 
 
-@room(sky=0.04, fill=("9070c0", 170), exposure=2.0, glow=1.8, rich=1.18, edge=0.25, rims=("ff3ca0", "28b0ff", 170))
+@room(sky=0.04, fill=("9070c0", 170), exposure=1.6, glow=1.8, rich=1.18, edge=0.25, rims=("ff3ca0", "28b0ff", 170))
 def clan_select(s):
     """Where the clans sit down together: a round table, a chair kept for you."""
     shell(s, S("marble", "5c5464"), S("planks", "4c3430"), S("planks", "483230"), 7.4, 8.4, 5.6, [(1.5, 1.0, 2.6, 3.6), (6.1, 1.0, 2.6, 3.6), (10.7, 1.0, 2.6, 3.6)], "34242a")
@@ -967,7 +971,7 @@ def wrapper(s, x, y, z, tint):
     grid(s, S("plates", tint), rows)
 
 
-@room(sky=0.10, ambient="8c8c98", lamps=3.4, fill=("e8ecff", 150), rims=("ffffff", "ffffff", 130), wet=0.3, exposure=1.9, glow=1.3, rich=0.95, edge=0.3, eye=(0.0, -6.1, 2.25), at=(0.0, 5.0, 0.70), fov=46.0)
+@room(sky=0.10, ambient="8c8c98", lamps=3.4, fill=("e8ecff", 150), rims=("ffffff", "ffffff", 130), wet=0.3, exposure=0.78, glow=1.3, rich=0.95, edge=0.3, eye=(0.0, -6.1, 2.25), at=(0.0, 5.0, 0.70), fov=46.0)
 def pack(s):
     """The back of the stall, where packs get opened: lit by nothing but what's in the middle, a white light the game gives the pack's own
     colour (pack_opening.gd, pack_stage.gdshader). Greys, so any colour takes."""
@@ -1272,7 +1276,7 @@ def crowd(s, places, up=0.25, k=(0.92, 1.06), tops=("1c1826", "18202c", "2a1a1a"
                 slab(s, m, q @ T(0, -0.150, crown - 0.112) @ RX(0.14), 0.17, 0.12, 0.012)
 
 
-@room(file="menu_background", eye=(1.15, -8.2, 1.55), at=(-3.05, 4.0, 2.45), fov=50.0, sky=0.10, lamps=3.0, fill=("6070c8", 60), wet=0.9, exposure=1.45, glow=1.8, rich=1.24, edge=0.24, window=(1.0, 1.65), front=0.10, lit=2.4,
+@room(file="menu_background", eye=(1.15, -8.2, 1.55), at=(-3.05, 4.0, 2.45), fov=50.0, sky=0.10, lamps=3.0, fill=("6070c8", 60), wet=0.9, exposure=1.5, glow=1.8, rich=1.24, edge=0.24, window=(1.0, 1.65), front=0.10, lit=2.4,
       haze=(0.085, 0.026, 0.115), clear_to=17.0, thick=0.018)
 def alley(s):
     """Where it all starts. The street's at the far end, right of the middle: it shines up the wet floor between the menu's signs."""
@@ -1442,7 +1446,7 @@ def cat(s, q, tint="3c3a48", eyes="ffc030"):
     s.tube(m, [q @ Vector(p) for p in ((0.05, 0.10, 0.03), (0.17, 0.08, 0.02), (0.20, -0.04, 0.00), (0.16, -0.12, -0.06), (0.17, -0.14, -0.18), (0.14, -0.15, -0.26))], [0.024, 0.024, 0.022, 0.020, 0.018, 0.010], 9, 22)
 
 
-@room(file="arena_rooftop", eye=(0.0, -8.4, 2.35), at=(0.0, 6.0, 3.55), fov=50.0, sky=0.12, lamps=2.6, fill=("6070d8", 70), wet=0.95, exposure=1.36, glow=1.7, rich=1.24, edge=0.24, window=(0.95, 1.55), front=0.09, lit=2.2,
+@room(file="arena_rooftop", eye=(0.0, -8.4, 2.35), at=(0.0, 6.0, 3.55), fov=50.0, sky=0.12, lamps=2.6, fill=("6070d8", 70), wet=0.95, exposure=1.3, glow=1.7, rich=1.24, edge=0.24, window=(0.95, 1.55), front=0.09, lit=2.2,
       haze=(0.075, 0.030, 0.125), clear_to=40.0, thick=0.0075)
 def rooftop(s):
     """Up over the town: its lights, a tank on legs, dishes, somebody's evening. The tiles cover its middle: what's seen is the sky, both sides and the floor."""
@@ -1590,7 +1594,7 @@ def rooftop(s):
     s.rubble(S("roofing", "a0a0a8"), -10, -6, 10, 7.6, 90, 0.02, 0.06)
 
 
-@room(file="arena_lobby", eye=(0.0, -8.0, 2.05), at=(0.0, 5.0, 2.35), fov=50.0, sky=0.07, lamps=1.7, fill=("5060c8", 34), wet=0.95, exposure=1.24, glow=1.7, rich=1.26, edge=0.30, window=(1.0, 1.7), front=0.10, lit=2.0,
+@room(file="arena_lobby", eye=(0.0, -8.0, 2.05), at=(0.0, 5.0, 2.35), fov=50.0, sky=0.07, lamps=1.7, fill=("5060c8", 34), wet=0.95, exposure=1.2, glow=1.7, rich=1.26, edge=0.30, window=(1.0, 1.7), front=0.10, lit=2.0,
       haze=(0.055, 0.022, 0.095), clear_to=16.0, thick=0.016, rims=("28a0ff", "ff3a6a", 190))
 def yard(s):
     """Behind the shops, where the fights are: a lamp over a bare patch of wet ground, everybody round it, waiting for two names."""
@@ -1720,6 +1724,760 @@ def yard(s):
     s.rubble(S("brick", "a09088"), -7, -4, 7, 14, 40, 0.03, 0.09)
 
 
+# ── Where the cards are: the stall, the den, the table, the sale, the trophies ──────────────
+
+def far_signs(s, n, x0, x1, y0, y1, z0, z1):
+    """Neon out in the town: thin strokes, and boards with marks on them no one could read from here."""
+    r = s.r
+    for i in range(n):
+        x, y, z, c = r.uniform(x0, x1), r.uniform(y0, y1), r.uniform(z0, z1), r.choice(NEONS)
+        if r.random() < 0.6:
+            s.box(Glow(c, r.uniform(1.4, 2.4)), x, y, z, r.uniform(0.09, 0.16), 0.1, r.uniform(1.6, 5.0), bevel=0)
+        else:
+            w, k = r.uniform(0.7, 1.3), r.randint(3, 6)
+            s.box(S("plates", "181824"), x, y, z, w, 0.2, 0.62 * k + 0.2, bevel=0)
+            for j in range(k):
+                for m in range(r.randint(1, 3)):
+                    s.box(Glow(c, 1.8), x + r.uniform(-0.25, 0.25) * w, y - 0.14, z + 0.2 + 0.62 * j + 0.13 * m, w * r.uniform(0.3, 0.6), 0.05, 0.07, bevel=0)
+
+
+def foils(s, n=4, h=0.36):
+    """A case's worth of packs, standing back in it."""
+    def put(q):
+        for i in range(n):
+            kit.pack(s, q @ T((i - (n - 1) / 2) * h * 0.61, 0.04, 0.33) @ RX(-0.42) @ RZ(s.r.uniform(-0.05, 0.05)), None, h, 0.15, 0.16)
+            kit.pack(s, q @ T((i - (n - 1) / 2) * h * 0.61 + 0.03, 0.13, 0.35) @ RX(-0.42), None, h, 0.15, 0.10)
+    return put
+
+
+def cased(s, n=5, h=0.34):
+    """Cards in it instead, fanned against the foam."""
+    def put(q):
+        for i in range(n):
+            kit.card(s, q @ T((i - (n - 1) / 2) * h * 0.48, 0.02 + 0.012 * i, 0.33) @ RX(-0.45) @ RY((i - (n - 1) / 2) * 0.07), h, None, 0.16)
+    return put
+
+
+@room(sky=0.10, lamps=3.0, fill=("7078c8", 85), wet=0.9, sheen=0.0, nook=1.4, exposure=1.42, glow=1.8, rich=1.24, edge=0.25, window=(1.0, 1.65), front=0.10, lit=2.4, haze=(0.070, 0.024, 0.105), clear_to=14.0, thick=0.018, rims=("8a40ff", "28a0ff", 110))
+def shop(s):
+    """A stall in the alley under a dripping tarpaulin: packs on the trestles, packs on the racks, and nobody says where from."""
+    s.fires = []
+    night(s, "4a1c70", "070a1c", "7a30a0")
+    s.ground(S("asphalt", "8c8c98"), -7, -12, 7, 40, 0, 0.035, 1.4)
+    for i in range(110):                                                     # where the water runs
+        s.box(S("blocks", "7c7a84"), 0.35 + s.r.uniform(-0.01, 0.01), -11.6 + 0.42 * i, -0.030, 0.30, 0.39, 0.045, s.r.uniform(-0.03, 0.03), 0.012)
+    s.wall(S("brick", "94808a"), -6.2, -12, -6.2, 11, 13, 0.4)
+    s.wall(S("brick", "8c8490"), 6.2, 11, 6.2, -12, 12, 0.4)
+    s.wall(S("blocks", "7c7884"), -5.2, 11, -5.2, 24, 15, 0.4)
+    s.wall(S("brick", "7c7080"), 5.0, 26, 5.0, 11, 16, 0.4)
+    for sx in (-1, 1):
+        s.box(S("concrete", "8c8a8c"), sx * 5.75, 6, 0, 0.9, 40, 0.12, bevel=0.02)
+        for y in (3.9, 10.8):
+            s.box(S("brick", "8c7880"), sx * 6.0, y, 0, 0.3, 0.6, 12, 0, 0.015)
+    # The walls' own: shutters, a way up, windows, pipes
+    shopfront(s, wallL(-6.0, 7.2, 0.12), 3.4, 2.8, ("NO NAMES", "e02c80"), "8c8890")
+    shopfront(s, wallR(6.0, 7.4, 0.12), 3.4, 2.8, ("CASH", "28a8c8"), "84807c")
+    stairs_out(s, wallL(-6.0, 8.2, 0), 3, 4.1, 3.0)
+    stairs_out(s, wallR(6.0, 8.6, 0), 3, 4.1, 3.0)
+    for i, y in enumerate((1.6, 5.2, 8.9)):
+        for j, z in enumerate((5.4, 8.4)):
+            pane_in(s, wallL(-6.0, y, z), 1.15, 1.8, {(0, 0): "ffb060", (2, 0): "a0b8ff", (1, 1): "ff80b8"}.get((i, j)), (i + j) % 2 == 1, 0.3 * (i % 2))
+            pane_in(s, wallR(6.0, y, z), 1.15, 1.8, {(1, 0): "ffb868", (2, 1): "ffc070"}.get((i, j)), (i + j) % 2 == 0, 0.4 * (i % 2))
+    for i, y in enumerate((13.5, 17.0, 20.5)):
+        for z in (4.8, 7.8, 10.8):
+            pane_in(s, wallL(-5.0, y, z), 1.15, 1.8, s.r.choice([None, "ffb060", "a0b8ff", None]))
+            pane_in(s, wallR(4.8, y + 0.6, z), 1.15, 1.8, s.r.choice([None, "ff80b8", "ffb060", None]))
+    for x, y, r_ in ((-5.92, 4.4, 0.08), (5.92, 4.5, 0.09), (5.92, 0.1, 0.06), (-5.92, 0.9, 0.06)):
+        s.pipe(S("plates", "6c6460"), [(x, y, 0), (x, y, 11)], r_)
+    blade(s, "ff2a9a", -4.75, 12.2, 3.6, 0.9, 3.4, "PAWN")
+    blade(s, "28c8ff", 4.55, 14.0, 3.2, 0.9, 3.6, "TRADE")
+    blade(s, "ffb040", -4.45, 18.5, 4.0, 0.8, 3.0, "INN")
+    neon_town(s, 40, 62, -44, 44, 12, 34, 13, 7, -4)
+    neon_town(s, 75, 130, -90, 90, 34, 84, 22, 9, -6)
+    for x, y, z, c, p in ((-2.0, 27, 4.0, "ff2a9a", 520), (2.2, 28, 4.0, "28c8ff", 520), (0.0, 16, 6.0, "8a60ff", 160), (0.4, 34, 5.0, "ff7ac0", 420)):
+        s.lamp(x, y, z, c, p, 0.8, 0)
+    who = [(-2.6, 14.0, 0, 0.3), (-1.9, 14.3, 0, -0.2), (2.4, 16.5, 0, 0.1), (0.7, 21, 0, 0.0), (-0.6, 24, 0, 3.0), (3.2, 12.6, 0, -1.2)]
+    crowd(s, who, 0.0, dark=True)
+    for (x, y, _, a), t in zip(who[:4], ("1c1624", "2a1018", "10182a", "1a1a20")):
+        kit.umbrella(s, x + 0.12, y - 0.08, 1.12, 1.0, t)
+    # The tarpaulin: its underside, full of rain, dripping off the far edge
+    rows = []
+    for j in range(61):
+        v = j / 60
+        row = []
+        for i in range(181):
+            x = -6.1 + 12.2 * i / 180
+            sag = 0.30 * math.cos(math.pi * x / 9.8) * (0.55 + 0.45 * math.sin(math.pi * v)) + 0.20 * noise.noise(Vector((x * 0.7, v * 3.2, 4.0)))
+            for px in (-4.95, 4.95):                                         # (it hangs in folds from where it's tied)
+                sag += 0.055 * math.sin(math.atan2(v * 5.7 - 5.68, x - px) * 22) * max(0.0, 1 - math.hypot(x - px, v * 5.7 - 5.68) / 3.4)
+            sag += 0.030 * math.sin(x * 5.2 + 3 * noise.noise(Vector((x, v * 4, 1)))) * v
+            row.append(Vector((x, -6.4 + 5.7 * v, 4.12 - sag + 0.10 * abs(x) / 6 - 0.06 * abs(math.sin(x * 2.1)) * v ** 6)))
+        rows.append(row)
+    edge = rows[-1]
+    rows.append([p + Vector((0, 0.02, -0.13 - 0.05 * noise.noise(Vector((p.x * 2.2, 1, 1))))) for p in edge])
+    grid(s, S("canvas", "16409a"), rows)
+    under = lambda x, v: rows[round(v * 60)][round((x + 6.1) / 12.2 * 180)] - Vector((0, 0, 0.010))      # noqa: E731
+    for x in (-3.6, -1.2, 1.2, 3.6):                                         # its seams, sewn twice; patches
+        for d in (-0.035, 0.035):
+            s.tube(S("canvas", "0e2450"), [under(x + d, v / 30) for v in range(12, 31)], 0.006, 4)
+        s.tube(S("canvas", "2450a8"), [under(x, v / 30) + Vector((0, 0, 0.004)) for v in range(12, 31)], 0.030, 4)
+    for x, v, a, c in ((-2.4, 0.80, 0.55, "4a2038"), (0.35, 0.88, 0.42, "1c3c50"), (2.7, 0.74, 0.60, "382c60")):
+        grid(s, S("canvas", c), [[under(x + a * (i / 8 - 0.5), v + 0.10 * (j / 6 - 0.5)) - Vector((0, 0, 0.004)) for i in range(9)] for j in range(7)])
+        for i in range(12):
+            t = i / 12
+            for b in (under(x + a * (t - 0.5), v - 0.05), under(x + a * (t - 0.5), v + 0.05)):
+                s.tube(S("canvas", "c8c0a8"), [b + Vector((0, -0.03, -0.008)), b + Vector((0.01, 0.03, -0.008))], 0.004, 3)
+    for p in edge[5::15]:                                                     # eyelets, and the cord through them
+        s.turned(S("brass", "b89860"), 0, 0, 0, [(0.012, 0.01), (0.028, 0.008), (0.032, 0)], 12, T(p.x, p.y + 0.012, p.z - 0.07) @ RX(HALF))
+        s.tube(S("canvas", "a89878"), [p + Vector((0, 0.01, -0.07)), Vector((p.x + 0.06, -0.62, 4.06))], 0.008, 5)
+    for i in range(46):
+        p, l = s.r.choice(edge[8:-8]), s.r.uniform(0.03, 0.22)
+        x, y, z = p.x + s.r.uniform(-0.08, 0.08), p.y + 0.02, p.z - 0.14
+        s.tube(Glow("a8c0ff", 0.85), [(x, y, z), (x, y, z - l)], [0.006, 0.003], 5)
+        s.turned(Glow("a8c0ff", 1.0), x, y, z - l - s.r.choice([0.0, 0.0, 0.25, 0.7, 1.4]), [(0, -0.024), (0.013, -0.010), (0.009, 0.010), (0, 0.034)], 8)
+    pole = S("planks", "6c5444")
+    for x in (-4.95, 4.95):
+        s.tube(pole, [(x, -0.72, 0), (x * 0.995, -0.72, 4.25)], 0.062, 10)
+        for z in (3.96, 4.02, 4.08):
+            s.ring(S("canvas", "b8a888"), x, -0.72, z, 0.068, 0.012, None, 18)
+        s.tube(S("canvas", "a89878"), [(x, -0.72, 4.05), (math.copysign(6.0, x), 1.4, 5.0)], 0.012, 5)
+    s.tube(pole, [(-6.0, -0.60, 4.08), (6.0, -0.60, 4.10)], 0.050, 9)
+    s.tube(pole, [(-6.0, -3.4, 4.24), (6.0, -3.4, 4.24)], 0.050, 9)
+    bulbs(s, (-6.0, 3.4, 3.7), (-4.95, -0.75, 3.78), 0.30, 5, "ffb060", 10)
+    bulbs(s, (4.95, -0.75, 3.78), (6.0, 3.4, 3.7), 0.30, 5, "ffb060", 10)
+    bulbs(s, (-4.95, -0.78, 3.80), (4.95, -0.78, 3.80), 0.42, 13, "ffb060", 5)
+    # On the left: trestles under a cloth, boxes of packs in two tiers, the slate
+    q, top = T(-3.80, -1.50, 0) @ RZ(0.36), 0.84
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            s.tube(pole, [q @ Vector((sx * 1.15, sy * 0.46, 0)), q @ Vector((sx * 1.05, sy * 0.10, top))], 0.034, 7)
+    slab(s, S("planks", "8a6c50"), q, 2.75, 1.10, 0.05, (0, 0, top - 0.03))
+    velvet = S("canvas", "3a2050")
+    grid(s, velvet, [[q @ Vector((-1.42 + 2.84 * i / 30, -0.60 + 1.2 * j / 8, top + 0.004 + 0.006 * noise.noise(Vector((i * 0.4, j * 0.6, 2))))) for i in range(31)] for j in range(9)])
+    cloth(s, velvet, q @ T(0, -0.60, top + 0.004), 2.86, 0.70, 7, 0.055, 0.12, 0, 3, 90, 9)
+    cloth(s, velvet, q @ T(1.42, 0, top + 0.004) @ RZ(HALF), 1.22, 0.66, 3, 0.05, 0.12, 0, 7, 40, 9)
+    slab(s, S("planks", "7a5c44"), q, 2.6, 0.46, 0.30, (0, 0.34, top + 0.155))
+    for i in range(4):
+        kit.packs_in(s, q @ T(-0.96 + 0.64 * i, 0.34, top + 0.31), kit.PACKS[i % len(kit.PACKS)], 5, 2, 0.42, True, s.r.choice(["2c2832", "3a2c28", "28303a"]))
+    for i in range(3):
+        kit.packs_in(s, q @ T(-0.86 + 0.70 * i, -0.14, top + 0.01) @ RZ(s.r.uniform(-0.06, 0.06)), kit.PACKS[(i + 4) % len(kit.PACKS)], 4, 2, 0.40, False)
+    for i in range(9):
+        kit.pack(s, q @ T(s.r.uniform(-1.25, 1.2), s.r.uniform(-0.54, -0.40), top + 0.035) @ RZ(s.r.uniform(-0.6, 0.6)) @ kit.FLAT, None, 0.36, 0.13)
+    kit.fan(s, q @ T(1.18, -0.10, top + 0.01) @ RZ(-0.2), 5, 0.30, 0.22)
+    s.lamp(*(q @ Vector((0.1, -0.95, 2.0))), "ffd8b0", 26, 0.14, 0)
+    pendant(s, *(q @ Vector((1.05, 0.05, 2.78))), "ffb868", 44, 4.1, "3c4448", 0.95, 0.07)
+    b = T(-4.55, 0.55, 0.86) @ RZ(0.40)                                      # the slate, hung over it
+    slab(s, S("planks", "7a5838"), b, 1.42, 0.06, 2.0, (0, 0.03, 1.72))
+    slab(s, S("plaster", "161a1e"), b, 1.26, 0.02, 1.84, (0, -0.008, 1.72))
+    for sx in (-1, 1):
+        s.tube(S("canvas", "a89878"), [b @ Vector((sx * 0.6, 0.02, 2.70)), b @ Vector((sx * 0.5, 0.02, 3.5))], 0.012, 5)
+    p = b @ Vector((0.0, -0.9, 2.9))
+    s.lamp(p.x, p.y, p.z, "ffd0a0", 6, 0.12, 0)
+    for i, (line_, c, z) in enumerate((("TODAY", "d8d0c0", 0.30), ("FRESH OFF", "c8c0b0", 0.21), ("THE BOAT", "c8c0b0", 0.21), ("NO REFUNDS", "c87078", 0.21), ("NO QUESTIONS", "c8c0b0", 0.17))):
+        text(s, S("plaster", c), line_, b @ T(0, -0.022, 2.38 - 0.33 * i) @ RY(0.02 * (i % 2)), z, 0.002, 1.08)
+    slab(s, S("plaster", "c8c0b0"), b, 0.5, 0.002, 0.012, (0, -0.020, 2.19))
+    # In front of it: crates with a tray on them, packs standing in that
+    s.crate(-2.62, -3.55, 0, 0.72, 0.22, "9a7c60")
+    s.crate(-3.40, -3.25, 0, 0.84, -0.12, "8a7058")
+    s.crate(-3.42, -3.22, 0.84, 0.50, 0.3, "9a7c60")
+    q = T(-2.60, -3.58, 0.72) @ RZ(0.24)
+    wood = S("planks", "9c7450")
+    slab(s, wood, q, 0.98, 0.66, 0.03, (0, 0, 0.015))
+    for y, h in ((-0.33, 0.17), (0.33, 0.24)):
+        slab(s, wood, q, 0.98, 0.03, h, (0, y, h / 2))
+    for x in (-0.49, 0.49):
+        slab(s, wood, q, 0.03, 0.66, 0.24, (x, 0, 0.12))
+    for j in range(2):
+        for i in range(3):
+            for k in range(2):
+                kit.pack(s, q @ T(-0.30 + 0.30 * i + 0.01 * k, -0.20 + 0.30 * j + 0.085 * k, 0.27 + 0.02 * j) @ RX(-0.20) @ RY(s.r.uniform(-0.05, 0.05)), kit.PACKS[(i + j * 2) % len(kit.PACKS)], 0.47, 0.16, 0.05)
+    kit.packs_in(s, T(-3.42, -3.22, 1.345) @ RZ(0.34), kit.PACKS[2 % len(kit.PACKS)], 4, 1, 0.42, True)
+    s.lamp(-2.45, -4.2, 2.0, "ffc890", 13, 0.12, 0)
+    # On the right: steel shelves, their backs to the wall
+    q = T(4.18, -0.70, 0) @ RZ(-0.40)
+    lit = iter(("28e0a0", "a03cff", "ff8a30", "28a8ff", "ff3a90"))
+    for j, z in enumerate(rack(s, q, 2.8, 4, 0.72, 0.72, "5a5862")):
+        at = -1.24
+        while at < 1.10:
+            k = (j * 2 + int(at * 3)) % 4
+            e = q @ T(at + 0.24, 0, z)
+            if k == 0 or (k == 2 and j in (1, 3)):
+                p, c = e @ Vector((0.14, 0, 0)), next(lit, None)
+                case(s, p.x, p.y, p.z, -0.44 + s.r.uniform(-0.08, 0.08), s.r.choice(["34343e", "3c3448", "2c3438"]), c, 0.76, 1.85, 8, foils(s) if c else None)
+                at += 0.84
+            elif k == 1 or s.r.random() < 0.6:
+                kit.packs_in(s, e @ RZ(s.r.uniform(-0.06, 0.06)), kit.PACKS[int(j * 2 + at * 2) % len(kit.PACKS)], 5, 2, 0.38, s.r.random() < 0.8)
+                at += 0.60
+            elif k == 2:
+                kit.deck_box(s, e @ T(-0.10, -0.12, 0) @ RZ(0.05), s.r.choice(kit.PACKS), 0.38)
+                kit.deck_box(s, e @ T(0.20, -0.08, 0) @ RZ(-0.08), None, 0.38)
+                at += 0.62
+            else:
+                s.box(S("plaster", s.r.choice(["a88c68", "987c5c"])), *(e @ Vector((0, 0, 0))), 0.48, 0.5, s.r.uniform(0.24, 0.44), -0.44 + s.r.uniform(-0.12, 0.12), 0.01)
+                at += 0.58
+        for a in (-0.8, 0.0, 0.8):
+            p = q @ Vector((a, -0.62, z + 0.56))
+            s.lamp(p.x, p.y, p.z, "ffe0c0", 3.2, 0.12, 0)
+    s.lamp(*(q @ Vector((-0.4, -1.2, 2.6))), "ffd8b0", 30, 0.14, 0)
+    s.crate(2.70, -3.52, 0, 0.80, 0.18, "8a7058")
+    case(s, 2.62, -3.48, 0.80, -0.30, "2c3438", "28e0a0", 0.92, 1.85, 9, foils(s))
+    s.lamp(2.2, -4.5, 2.1, "ffe0c0", 9, 0.14, 0)
+    s.crate(3.55, -3.0, 0, 0.92, -0.2, "8a7058")
+    s.crate(3.60, -2.95, 0.92, 0.6, 0.25, "9a7c60")
+    kit.packs_in(s, T(3.42, -3.18, 1.525) @ RZ(-0.34), kit.PACKS[-1], 4, 1, 0.44, True)
+    # Signs on the walls, what's been dropped
+    words(s, "28d0ff", "CARD PACKS", wallR(5.98, 1.95, 4.15), 0.55, 80, 2.6, 0.018, "1c1c26")
+    line(s, "ff2a9a", [(5.96, 0.5, 3.62), (5.96, 3.4, 3.62)], 50)
+    words(s, "ff2a9a", "NO REFUNDS", wallL(-5.98, 6.6, 4.15), 0.50, 80, 2.6, 0.018, "1c1c26")
+    for i, (sx, y, z) in enumerate(((1, 3.4, 1.9), (-1, 5.2, 1.8), (1, 5.4, 2.0), (-1, 9.6, 2.0))):
+        poster(s, (wallL if sx < 0 else wallR)(sx * 5.98, y, z) @ RY(0.05 * (i % 3 - 1)), 1.25, i + 3)
+    for x, y in ((-4.9, 5.0), (4.8, 5.6), (-4.4, 10.0)):
+        s.prop("bin", x, y, 0, 1.1, x)
+    bags(s, [(-5.2, 4.1), (5.1, 4.6), (4.2, 10.4)], 1.1)
+    pallet(s, 5.1, 3.0, 0, 0.2)
+    for x, y, k, a in ((5.1, 3.0, 0.8, 0.2), (-5.2, 2.6, 0.9, -0.2)):
+        s.crate(x, y, 0.14, k, a, "8a7058")
+    for i in range(9):
+        wrapper(s, s.r.uniform(-2.6, 2.6), s.r.uniform(-3.4, 3.0), 0.0, s.r.choice(["8c5cc0", "c04848", "4c8cb0", "6cb05c"]))
+    paper(s, spots(s, 34, -5, -4, 5, 12, None))
+    cans(s, spots(s, 14, -5, -3, 5, 10, None))
+    for i in range(5):
+        s.cable((-6.0, s.r.uniform(1, 9), s.r.uniform(5, 8)), (6.0, s.r.uniform(1, 9), s.r.uniform(5, 8)), s.r.uniform(0.4, 1.1), 0.016, S("plaster", "15151a"))
+
+
+@room(sky=0.06, fill=("8088d8", 260), wet=0.0, polish=0.85, boards=(0.30, -10.0), nook=1.2, exposure=1.45, glow=1.8, rich=1.28, edge=0.25, rims=("a040ff", "28a0ff", 190), window=(1.0, 1.6), front=0.10, lit=2.4, haze=(0.085, 0.030, 0.135), clear_to=15.0, thick=0.020)
+def card_library(s):
+    """A collector's den, high over the town: cards on every wall, the best of them behind glass."""
+    w, y, h = 6.4, 6.6, 6.4
+    night(s, "4a1c70", "070a1c", "7a30a0", lift=-0.1)
+    shell(s, S("planks", "6a4836"), S("planks", "3a3038"), S("planks", "3c2e34"), w, y, h, [(7.0, 0.55, 4.8, 5.1)], "34241e")
+    neon_town(s, 40, 62, -50, 60, 2, 22, 19, 7, -30)
+    neon_town(s, 72, 128, -90, 100, 22, 66, 28, 9, -30)
+    far_signs(s, 26, -4, 22, 28, 38, -4, 14)
+    for x, yy, z, c, p in ((1.6, 8.0, 3.4, "ff3ca0", 330), (4.6, 8.0, 3.8, "3a90ff", 420), (3.0, 11, 6.0, "8a50ff", 900)):
+        s.lamp(x, yy, z, c, p, 0.8, 0)
+    pane(s, T(3.0, y, 0.55), 4.8, 5.1, 4, 4, "2c2830")
+    wood, dark = S("planks", "5c3a2a"), S("planks", "46302a")
+    for sx in (-1, 1):                                                       # curtains, tied back
+        cloth(s, S("canvas", "4a1c30"), T(3.0 + sx * 2.62, y - 0.14, 5.85), 0.80, 5.7, 4, 0.08, 0, 0, sx + 3, 40, 10, 0.55)
+    s.tube(S("brass", "b89860"), [(0.0, y - 0.16, 5.90), (6.0, y - 0.16, 5.90)], 0.03, 9)
+    # Binders to the waist all round, framed cards from there up
+    for q, l in ((T(-3.0, y - 0.36, 0), 6.3), (wallL(-w + 0.36, 1.4, 0), 9.0), (wallR(w - 0.36, 1.4, 0), 9.0)):
+        slab(s, wood, q, l, 0.42, 0.10, (0, 0, 0.05))
+        slab(s, wood, q, l, 0.48, 0.06, (0, 0, 1.23))
+        slab(s, dark, q, l, 0.03, 1.15, (0, 0.20, 0.62))
+        n = round(l / 1.05)
+        for i in range(n + 1):
+            slab(s, wood, q, 0.05, 0.42, 1.2, (-l / 2 + l * i / n, 0, 0.62))
+        slab(s, wood, q, l, 0.40, 0.035, (0, 0, 0.66))
+        for i in range(n):
+            for z in (0.10, 0.68):
+                kit.binders(s, q @ T(-l / 2 + l * (i + 0.5) / n, -0.03, z), l / n - 0.10, 0.44 if z < 0.5 else 0.46)
+        x = -l / 2 + 0.4
+        while x < l / 2 - 0.3:                                               # what's been stood on top
+            k = s.r.random()
+            if k < 0.30:
+                kit.easel(s, q @ T(x, 0.02, 1.26), 0.40)
+            elif k < 0.50:
+                kit.deck_box(s, q @ T(x, 0.03, 1.26) @ RZ(s.r.uniform(-0.3, 0.3)), s.r.choice([None, s.r.choice(kit.PACKS)]), 0.32)
+            elif k < 0.62:
+                kit.pile(s, q @ T(x, -0.02, 1.26) @ RZ(s.r.uniform(-0.4, 0.4)), s.r.randint(8, 34))
+            elif k < 0.72:
+                kit.long_box(s, q @ T(x + 0.15, 0.0, 1.26), 0.7)
+                x += 0.4
+            elif k < 0.80:
+                p = q @ Vector((x, 0, 1.26))
+                cup(s, p.x, p.y, p.z, 0.40, "c8a868")
+            x += s.r.uniform(0.38, 0.62)
+    frames = lambda: s.r.choice(["3c2820", "2a2428", "6a4c2c"])              # noqa: E731
+    for i in range(9):                                                       # (the wall at the back, round one worth a frame of its own)
+        for j in range(6):
+            x, z = -6.0 + 0.66 * i, 1.98 + 0.72 * j
+            if 2 <= i <= 4 and 2 <= j <= 3:
+                continue
+            kit.framed(s, T(x, y - 0.17, z), 0.56, None, frames(), 0.07)
+    kit.framed(s, T(-4.02, y - 0.17, 3.78), 1.22, None, "c8a050", 0.10, kind="brass", bar=0.07, mat=0.05)
+    s.lamp(-4.02, y - 1.1, 4.7, "ffd8a0", 40, 0.12, 0)
+    s.tube(S("brass", "c8a868"), [(-4.32, y - 0.40, 4.63), (-3.72, y - 0.40, 4.63)], 0.035, 10)
+    for sx, wall_ in ((-1, wallL), (1, wallR)):
+        for i in range(11):
+            for j in range(6):
+                kit.framed(s, wall_(sx * (w - 0.17), -0.9 + 0.66 * i, 1.98 + 0.72 * j), 0.56, None, frames(), 0.07)
+        s.tube(S("brass", "a08048"), [(sx * (w - 0.42), -4, 5.98), (sx * (w - 0.42), y - 0.3, 5.98)], 0.022, 8)
+        for i in range(4):                                                   # brass lamps over them
+            yy = -0.6 + 2.0 * i
+            s.tube(S("brass", "c8a868"), [(sx * (w - 0.17), yy, 5.94), (sx * (w - 0.55), yy, 6.02), (sx * (w - 0.62), yy, 5.90)], 0.014, 7, 10)
+            s.turned(S("brass", "c8a868"), sx * (w - 0.62), yy, 5.78, [(0.03, 0.12), (0.06, 0.09), (0.12, 0.0), (0.11, 0.0)], 18)
+            s.turned(Glow("ffc070", 4.0), sx * (w - 0.62), yy, 5.79, [(0, 0), (0.05, 0.02), (0.03, 0.07)], 12)
+            s.lamp(sx * (w - 1.0), yy, 5.40, "ffc078", 34, 0.12, 0)
+            s.lamp(sx * (w - 1.7), yy, 3.2, "ffd0a8", 17, 0.25, 0)
+    kit.ladder(s, wallL(-w + 0.56, 2.3, 0), 5.7, 0.5, 0.18)
+    for i in range(min(6, len(kit.MARKS))):                                  # everybody's colours, off the beams
+        x = (-5.1, -3.5, -1.9, 1.9, 3.5, 5.1)[i]
+        q = T(x, 3.2, h - 0.34)
+        s.tube(S("brass", "a08048"), [q @ Vector((-0.42, 0, 0)), q @ Vector((0.42, 0, 0))], 0.018, 8)
+        cloth(s, S("canvas", "241c30"), q, 0.74, 0.98, 1, 0.02, 0, 0, i, 14, 8)
+        kit.pic(s, q @ T(0, -0.055, -0.48), 0.54, 0.54, kit.MARKS[i], 0.05, "cloth")
+    # Glass cases
+    kit.cabinet(s, T(-3.95, 3.1, 0) @ RZ(0.40), 1.9, 0.72, 2.75, 3, "b050ff", 0.55, None, "2c2a34", 60)
+    kit.cabinet(s, T(4.25, 1.9, 0) @ RZ(-0.52), 1.7, 0.70, 2.65, 3, "28d8d0", 0.55, None, "2c2a34", 60)
+    # To sit in: a sofa under the window, a chair, a low table with somebody's binder on it
+    kit.rug(s, 1.0, 3.5, 5.0, 3.0, 0.06)
+    kit.sofa(s, T(2.9, 5.55, 0), 3.1, "4a2838", ("7a3448", "2c5468", "8a6a34"))
+    kit.armchair(s, T(-0.35, 5.0, 0) @ RZ(0.5), "4a2418")
+    q = T(1.8, 3.6, 0) @ RZ(0.10)
+    slab(s, wood, q, 1.9, 0.95, 0.06, (0, 0, 0.44))
+    slab(s, wood, q, 1.7, 0.78, 0.03, (0, 0, 0.16))
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            slab(s, wood, q, 0.08, 0.08, 0.42, (sx * 0.86, sy * 0.38, 0.21))
+    kit.binder(s, q @ T(-0.25, 0.0, 0.47) @ RZ(0.1), 0.72)
+    kit.mug(s, q @ T(0.70, 0.18, 0.47), "8c5c4c", 0.6)
+    kit.pile(s, q @ T(0.55, -0.22, 0.47) @ RZ(0.4), 22)
+    kit.fan(s, q @ T(0.2, -0.40, 0.475) @ RZ(-0.5), 4, 0.24)
+    kit.long_box(s, q @ T(-0.4, 0.0, 0.18), 0.8)
+    kit.pot_plant(s, 0.15, 6.0, 0, 1.25)
+    kit.pot_plant(s, 5.75, 5.75, 0, 1.45)
+    for x, yy, n, a in ((-1.6, 5.9, 3, 0.1), (5.4, 3.9, 4, 1.5), (-5.2, 0.9, 2, 1.4), (5.45, 0.2, 3, 1.62), (-2.2, 5.7, 2, 0.5)):
+        for k in range(n):
+            kit.long_box(s, T(x, yy, 0.25 * k) @ RZ(a + s.r.uniform(-0.08, 0.08)), 0.9, s.r.choice(["b0a48c", "a8987c", "bcb4a4"]))
+    # Near, on the left: the desk they're sorted at
+    q, top = T(-2.95, -3.05, 0) @ RZ(0.30), 0.86
+    slab(s, wood, q, 2.5, 1.45, 0.07, (0, 0, top - 0.035))
+    slab(s, dark, q, 2.3, 1.25, 0.16, (0, 0, top - 0.15))
+    for sx in (-1, 1):
+        slab(s, dark, q, 0.62, 1.2, 0.72, (sx * 0.86, 0, 0.36))
+    slope = q @ T(0.34, -0.16, top) @ RZ(0.04) @ RX(0.20)
+    slab(s, dark, slope, 1.70, 1.0, 0.02, (0, 0, 0.09))
+    kit.binder(s, slope @ T(0, 0, 0.10), 0.98, "3a2038", 0.10)
+    desk_lamp(s, *(q @ Vector((-0.70, 0.36, top))), 0.30 - 0.5, "ffb868", 40, "2c5a48")
+    line(s, "b040ff", [(-w + 0.30, -4.0, 1.30), (-w + 0.30, y - 0.7, 1.30)], 70, 2.0, 0.014)
+    line(s, "28c8ff", [(w - 0.30, -4.0, 1.30), (w - 0.30, y - 0.7, 1.30)], 70, 2.0, 0.014)
+    kit.deck_box(s, q @ T(-0.98, -0.30, top) @ RZ(0.35), kit.PACKS[0], 0.38)
+    kit.deck_box(s, q @ T(-0.62, -0.42, top) @ RZ(-0.1), None, 0.38)
+    kit.pile(s, q @ T(-1.05, -0.62, top) @ RZ(0.2), 26)
+    kit.long_box(s, q @ T(0.75, 0.52, top) @ RZ(-0.05), 0.95)
+    kit.mug(s, q @ T(1.10, 0.18, top), "4c6c7c", 0.62)
+    s.lamp(-2.5, -4.1, 2.3, "ffd0a0", 14, 0.14, 0)
+    # On the right: a trunk, what came in it
+    q = T(2.95, -3.0, 0) @ RZ(-0.28)
+    trunk, brass = S("planks", "5a3628"), S("brass", "b89860")
+    slab(s, trunk, q, 1.55, 0.92, 0.74, (0, 0, 0.37))
+    for x in (-0.74, -0.25, 0.25, 0.74):
+        slab(s, brass if abs(x) > 0.5 else dark, q, 0.07, 0.95, 0.77, (x, 0, 0.375))
+    for z in (0.06, 0.70):
+        slab(s, brass, q, 1.58, 0.95, 0.05, (0, 0, z))
+    slab(s, brass, q, 0.18, 0.03, 0.18, (0, -0.475, 0.58))
+    kit.packs_in(s, q @ T(-0.42, 0.12, 0.76) @ RZ(0.12), kit.PACKS[1], 5, 2, 0.42, True)
+    kit.pile(s, q @ T(0.22, -0.18, 0.76) @ RZ(-0.3), 30, 0.32)
+    kit.pile(s, q @ T(0.55, 0.10, 0.76) @ RZ(0.2), 44, 0.32, None, 0.05, False)
+    kit.fan(s, q @ T(-0.10, -0.42, 0.765) @ RZ(0.5), 3, 0.30)
+    kit.easel(s, q @ T(0.36, 0.28, 0.76) @ RZ(-0.1), 0.52)
+    for x, yy in ((-2.4, 1.2), (2.4, 1.2), (0.0, 5.0)):
+        pendant(s, x, yy, 4.15, "ffb868", 110, h, "6a5030", 1.15, 0.07)
+    busy(s, w, y, h, 4, 0, True, [(-1, -9, 9), (1, -9, 9)])
+
+
+@room(eye=(0.0, -2.05, 1.90), at=(0.0, 0.75, 0.83), fov=46.0, sky=0.06, lamps=3.0, fill=("7078c8", 60), wet=0.0, polish=0.62, boards=(0.485, -1.8625), nook=0.8, exposure=1.42, glow=1.8, rich=1.22, edge=0.25, rims=("a040ff", "28a0ff", 26), window=(1.0, 1.6), front=0.10, lit=2.4, haze=(0.085, 0.030, 0.135), clear_to=9.0, thick=0.020)
+def deck_builder(s):
+    """The table it's all done on, by a window over the town: what's been cut from the deck pushed to its edges."""
+    night(s, "4a1c70", "0a0c22", "7a30a0", lift=-0.12)
+    top, r = 0.76, s.r
+    for i in range(11):                                                      # boards, gone dark with use
+        s.box(S("planks", r.choice(["7a4c34", "6c4230", "845238"])), r.uniform(-0.02, 0.02), -1.62 + 0.485 * i, top - 0.07, 9.4, 0.478, 0.07 + r.uniform(-0.002, 0.002), 0, 0.007)
+    s.wall(S("brick", "5c4a50"), -7, 3.75, 7, 3.75, 4.0, 0.3, 0, [(3.9, 0.98, 6.2, 2.6)])
+    s.box(S("planks", "4a3230"), 0, 3.52, 0.90, 6.7, 0.42, 0.07, 0, 0.015)
+    pane(s, T(0, 3.70, 0.97), 6.2, 2.6, 4, 2, "2c2a34")
+    neon_town(s, 40, 62, -56, 56, -8, 14, 22, 7, -60)
+    neon_town(s, 72, 130, -110, 110, 0, 40, 30, 9, -60)
+    far_signs(s, 34, -26, 26, 26, 38, -8, 0)
+    for x, c, p in ((-1.7, "b040ff", 70), (0.6, "ff3a9a", 46), (2.3, "2890ff", 90)):
+        s.lamp(x, 4.6, 1.75, c, p, 0.5, 0)
+    at = lambda x, y, a=0.0: T(x, y, top) @ RZ(a)                            # noqa: E731
+    # The lamp: a big tin shade on a sprung arm, over the left of it
+    tin, arm = S("plates", "2c3a44"), S("plates", "8c8c94")
+    s.turned(tin, -2.75, 2.35, top, [(0, 0.10), (0.10, 0.09), (0.26, 0.05), (0.29, 0.0)], 32)
+    s.tube(arm, [(-2.75, 2.35, top + 0.08), (-2.95, 2.15, top + 0.80), (-2.05, 1.62, top + 1.34)], 0.022, 8)
+    s.tube(arm, [(-2.68, 2.33, top + 0.08), (-2.88, 2.13, top + 0.78), (-2.02, 1.66, top + 1.28)], 0.014, 7)
+    for p in ((-2.92, 2.14, top + 0.79), (-2.04, 1.64, top + 1.31)):
+        s.turned(S("brass", "b89860"), 0, 0, 0, [(0, -0.05), (0.045, -0.05), (0.045, 0.05), (0, 0.05)], 14, T(*p) @ RX(HALF))
+    shade = T(-1.92, 1.46, top + 1.06) @ RX(-0.30) @ RY(-0.25)
+    s.turned(tin, 0, 0, 0, [(0.03, 0.34), (0.09, 0.32), (0.10, 0.22), (0.20, 0.17), (0.34, 0.02), (0.36, 0.0), (0.345, 0.0), (0.19, 0.15), (0.0, 0.18)], 36, shade)
+    s.turned(Glow("ffc070", 6.0), 0, 0, 0, [(0, -0.02), (0.07, 0.02), (0.075, 0.08), (0.03, 0.14)], 18, shade)
+    p = shade @ Vector((0, 0, -0.10))
+    s.lamp(p.x, p.y, p.z, "ffb060", 44, 0.10, 0)
+    beam(s, p.x, p.y, p.z + 0.08, 0.95, 1.0, "ffb868", 0.10, 0.33)
+    # Down the left: cold coffee, the box it all lives in, a list, a knife through the last card to be cut
+    kit.mug(s, at(-1.72, 0.62, 0.35) , "b0a898", 0.92, mark=kit.MARKS[2 % len(kit.MARKS)])
+    s.ring(S("plaster", "2a1810"), -1.30, 0.98, top + 0.001, 0.125, 0.004, RX(HALF), 40)
+    kit.paper_cup(s, at(-1.40, 2.45), 1.05)
+    q = at(-2.52, 1.10, 0.30)
+    kit.long_box(s, q @ RZ(1.2), 1.15)
+    kit.long_box(s, q @ T(-0.42, 0.10, 0) @ RZ(1.3), 1.15, "a8987c")
+    kit.deck_box(s, q @ T(0.36, 0.42, 0) @ RZ(-0.1), kit.PACKS[1], 0.44, "20242c")
+    for x, y, a in ((-1.55, 1.52, 0.5), (-1.22, 1.72, 0.2), (-1.02, 1.38, -0.25), (-1.62, -0.18, 0.35), (-1.35, -0.42, 0.10), (-0.86, -0.62, -0.22), (-1.82, 0.10, 0.75), (-0.88, 1.88, 0.6)):
+        kit.card(s, at(x, y, a) @ T(0, 0, 0.004 + r.uniform(0, 0.006)) @ RX(r.uniform(-0.012, 0.0)) @ kit.FLAT, 0.36, None, 0.03)
+    hit = at(-1.02, 0.42, 0.30)
+    kit.card(s, hit @ T(0, 0, 0.004) @ kit.FLAT, 0.40, None, 0.04)
+    kit.knife(s, hit @ T(0.02, 0.02, 0.02) @ RZ(0.6) @ RY(0.20) @ RX(-0.14), 0.78)
+    note = at(-1.93, 1.86, 0.32)                                             # the list, crossed out and begun again
+    slab(s, S("plaster", "cfc8b4"), note, 0.52, 0.72, 0.03, (0, 0, 0.015))
+    slab(s, S("plaster", "8a2c2c"), note, 0.52, 0.07, 0.034, (0, 0.33, 0.016))
+    for i in range(12):
+        l = r.uniform(0.18, 0.38)
+        slab(s, S("plaster", "3a3e58"), note, l, 0.012, 0.001, (-0.20 + l / 2, 0.24 - 0.045 * i, 0.0306))
+        if r.random() < 0.35:
+            slab(s, S("plaster", "a03038"), note @ T(0, 0.24 - 0.045 * i, 0.0312) @ RZ(0.05), l + 0.05, 0.007, 0.001, (-0.20 + l / 2, 0, 0))
+    for x, y, a, c in ((-1.45, 1.02, 0.9, "b08a30"), (1.32, 0.98, -0.6, "2c4a8a")):       # a pencil, a pen
+        e = T(x, y, top + 0.013) @ RZ(a) @ RY(HALF)
+        s.turned(S("plaster", c), 0, 0, 0, [(0, -0.24), (0.012, -0.24), (0.012, 0.20), (0.003, 0.25), (0, 0.255)], 6, e, False)
+    # Down the right: what made it in, boxes for it, a telephone with its glass gone
+    q = at(1.62, 0.60, -0.30)
+    kit.pillow(s, S("plates", "20202a"), q @ T(0, 0, 0.022), 0.34, 0.68, 0.044, 0.18, 40, 10)
+    slab(s, S("tiles", "0c0a14"), q, 0.315, 0.655, 0.004, (0, 0, 0.0435))
+    slab(s, Glow("7a30c8", 0.30), q, 0.295, 0.62, 0.002, (0, 0, 0.0455))
+    kit.pic(s, q @ T(0, -0.02, 0.0472) @ kit.FLAT, 0.295, 0.43, kit.BACKS[2 % len(kit.BACKS)], 0.55)
+    hub = Vector((0.05, 0.10))
+    for i in range(13):
+        a = TAU * i / 13 + r.uniform(-0.15, 0.15)
+        pts, p = [], Vector(hub)
+        for k in range(5):
+            pts.append(q @ Vector((max(-0.147, min(0.147, p.x)), max(-0.31, min(0.31, p.y)), 0.0478)))
+            p = p + Vector((math.cos(a + r.uniform(-0.35, 0.35)), math.sin(a + r.uniform(-0.35, 0.35)))) * r.uniform(0.05, 0.12)
+        s.tube(Glow("e0c8ff", 0.9), pts, 0.0016, 4)
+    for r_ in (0.035, 0.075):
+        s.tube(Glow("e0c8ff", 0.8), [q @ Vector((hub.x + r_ * math.cos(a) * r.uniform(0.8, 1.2), hub.y + r_ * math.sin(a) * r.uniform(0.8, 1.2), 0.0478)) for a in [TAU * i / 9 for i in range(10)]], 0.0013, 4)
+    s.lamp(*(q @ Vector((0, 0, 0.35))), "9040ff", 4, 0.10, 0)
+    kit.paper_cup(s, at(2.02, 0.98), 1.0, "8c5c40")
+    kit.pile(s, at(1.18, -0.40, -0.22), 40, 0.36)
+    kit.pile(s, at(1.52, -0.28, 0.12), 58, 0.36, None, 0.04, False)
+    kit.fan(s, at(0.72, -0.62, 0.15), 3, 0.36, 0.20)
+    kit.deck_box(s, at(2.36, 1.72, -0.42), kit.PACKS[2 % len(kit.PACKS)], 0.46)
+    kit.deck_box(s, at(1.92, 2.02, -0.15), kit.PACKS[3 % len(kit.PACKS)], 0.46, "2a1c1c")
+    kit.deck_box(s, at(2.78, 1.36, -0.5), None, 0.46, "1c2430")
+    kit.packs_in(s, at(2.72, 2.42, -0.40), kit.PACKS[4 % len(kit.PACKS)], 6, 2, 0.50, True)
+    for x, y, a in ((1.42, 1.56, -0.4), (1.12, 1.82, 0.1), (1.62, 1.26, -0.75), (0.92, 2.12, 0.35)):
+        kit.card(s, at(x, y, a) @ T(0, 0, 0.004 + r.uniform(0, 0.006)) @ kit.FLAT, 0.36, None, 0.03)
+    for x, y, a in ((1.10, 0.50, 0.4), (1.30, 0.80, 1.1), (-0.72, 1.55, 0.2)):
+        kit.die(s, at(x, y, a), 1.35, r.choice(["d8d0c4", "8a2430", "d8d0c4"]))
+    for x, y, n in ((1.22, 1.18, 6), (1.34, 1.22, 3), (-1.18, 0.98, 4)):
+        coins(s, x, y, top, n)
+    for x, y in ((0.55, 2.62), (0.95, 2.80), (-0.5, 2.9)):
+        kit.pack(s, at(x, y, r.uniform(-0.6, 0.6)) @ T(0, 0, 0.045) @ kit.FLAT, None, 0.50, 0.16)
+    wrapper(s, -0.55, 2.35, top, "8c5cc0")
+    # On the sill
+    for i, x in enumerate((-2.2, -1.75, 1.45, 1.9)):
+        kit.card(s, T(x, 3.62, 1.165) @ RX(-0.22) @ RY(r.uniform(-0.06, 0.06)), 0.40, None, 0.04)
+    kit.pot_plant(s, 2.75, 3.50, 0.97, 0.62)
+    bottle(s, -2.75, 3.46, 0.97, "2c5030", False, 1.5)
+    bottle(s, -2.58, 3.52, 0.97, "6a3a14", False, 1.5)
+    s.lamp(1.8, -0.6, 1.9, "ffd0b0", 7, 0.16, 0)
+
+
+@room(eye=(0.0, -8.6, 1.95), at=(0.0, 5.0, 2.25), fov=48.0, sky=0.07, lamps=3.0, fill=("7078d8", 90), wet=0.9, nook=1.4, exposure=1.5, glow=1.8, rich=1.3, edge=0.25, rims=("a040ff", "28d0ff", 200), window=(1.0, 1.6), front=0.10, lit=2.4, haze=(0.085, 0.030, 0.135), clear_to=19.0, thick=0.020)
+def auction_house(s):
+    """A warehouse after hours: a stage, a gavel, whoever's got the money, and no lot with a paper to it."""
+    w, y, h = 8.0, 10.0, 6.8
+    night(s, "4a1c70", "070a1c", "7a30a0", lift=-0.05)
+    s.ground(S("asphalt", "605e78"), -9, -12, 9, 10.4, 0, 0.02, 1.2)
+    s.wall(S("brick", "7a6468"), -w, y, w, y, h, 0.35, 0, [(0.9, 3.9, 14.2, 2.2)])
+    s.wall(S("brick", "74646c"), -w, -12, -w, y, h, 0.35)
+    s.wall(S("brick", "74646c"), w, y, w, -12, h, 0.35)
+    s.box(S("corrugated", "4a4c58"), 0, -1, h, 2 * w, 23, 0.12, 0, 0)
+    pane(s, T(0, y, 3.9), 14.2, 2.2, 12, 3, "2c2a34")
+    neon_town(s, 36, 60, -56, 56, 4, 24, 22, 7, -10)
+    neon_town(s, 70, 128, -100, 100, 22, 66, 30, 9, -10)
+    far_signs(s, 30, -26, 26, 26, 38, 4, 16)
+    for x, c in ((-5, "b040ff"), (0, "3a80ff"), (5, "ff3a9a")):
+        s.lamp(x, 12.4, 6.0, c, 420, 0.9, 0)
+    steel = S("plates", "4c4c58")
+    for i in range(5):                                                       # trusses over it
+        yy = 8.4 - 3.0 * i
+        s.box(steel, 0, yy, h - 0.12, 2 * w, 0.16, 0.12, 0, 0)
+        s.box(steel, 0, yy, h - 0.98, 2 * w, 0.14, 0.10, 0, 0)
+        for k in range(14):
+            x0, x1 = -w + 2 * w * k / 14, -w + 2 * w * (k + 1) / 14
+            s.tube(steel, [(x0, yy, h - (0.93 if k % 2 else 0.12)), (x1, yy, h - (0.12 if k % 2 else 0.93))], 0.030, 6)
+        for sx in (-1, 1):
+            s.box(steel, sx * (w - 0.18), yy, 0, 0.26, 0.26, h, 0, 0.01)
+    for x, z, r_ in ((-w + 0.6, h - 1.3, 0.12), (w - 0.6, h - 1.25, 0.10), (w - 0.9, h - 1.22, 0.06)):
+        s.pipe(S("plates", "6c6460"), [(x, y - 0.2, z), (x, -11, z)], r_)
+    # The stage: boards, steps, a skirt; velvet behind it; the gavel in the light
+    sx0, sx1, sy0, st = 1.3, 6.9, 5.4, 0.78
+    boards, dark, brass = S("planks", "7a4c38"), S("planks", "4a2e28"), S("brass", "c8a868")
+    for i in range(14):
+        s.box(boards, (sx0 + sx1) / 2, sy0 + 0.15 + 0.30 * i, st - 0.06, sx1 - sx0, 0.292, 0.06, 0, 0.006)
+    s.box(dark, (sx0 + sx1) / 2, sy0 + 2.2, 0, sx1 - sx0 - 0.06, 4.0, st - 0.06, 0, 0)
+    cloth(s, S("canvas", "5a1420"), T((sx0 + sx1) / 2, sy0 - 0.02, st - 0.05), sx1 - sx0, st - 0.08, 22, 0.035, 0, 0, 5, 200, 4)
+    s.box(brass, (sx0 + sx1) / 2, sy0 - 0.03, st - 0.07, sx1 - sx0 + 0.06, 0.05, 0.075, 0, 0.008)
+    for i in range(3):
+        s.box(boards, 3.1, sy0 - 0.24 - 0.30 * i, 0, 1.7, 0.34, st * (3 - i) / 4, 0, 0.01)
+        s.box(brass, 3.1, sy0 - 0.41 - 0.30 * i, st * (3 - i) / 4 - 0.02, 1.7, 0.02, 0.03, 0, 0)
+    kit.drapes(s, T((sx0 + sx1) / 2, 9.35, 5.3), sx1 - sx0 + 0.4, 4.55, "7a1424", 0.0, 3, 11)
+    lx, ly = 4.75, 6.55                                                      # the lectern
+    q = T(lx, ly, st)
+    for a, b, c, d in ((0.98, 0.70, 0.10, 0.0), (0.80, 0.54, 0.94, 0.10), (0.96, 0.68, 0.07, 1.04), (1.08, 0.78, 0.06, 1.11)):
+        slab(s, dark, q, a, b, c, (0, 0, d + c / 2))
+    for sx in (-1, 1):
+        s.turned(dark, lx + sx * 0.40, ly - 0.28, st + 0.10, [(0.05, 0), (0.05, 0.06), (0.036, 0.10), (0.044, 0.45), (0.036, 0.82), (0.05, 0.86), (0.05, 0.94)], 14)
+    slab(s, boards, q, 0.58, 0.02, 0.70, (0, -0.275, 0.57))
+    s.turned(brass, 0, 0, 0, [(0, 0.03), (0.12, 0.025), (0.15, 0.04), (0.19, 0.03), (0.20, 0)], 32, q @ T(0, -0.285, 0.58) @ RX(HALF))
+    for i in range(12):
+        slab(s, brass, q @ T(0, -0.300, 0.58) @ RY(TAU * i / 12), 0.018, 0.012, 0.10, (0, 0, 0.145))
+    s.turned(boards, lx + 0.10, ly - 0.10, st + 1.17, [(0, 0.05), (0.10, 0.05), (0.12, 0.03), (0.12, 0.0)], 24)
+    g = T(lx + 0.08, ly - 0.12, st + 1.30) @ RZ(0.5)                          # the gavel
+    s.turned(S("planks", "9a5c3a"), 0, 0, 0, [(0, -0.16), (0.075, -0.16), (0.080, -0.13), (0.062, -0.09), (0.060, 0.09), (0.080, 0.13), (0.075, 0.16), (0, 0.16)], 24, g @ RX(HALF))
+    s.ring(brass, 0, 0, 0, 0.063, 0.008, g @ RX(HALF), 24)
+    s.tube(S("planks", "9a5c3a"), [g @ Vector((0.05, 0, 0)), g @ Vector((0.52, 0, -0.03))], [0.018, 0.026], 9)
+    pendant(s, lx, ly - 0.1, 5.1, "ffc880", 190, h, "2c3038", 1.5, 0.24)
+    s.lamp(lx - 0.6, ly - 1.6, 3.4, "ffd8a8", 60, 0.2, 0)
+    # The lot: one card under glass on a plinth, everybody's eyes on it
+    c = T(2.55, 6.75, st)
+    slab(s, S("marble", "3c3444"), c, 0.86, 0.86, 0.10, (0, 0, 0.05))
+    slab(s, S("marble", "4a4054"), c, 0.68, 0.68, 0.72, (0, 0, 0.46))
+    slab(s, S("canvas", "5a1420"), c, 0.74, 0.74, 0.05, (0, 0, 0.845))
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            slab(s, brass, c, 0.028, 0.028, 1.14, (sx * 0.335, sy * 0.335, 1.44))
+    slab(s, brass, c, 0.72, 0.72, 0.04, (0, 0, 2.02))
+    kit.easel(s, c @ T(0, 0.04, 0.87), 0.92, None, 0.30)
+    s.lamp(2.55, 6.1, st + 2.0, "f4f0ff", 26, 0.12, 0)
+    s.lamp(2.55, 5.4, st + 2.4, "f8f0ff", 60, 0.14, 0)
+    for x, yy, z, a in ((1.75, 7.9, 1.0, 0.25), (6.2, 7.2, 1.0, -0.35), (6.35, 8.4, 1.2, -0.2)):          # pictures on easels: what's up next
+        q = T(x, yy, st) @ RZ(a)
+        for sx in (-1, 1):
+            s.tube(dark, [q @ Vector((sx * 0.38, -0.05, 0)), q @ Vector((sx * 0.06, 0.05, 2.05))], 0.024, 7)
+        s.tube(dark, [q @ Vector((0, 0.6, 0)), q @ Vector((0, 0.05, 1.95))], 0.024, 7)
+        slab(s, dark, q, 0.9, 0.10, 0.05, (0, -0.06, 0.62))
+        kit.framed(s, q @ T(0, -0.06, 1.25) @ RX(-0.10), 1.08, None, "c8a050", 0.10, kind="brass", bar=0.07, mat=0.04)
+        s.lamp(*(q @ Vector((0, -0.95, 1.8))), "fff4ec", 26, 0.12, 0)
+    hooks = [kit.stanchion(s, x, yy) for x, yy in ((1.25, 4.35), (2.05, 4.55), (4.15, 4.55), (5.45, 4.45), (6.85, 4.2))]
+    for a, b in ((0, 1), (2, 3), (3, 4)):
+        kit.rope(s, hooks[a], hooks[b])
+    # Where they sit; most have gone, some are standing at the back in the dark
+    for j in range(4):
+        for i in range(6):
+            if s.r.random() < 0.90:
+                x, yy = -5.4 + 0.92 * i + 0.1 * (j % 2), 3.0 + 1.25 * j
+                q = T(x + s.r.uniform(-0.05, 0.05), yy + s.r.uniform(-0.05, 0.05), 0) @ RZ(math.pi - 0.42 + s.r.uniform(-0.12, 0.12))
+                for sx in (-1, 1):
+                    s.tube(brass, [q @ Vector((sx * 0.21, -0.20, 0)), q @ Vector((sx * 0.20, -0.19, 0.46))], 0.015, 6)
+                    s.tube(brass, [q @ Vector((sx * 0.21, 0.24, 0)), q @ Vector((sx * 0.20, 0.20, 0.46)), q @ Vector((sx * 0.20, 0.27, 0.98))], 0.015, 6)
+                kit.pillow(s, S("canvas", "6a1824"), q @ T(0, 0, 0.48), 0.46, 0.46, 0.09, 0.35, 20, 8)
+                kit.pillow(s, S("canvas", "6a1824"), q @ T(0, 0.255, 0.84) @ RX(-0.12), 0.40, 0.06, 0.32, 0.35, 20, 8)
+    crowd(s, [(x, 8.7 + s.r.uniform(-0.3, 0.3), 0, 0.3) for x in (-5.9, -5.2, -3.7, -1.5, -0.7)], 0.0, dark=True)
+    # A gallery down the left: the ones who'd rather not be seen bidding
+    gz = 3.05
+    for i in range(20):
+        s.box(S("planks", "6c5444"), -w + 0.95, -5.0 + 0.76 * i, gz, 1.75, 0.74, 0.07, 0, 0.008)
+    s.box(steel, -w + 1.80, 2.2, gz - 0.16, 0.12, 15.2, 0.22, 0, 0)
+    for i in range(6):
+        s.box(steel, -w + 1.78, -5.0 + 2.9 * i, 0, 0.14, 0.14, gz, 0, 0.008)
+    s.rail(S("plates", "7c7a84"), [(-w + 1.80, -5.2, gz + 0.07), (-w + 1.80, 9.6, gz + 0.07)], 1.02, 0.42, 0.024, 2, 0.014)
+    crowd(s, [(-w + 1.25 + s.r.uniform(-0.2, 0.15), yy, gz + 0.07, HALF) for yy in (0.3, 1.1, 2.6, 3.9, 4.6, 6.3, 7.2, 8.4)], 0.25, dark=True)
+    for yy in (1.6, 5.4, 8.8):
+        s.lamp(-w + 0.6, yy, gz + 1.9, "a050ff", 60, 0.3, 0)
+    # A cage under it, lots with their numbers on
+    m = S("plates", "7c7c88")
+    for yy in (-0.4, 2.0, 4.4, 6.8, 9.2):
+        s.tube(m, [(-6.05, yy, 0), (-6.05, yy, 2.85)], 0.036, 8)
+    for z in (0.06, 1.45, 2.84):
+        s.tube(m, [(-6.05, -0.4, z), (-6.05, 9.2, z)], 0.024, 6)
+    for i in range(110):
+        a = -3.2 + 0.115 * i
+        for d in (-1, 1):
+            y0, y1 = (a, a + 2.8) if d > 0 else (a + 2.8, a)
+            lo, hi = 0.0, 1.0
+            if y1 != y0:
+                t0, t1 = sorted(((-0.4 - y0) / (y1 - y0), (9.2 - y0) / (y1 - y0)))
+                lo, hi = max(lo, t0), min(hi, t1)
+            if hi > lo:
+                s.tube(S("plates", "9a9aa8"), [(-6.05 + 0.005 * d, y0 + (y1 - y0) * lo, 0.06 + 2.78 * lo), (-6.05 + 0.005 * d, y0 + (y1 - y0) * hi, 0.06 + 2.78 * hi)], 0.007, 3)
+    for i in range(9):
+        k = s.r.uniform(0.75, 1.15)
+        x, yy = -7.0 + s.r.uniform(-0.3, 0.2), 0.3 + 1.02 * i
+        s.crate(x, yy, 0, k, s.r.uniform(-0.2, 0.2), "8a7058")
+        if s.r.random() < 0.7:
+            s.crate(x + 0.05, yy, k, 0.62, s.r.uniform(-0.3, 0.3), "9a7c60")
+        text(s, S("plaster", "d8d0c0"), "LOT %d" % (s.r.randint(11, 98)), wallL(x + k / 2 + 0.035, yy, k * 0.5), 0.22, 0.002)
+    for yy in (1.2, 4.4, 7.6):
+        s.lamp(-6.6, yy, 2.7, "ff50b0", 26, 0.12, 0)
+    # Near, on the left: crates and an open case; on the right: shelves of what's to come
+    for x, yy, z, k, a in ((-3.95, -3.30, 0, 1.02, 0.22), (-5.10, -2.75, 0, 1.15, -0.15), (-5.05, -2.75, 1.15, 0.72, 0.2), (-3.15, -3.55, 0, 0.62, -0.25)):
+        s.crate(x, yy, z, k, a, "8a7058")
+    text(s, S("plaster", "d8d0c0"), "LOT 7", T(-3.95, -3.30, 0) @ RZ(0.22) @ T(0, -0.55, 0.50), 0.26, 0.002)
+    case(s, -3.90, -3.28, 1.02, 0.36, "3c3448", "c040ff", 1.02, 1.85, 40, cased(s))
+    kit.pile(s, T(-3.15, -3.55, 0.62) @ RZ(0.3), 40, 0.34)
+    case(s, -5.02, -2.72, 1.87, 0.30, "2c3438", None, 0.72)
+    kit.easel(s, T(-5.02, -2.80, 2.02) @ RZ(0.4), 0.50)
+    q = T(5.75, -0.4, 0) @ RZ(-0.50)
+    glowing = iter(("28e0c8", "a03cff", "ff8a30", "28a8ff"))
+    for j, z in enumerate(rack(s, q, 2.7, 4, 0.72, 0.72, "5a5862")):
+        at = -1.10
+        while at < 1.05:
+            k, e = (j * 3 + int(at * 4)) % 5, q @ T(at + 0.24, 0, z)
+            if k in (0, 3):
+                p, col = e @ Vector((0.14, 0, 0)), next(glowing, None)
+                case(s, p.x, p.y, p.z, -0.50 + s.r.uniform(-0.08, 0.08), s.r.choice(["34343e", "3c3448", "2c3438"]), col, 0.76, 1.85, 14, (cased(s) if j % 2 else foils(s)) if col else None)
+                at += 0.84
+            elif k == 1:
+                kit.packs_in(s, e, None, 5, 2, 0.38, s.r.random() < 0.7)
+                at += 0.60
+            elif k == 2:
+                kit.long_box(s, e @ T(0.10, 0, 0) @ RZ(s.r.uniform(-0.06, 0.06)), 0.66)
+                at += 0.76
+            else:
+                kit.deck_box(s, e @ T(-0.10, -0.10, 0), None, 0.38)
+                kit.easel(s, e @ T(0.22, 0.05, 0), 0.46)
+                at += 0.64
+    s.lamp(*(q @ Vector((-0.2, -1.0, 2.7))), "ffd0a0", 36, 0.12, 0)
+    for x, yy, z, k, a in ((4.05, -3.15, 0, 1.0, -0.25), (5.15, -2.75, 0, 1.2, 0.12), (3.25, -3.55, 0, 0.60, 0.3)):
+        s.crate(x, yy, z, k, a, "8a7058")
+    case(s, 4.02, -3.15, 1.0, -0.38, "2c3438", "28e0c8", 1.0, 1.85, 38, foils(s))
+    text(s, S("plaster", "d8d0c0"), "LOT 23", T(4.05, -3.15, 0) @ RZ(-0.25) @ T(0, -0.54, 0.50), 0.24, 0.002)
+    coins(s, 3.18, -3.62, 0.60, 7)
+    coins(s, 3.32, -3.55, 0.60, 4)
+    notes(s, T(3.28, -3.72, 0.60) @ RZ(0.4), 3)
+    kit.neon_cards(s, wallR(w - 0.22, 2.6, 4.45), 1.7, power=170)
+    line(s, "ff2a9a", [(sx0, sy0 - 0.07, 0.06), (sx1, sy0 - 0.07, 0.06)], 60, 2.2, 0.018)
+    line(s, "8a3cff", [(-w + 1.74, -5.0, gz - 0.02), (-w + 1.74, 9.4, gz - 0.02)], 90, 2.2, 0.018)
+    words(s, "28d8e0", "GOING ONCE", T(-3.6, y - 0.24, 3.30), 0.60, 90, 2.6, 0.020, "1c1c26")
+    words(s, "ff2a9a", "GOING TWICE", T(-3.6, y - 0.24, 2.45), 0.60, 90, 2.6, 0.020, "1c1c26")
+    bulbs(s, (-w + 0.3, 2.0, 5.4), (0, 5.2, 5.5), 0.55, 11, "ffb060", 6)
+    bulbs(s, (0, 5.2, 5.5), (w - 0.3, 2.4, 5.4), 0.55, 11, "ffb060", 6)
+    paper(s, spots(s, 34, -4, -5, 5, 8, None))
+
+
+@room(eye=(0.0, -6.9, 1.85), at=(0.0, 5.0, 1.85), fov=44.0, sky=0.05, fill=("8088d8", 230), wet=0.0, polish=0.80, boards=(0.30, -10.0), nook=1.2, exposure=1.35, glow=1.8, rich=1.28, edge=0.25, rims=("a040ff", "3a80ff", 190), window=(1.0, 1.6), front=0.10, lit=2.4, haze=(0.085, 0.030, 0.135), clear_to=13.0, thick=0.020)
+def achievements(s):
+    """The back room of the gym, where what's been won is kept."""
+    w, y, h = 5.6, 4.6, 5.9
+    night(s, "4a1c70", "070a1c", "7a30a0", lift=-0.1)
+    shell(s, S("planks", "6a4836"), S("brick", "7c5c50"), S("brick", "745a54"), w, y, h, [], "3a281e", left=[(10.4, 1.3, 2.4, 3.6)], right=[(1.8, 1.3, 2.4, 3.6)])
+    pane(s, T(-w, 1.6, 1.3) @ RZ(HALF), 2.4, 3.6, 3, 4)
+    pane(s, T(w, 1.6, 1.3) @ RZ(-HALF), 2.4, 3.6, 3, 4)
+    r = s.r
+    for sx in (-1, 1):
+        for i in range(16):
+            s.front(sx * r.uniform(12, 40), r.uniform(-4, 40), 6, 6, r.uniform(18, 46), "50486c", 0, -14)
+        for i in range(18):
+            s.box(Glow(r.choice(NEONS), r.uniform(1.4, 2.4)), sx * r.uniform(14, 22), r.uniform(6, 34), r.uniform(-2, 12), 0.16, 0.16, r.uniform(1.5, 6), bevel=0)
+        s.lamp(sx * 6.9, 1.7, 2.7, "a040ff" if sx < 0 else "3a80ff", 420, 0.6, 0)
+        s.lamp(sx * 7.0, 3.2, 2.4, "ff3a9a" if sx < 0 else "8a50ff", 200, 0.5, 0)
+    wood, dark, brass = S("planks", "6a4230"), S("planks", "46302a"), S("brass", "c8a868")
+    for z in (0.92,):                                                        # panelling to the waist
+        s.box(dark, 0, y - 0.20, 0.2, 2 * w, 0.05, z - 0.2, 0, 0)
+        s.box(wood, 0, y - 0.22, z, 2 * w, 0.10, 0.09, 0, 0.012)
+        for i in range(15):
+            s.box(wood, -w + 0.4 + 0.8 * i - 0.4, y - 0.235, 0.22, 0.09, 0.05, z - 0.22, 0, 0.008)
+    # The wall: everybody who ever won here, brown with age, and what they wore round their waists
+    gold = ["d8b050", "c8ccd4", "c08048"]
+    taken = [(-1.02, 1.02, 2.42, 3.82), (-2.36, -1.08, 1.2, 1.98), (-1.02, 1.02, 1.15, 2.28), (1.08, 2.36, 1.2, 1.98)]
+    who = r.sample(sorted(kit.FACES), min(40, len(kit.FACES)))
+    kit.framed(s, T(0, y - 0.17, 3.12), 1.06, who[0], "c8a050", 0.05, "photo", 1.64, kit.portrait(who[0], 1.64 / 1.06), 0.09, 0.05, "brass")
+    done = []
+    for _ in range(4000):
+        fw, fh = r.choice([(0.84, 0.56), (0.66, 0.44), (0.96, 0.62), (0.52, 0.52), (0.52, 0.70), (0.44, 0.58)])
+        x, z = r.uniform(-5.2, 5.2), r.uniform(1.25, 5.30)
+        box = (x - fw / 2 - 0.075, x + fw / 2 + 0.075, z - fh / 2 - 0.075, z + fh / 2 + 0.075)
+        if abs(x) > 2.7 and z < 3.6:                                         # (furniture in front of it)
+            continue
+        if any(box[0] < b[1] and box[1] > b[0] and box[2] < b[3] and box[3] > b[2] for b in taken + done):
+            continue
+        done.append(box)
+        name = who[len(done) % len(who)]
+        kit.framed(s, T(x, y - 0.17, z) @ RY(r.uniform(-0.02, 0.02)), fh, name, r.choice(["3c2820", "2a2024", "6a4c2c", "4a3428"]), 0.05, "photo", fw, kit.portrait(name, fw / fh), 0.030, 0.035)
+    kit.belt(s, T(0, y - 0.24, 1.98), 1.02, kit.MARKS[0], round_=0.0)
+    kit.belt(s, T(0, y - 0.24, 1.46), 0.94, kit.MARKS[2 % len(kit.MARKS)], "2a1014", "d0d0d8")
+    for sx in (-1, 1):
+        for i in range(5):
+            kit.medal(s, T(sx * 1.72 + 0.22 * (i - 2), y - 0.24, 1.90), gold[i % 3], r.choice(["8a1c28", "1c3c7a", "2c5a34", "6a2c7a"]), 1.0, 0.30)
+        s.box(wood, sx * 1.72, y - 0.23, 1.88, 1.16, 0.05, 0.07, 0, 0.008)
+    # Shelves of cups in the corner, the case the good ones are in, across from them
+    q = T(-4.15, 3.95, 0) @ RZ(0.34)
+    tall, wide = 3.80, 2.35
+    slab(s, dark, q, wide, 0.05, tall, (0, 0.28, tall / 2))
+    for sx in (-1, 1):
+        slab(s, wood, q, 0.09, 0.62, tall, (sx * wide / 2, 0, tall / 2))
+    slab(s, wood, q, wide + 0.24, 0.70, 0.12, (0, 0, tall))
+    for j, z in enumerate((0.10, 0.86, 1.60, 2.34, 3.08)):
+        slab(s, wood, q, wide, 0.60, 0.05, (0, 0, z))
+        for a in (-0.6, 0.6):
+            p = q @ Vector((a, -0.42, z + 0.52))
+            s.lamp(p.x, p.y, p.z, "ffc888", 7, 0.12, 0)
+        slab(s, Glow("ffc070", 1.6), q, wide - 0.3, 0.03, 0.02, (0, -0.24, z + 0.69))
+        x = -wide / 2 + 0.26
+        while x < wide / 2 - 0.16:
+            hh = r.uniform(0.40, 0.60)
+            p = q @ Vector((x, r.uniform(-0.06, 0.04), z + 0.025))
+            if r.random() < 0.80:
+                cup(s, p.x, p.y, p.z, hh, r.choice(["d8b050", "d8b050", "c8ccd4", "c08048"]), r.random() < 0.75)
+                x += hh * 0.52 + 0.12
+            elif r.random() < 0.5:                                           # the card of whoever won it
+                kit.easel(s, q @ T(x + 0.03, 0, z + 0.025), 0.50)
+                x += 0.46
+            else:                                                            # a plate with their names on
+                slab(s, wood, q @ T(x + 0.03, 0.05, z + 0.28) @ RX(-0.22), 0.36, 0.03, 0.46)
+                slab(s, brass, q @ T(x + 0.03, 0.05, z + 0.28) @ RX(-0.22), 0.28, 0.012, 0.36, (0, -0.02, 0))
+                for i in range(5):
+                    slab(s, S("plaster", "4a3018"), q @ T(x + 0.03, 0.05, z + 0.28) @ RX(-0.22), 0.20, 0.004, 0.018, (0, -0.028, 0.12 - 0.055 * i))
+                x += 0.46
+    for x, hh, m in ((-0.72, 0.62, "d8b050"), (0.0, 0.80, "d8b050"), (0.70, 0.62, "c8ccd4")):
+        p = q @ Vector((x, 0, tall + 0.06))
+        cup(s, p.x, p.y, p.z, hh * 0.9, m)
+
+    def won(e, wide_, room_):                                                # what's in the case, a shelf at a time
+        n = 3
+        for i in range(n):
+            p = e @ Vector(((i - 1) * wide_ / n, 0, 0))
+            cup(s, p.x, p.y, p.z, min(0.52, room_ * 0.80) * (1.0 if i == 1 else 0.82), ("d8b050", "e0c060", "c8ccd4")[i])
+    kit.cabinet(s, T(4.15, 3.85, 0) @ RZ(-0.36), 1.95, 0.68, 3.75, 4, "5a80ff", 0.42, won, "3a2c30", 60)
+    # Three that wouldn't fit on a shelf
+    for x, yy, z, hh, m in ((-2.55, 3.85, 0.62, 1.05, "d8b050"), (2.55, 3.85, 0.62, 1.05, "d0d4dc")):
+        s.box(S("marble", "3c3440"), x, yy, 0, 0.66, 0.66, z - 0.06, 0, 0.015)
+        s.box(S("marble", "4a4050"), x, yy, z - 0.06, 0.76, 0.76, 0.06, 0, 0.012)
+        slab(s, brass, T(x, yy - 0.335, z * 0.5), 0.40, 0.012, 0.15)
+        cup(s, x, yy, z, hh, m)
+        s.lamp(x, yy - 0.9, 2.6, "ffd090", 26, 0.10, 0)
+    kit.rug(s, 0.0, 1.4, 5.2, 3.0, 0.0, ("5a2028", "c8a868", "2a2038"))
+    kit.armchair(s, T(-3.05, 1.05, 0) @ RZ(0.95), "5a2a1c")
+    kit.armchair(s, T(3.15, 1.15, 0) @ RZ(-0.95), "5a2a1c")
+    s.turned(wood, 3.95, 2.35, 0, [(0.26, 0), (0.22, 0.04), (0.04, 0.10), (0.04, 0.56), (0.30, 0.60), (0.32, 0.64), (0, 0.64)], 30)
+    bottle(s, 3.90, 2.32, 0.64, "6a3a14", False, 1.25)
+    for sx in (-1, 1):                                                       # chests along the panelling
+        for i in range(2):
+            q = T(sx * (0.62 + 0.95 * i), y - 0.62, 0)
+            slab(s, S("planks", "54483a"), q, 0.84, 0.50, 0.46, (0, 0, 0.23))
+            for a in (-0.38, 0.38):
+                slab(s, brass, q, 0.05, 0.52, 0.48, (a, 0, 0.235))
+            slab(s, brass, q, 0.14, 0.02, 0.12, (0, -0.26, 0.34))
+    glove(s, -0.75, y - 0.68, 0.58, 0.5, "a82028", 1.0)
+    glove(s, -0.42, y - 0.70, 0.58, -0.4, "a82028", 1.0)
+    cup(s, 1.50, y - 0.62, 0.46, 0.46, "c08048")
+    kit.easel(s, T(0.62, y - 0.62, 0.46), 0.46)
+    # Near: a chair's back and a chest with rings on it, on the left; the big one, on the right
+    s.crate(-2.62, -2.95, 0, 0.78, 0.25, "8a7058")
+    slab(s, S("canvas", "5a1420"), T(-2.62, -2.95, 0.785) @ RZ(0.25), 0.84, 0.84, 0.012)
+    cloth(s, S("canvas", "5a1420"), T(-2.62, -2.95, 0.79) @ RZ(0.25) @ T(0, -0.42, 0), 0.86, 0.34, 3, 0.04, 0.0, 0, 4, 30, 6)
+    q = T(-2.62, -2.95, 0.80) @ RZ(0.25)
+    kit.belt(s, q @ T(0.02, 0.08, 0.13) @ RX(-0.95), 0.72, kit.MARKS[3 % len(kit.MARKS)], "1c1618", "d8b050")
+    for x, yy, m in ((-0.26, -0.28, "d8b050"), (-0.10, -0.32, "c8ccd4"), (0.22, -0.30, "d8b050")):         # rings in their boxes
+        slab(s, S("canvas", "181420"), q, 0.13, 0.11, 0.06, (x, yy, 0.03))
+        s.ring(S("brass", m), 0, 0, 0, 0.034, 0.009, q @ T(x, yy, 0.085) @ RX(HALF) @ RX(HALF), 22)
+        s.turned(S("tiles", "a01c30"), 0, 0, 0, [(0, 0.018), (0.016, 0.010), (0.018, 0)], 8, q @ T(x, yy, 0.122), False)
+    s.box(S("marble", "3c3440"), 2.70, -2.85, 0, 0.82, 0.82, 0.62, -0.25, 0.015)
+    s.box(S("marble", "4a4050"), 2.70, -2.85, 0.62, 0.92, 0.92, 0.07, -0.25, 0.012)
+    cup(s, 2.72, -2.76, 0.69, 1.02, "d8b050")
+    glove(s, 2.42, -3.14, 0.80, 0.3, "a82028", 0.9)
+    glove(s, 2.72, -3.20, 0.80, -0.4, "a82028", 0.9)
+    s.lamp(2.2, -4.2, 2.7, "ffd8a0", 17, 0.12, 0)
+    s.lamp(-2.4, -4.2, 2.4, "ffd0a0", 13, 0.12, 0)
+    for x, yy, p in ((-3.6, 2.6, 120), (0.0, 3.0, 120), (3.6, 2.6, 110), (-1.9, 0.6, 70), (1.9, 0.6, 70)):
+        pendant(s, x, yy, 4.55, "ffb868", p, h, "2c3432", 0.95, 0.08)
+    busy(s, w, y, h, 9, 0, True, [(-1, -9, 9), (1, -9, 9)])
+    paper(s, spots(s, 8, -3, -3, 3, 3, None))
+
+
 # ── Filming them ─────────────────────────────────────────────────────────────
 
 def air(m, colour, power, z, deep):
@@ -1775,7 +2533,7 @@ def heavens(m, low, high, cloud, lift):
     s.t.links.new(e.outputs[0], s.new("OutputMaterial").inputs[0])
 
 
-def shot(name, out, k, look_only):
+def shot(name, out, k, how):
     t0 = time.time()
     bpy.ops.wm.read_factory_settings(use_empty=True)
     s, look = Set(name, sum(map(ord, name))), dict(LOOKS[name])
@@ -1796,10 +2554,11 @@ def shot(name, out, k, look_only):
         elif p[0] == "Night":
             m.use_nodes = True
             heavens(m, *p[2:5], float(p[1]))
-        elif p[0] in ("S", "Glow", "City", "Water", "Glass"):
+        elif p[0] in ("S", "Glow", "City", "Water", "Glass", "Pic"):
             film.make(m, look)
     objs += props(s)
     ra.light({"ambient": look.get("ambient", "504878"), "level": 1.0, "power": 0.0}, look)
+    bpy.context.scene.world.light_settings.distance = look.get("nook", 1.3)  # (how near something has to be to shade a corner: a room's own walls are always near)
     v = bpy.context.view_layer
     v.use_pass_z = v.use_pass_normal = v.use_pass_emit = v.use_pass_ambient_occlusion = True
     for n in ("wet", "hot"):
@@ -1827,7 +2586,10 @@ def shot(name, out, k, look_only):
     table = {"eye": g(look.get("eye", EYE)), "look": g(look.get("at", AT)), "fov": look.get("fov", FOV)}
     print("%s: built in %.1f s, %d faces" % (name, time.time() - t0, sum(len(o.data.polygons) for o in objs)), flush=True)
     w, h = int(W * k), int(H * k)
-    a = ra.shoot(name, w, h, 1.0, table, objs, [], 64 if look_only else 110, out)
+    a = ra.shoot(name, w, h, 1.0, table, objs, [], {"look": 64, "map": 4}.get(how, 110), out)
+    if how == "map":
+        depth_map(a, name_, out)
+        return
     pic = develop.develop(a, look, k * H / 1600)
     fires = []
     at = ra.view(None, 1.0, w, h)
@@ -1842,15 +2604,24 @@ def shot(name, out, k, look_only):
     rim = math.ceil(6 * h / 2160)
     pic[:rim], pic[-rim:] = pic[rim], pic[-rim - 1]
     pic[:, :rim], pic[:, -rim:] = pic[:, rim:rim + 1], pic[:, -rim - 1:-rim]
-    if look_only:
+    if how == "look":
         develop.write(os.path.join(out, "%s_look.webp" % name_), pic, 90)
     else:
         develop.write(os.path.join(out, "%s.jpg" % name_), pic, 90)
-        far = np.clip(np.log(np.clip(a["Depth"], 1.5, 45.0) / 1.5) / math.log(30.0), 0, 1)[::4, ::4]
-        half = lambda c: develop.blur(np.clip(c, 0, 1), 2)[::4, ::4]         # noqa: E731
-        glow = develop.ease(develop.lum(a["Emission"]), 0.6, 2.0)
-        develop.write(os.path.join(out, "%s_z.png" % name_), np.stack([far, half(a["wet"]), half(glow)], -1))
+        depth_map(a, name_, out)
     print("%s: done in %.1f s" % (name, time.time() - t0), flush=True)
+
+
+def depth_map(a, name_, out, step=2):
+    """What living_bg.gd moves the picture by. Each of its points is as near as the nearest thing under it or beside it: an edge's
+    ink goes with what it's the edge of."""
+    far = np.clip(np.log(np.clip(a["Depth"], 1.5, 45.0) / 1.5) / math.log(30.0), 0, 1)
+    for ax in (0, 1):
+        far = np.minimum(np.minimum(far, np.roll(far, 2, ax)), np.roll(far, -2, ax))
+    glow = develop.ease(develop.lum(a["Emission"]), 0.6, 2.0)
+    h, w = far.shape[0] // step, far.shape[1] // step
+    mean = lambda c: np.clip(c, 0, 1)[:h * step, :w * step].reshape(h, step, w, step).mean((1, 3))      # noqa: E731
+    develop.write(os.path.join(out, "%s_z.png" % name_), np.stack([far[:h * step:step, :w * step:step], mean(develop.blur(a["wet"], 2)), mean(develop.blur(glow, 2))], -1))
 
 
 def film_rgb(c):
@@ -1860,4 +2631,4 @@ def film_rgb(c):
 if __name__ == "__main__":
     args = sys.argv[sys.argv.index("--") + 1:]
     for name in args[3:]:
-        shot(name, args[0], float(args[1]), args[2] == "look")
+        shot(name, args[0], float(args[1]), args[2])

@@ -1,5 +1,18 @@
 [
     {
+        "version": "0.9.196",
+        "notes": [
+            "Every menu is a real place now. The last five painted backdrops have been filmed like the others, and what's in them is the game's own cards, packs and card backs.",
+            "The Shop is a stall in the alley, under a dripping tarpaulin: packs in their display boxes, packs in crates, packs in lit cases, and nobody says where from.",
+            "The Card Library is a collector's hideout: cards framed to the ceiling, shelves of binders, lit cabinets, an armchair by the window.",
+            "The Deck Builder is the workbench where decks get made, seen from your chair, with cards laid out all over it.",
+            "The Auction House is the saleroom itself, with tonight's lots up on the stage and the bidders on the balcony. Achievements is a trophy room: cups, belts, medals, and portraits of the city's own on the wall.",
+            "The other rooms have been filmed again as well: their lamps and neon burn at full strength now, and everything's sharper for it.",
+            "Rooms lean with your mouse more cleanly: wires, bulbs and signs near you no longer smear or double at the edges.",
+            "The Mailbox and the Auction House have proper frosted glass panels now, so letters, prices and bids are easy to read over the room behind them. Your profile's recent matches sit on it too."
+        ]
+    },
+    {
         "version": "0.9.195",
         "notes": [
             "Veterans keep count. Every veteran card now wears a tag in its own metal with a skull on the end, and on it the number of characters it has KO'd in your hands. It hangs on the card in your matches, where your opponent sees it too, and in your collection.",
