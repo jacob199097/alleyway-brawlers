@@ -608,7 +608,7 @@ func _show_hint(d: Dictionary, m: Control) -> void:
 	v.add_child(_stars_row(_stars_of(d), 20))
 	var boss = d.get("boss")
 	if boss is Dictionary:
-		v.add_child(UI.label("👑 %s" % str(boss.get("username", "")), 15, UI.GOLD))
+		v.add_child(UI.sign_line("👑 %s" % str(boss.get("username", "")), 16, UI.GOLD, false))
 	if d.get("crew") is Dictionary:
 		v.add_child(_run_by(d.crew, 16))
 	v.add_child(UI.label(UI.touch_words("Click to open"), 14, UI.MUTED))
@@ -851,7 +851,7 @@ func _open(d: Dictionary) -> void:
 	right.add_child(HSeparator.new())
 	var boss = d.get("boss")
 	if boss is Dictionary:
-		right.add_child(UI.label("👑  BOSS OF THE DISTRICT: %s (%d)" % [str(boss.get("username", "")), int(boss.get("points", 0))], 20, UI.GOLD, true))
+		right.add_child(_left(UI.sign_line("👑  BOSS OF THE DISTRICT: %s (%d)" % [str(boss.get("username", "")), int(boss.get("points", 0))], 20, UI.GOLD)))
 	if d.get("crew") is Dictionary:   # (the crew with the most influence here this week)
 		right.add_child(_run_by(d.crew, 22))
 	var mine: Dictionary = d.get("mine", {}) if d.get("mine") is Dictionary else {}
@@ -869,6 +869,11 @@ func _open(d: Dictionary) -> void:
 func _stars_of(d: Dictionary) -> int:
 	var gang: Dictionary = d.get("locals", {}) if d.get("locals") is Dictionary else {}
 	return clampi(int(gang.get("stars", 1)), 1, 5)
+
+
+func _left(row: HBoxContainer) -> HBoxContainer:
+	row.alignment = BoxContainer.ALIGNMENT_BEGIN
+	return row
 
 
 ## Five stars in a row, the gang's rating in gold and the rest dim.

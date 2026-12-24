@@ -216,6 +216,8 @@ func setup(c: Dictionary, owner_side: String, up: bool) -> CardView:
 	_badge_box.shadow_color = Color(0, 0, 0, 0.55)
 	_badge_box.shadow_size = 4
 	_badge_box.shadow_offset = Vector2(0, 2)
+	_badge_box.content_margin_left = 6   # (the numbers never touch its rounded ends)
+	_badge_box.content_margin_right = 6
 	_badge_box.content_margin_top = 0
 	_badge_box.content_margin_bottom = 0
 	_badge.add_theme_stylebox_override("normal", _badge_box)

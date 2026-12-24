@@ -53,7 +53,17 @@ func _podium(three: Array) -> void:
 		card.add_child(v)
 		var place := UI.label("#%d" % int(p.get("place", i + 1)), 44 if i == 0 else 36, col, true)
 		place.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		v.add_child(place)
+		var cup := UI.icon(["cup_gold", "cup_silver", "cup_bronze"][i], 84 if i == 0 else 68)   # (their trophy, by their number)
+		if cup:
+			var head := HBoxContainer.new()
+			head.alignment = BoxContainer.ALIGNMENT_CENTER
+			head.add_theme_constant_override("separation", 10)
+			head.add_child(cup)
+			place.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			head.add_child(place)
+			v.add_child(head)
+		else:
+			v.add_child(place)
 		var frame := PanelContainer.new()
 		var fb := UI.box(Color(0, 0, 0, 0.5), col, 3, 10)
 		for m in ["content_margin_left", "content_margin_right", "content_margin_top", "content_margin_bottom"]:

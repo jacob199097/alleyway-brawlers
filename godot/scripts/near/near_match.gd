@@ -265,7 +265,7 @@ func handle(pid: int, name: String, data: Dictionary) -> void:
 		return
 	var s: Dictionary = seats[seat]
 	var what := name.get_slice(":", 1)
-	if name != _msg(what) or (what in ["action", "concede", "emote"] and str(data.get("matchId", "")) != id):
+	if name != _msg(what) or (what in ["action", "concede", "emote", "arena"] and str(data.get("matchId", "")) != id):
 		return
 	match what:
 		"action":
@@ -283,11 +283,44 @@ func handle(pid: int, name: String, data: Dictionary) -> void:
 			if not ffa and EMOTES.has(data.get("key")) and now - int(s.emoted) >= EMOTE_GAP_MS:
 				s.emoted = now
 				_say(DuelState.other(seat), "mp:emote", {"matchId": id, "key": data.key})
+		"arena":   # (throwing the arena's things about: the other player sees it)
+			var play := _arena_play(s, data)
+			if not ffa and not play.is_empty():
+				_say(DuelState.other(seat), "mp:arena", play.merged({"matchId": id}))
 		"quit":   # (out, and done watching)
 			_out(seat, "concede")
 			s.watching = false
 		"resync":
 			_send_start(seat, true)
+
+
+## What may be passed on of a player's playing with the arena, cleaned up, or {}: the same as backend/socket/arenaPlay.js.
+func _arena_play(s: Dictionary, data: Dictionary) -> Dictionary:
+	var what := str(data.get("do", ""))
+	var out := {"do": what}
+	if what == "poke":
+		var n = data.get("n")
+		if not str(data.get("on", "")) in ["mark", "part", "prop"] or not (n is int or n is float) or not (n >= 0 and n < 200):
+			return {}
+		out.on = str(data.on)
+		out.n = int(n)
+	elif what in ["hold", "throw"]:
+		var i = data.get("i")
+		if not (i is int or i is float) or not (i >= 0 and i < 8):
+			return {}
+		out.i = int(i)
+		for k in (["p"] if what == "hold" else ["p", "v"]):
+			var a = data.get(k)
+			if not a is Array or a.size() != 3 or a.any(func(x): return not (x is int or x is float) or not absf(x) <= (1200.0 if k == "p" else 4000.0)):
+				return {}
+			out[k] = a
+	else:
+		return {}
+	var now := Time.get_ticks_msec()
+	if now - int(s.get("did_" + what, -1000)) < {"hold": 50, "throw": 120, "poke": 180}[what]:
+		return {}
+	s["did_" + what] = now
+	return out
 
 
 func _tell_others(seat: String, data: Dictionary) -> void:

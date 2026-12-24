@@ -58,7 +58,7 @@ var _music_db := 0.0
 var _music_bus := -1
 var _buying := false
 var _closing := false
-var _balance: Label
+var _balance: HBoxContainer
 
 # The pack
 var _pack_root: Control
@@ -66,6 +66,7 @@ var _foil: Node2D = null            # the 3D pack (Pack3D), or null: the flat pi
 var _pack_whole: TextureRect
 var _pack_mat: ShaderMaterial
 var _pack_glow: TextureRect
+var _lean := Vector2.ZERO         # the room behind goes a little with the mouse
 var _strip: TextureRect
 var _body: TextureRect
 var _seam: TextureRect
@@ -120,6 +121,10 @@ func _ready() -> void:
 	_stage_mat.set_shader_parameter("glow_color", _clan_col)
 	_stage_mat.set_shader_parameter("glow", 0.0)
 	_stage_mat.set_shader_parameter("rays", 0.0)
+	var room := UI.tex("bg_pack.jpg")   # (the back of the stall, lit by the pack)
+	if room:
+		_stage_mat.set_shader_parameter("room", room)
+		_stage_mat.set_shader_parameter("furnished", 1.0)
 	_bg.material = _stage_mat
 	_bg.modulate.a = 0.0
 	add_child(_bg)
@@ -133,10 +138,7 @@ func _ready() -> void:
 	title.position = Vector2(0, 26)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_ui.add_child(title)
-	_balance = UI.label("", 22, UI.GOLD, true)
-	_balance.size = Vector2(1920, 30)
-	_balance.position = Vector2(0, 84)
-	_balance.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_balance = UI.purse(80)
 	_ui.add_child(_balance)
 	_refresh_balance()
 	# Full-screen hit effects over everything (shaders/post.gdshader, as in the duel)
@@ -235,11 +237,7 @@ func _clear_round() -> void:
 
 
 func _refresh_balance() -> void:
-	var text := "KARAT  %d     ·     CONTRABAND  %d" % [int(Game.player.get("karat", 0)), int(Game.player.get("contraband", 0))]
-	var free := int(Game.player.get("free_packs", 0))
-	if free > 0:
-		text += "     ·     FREE PACKS  %d" % free
-	_balance.text = text
+	UI.purse_show(_balance, int(Game.player.get("free_packs", 0)))
 
 
 # ── The pack ─────────────────────────────────────────────────────────────────
@@ -350,6 +348,9 @@ func _process(delta: float) -> void:
 	else:
 		_shake = 0.0
 		_layer.position = Vector2.ZERO
+	var m := (Game.pad.pointer(self) / size - Vector2(0.5, 0.5)).clamp(Vector2(-0.5, -0.5), Vector2(0.5, 0.5))
+	_lean = _lean.lerp(m * 0.03, 1.0 - exp(-3.0 * delta))
+	_stage_mat.set_shader_parameter("lean", _lean)
 	for k in _fx:
 		_post_mat.set_shader_parameter(k, _fx[k])
 	_post.visible = _fx.values().any(func(x): return x > 0.002)
@@ -1091,7 +1092,7 @@ func _summary() -> void:
 	_bottom.add_child(row)
 	var cur := _pick_currency()
 	if cur != "":
-		var label := "OPEN ANOTHER  ·  %s" % ("FREE (%d LEFT)" % int(Game.player.get("free_packs", 0)) if cur == "free"
+		var label: String = {"free": "🎁", "karat": "🪙"}.get(cur, "💼") + " OPEN ANOTHER  ·  %s" % ("FREE (%d LEFT)" % int(Game.player.get("free_packs", 0)) if cur == "free"
 			else "%d KARAT" % COST.karat if cur == "karat" else "%d CB" % COST.contraband)
 		var again := UI.button(label, _again, Vector2(560, 70), UI.GOLD)
 		row.add_child(again)

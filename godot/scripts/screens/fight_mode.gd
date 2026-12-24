@@ -17,8 +17,9 @@ var _starting := false
 var _spin: Label = null
 var _arena: Control = null   # the arena roulette while a CPU match starts
 const ArenaRoulette := preload("res://scripts/ui/arena_roulette.gd")
-const City := preload("res://scripts/ui/city_3d.gd")
+const City := preload("res://scripts/ui/city_view.gd")
 const Seasons := preload("res://scripts/ui/seasons.gd")
+const NearDecks := preload("res://scripts/near/near_decks.gd")   # (the decks this device keeps for when there's no server)
 
 
 func _ready() -> void:
@@ -28,12 +29,9 @@ func _ready() -> void:
 	UI.prefetch("arena_lobby.jpg")   # (the next screens': matchmaking, rock-paper-scissors, the FFA lobby)
 	UI.title(self, "SELECT BATTLE MODE")
 	if Game.player.get("first_win_ready", false) and not Game.offline:
-		var chip := UI.label("★  FIRST WIN OF THE DAY: +%d XP BONUS WAITING  ★" % int(Game.player.get("first_win_xp", 75)), 22, UI.GOLD, true)
-		chip.size = Vector2(1920, 30)
-		chip.position = Vector2(0, 104)
-		chip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		chip.label_settings.outline_color = Color(0, 0, 0, 0.8)
-		chip.label_settings.outline_size = 6
+		var chip := UI.sign_line("★  FIRST WIN OF THE DAY: +%d XP BONUS WAITING  ★" % int(Game.player.get("first_win_xp", 75)), 22, UI.GOLD)
+		chip.size = Vector2(1920, 34)
+		chip.position = Vector2(0, 100)
 		add_child(chip)
 		var glow := chip.create_tween().set_loops()
 		glow.tween_property(chip, "modulate", Color(1.3, 1.25, 1.0), 0.9).set_trans(Tween.TRANS_SINE)
@@ -47,7 +45,7 @@ func _ready() -> void:
 			"sub": "Online vs another player\nWin Rank Points, lose some" if level >= 5 else "Unlocks at Level 5 (you are Lv %d)" % level,
 			"locked": Game.offline or level < 5, "lock_text": "Needs the server" if Game.offline else "Locked until Level 5"},
 		{"id": "cpu", "title": "VS CPU", "color": Color("b388ff"),
-			"sub": "Practice against the AI" + ("\nOffline: starter deck, no rewards" if Game.offline else ""),
+			"sub": "Practice against the AI" + ("\nOffline: no rewards" if Game.offline else ""),
 			"locked": false},
 		{"id": "ffa", "title": "FREE-FOR-ALL", "color": Color("ff9f43"),
 			"sub": "4 players · CPUs fill seats\nLast one standing wins",
@@ -73,7 +71,7 @@ func _ready() -> void:
 		_weekly()
 
 
-## Story Mode, across the top: the city itself, live, turning behind its name (no 3D here: the city's rooftop).
+## Story Mode, across the top: the city itself behind its name.
 func _story_strip() -> void:
 	var tall := 162.0
 	var wide := 5 * (TILE_W + 22.0) - 22.0
@@ -90,9 +88,8 @@ func _story_strip() -> void:
 	window.clip_contents = true
 	window.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	p.add_child(window)
-	var city: TextureRect = null if Game.mobile() else City.make()
+	var city := City.make(Rect2(0, -wide * 0.235, wide, wide * 0.5625))   # (its middle, a strip of it)
 	if city:
-		city.position = Vector2(-60, -430)   # (its middle, a strip of it)
 		window.add_child(city)
 	else:
 		var r := UI.texture_rect(UI.tex("arena_rooftop.jpg"), Vector2(wide, wide * 0.5625), true)
@@ -193,6 +190,11 @@ func _card(m: Dictionary, at: Vector2) -> void:
 		icon.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		icon.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		art.add_child(icon)
+		var padlock := UI.icon("lock", 170) if icon.text == "🔒" else null
+		if padlock:
+			icon.text = ""
+			padlock.position = icon.position + icon.size / 2 - Vector2(85, 85)
+			art.add_child(padlock)
 		if not locked:
 			# A neon sign: glowing outline and a slow pulse
 			icon.label_settings.outline_color = Color(col, 0.6)
@@ -201,9 +203,7 @@ func _card(m: Dictionary, at: Vector2) -> void:
 			pulse.tween_property(icon, "modulate", Color(1.25, 1.25, 1.25), 1.2).set_trans(Tween.TRANS_SINE)
 			pulse.tween_property(icon, "modulate", Color.WHITE, 1.2).set_trans(Tween.TRANS_SINE)
 	if locked:
-		var l := UI.label("🔒  " + str(m.lock_text).to_upper(), 24, UI.MUTED, true)
-		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		v.add_child(l)
+		v.add_child(UI.sign_line("🔒  " + str(m.lock_text).to_upper(), 24, UI.MUTED))
 	else:
 		v.add_child(UI.button("SELECT", _start.bind(m.id), Vector2(ART_W, 70), col))
 		# The whole tile lifts toward you on hover
@@ -385,7 +385,13 @@ func _start(mode: String) -> void:
 		if difficulty == "":
 			return
 	if Game.offline:
-		Game.duel_setup = {"mode": mode, "difficulty": difficulty}
+		var mine := await _pick_deck()
+		if mine.is_empty():
+			return
+		Game.duel_setup = {"mode": mode, "difficulty": difficulty, "deck": mine.deck, "hideout": mine.hideout, "leader": mine.leader}
+		var others := NearDecks.starters().filter(func(d): return d.clan != mine.clan)
+		if not others.is_empty():
+			Game.duel_setup.rival = others.pick_random()
 		Game.go("rps")
 		return
 	if mode in ["casual", "ranked"]:   # (both against players: screens/matchmaking.gd queues for the one chosen)
@@ -442,6 +448,55 @@ Hard: sacrifices cleverly and trades up." + rewards,
 		if not is_inside_tree():   # (the screen was left: nothing to start)
 			return ""
 	return "" if choice[0] == "cancel" else choice[0]
+
+
+## Offline: which deck to play with, of your own (as this device last saw them) and every clan's starter. {} if none was picked.
+func _pick_deck() -> Dictionary:
+	var decks := NearDecks.all()
+	if decks.size() < 2:
+		return decks[0] if not decks.is_empty() else {}
+	var choice := [-1]
+	var veil := UI.dialog(self, "CHOOSE YOUR DECK", "", [["CANCEL", func(): choice[0] = -2]], UI.GOLD)
+	var p: Control = veil.get_child(0)
+	var col: VBoxContainer = p.get_child(0)
+	var across := mini(6, decks.size())
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.custom_minimum_size = Vector2(across * 216 + 14, 300 if decks.size() <= 6 else 620)
+	var grid := GridContainer.new()
+	grid.columns = across
+	for k in ["h_separation", "v_separation"]:
+		grid.add_theme_constant_override(k, 16)
+	scroll.add_child(grid)
+	col.add_child(scroll)
+	col.move_child(scroll, 1)
+	for i in decks.size():
+		var d: Dictionary = decks[i]
+		var tint: Color = CardDB.clan(d.clan).get("color", UI.GOLD)
+		var b := UI.button("", func():
+			choice[0] = i
+			UI.pop_close(veil, p), Vector2(200, 296), tint)
+		var art := UI.texture_rect(CardDB.art(d.leader if d.leader != "" else d.deck[0]), Vector2(150, 212))
+		art.position = Vector2(25, 14)
+		art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(art)
+		for line in [[str(d.name).to_upper(), 232, 19, Color.WHITE, true], ["YOUR DECK" if d.own else str(CardDB.clan(d.clan).get("name", "")), 262, 16, tint, false]]:
+			var l := UI.label(line[0], line[2], line[3], line[4])
+			l.position = Vector2(8, line[1])
+			l.size = Vector2(184, 26)
+			l.clip_text = true
+			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			b.add_child(l)
+		grid.add_child(b)
+	p.reset_size()
+	p.position = (Vector2(1920, 1080) - p.get_combined_minimum_size()) / 2
+	p.pivot_offset = p.get_combined_minimum_size() / 2
+	var tree := get_tree()
+	while choice[0] == -1:
+		await tree.process_frame
+		if not is_inside_tree():
+			return {}
+	return decks[choice[0]] if choice[0] >= 0 else {}
 
 
 ## mp:start for the CPU match: the duel opens once the arena has landed.

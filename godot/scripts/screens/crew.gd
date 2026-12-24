@@ -17,7 +17,7 @@ var _busy := false
 
 func _ready() -> void:
 	back_to = "social"
-	UI.background(self, "menu_background.jpg", 0.7)
+	UI.background(self, "menu_background.jpg", 0.1)
 	Game.play_menu_music()
 	UI.title(self, "CREWS")
 	UI.back_button(self, func(): Game.go("social"))
@@ -251,8 +251,10 @@ func _member(list: VBoxContainer, m: Dictionary, c: Dictionary, col: Color) -> v
 	var me := str(m.id) == str(Game.player.get("id", ""))
 	var h := _row(list, col if me else Color("333355"))
 	h.add_child(UI.texture_rect(UI.avatar(m.get("avatar")), Vector2(60, 60), true))
-	var role: String = {"boss": "👑 Boss", "captain": "★ Captain"}.get(m.role, "Member")
+	var role: String = {"boss": "Boss", "captain": "Captain"}.get(m.role, "Member")
 	_names(h, str(m.username) + ("  (you)" if me else ""), "%s  ·  Lv.%d  ·  %s" % [role, int(m.level), "Online" if m.online else "Offline"], UI.GREEN if m.online else UI.MUTED)
+	if m.role in ["boss", "captain"]:
+		h.add_child(UI.icon("crown" if m.role == "boss" else "star", 44))
 	var enough := int(m.points) >= int(_data.minOwn)
 	var pts := UI.label("+%d" % int(m.points), 32, UI.GOLD if enough else UI.MUTED, true)
 	pts.tooltip_text = "Influence won for the crew this week%s" % ("" if enough else " (%d to be paid)" % int(_data.minOwn))

@@ -204,17 +204,13 @@ func _neon_flicker(c: CanvasItem) -> void:
 	breathe.tween_property(c, "modulate", Color(0.92, 0.9, 0.9), 1.6).set_trans(Tween.TRANS_SINE)
 
 
-## The Karat coin from the main menu bar (assets/karat_icon.png, cut from main_menu_bar.png), or a drawn one.
+## The Karat coin (UI.icon), or a drawn one.
 func _karat_icon(d: float) -> Control:
-	var t := UI.tex("karat_icon.png")
-	if t == null:
-		return _coin(d * 0.6)
-	var r := UI.texture_rect(t, Vector2(d, d))
-	r.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	return r
+	var i := UI.icon("karat", d)
+	return i if i else _coin(d * 0.6)
 
 
-## A gold coin (drawn): the Karat flying between places.
+## A gold coin (drawn), if there's no picture of one.
 func _coin(d: float) -> Control:
 	var c := Control.new()
 	c.custom_minimum_size = Vector2(d, d)
@@ -805,7 +801,7 @@ func _lock_box() -> Control:
 	p.add_theme_stylebox_override("panel", UI.box(Color(0.25, 0.02, 0.05, 0.6), UI.RED, 2, 10))
 	var col := VBoxContainer.new()
 	p.add_child(col)
-	col.add_child(UI.label("🔒  TRADING LOCKED", 22, UI.RED, true))
+	col.add_child(UI.sign_line("🔒  TRADING LOCKED", 22, UI.RED))
 	var t := UI.label(" ".join(_info.get("reasons", [])), 19, Color(1, 0.85, 0.85))
 	t.autowrap_mode = TextServer.AUTOWRAP_WORD
 	t.custom_minimum_size = Vector2(520, 0)
@@ -1261,11 +1257,11 @@ func _shake(c: Control, strength: float) -> void:
 ## Gold coins flying from one point to another along an arc (Karat changing hands).
 func _coins(from: Vector2, to: Vector2, n: int) -> void:
 	for i in n:
-		var c := _coin(18)
+		var c := _karat_icon(28)
 		c.top_level = true
 		c.z_index = 50
 		add_child(c)
-		c.size = Vector2(18, 18)
+		c.size = Vector2(28, 28)
 		c.global_position = from + Vector2(randf_range(-30, 30), randf_range(-14, 14))
 		var start := c.global_position
 		var lift := Vector2(randf_range(-120, 120), randf_range(-220, -120))

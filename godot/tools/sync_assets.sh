@@ -24,7 +24,7 @@ for f in "$src/models"/*.glb; do
     [ -e "$f" ] || continue
     cp "$f" "$dst/models/"
     imp="$dst/models/$(basename "$f").import"
-    case "$(basename "$f")" in set_*|city*)     # (the arenas and the city: no simpler copies)
+    case "$(basename "$f")" in set_*)     # (the arenas and the turf map: no simpler copies)
         grep -qs 'generate_lods=false' "$imp" || printf '[remap]\n\nimporter="scene"\ntype="PackedScene"\n\n[params]\n\nmeshes/generate_lods=false\nmeshes/create_shadow_meshes=false\nmeshes/light_baking=0\n' > "$imp"
         continue ;;
     esac
@@ -40,6 +40,26 @@ for dir in surfaces surfaces/small; do
         imp="$dst/$dir/$(basename "$f").import"
         grep -qs 'compress_to=0' "$imp" || printf '[remap]\n\nimporter="texture"\ntype="CompressedTexture2D"\n\n[params]\n\ncompress/mode=1\ncompress/lossy_quality=0.9\nmipmaps/generate=true\ndetect_3d/compress_to=0\n' > "$imp"
     done
+done
+# What's been filmed: the arenas, the turf map and the rooms behind the menus (film), Story Mode's city (city). Pictures seen big, a
+# little smaller than they are; _z.png is numbers, not colours
+for dir in film city; do
+    mkdir -p "$dst/$dir"
+    for f in "$src/$dir"/*.webp "$src/$dir"/*.png; do
+        [ -e "$f" ] || continue
+        cp "$f" "$dst/$dir/"
+        imp="$dst/$dir/$(basename "$f").import"
+        case "$(basename "$f")" in *_z.png) mode=0; mips=false ;; *) mode=1; mips=true ;; esac
+        [ -e "$imp" ] || printf '[remap]\n\nimporter="texture"\ntype="CompressedTexture2D"\n\n[params]\n\ncompress/mode=%s\ncompress/lossy_quality=0.92\nmipmaps/generate=%s\ndetect_3d/compress_to=0\n' "$mode" "$mips" > "$imp"
+    done
+done
+# The small pictures of things (tools/blender/render_icons.py): shown far smaller than they are, so with mipmaps
+mkdir -p "$dst/icons"
+for f in "$src"/icons/*.png; do
+    [ -e "$f" ] || continue
+    cp "$f" "$dst/icons/"
+    imp="$dst/icons/$(basename "$f").import"
+    [ -e "$imp" ] || printf '[remap]\n\nimporter="texture"\ntype="CompressedTexture2D"\n\n[params]\n\ncompress/mode=1\ncompress/lossy_quality=0.92\nmipmaps/generate=true\n' > "$imp"
 done
 # Living card art (tools/live_art): each animated card's depth, what's behind it, its cleaned picture; the effects' sheets
 mkdir -p "$dst/live"

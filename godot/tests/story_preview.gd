@@ -7,7 +7,7 @@ extends Node
 ## screens and match need tests/mock_server.mjs running (STORY_CLEARED=arsonists:1-2-3-4-5,militia:1-6 for some progress);
 ## match plays a mission alone to its result (add --autoplay: the CPU plays your side too).
 
-const City := preload("res://scripts/ui/city_3d.gd")
+const City := preload("res://scripts/ui/city_view.gd")
 const Cutscene := preload("res://scripts/ui/cutscene.gd")
 var _out := "."
 
@@ -116,6 +116,9 @@ func _shot(name: String) -> void:
 
 func _screens(server: String) -> void:
 	await _sign_in(server)
+	if "--mobile" in OS.get_cmdline_user_args():   # (a phone's shape: its window as asked for, not the whole screen)
+		get_window().mode = Window.MODE_WINDOWED
+		get_window().size = Vector2i(2400, 1080)
 	Game.go("fight_mode")
 	await _wait(3.0)
 	await _shot("1_fight_mode")
@@ -278,18 +281,18 @@ func _city() -> void:
 	add_child(host)
 	var c := City.make()
 	host.add_child(c)
-	c.focus("all", 0.0)
-	var shots: Array = [func(): await _frames(5)]
+	var shots: Array = [func(): await _frames(30)]
 	for id in c.clans:
 		shots.append(func():
 			c.focus(id, 0.0)
-			await _frames(3))
+			await _frames(90))
 	shots.append(func():
 		c.focus("all", 0.0)
-		c.light("all", false, 1.0)
-		await _frames(18))
+		for id in c.clans + [City.TOWN]:
+			c.level(id, 0.0)
+		await _frames(90))
 	shots.append(func():
-		c.stars(0.0, 0.2)
-		c.hole(true, 0.5)
-		await _frames(45))
+		c.level(c.clans[0], 1.0)
+		c.level(City.TOWN, 0.5)
+		await _frames(30))
 	await _sheet("city", shots)

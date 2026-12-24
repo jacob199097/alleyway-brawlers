@@ -39,7 +39,7 @@ New-Item -ItemType Directory -Force (Join-Path $dst 'models') | Out-Null
 foreach ($f in Get-ChildItem (Join-Path $src 'models\*.glb')) {
     Copy-Item $f.FullName (Join-Path $dst 'models') -Force
     $imp = Join-Path $dst ('models\' + $f.Name + '.import')
-    if ($f.Name -like 'set_*' -or $f.Name -like 'city*') {   # (the arenas and the city: no simpler copies)
+    if ($f.Name -like 'set_*') {   # (the arenas and the turf map: no simpler copies)
         if (-not (Test-Path $imp) -or -not (Select-String -Path $imp -Pattern 'generate_lods=false' -Quiet)) {
             [IO.File]::WriteAllText($imp, "[remap]`n`nimporter=`"scene`"`ntype=`"PackedScene`"`n`n[params]`n`nmeshes/generate_lods=false`nmeshes/create_shadow_meshes=false`nmeshes/light_baking=0`n")
         }
@@ -59,6 +59,30 @@ foreach ($dir in 'surfaces', 'surfaces\small') {
         if (-not (Test-Path $imp) -or -not (Select-String -Path $imp -Pattern 'compress_to=0' -Quiet)) {
             [IO.File]::WriteAllText($imp, "[remap]`n`nimporter=`"texture`"`ntype=`"CompressedTexture2D`"`n`n[params]`n`ncompress/mode=1`ncompress/lossy_quality=0.9`nmipmaps/generate=true`ndetect_3d/compress_to=0`n")
         }
+    }
+}
+# What's been filmed: the arenas, the turf map and the rooms behind the menus (film), Story Mode's city (city). Pictures seen big, a
+# little smaller than they are; _z.png is numbers, not colours
+foreach ($dir in 'film', 'city') {
+    $film = Join-Path $dst $dir
+    New-Item -ItemType Directory -Force $film | Out-Null
+    foreach ($f in Get-ChildItem (Join-Path $src "$dir\*") -Include *.webp, *.png -ErrorAction SilentlyContinue) {
+        Copy-Item $f.FullName $film -Force
+        $imp = Join-Path $film "$($f.Name).import"
+        $mode, $mips = if ($f.Name -like '*_z.png') { 0, 'false' } else { 1, 'true' }
+        if (-not (Test-Path $imp)) {
+            [IO.File]::WriteAllText($imp, "[remap]`n`nimporter=`"texture`"`ntype=`"CompressedTexture2D`"`n`n[params]`n`ncompress/mode=$mode`ncompress/lossy_quality=0.92`nmipmaps/generate=$mips`ndetect_3d/compress_to=0`n")
+        }
+    }
+}
+# The small pictures of things (tools/blender/render_icons.py): shown far smaller than they are, so with mipmaps
+$icons = Join-Path $dst 'icons'
+New-Item -ItemType Directory -Force $icons | Out-Null
+foreach ($f in Get-ChildItem (Join-Path $src 'icons\*.png') -ErrorAction SilentlyContinue) {
+    Copy-Item $f.FullName $icons -Force
+    $imp = Join-Path $icons "$($f.Name).import"
+    if (-not (Test-Path $imp)) {
+        [IO.File]::WriteAllText($imp, "[remap]`n`nimporter=`"texture`"`ntype=`"CompressedTexture2D`"`n`n[params]`n`ncompress/mode=1`ncompress/lossy_quality=0.92`nmipmaps/generate=true`n")
     }
 }
 # Living card art (tools/live_art): each animated card's depth, what's behind it, its cleaned picture; the effects' sheets

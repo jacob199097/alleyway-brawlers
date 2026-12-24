@@ -17,7 +17,7 @@ var _closed := ""   # why nothing can be bought (the server's words), "" while C
 
 func _ready() -> void:
 	back_to = "shop"
-	UI.background(self, "menu_background.jpg", 0.7)
+	UI.background(self, "menu_background.jpg", 0.0)
 	UI.title(self, "PURCHASE CONTRABAND", UI.PURPLE)
 	_balance = UI.label("", 26, UI.PURPLE, true)
 	_balance.size = Vector2(1920, 34)

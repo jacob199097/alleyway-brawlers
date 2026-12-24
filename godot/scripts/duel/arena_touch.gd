@@ -196,8 +196,8 @@ func over(at: Vector2, free: bool) -> void:
 		_last = at
 
 
-## A click. True when something was there to answer it (the ground always is).
-func poke(at: Vector2) -> bool:
+## A click. What answered it: [mark | part | prop, which one], or [] (the ground).
+func poke(at: Vector2) -> Array:
 	var what := under(at)
 	if what.is_empty():
 		var g := ground_at(at)
@@ -206,34 +206,54 @@ func poke(at: Vector2) -> bool:
 			_mark(g, int(_ground[1]), Color(_ground[2]), 0.9 if int(_ground[1]) != 2 else 0.6, 3.5 if int(_ground[1]) == 2 else 0.9)
 		_stir(g, 1.6, 0.5)
 		Sfx.play_at("click", at, self, -10.0, 0.6)
-		return true
+		return []
 	match what[0]:
 		"prop":
 			_knock(what[1], at)
+			return ["prop", _arena.props._props.find(what[1])]
 		"mark":
 			_touch(what[1], at)
+			return what
+	_play(what[1], at)
+	return ["part", _parts.find(what[1])]
+
+
+## The other player clicked it (the same set stands on their screen).
+func answer(on: String, n: int) -> void:
+	match on:
+		"prop":
+			if _arena.props and n < _arena.props._props.size() and not _arena.props._props[n].broken:
+				var p: Dictionary = _arena.props._props[n]
+				_knock(p, _on_screen(p.pivot.position))
+		"mark":
+			if n < _marks.size():
+				_touch(n, _on_screen(_marks[n][1]))
 		"part":
-			var m: Array = what[1][0]
-			m[5] = 1.4
-			var where: Vector3 = m[0].global_transform * (what[1][1] as Vector3)
-			_near_lamp(where, 1.6)
-			match m[1]:
-				"flame":
-					_puff("fire", where, 0.8)
-					Sfx.play_at("draw", at, self, -4.0, 0.5)
-				"swim":
-					_puff("water", where, 0.7)
-					_mark(where, 1, Color("d8fff4"), 1.2, 1.1)
-					Sfx.play_at("draw", at, self, -6.0, 0.9)
-				"sway", "float":
-					_puff(_ground[0], where, 0.6)
-					Sfx.play_at("draw", at, self, -8.0, 1.2)
-				"cheer":
-					Sfx.play_at("hit", at, self, -8.0, 1.3)
-				_:
-					_puff("sparks", where, 0.5)
-					Sfx.play_at("hit", at, self, -8.0, 1.4)
-	return true
+			if n < _parts.size():
+				_play(_parts[n], _on_screen(_parts[n][0][0].global_transform * (_parts[n][1] as Vector3)))
+
+
+func _play(part: Array, at: Vector2) -> void:
+	var m: Array = part[0]
+	m[5] = 1.4
+	var where: Vector3 = m[0].global_transform * (part[1] as Vector3)
+	_near_lamp(where, 1.6)
+	match m[1]:
+		"flame", "wisp":
+			_puff("fire", where, 0.8)
+			Sfx.play_at("draw", at, self, -4.0, 0.5)
+		"swim":
+			_puff("water", where, 0.7)
+			_mark(where, 1, Color("d8fff4"), 1.2, 1.1)
+			Sfx.play_at("draw", at, self, -6.0, 0.9)
+		"sway", "float":
+			_puff(_ground[0], where, 0.6)
+			Sfx.play_at("draw", at, self, -8.0, 1.2)
+		"cheer":
+			Sfx.play_at("hit", at, self, -8.0, 1.3)
+		_:
+			_puff("sparks", where, 0.5)
+			Sfx.play_at("hit", at, self, -8.0, 1.4)
 
 
 func _knock(p: Dictionary, at: Vector2) -> void:
@@ -423,6 +443,7 @@ func _near_lamp(where: Vector3, reach: float, blink := false) -> void:
 			best = l
 	if best.is_empty():
 		return
+	_arena.throw_light(best[0].global_position, best[0].light_color, 1.6)
 	var up := 1.0 + 1.8 * Game.flash_level()
 	var t: Tween = best[0].create_tween()
 	if blink and not Game.photosafe():

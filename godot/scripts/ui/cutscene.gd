@@ -945,28 +945,21 @@ func _cover(heading: String, title: String) -> void:
 	top.add_child(lead)
 	top.position = Vector2(84, 40)
 	_page.add_child(top)
-	# The corner box every comic has
-	var box := Panel.new()
-	var white := StyleBoxFlat.new()
-	white.bg_color = Color("fffaf0")
-	white.border_color = INK
-	white.set_border_width_all(6)
-	box.add_theme_stylebox_override("panel", white)
-	box.position = Vector2(92, 372)
-	box.size = Vector2(178, 214)
+	# The clan's emblem and which night it is, straight on the picture: inked round the edge, with a drop of shadow
+	var box := Control.new()
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.position = Vector2(100, 366)
+	box.size = Vector2(190, 260)
+	box.pivot_offset = box.size / 2.0
 	_page.add_child(box)
-	var em := UI.texture_rect(UI.clan_emblem(_clan), Vector2(122, 122))
-	em.position = Vector2(28, 14)
-	box.add_child(em)
-	var night := Label.new()
-	night.text = heading.get_slice("  ·  ", 0)
-	night.add_theme_font_override("font", LOUD)
-	night.add_theme_font_size_override("font_size", 46)
-	night.add_theme_color_override("font_color", INK)
-	night.size = Vector2(178, 54)
-	night.position = Vector2(0, 146)
-	night.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	for look in [[Vector2(9, 11), 190.0, Color(INK, 0.55)], [Vector2.ZERO, 194.0, INK], [Vector2.ZERO, 178.0, Color.WHITE]]:
+		var em := UI.texture_rect(UI.clan_emblem(_clan), Vector2(look[1], look[1]))
+		em.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		em.position = Vector2(95, 97) - Vector2(look[1], look[1]) / 2.0 + look[0]
+		em.modulate = look[2]
+		box.add_child(em)
+	var night := _big(heading.get_slice("  ·  ", 0), 58, Color.WHITE, Color(INK, 0.0))
+	night.position = Vector2(95 - night.size.x / 2.0, 186)
 	box.add_child(night)
 	# The story's name on a banner
 	var words := title.to_upper()

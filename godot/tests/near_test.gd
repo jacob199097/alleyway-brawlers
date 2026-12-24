@@ -184,6 +184,13 @@ func _leaving() -> void:
 	m.handle(idle, "mp:emote", {"matchId": m.id, "key": "gg"})
 	m.handle(idle, "mp:emote", {"matchId": m.id, "key": "rude"})
 	_ok("an emote reaches the other", _said.filter(func(x): return x[1] == "mp:emote" and x[0] != idle).size() == 1)
+	m.handle(idle, "mp:arena", {"matchId": m.id, "do": "throw", "i": 3, "p": [10, 20, 1.0], "v": [500, -900, 3.0], "extra": 1})
+	m.handle(idle, "mp:arena", {"matchId": m.id, "do": "poke", "on": "mark", "n": 2})
+	for odd in [{"do": "throw", "i": 3, "p": [10, 20, 1.0]}, {"do": "hold", "i": 8, "p": [0, 0, 0]}, {"do": "hold", "i": 1, "p": [NAN, 0, 0]}, {"do": "hold", "i": 1, "p": "x"}, {"do": "poke", "on": "floor", "n": 1}, {"do": "wipe"}, {}]:
+		m.handle(idle, "mp:arena", odd.merged({"matchId": m.id}))
+	var played := _said.filter(func(x): return x[1] == "mp:arena")
+	_ok("what's thrown about in the arena reaches the other, nothing odd", played.size() == 2 and played.all(func(x): return x[0] != idle) \
+		and played[0][2].keys().size() == 5 and played[0][2].i == 3 and played[0][2].v[1] == -900 and played[1][2].n == 2)
 	m.dropped(1)
 	_ok("the other hears they dropped", _said[-1][1] == "mp:opponent" and _said[-1][2].status == "disconnected")
 	m.back(1)

@@ -329,12 +329,17 @@ def flasks():
 # ── Casino ───────────────────────────────────────────────────────────────────
 
 def chips():
+    ivory = mat("ChipMark", (0.80, 0.70, 0.50), 0.0, 0.5)
     for (x, y, n, c) in ((-0.25, 0, 7, (0.55, 0.02, 0.04)), (0.2, 0.08, 10, (0.02, 0.02, 0.025)), (0.02, -0.32, 4, (0.03, 0.3, 0.12))):
+        mark = gold() if c[0] < 0.025 else ivory
         for i in range(n):
             spin = put(x + R.uniform(-0.02, 0.02), y + R.uniform(-0.02, 0.02), 0.05 + 0.085 * i) @ rz(R.uniform(0, 1))
             lathe([(0, -0.04), (0.23, -0.04), (0.23, 0.04), (0, 0.04)], mat("Chip%d" % int(c[0] * 100 + c[1] * 10), c, 0.1, 0.4), 24, False, spin)
-            for k in range(6):
-                box((0.09, 0.03, 0.084), gold(), 0.0, spin @ rz(TAU * k / 6) @ put(0, -0.222, 0))
+            for k in range(8):                                               # its stripes, over the edge
+                box((0.062, 0.066, 0.083), mark, 0.0, spin @ rz(TAU * k / 8) @ put(0, -0.2, 0))
+            if i == n - 1:
+                lathe([(0.128, 0.0415), (0.148, 0.0415)], mark, 30, False, spin)
+                box((0.12, 0.12, 0.003), mark, 0.0, spin @ Matrix.Diagonal((0.72, 1.0, 1.0, 1.0)) @ rz(TAU / 8) @ put(0, 0, 0.0405))
 
 
 def dice():

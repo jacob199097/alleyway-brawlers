@@ -12,7 +12,7 @@ const PANEL_MAX := 800.0
 
 func _ready() -> void:
 	back_to = "main_menu"
-	UI.background(self, "menu_background.jpg", 0.62)
+	UI.background(self, "menu_background.jpg", 0.06)
 	Game.play_menu_music()
 	UI.title(self, "SOCIAL CLUB")
 	UI.back_button(self, func(): Game.go("main_menu"))
@@ -56,9 +56,9 @@ func _invited(b: Button) -> void:
 		var badge: Control = Badge.make(r.data.crew, 64)
 		badge.position = b.position + Vector2(-76, -4)
 		add_child(badge)
-		b.text = "👥  YOUR CREW"
+		UI.say(b, "👥  YOUR CREW")
 	elif not r.data.get("invites", []).is_empty():
-		b.text = "👥  CREWS  (%d)" % r.data.invites.size()
+		UI.say(b, "👥  CREWS  (%d)" % r.data.invites.size())
 		UI.toast(self, "%s wants you in their crew." % r.data.invites[0].name, UI.GOLD)
 
 

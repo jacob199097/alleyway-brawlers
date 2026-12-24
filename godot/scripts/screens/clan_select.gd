@@ -13,7 +13,7 @@ var _confirm: Button
 
 
 func _ready() -> void:
-	UI.background(self)
+	UI.background(self, "menu_background.jpg", 0.1)
 	UI.title(self, "CHOOSE YOUR CLAN")
 	var sub := UI.label("Your starter inventory and deck depend on this choice.", 24, UI.MUTED)
 	sub.size = Vector2(1920, 30)

@@ -1,7 +1,8 @@
 extends "res://scripts/duel/arena_3d.gd"
 ## The turf map in 3D (screens/territory.gd): the whole city, made by tools/blender/set_turf.py, every district the arena
 ## it is, seen from the air. Scroll to fly in, drag to look round; a wall of light stands round each district in its
-## holder's colour; cars follow the streets. The painted map (data/turf_city.json) is there without it.
+## holder's colour; cars follow the streets. It's been filmed, as the arenas are (tools/blender/render_turf.py), from one spot: it
+## flies in by narrowing its lens. The same picture flat (data/turf_city.json) is there without it.
 ## (No class_name: a patch can't add one. Use preload.)
 
 const Turf := preload("res://scripts/ui/turf_3d.gd")
@@ -9,6 +10,7 @@ const FAR := 122.0                      # the camera's distance, zoomed out
 const TILT := 0.81                      # how steeply it looks down
 const MIDDLE := Vector2(0, 2.5)        # the ground in the middle of the screen (x, z)
 const ZOOM_MAX := 4.4
+const FILM_ZOOM_MAX := 3.8               # (as far in as the film is sharp)
 const BORDER := 8.7                     # a district's border, from its middle
 const CARS := 64
 
@@ -41,6 +43,7 @@ static func map() -> TextureRect:
 	m._build()
 	m.modulate.a = 0.0
 	m._want(set_path("turf"))
+	m._want_film()
 	return m
 
 
@@ -72,17 +75,15 @@ func _frame(delta: float) -> void:
 	_at = _at.lerp(_at_to, w)
 	var mouse := (get_global_mouse_position() / Vector2(1920, 1080) * 2.0 - Vector2.ONE).clamp(-Vector2.ONE, Vector2.ONE)
 	_lean = _lean.lerp(mouse * Game.flash_level(), w * 0.5)
-	var d := FAR / _zoom
-	var tilt := TILT - 0.10 * (_zoom - 1.0) / (ZOOM_MAX - 1.0)      # (nearer the ground, more across it)
 	var look := Vector3(_at.x, 0, _at.y)
-	var pos := look + Vector3(_lean.x * 1.6 / _zoom, sin(tilt), cos(tilt)) * Vector3(1, d, d)
+	var pos := _stand(_at, _zoom) + Vector3(_lean.x * 1.6, 0.0, 0.0 if _film.is_empty() else _lean.y * 0.8) / _zoom
 	if _tremble > 0.0:
-		pos += Vector3(randf() - 0.5, randf() - 0.5, randf() - 0.5) * 1.2 * _tremble
-	_cam.fov = _shot.fov
+		pos += Vector3(randf() - 0.5, randf() - 0.5, randf() - 0.5) * 1.2 * _tremble / (1.0 if _film.is_empty() else _zoom)
+	_cam.fov = rad_to_deg(2.0 * atan(_open(_at, _zoom)))
 	_cam.h_offset = 0.0
 	_cam.look_at_from_position(pos, look)
 	if _lens:
-		_lens.set_shader_parameter("focus", d)
+		_lens.set_shader_parameter("focus", pos.distance_to(look))
 		_lens.set_shader_parameter("open", 0.0)
 	for id in _walls:
 		var m: ShaderMaterial = _walls[id]
@@ -101,7 +102,35 @@ func _process(delta: float) -> void:
 
 # ── Looking round ────────────────────────────────────────────────────────────
 
-## Where on the ground this spot of the screen is, once the camera's got where it's going.
+## Where the camera stands to look at this place, this far in. (The film's stays where it was filmed from: its lens narrows.)
+func _stand(at: Vector2, zoom: float) -> Vector3:
+	if not _film.is_empty():
+		return Vector3(0.0, sin(TILT) * FAR, MIDDLE.y + cos(TILT) * FAR)
+	var tilt := TILT - 0.10 * (zoom - 1.0) / (ZOOM_MAX - 1.0)      # (nearer the ground, more across it)
+	return Vector3(at.x, 0, at.y) + Vector3(0, sin(tilt), cos(tilt)) * FAR / zoom
+
+
+## How wide its lens is then (the tangent of half its angle).
+func _open(at: Vector2, zoom: float) -> float:
+	var t := tan(deg_to_rad(_shot.fov) * 0.5)
+	return t if _film.is_empty() else t * FAR / _stand(at, zoom).distance_to(Vector3(at.x, 0, at.y)) / zoom
+
+
+## Where to look, this far in, for a place on the ground to be at this spot of the screen.
+func _look_so(place: Vector2, spot_: Vector2, zoom: float) -> Vector2:
+	var at := _at_to
+	var s := (spot_ / Vector2(1920, 1080) * 2.0 - Vector2.ONE) * Vector2(float(_view.size.x) / _view.size.y, -1.0)
+	for i in 8:
+		var from := _stand(at, zoom)
+		var ahead := (Vector3(at.x, 0, at.y) - from).normalized()
+		var right := ahead.cross(Vector3.UP).normalized()
+		var way := ahead + (right * s.x + right.cross(ahead) * s.y) * _open(at, zoom)
+		var there := from + way * (-from.y / minf(way.y, -0.05))
+		at += place - Vector2(there.x, there.z)
+	return _keep(at, zoom)
+
+
+## Where on the ground this spot of the screen is.
 func _ground(at: Vector2) -> Vector2:
 	var p := at * Vector2(_view.size) / Vector2(1920, 1080)
 	var from := _cam.project_ray_origin(p)
@@ -117,14 +146,14 @@ func _keep(p: Vector2, zoom: float) -> Vector2:
 
 ## Fly in or out, towards what's under the pointer.
 func zoom_at(at: Vector2, by: float) -> void:
-	var z := clampf(_zoom_to * by, 1.0, ZOOM_MAX)
-	_at_to = _keep(_at_to + (_ground(at) - _at) * (1.0 - _zoom_to / z), z)
+	var z := clampf(_zoom_to * by, 1.0, ZOOM_MAX if _film.is_empty() else FILM_ZOOM_MAX)
+	_at_to = _look_so(_ground(at), at, z)
 	_zoom_to = z
 
 
 ## Take the ground along with the pointer.
 func drag(from: Vector2, to: Vector2) -> void:
-	_at_to = _keep(_at_to + _ground(from) - _ground(to), _zoom_to)
+	_at_to = _look_so(_ground(from), to, _zoom)
 	_at = _at_to
 
 
@@ -257,16 +286,9 @@ func _streets() -> void:
 	for i in CARS:
 		var w := randi() % _ways.size()
 		_cars.append({"way": w, "at": randf() * _ways[w][1][-1], "dir": 1 if randf() < 0.5 else -1, "speed": randf_range(2.6, 4.6)})
-	var body := BoxMesh.new()
-	body.size = Vector3(0.42, 0.26, 0.92)
-	var bm := StandardMaterial3D.new()
-	bm.vertex_color_use_as_albedo = true
-	bm.metallic = 0.5
-	bm.roughness = 0.3
-	body.material = bm
-	_bodies = _many(body, CARS)
+	_bodies = _many(_car(), CARS)
 	for i in CARS:
-		_bodies.set_instance_color(i, Color(["1c1c24", "7a2028", "24406c", "b0b0b8", "c89028", "2c2c30"][i % 6]))
+		_bodies.set_instance_color(i, Color(["50505e", "b03038", "3c68a8", "c8c8d4", "d8a038", "3c8074", "8c4c9c"][i % 7]))
 	var quad := PlaneMesh.new()
 	quad.size = Vector2(1, 1)
 	var qm := StandardMaterial3D.new()
@@ -280,6 +302,48 @@ func _streets() -> void:
 	for i in CARS:
 		_beams.set_instance_color(i * 2, Color(1.0, 0.92, 0.72, 0.85))
 		_beams.set_instance_color(i * 2 + 1, Color(1.0, 0.12, 0.10, 0.8))
+
+
+## A car, seen from above: its sides, its windows, its lamps, and ink round the foot of it. (Its front's to -Z.)
+func _car() -> Mesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var side := func(a: Vector3, b: Vector3, c: Vector3, d: Vector3, light: float, what := 0) -> void:
+		for v: Vector3 in [a, b, c, a, c, d]:
+			st.set_uv(Vector2(light, what))
+			st.add_vertex(v)
+	# Along it: how far back, how high, half as wide as it is there
+	var line := [[-0.47, -0.02, 0.18], [-0.44, 0.015, 0.20], [-0.17, 0.045, 0.205], [-0.03, 0.15, 0.155], [0.17, 0.15, 0.155], [0.31, 0.055, 0.205], [0.45, 0.025, 0.195], [0.47, -0.02, 0.18]]
+	var about := [[0.8, 0], [0.95, 0], [1.5, 1], [1.2, 0], [0.9, 1], [0.8, 0], [0.5, 0]]
+	for i in 7:
+		var p: Array = line[i]
+		var q: Array = line[i + 1]
+		side.call(Vector3(-p[2], p[1], p[0]), Vector3(p[2], p[1], p[0]), Vector3(q[2], q[1], q[0]), Vector3(-q[2], q[1], q[0]), about[i][0], about[i][1])
+		for e in [-1.0, 1.0]:
+			var belt: float = 0.035 if i in [2, 3, 4] else minf(p[1], q[1])
+			var a := Vector3(e * p[2], p[1], p[0])
+			var b := Vector3(e * q[2], q[1], q[0])
+			var al := Vector3(e * 0.205, minf(belt, p[1]), p[0])
+			var bl := Vector3(e * 0.205, minf(belt, q[1]), q[0])
+			var af := Vector3(e * 0.21, -0.12, p[0])
+			var bf := Vector3(e * 0.21, -0.12, q[0])
+			if e > 0.0:
+				side.call(a, al, bl, b, 0.7, 1 if i in [2, 3, 4] else 0)
+				side.call(al, af, bf, bl, 0.42)
+			else:
+				side.call(b, bl, al, a, 0.9, 1 if i in [2, 3, 4] else 0)
+				side.call(bl, bf, af, al, 0.55)
+	side.call(Vector3(-0.18, -0.12, -0.47), Vector3(0.18, -0.12, -0.47), Vector3(0.18, -0.02, -0.47), Vector3(-0.18, -0.02, -0.47), 0.4)
+	side.call(Vector3(0.18, -0.12, 0.47), Vector3(-0.18, -0.12, 0.47), Vector3(-0.18, -0.02, 0.47), Vector3(0.18, -0.02, 0.47), 0.35)
+	for e in [-1.0, 1.0]:                 # its lamps, and the ink under it
+		var x: float = e * 0.13
+		side.call(Vector3(x - 0.045, 0.02, -0.475), Vector3(x + 0.045, 0.02, -0.475), Vector3(x + 0.045, 0.025, -0.40), Vector3(x - 0.045, 0.025, -0.40), 1.0, 3)
+		side.call(Vector3(x - 0.05, 0.035, 0.41), Vector3(x + 0.05, 0.035, 0.41), Vector3(x + 0.05, 0.0, 0.478), Vector3(x - 0.05, 0.0, 0.478), 1.0, 4)
+	side.call(Vector3(-0.255, -0.125, -0.515), Vector3(0.255, -0.125, -0.515), Vector3(0.255, -0.125, 0.515), Vector3(-0.255, -0.125, 0.515), 1.0, 2)
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://shaders/turf_car.gdshader")
+	st.set_material(m)
+	return st.commit()
 
 
 func _many(mesh: Mesh, n: int) -> MultiMesh:

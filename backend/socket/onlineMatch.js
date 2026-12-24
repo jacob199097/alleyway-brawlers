@@ -17,7 +17,8 @@
  *   the winner chooses to go first or second.
  *   client → server  mp:queue {ranked}, mp:cancel, mp:cpu {difficulty}, mp:challenge {targetPlayerId}, mp:accept {fromPlayerId},
  *                    mp:decline {fromPlayerId}, mp:action {matchId, action}, mp:concede {matchId},
- *                    mp:resync, mp:rematch, mp:rematch_decline, mp:spectate {targetPlayerId}, mp:unspectate
+ *                    mp:resync, mp:rematch, mp:rematch_decline, mp:spectate {targetPlayerId}, mp:unspectate,
+ *                    mp:arena {matchId, do, ...} (only for show, passed on to the other player: arenaPlay.js)
  *   server → client  mp:queued, mp:cancelled, mp:error {message}, mp:challenge {fromPlayerId, fromUsername},
  *                    mp:declined {byUsername}, mp:start {matchId, you, opponent, view, resync, clock},
  *                    mp:update {matchId, events, view, clock, away}, mp:opponent {status, graceSecs?},
@@ -36,6 +37,7 @@
 
 const { randomUUID } = require('crypto');
 const { awayNotGone } = require('./away');
+const { arenaPlay } = require('./arenaPlay');   // (throwing the arena's things about: what may be passed on)
 const rivalry = require('../economy/rivalry');   // (two players' record against each other)
 const contracts = require('../economy/contracts');   // (judging them; the database parts come in through deps)
 const veterans = require('../economy/veterans');   // (card mastery quests: what each card did, counted from the events)
@@ -927,6 +929,15 @@ function createOnlineService(io, deps) {
             s.lastEmote = now;
             s.emotes = (s.emotes || 0) + 1;
             emitTo(match.seats[other(seat)].playerId, 'mp:emote', { matchId, key });
+        });
+
+        // Playing with the arena (throwing its things about, clicking its scenery): the other player sees it
+        socket.on('mp:arena', (data = {}) => {
+            const match = byPlayer.get(me);
+            if (!match || match.id !== data?.matchId || match.over) return;
+            const seat = match.seats.player.playerId === me ? 'player' : 'opponent';
+            const play = arenaPlay(match.seats[seat], data);
+            if (play) emitTo(match.seats[other(seat)].playerId, 'mp:arena', { matchId: match.id, ...play });
         });
 
         socket.on('mp:cancel', () => {

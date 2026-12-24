@@ -26,6 +26,7 @@ var _hard := 0
 var _still := 0.0
 var _in_place := false               # they stand in a 3D arena, which draws them itself
 var _alive := false                  # something on them moves all the time (a flame, an orrery)
+var _film: Array = []                # the arena's film (arena_3d.gd's: [what stands, what moves, ...]), when they've been filmed with it: their light's in it
 
 
 ## The props of an arena, or null when it has none to show (no models, no screen, a phone, arena effects off).
@@ -42,13 +43,14 @@ static func make(arena: Dictionary) -> Node2D:
 
 
 ## The same three standing in a 3D arena (arena_3d.gd): in its own world, where at says ([x, z, turn, size] each).
-static func stand(names: Array, view: SubViewport, at := []) -> Node2D:
+static func stand(names: Array, view: SubViewport, at := [], film := []) -> Node2D:
 	for n in names:
 		if not ResourceLoader.exists("res://assets/models/prop_%s.glb" % str(n)):
 			return null
 	var p := Self.new()
 	p._view = view
 	p._in_place = true
+	p._film = film
 	for i in mini(names.size(), PLACES.size()):
 		var a: Array = at[i] if i < at.size() and at[i] is Array else PLACES[i]
 		p._stand(str(names[i]), Vector3(a[0], 0, a[1]), float(a[2]), float(a[3]), null)
@@ -120,6 +122,23 @@ func _stand(which: String, at: Vector3, turn: float, big: float, shadow: Sprite2
 	pivot.add_child(model)
 	Fx.light(model)
 	_view.add_child(pivot)
+	var shade: MeshInstance3D = null
+	if not _film.is_empty():               # (its shadow: the film has none for it, as it may go)
+		shade = MeshInstance3D.new()
+		var q := QuadMesh.new()
+		q.orientation = PlaneMesh.FACE_Y
+		q.size = Vector2(2.1, 1.8) * big
+		shade.mesh = q
+		var dark := StandardMaterial3D.new()
+		dark.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		dark.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		dark.albedo_texture = _dark()
+		dark.albedo_color = Color(0, 0, 0, 0.75)
+		dark.disable_fog = true
+		shade.material_override = dark
+		shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		shade.position = at + Vector3(0.06, 0.025, 0.05)
+		_view.add_child(shade)
 	var parts := {}
 	for m in model.find_children("*", "MeshInstance3D", true, false):
 		if _in_place:
@@ -128,8 +147,22 @@ func _stand(which: String, at: Vector3, turn: float, big: float, shadow: Sprite2
 			if str(m.name).begins_with(part):
 				parts[part] = m
 				_alive = _alive or part in ["Flame", "Wheel", "Fan"]
-	_props.append({"pivot": pivot, "model": model, "parts": parts, "tilt": Vector2.ZERO, "vel": Vector2.ZERO, "y": 0.0, "vy": 0.0,
-		"swing": 0.0, "swing_vel": 0.0, "turn": turn, "broken": false, "shards": [], "shadow": shadow, "big": big})
+	_props.append({"pivot": pivot, "stood": pivot.transform, "home": _homes(pivot, pivot.transform), "model": model, "parts": parts, "tilt": Vector2.ZERO, "vel": Vector2.ZERO, "y": 0.0, "vy": 0.0,
+		"swing": 0.0, "swing_vel": 0.0, "turn": turn, "broken": false, "shards": [], "shadow": shadow, "shade": shade, "big": big})
+
+
+static func _dark() -> Texture2D:
+	var g := Gradient.new()
+	g.offsets = PackedFloat32Array([0.0, 0.4, 0.7, 1.0])
+	g.colors = PackedColorArray([Color.WHITE, Color(1, 1, 1, 0.8), Color(1, 1, 1, 0.25), Color(1, 1, 1, 0)])
+	var t := GradientTexture2D.new()
+	t.gradient = g
+	t.fill = GradientTexture2D.FILL_RADIAL
+	t.fill_from = Vector2(0.5, 0.5)
+	t.fill_to = Vector2(0.5, 0.0)
+	t.width = 128
+	t.height = 128
+	return t
 
 
 func _cut() -> void:
@@ -140,12 +173,41 @@ func _cut() -> void:
 		if not is_inside_tree():
 			return
 		var cut := Fx.Cut.new(p.pivot, 14, 0.5, 0.65)
+		_filmed(p.home)
 		while not cut.ready():
 			await get_tree().process_frame
 			if not is_inside_tree():
 				return
 		cut.finish()
 		p.cut = cut
+		_filmed(_homes(cut.holder, p.stood))
+
+
+## Where each mesh in a thing is, when the thing itself is at.
+func _homes(of: Node3D, at: Transform3D) -> Dictionary:
+	var out := {}
+	for mi: MeshInstance3D in of.find_children("*", "MeshInstance3D", true, false):
+		var t := Transform3D.IDENTITY
+		var n: Node3D = mi
+		while n != of:
+			t = n.transform * t
+			n = n.get_parent()
+		out[mi] = at * t
+	return out
+
+
+## Each of its meshes shows the film from where it stood when it was filmed, wherever it goes.
+func _filmed(where: Dictionary) -> void:
+	if _film.size() < 2:
+		return
+	for mi: MeshInstance3D in where:
+		if str(mi.name).begins_with("Flame"):
+			continue
+		var m: ShaderMaterial = _film[1].duplicate()
+		m.set_shader_parameter("thing", true)
+		m.set_shader_parameter("home", Projection(where[mi]))
+		mi.material_override = m
+		_film.append(m)
 
 
 ## A big moment: everything rocks and hops, the lamps swing, and enough heavy hits break something.
@@ -178,6 +240,8 @@ func smash(p: Dictionary) -> void:
 	t.tween_interval(6.0)
 	t.tween_callback(_wake)
 	t.tween_property(p.cut.holder, "scale", Vector3.ONE * 0.001, 0.8).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	if p.shade:
+		t.parallel().tween_property(p.shade.material_override, "albedo_color:a", 0.0, 0.8)
 	if p.shadow:
 		t.parallel().tween_property(p.shadow, "modulate:a", 0.0, 0.8)
 

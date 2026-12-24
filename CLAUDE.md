@@ -47,17 +47,25 @@
   ("ask") at the end of missions 1, 3 and 7 pick the road, mission 5's the ending. Progress, the way gone, endings, percent and rewards:
   `backend/economy/story.js` (`story_progress`, `story_runs`, `story_endings`; choices come in by `POST /api/story/choice`). Matches
   `onlineMatch.js` alone / `coopMatch.js` with a partner (boss id `story-<clan>`); co-op has no phases, only far bigger numbers
-  (`tiers.coop`), and counts as each player's own clear, open to them yet or not. Screen `screens/story.gd` (the map of roads).
+  (`tiers.coop`), and counts as each player's own clear, open to them yet or not. Screen `screens/story.gd` (the map of roads) over the city, filmed
+  (`ui/city_view.gd`, `tools/blender/make_city.py` + `render_city.py`, `assets/city`, `data/story_city.json`).
   Scenes are comic pages (`ui/cutscene.gd`, `comic_panel.gd`, `comic_balloon.gd`, `comic.gdshader`) drawn from the card art and the
   painted city; `godot/data/comic.json` has where each card's face is, places' pictures, lettered sounds. No filmed 3D cutscenes
   (tried, removed on request: they didn't match the game's comic look). `node shared/story.test.mjs --odds 24 <clan> <solo|coop>` for balance.
 - 3D models are built by the scripts in `tools/blender`, never edited by hand (list in `godot/README.md`, "3D models"), then sync_assets.
   Finishers, totems and arena props go by the clan's / arena's data; materials named "S|brick|tint", "Glow|colour|strength"... become the
-  game's own shaders (`Stage3D.skin`, `city_3d.gd _skin`). Phones get `city_lite.glb` and no sets (`LEFT_OUT` in build_android.mjs).
-- 3D arenas: matches play in the arena's set (`godot/scripts/duel/arena_3d.gd`, its look is `table` in `stage.json`, match-only dressing
-  `tools/blender/set_table.py`), clickable (`arena_touch.gd`); the turf map is a 3D city (`ui/turf_3d.gd`, `set_turf.py`). Phones, the "3D Arenas"
-  setting off and arenas without a set use the paintings, so those stay. A new arena: its set, its `table`, and a district in `set_turf.py` +
-  `stage.json` `turf.districts` (until then the turf map falls back to its painting). `tests/arena_preview.tscn` photographs them.
+  game's own shaders (`Stage3D.skin`). Phones get no sets (`LEFT_OUT` in build_android.mjs).
+- 3D arenas: matches play in the arena's set, filmed: Blender (Cycles) renders it once from the game's camera and the game lays that picture on the
+  arena's simplified shapes (`godot/scripts/duel/arena_3d.gd`, `film3d.gdshader`, `assets/film/`); what moves, the props that break and the flames
+  are live, and it's clickable (`arena_touch.gd`). The set: `tools/blender/set_places.py`, `set_table.py`, `set_rim.py`; the filming: `render_arena.py`
+  (each arena's light and floor: its line in `LOOKS`), `film.py`, `develop.py`. Nothing loud or written goes under the cards. The same film seen flat is
+  `assets/arena_1v1_<id>.jpg`, for phones and "3D Arenas" off (its lights: `tools/arena_spots.mjs` → `arenas.json` `fx`). Steps to film one again:
+  `godot/README.md`, "3D models". The turf map is a 3D city, filmed too (`ui/turf_3d.gd`, `set_turf.py`, `render_turf.py`, `tools/turf_places.mjs`). A new arena: its set, its `LOOKS` line,
+  filmed, and a district in `set_turf.py` + `stage.json` `turf.districts` (until then the turf map falls back to its painting).
+  `tests/arena_preview.tscn` photographs them (`throw`: the loose things).
+- The arenas' loose things (1v1: chips, cans, skulls... to pick up and throw; the other player sees it, scenery clicks too): `godot/scripts/duel/arena_loose.gd`,
+  `godot/data/loose.json` (a new arena: its line there), models `tools/blender/make_loose.py`, passed on by `backend/socket/arenaPlay.js` (`mp:arena`; the same
+  checks in `near_match.gd`). Only for show: it never touches a match's rules, and muting a rival stops theirs.
 - Nearby play (no internet: Wi-Fi, a hotspot or Bluetooth tethering; 1v1 or a free-for-all of up to 4, no rewards): one device hosts.
   `godot/scripts/near/`: `near.gd` (`Net.near`: the party, the links, codes, finding games; `Net.send` goes to it while a party is on),
   `near_match.gd` + `near_view.gd` (the match and what each player may see: the same as `onlineMatch.js` / `ffaMatch.js`, so change them
@@ -83,6 +91,9 @@
   `duel.gd WEATHER` draws them. Big moments leave marks on the board for a few turns (`duel.gd _scar`); card faces
   sit behind their frame's window (card.gdshader `parallax`, `UI.card_material(..., face)`). The 1v1 board has a slight table
   perspective (`duel.gd _depth`: the far rows smaller and closer together; cards size to their home slot, `CardView.depth_at`).
+- Menu backdrops: `assets/bg_<screen>.jpg` (+ `assets/film/bg_<screen>_z.png`, its depth) by `UI.background` / `living_bg.gd` / `room.gdshader`; rooms are
+  filmed by `tools/blender/render_rooms.py`, painted ones get their depth from `tools/live_art/make_rooms.py`. Icons: `assets/icons` (`render_icons.py`), shown for
+  the emoji in `UI.SIGNS` at the start of a button or heading, or with `UI.icon` / `sign_line` / `purse`: don't put bare emoji in the interface.
 - UI conventions: panels open/close with `UI.pop_open` / `UI.pop_close`; text sizes snap to `UI.TYPE_SCALE` (two faces:
   Barlow Condensed display, Barlow body, `UI.font_of`); phone haptics via `Game.buzz` (Android, vibrate permission since 0.9.172).
 - Profile showcase (3 cards a player picks, on their profile and under their leader in the VS screen): `backend/economy/showcase.js`

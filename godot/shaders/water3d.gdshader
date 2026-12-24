@@ -30,10 +30,4 @@ void fragment() {
 		float cold = smoothstep(0.55, 0.85, lump(vec2(p.x * 0.9 + n.x * 1.6 + 40.0, p.y * 0.09))) * (0.4 + 0.9 * smoothstep(0.7, 1.5, h));
 		EMISSION = EMISSION * (1.0 - 0.85 * warm) + town * (vec3(1.0, 0.36, 0.05) * warm * 0.8 + vec3(0.55, 0.14, 0.95) * cold * 0.55 + tint * (0.10 + 0.30 * smoothstep(0.9, 1.7, h)));
 	}
-	if (painted > 0.0) {            // (the bottom of it, painted, and the swell bends it; bright where that gathers the light)
-		vec3 q = on_paint(at);
-		vec3 art = texture(paint, q.xy + n.xz * 0.012).rgb;
-		float net = pow(1.0 - abs(lump(p * 2.3 + vec2(t * 0.5, -t * 0.3)) - lump(p * 2.6 - vec2(t * 0.4, t * 0.35) + 9.0)), 9.0);
-		EMISSION = mix(EMISSION, art * (0.80 + 0.55 * net) + sky * edge * 0.3, q.z);
-	}
 }

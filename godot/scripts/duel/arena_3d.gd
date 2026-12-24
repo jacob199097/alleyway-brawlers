@@ -1,10 +1,11 @@
 extends "res://scripts/ui/stage_3d.gd"
-## A match's arena, live in 3D behind the board: its set (set_<arena>.glb), seen
-## from over the table (tools/blender/set_table.py makes the ground the cards lie on). It leans with the mouse and with whose move it is,
-## and feels the fight (react, flash). duel.gd shows the arena's picture until this is loaded, and instead of it on a
-## phone, with Settings → 3D Arenas off, or without the models.
-## data/stage.json: a place's "table" says how it's seen from there: eye, look, fov, light (how bright), calm (how far
-## the ground under the cards is turned down), key (where the light comes from), and anything else the place has. clear: how high off the floor still counts as painted on it, and is left out under the cards.
+## A match's arena, live in 3D behind the board, seen from over the table. It's been filmed (tools/blender/render_arena.py):
+## a picture of it with all its light (assets/film/<arena>*) laid on its shapes (set_<arena>.glb) by film3d.gdshader, from
+## where this camera stands (EYE, LOOK, FOV, ASIDE: the same there). It leans with the mouse and with whose move it is, and
+## feels the fight (react, flash, throw_light). duel.gd shows the arena's still picture until this is loaded, and instead
+## of it on a phone, with Settings → 3D Arenas off, or without the models. One that hasn't been filmed is lit here.
+## data/stage.json: a place's "table" can change how it's seen: eye, look, fov, bright, calm (how far the ground under the
+## cards is turned down), props (where the three that break stand); not filmed: light, key (where the light comes from).
 ## (No class_name: a patch can't add one. Use preload.)
 
 const Arena := preload("res://scripts/duel/arena_3d.gd")
@@ -14,8 +15,10 @@ const EYE := [0.0, 8.0, 8.9]
 const LOOK := [0.0, 0.0, 0.35]
 const FOV := 42.0
 const ASIDE := 0.222                  # the board's middle is right of the screen's (1080 of 1920): the place's middle goes with it
-const PAINTING := "res://assets/arena_1v1_%s.jpg"
-const GROUND := ["asphalt", "concrete", "roofing", "soil", "grass", "sand", "ice", "snow", "lava", "cobble", "tiles", "marble", "carpet", "planks", "Water"]
+const FILM := "res://assets/film/%s%s"   # an arena's pictures (tools/blender/render_arena.py): film3d.gdshader says what each is
+const REELS := {"pic": ".webp", "back": "_b.webp", "lamps": "_l.webp", "marks": "_z.png", "moves": "_m.webp"}
+const OVER := 1.10                   # how much more than the screen the picture shows (render_arena.py's)
+const SHAPE := 2.2                   # and how wide it is for its height
 const LEAN := Vector2(0.42, 0.24)    # how far the camera goes with the mouse, metres
 
 signal shown
@@ -31,6 +34,8 @@ var _turn := 0.0
 var _turn_to := 0.0
 var _heat := 0.0                     # the lamps flaring at a hit
 var _up := false
+var _film: Array = []                # its materials, when it's been filmed: [what stands, what moves, and the props']
+var _bursts: Array = []              # light thrown for a moment: [where, colour, how bright]
 var _puff_scale := 1.0               # how big what a click sets off is (a whole city's: turf_3d.gd)
 
 
@@ -56,11 +61,24 @@ static func open(id: String, names := [], light := {}) -> TextureRect:
 	a._build()
 	a.modulate.a = 0.0
 	a._want(set_path(id))
+	a._want_film()
 	return a
 
 
+func _want_film() -> void:
+	if _filmed():
+		for k in REELS:
+			if ResourceLoader.exists(FILM % [_id, REELS[k]]):
+				_want(FILM % [_id, REELS[k]])
+
+
+## Has it been filmed (its light all in a picture), or is it lit here?
+func _filmed() -> bool:
+	return ResourceLoader.exists(FILM % [_id, ".webp"])
+
+
 func _build() -> void:
-	_fine = 1.5
+	_fine = 1.0 if _filmed() else 1.5          # (the film's as fine as it is: nothing to gain by drawing it finer)
 	super()
 	_key.directional_shadow_max_distance = 34.0
 	_key.shadow_blur = 2.2
@@ -75,11 +93,94 @@ func _build() -> void:
 
 func _dress(about: Dictionary) -> void:
 	super(about)
+	if _filmed():
+		_roll(about)
 	for m in _movers:
 		if m[1] == "roof":                # (we look in from above it)
 			m[0].visible = false
 	for mi: MeshInstance3D in _set.find_children("Set_*", "MeshInstance3D", true, false):
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF   # (its shade is baked in; a wall's shadow would cut the table in two)
+
+
+## The film on its shapes.
+func _roll(about: Dictionary) -> void:
+	var table: Dictionary = about.get("table", {})
+	_film.clear()
+	for moving in [false, true]:
+		var m := ShaderMaterial.new()
+		m.shader = preload("res://shaders/film3d.gdshader")
+		for k in ["pic", "back", "lamps", "marks"]:
+			var f: String = FILM % [_id, REELS["moves" if moving and k == "pic" else k]]
+			if ResourceLoader.exists(f):
+				m.set_shader_parameter(k, load(f))
+		m.set_shader_parameter("moves", moving)
+		m.set_shader_parameter("behind", 1.0 if ResourceLoader.exists(FILM % [_id, REELS.back]) else 0.0)
+		m.set_shader_parameter("seen", _seen(table, OVER, float(table.get("shape", SHAPE))))
+		m.set_shader_parameter("still", 1.0 if Game.photosafe() else 0.0)
+		m.set_shader_parameter("rain", 1.0 if str(about.get("weather", "")) == "rain" else 0.0)
+		_film.append(m)
+	for mi: MeshInstance3D in _set.find_children("*", "MeshInstance3D", true, false):
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		for i in mi.mesh.get_surface_count():
+			var from := mi.mesh.surface_get_material(i)
+			if from and from.resource_name.begins_with("Film"):
+				mi.set_surface_override_material(i, _film[1 if from.resource_name == "FilmMoves" else 0])
+	for m in _movers:
+		if m[1] in ["flame", "wisp"]:
+			var p := str(m[0].name).split("_")       # Move_flame_<how fast>_<n>_<colour>_<how tall, cm>
+			if p.size() > 5:
+				m[0].add_child(_fire(Color(p[4]), float(p[5]) / 100.0, m[4]))
+	if _lens:                                          # (its focus and its shade are in the picture)
+		_view.find_children("*", "MeshInstance3D", false, false).filter(func(q): return q.material_override == _lens).map(func(q): q.queue_free())
+		_lens = null
+	_env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+	_env.glow_enabled = false
+	_env.fog_enabled = false
+	_env.background_mode = Environment.BG_COLOR
+	_env.background_color = Color.BLACK
+
+
+## A flame that burns: Blender's fire (the living cards' sheet), inked, facing us.
+func _fire(col: Color, tall: float, n: float) -> MeshInstance3D:
+	var q := MeshInstance3D.new()
+	var quad := QuadMesh.new()
+	quad.size = Vector2(0.8, 1.0) * maxf(0.3, tall) * 1.5
+	quad.center_offset = Vector3(0, quad.size.y * 0.46, 0)
+	q.mesh = quad
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://shaders/fire3d.gdshader")
+	m.set_shader_parameter("sheet", load("res://assets/live/fx.webp"))
+	m.set_shader_parameter("tint", col)
+	m.set_shader_parameter("start", n)
+	m.set_shader_parameter("rate", 8.0 if Game.photosafe() else 20.0)
+	q.material_override = m
+	q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return q
+
+
+## Light thrown on the arena for a moment: a blow, a lamp that's been touched.
+func throw_light(where: Vector3, col: Color, power: float) -> void:
+	if _film.is_empty() or power <= 0.0:
+		return
+	if _bursts.size() >= 4:
+		_bursts.pop_front()
+	_bursts.append([where, col, power * Game.flash_level()])
+
+
+func _burn_down(delta: float) -> void:
+	if _bursts.is_empty():
+		return
+	var at := PackedVector4Array()
+	var cols := PackedVector3Array()
+	for i in 4:
+		var b: Array = _bursts[i] if i < _bursts.size() else [Vector3.ZERO, Color.BLACK, 0.0]
+		b[2] = maxf(0.0, b[2] - delta * (0.6 + 2.2 * b[2]))
+		at.append(Vector4(b[0].x, b[0].y, b[0].z, b[2]))
+		cols.append(Vector3(b[1].r, b[1].g, b[1].b))
+	for m in _film:
+		m.set_shader_parameter("burst", at)
+		m.set_shader_parameter("burst_col", cols)
+	_bursts = _bursts.filter(func(b): return b[2] > 0.0)
 
 
 func go(id: String) -> void:
@@ -89,52 +190,28 @@ func go(id: String) -> void:
 	_grade.set_shader_parameter("calm", float(table.get("calm", 0.45)))
 	for k in ["rich", "ink", "deep"]:
 		_grade.set_shader_parameter(k, float(table.get(k, 1.0)))
-	_paint(table)
-	_clear(float(table.get("clear", 0.045)))
+	if _filmed():
+		_grade.set_shader_parameter("film", 1.0)
+		_grade.set_shader_parameter("light", float(table.get("bright", 1.0)))
 	var from: Array = table.get("key", [0.28, 1.0, 0.42])
 	_key.look_at_from_position(Vector3(from[0], from[1], from[2]) * 5.0, Vector3.ZERO)
 	_key.light_energy = float(table.get("power", _key.light_energy))
 	if not _names.is_empty():
-		props = Props.stand(_names, _view, table.get("props", []))
+		props = Props.stand(_names, _view, table.get("props", []), _film)
 		if props:
 			add_child(props)
 	touch = Touch.make(self)
 	add_child(touch)
 
 
-## Nothing written or painted on the floor under the cards: rings, emblems and words pull the eye off them. up: how high
-## off the ground still counts as painted on it.
-func _clear(up: float) -> void:
-	if up <= 0.0:
-		return
-	for mi: MeshInstance3D in _set.find_children("Set_*", "MeshInstance3D", true, false):
-		for i in mi.mesh.get_surface_count():
-			var from := mi.mesh.surface_get_material(i)
-			var n := from.resource_name if from else ""
-			if not (n.begins_with("S|") or n.begins_with("Glow")) or n.get_slice("|", 1) in GROUND:
-				continue
-			var mat: ShaderMaterial = mi.get_surface_override_material(i).duplicate()
-			mat.set_shader_parameter("clear", up)
-			mi.set_surface_override_material(i, mat)
-
-
-## The ground the cards lie on is the arena's painting (what of it is ground), so it's as fine as that is; what stands on
-## it is real. "paint": how much of it (0 none), "around": how bright the ground past it is, "ground": the surfaces it's laid on, "far": how far from its middle.
-func _paint(table: Dictionary) -> void:
-	var how := float(table.get("paint", 0.9))
-	var pic := ResourceLoader.load(PAINTING % _id) if ResourceLoader.exists(PAINTING % _id) else null
-	if _id == "alley":
-		pic = load("res://assets/arena_1v1.jpg")
-	elif _id == "crossroads":
-		pic = load("res://assets/arena_ffa.jpg")
-	if how <= 0.0 or not pic:
-		return
+## The world -> what the table's own camera sees (over: how much more than the screen, shape: how wide for its height).
+func _seen(table: Dictionary, over := 1.0, shape := 16.0 / 9.0) -> Projection:
 	var e: Array = table.get("eye", EYE)
 	var l: Array = table.get("look", LOOK)
 	var look := Vector3(l[0], l[1], l[2])
 	var eye := Vector3(e[0], e[1], e[2])
 	var half := tan(deg_to_rad(float(table.get("fov", FOV))) * 0.5)
-	var aside := eye.distance_to(look) * half * ASIDE
+	var aside := eye.distance_to(look) * half * float(table.get("aside", ASIDE))
 	var view := Transform3D(Basis.IDENTITY, eye).looking_at(look)
 	view.origin -= view.basis.x * aside
 	# (by hand: a shader's mat4 from rows: across, up, 0, how far)
@@ -142,24 +219,10 @@ func _paint(table: Dictionary) -> void:
 	var x := inv.basis.x
 	var y := inv.basis.y
 	var z := inv.basis.z
-	var kx := 1.0 / (half * 16.0 / 9.0)
-	var ky := 1.0 / half
-	var m := Projection(Vector4(x.x * kx, x.y * ky, 0, -x.z), Vector4(y.x * kx, y.y * ky, 0, -y.z),
+	var kx := 1.0 / (half * over * shape)
+	var ky := 1.0 / (half * over)
+	return Projection(Vector4(x.x * kx, x.y * ky, 0, -x.z), Vector4(y.x * kx, y.y * ky, 0, -y.z),
 		Vector4(z.x * kx, z.y * ky, 0, -z.z), Vector4(inv.origin.x * kx, inv.origin.y * ky, 0, -inv.origin.z))
-	var far: Array = table.get("far", [0.36, 0.44])
-	var on: Array = table.get("ground", GROUND)
-	for mi: MeshInstance3D in _set.find_children("Set_*", "MeshInstance3D", true, false):
-		for i in mi.mesh.get_surface_count():
-			var from := mi.mesh.surface_get_material(i)
-			if not from or not (from.resource_name.get_slice("|", 1) if from.resource_name.begins_with("S|") else from.resource_name.get_slice("|", 0)) in on:
-				continue
-			var mat: ShaderMaterial = mi.get_surface_override_material(i).duplicate()
-			mat.set_shader_parameter("paint", pic)
-			mat.set_shader_parameter("painted", how)
-			mat.set_shader_parameter("around", float(table.get("around", 0.6)))
-			mat.set_shader_parameter("seen", m)
-			mat.set_shader_parameter("paint_far", Vector2(far[0], far[1]))
-			mi.set_surface_override_material(i, mat)
 
 
 func establish() -> void:
@@ -204,6 +267,9 @@ func _process(delta: float) -> void:
 		for l in _lamps:
 			l[0].light_energy = l[1] * (1.0 + 2.2 * _heat)
 		_grade.set_shader_parameter("flare", _heat)
+		for m in _film:
+			m.set_shader_parameter("flare", _heat)
+	_burn_down(delta)
 	_frame(delta)
 	_move(delta)
 
@@ -255,6 +321,8 @@ func react(power: float) -> void:
 
 ## A card lands or a blow falls at this spot on the screen.
 func strike(at: Vector2, power: float, col := Color.WHITE) -> void:
+	if touch and not _film.is_empty():
+		throw_light(touch.ground_at(at) + Vector3(0, 0.5, 0), col, 0.5 + 1.6 * power)
 	if touch:
 		touch.strike(at, power, col)
 

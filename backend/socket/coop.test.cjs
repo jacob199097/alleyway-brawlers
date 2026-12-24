@@ -78,6 +78,9 @@ const last = (s, ev) => [...s.got].reverse().find(([e]) => e === ev)?.[1];
     check(last(b, 'coop:emote')?.key === 'boss' && !last(a, 'coop:emote'), 'an emote reaches the partner');
     b.handlers['coop:emote']({ matchId: match.id, key: 'free text!' });
     check(!last(a, 'coop:emote'), 'only listed emotes');
+    a.handlers['coop:arena']({ matchId: match.id, do: 'poke', on: 'prop', n: 1 });
+    a.handlers['coop:arena']({ matchId: match.id, do: 'throw', i: 1, p: [0, 0, 1], v: [1, 1, 1] });
+    check(b.got.filter(([e]) => e === 'coop:arena').length === 1 && last(b, 'coop:arena')?.n === 1 && !last(a, 'coop:arena'), "a click on the arena's scenery reaches the partner (nothing's thrown in co-op)");
 
     // 4. Play it out: the players' moves (the CPU's choice on the real state) in their own names
     const sockOf = { ann: a, ben: b };

@@ -17,7 +17,7 @@ from set_table import bike, candles, carp, fern, shroom, star
 DISTRICTS = {"junkyard": (-36, 43), "rooftop": (-13, 45), "pit": (10, 42), "observatory": (36, 45), "casino": (-46, 27), "crypt": (-18, 26), "base": (19, 21), "graveyard": (46, 25),
              "alley": (-34, 12), "docks": (-44, -5), "frozen": (-17, 5), "lab": (12, 3), "grove": (42, 6), "canyon": (-36, -25), "clocktower": (-10, -17), "mirror": (16, -16),
              "koi": (40, -15), "caldera": (3, -34)}
-RIVER = [(29, 95), (26, 62), (25, 50), (23, 34), (8, 31.5), (0, 25), (-2, 14), (-2.5, 3), (-4, -5), (-14, -6.5), (-26, -8), (-38, -12), (-52, -13)]
+RIVER = [(33, 125), (29, 95), (26, 62), (25, 50), (23, 34), (8, 31.5), (0, 25), (-2, 14), (-2.5, 3), (-4, -5), (-14, -6.5), (-26, -8), (-38, -12), (-52, -13)]
 WIDE = 2.6                                                                  # half of it
 R = 8.0                                                                     # a district
 RING = 9.6                                                                  # the road round it
@@ -90,8 +90,9 @@ def at(s, x, y, z=0.0, k=1.0, turn=0.0):
             o.data.energy *= k * k
 
 
-def lot(s, m, z=0.0, rough=0.0, fn=None, r=8.3):
-    """A district's own ground: round, up to the road round it, its edge turned down into the pavement."""
+def lot(s, m, z=0.0, rough=0.0, fn=None, r=8.3, pond=None):
+    """A district's own ground: round, up to the road round it, its edge turned down into the pavement. pond: how far a place is from the
+    middle of its pond, over how far its bank is: nothing sticks up in there."""
     rings, sides, rows = (30, 120) if fn else (13, 56) if rough else (5, 56), 0, []
     rings, sides = rings
     for i in range(rings + 1):
@@ -100,6 +101,8 @@ def lot(s, m, z=0.0, rough=0.0, fn=None, r=8.3):
         for j in range(sides + 1):
             x, y = d * math.cos(TAU * j / sides), d * math.sin(TAU * j / sides)
             h = noise.fractal(Vector((x * 0.4, y * 0.4, 0)), 1.0, 2.0, 5) * rough * min(1.0, max(0.0, d - 1.6) / 2.0) * min(1.0, (r - d) / 1.2) if rough else 0.0
+            if pond:
+                h *= max(0.0, min(1.0, (pond(x, y) - 0.95) * 4))
             row.append(Vector((x, y, z + max(h, -z + 0.01) + (fn(x, y) * min(1.0, (r - d) / 0.8) if fn else 0.0))))
         rows.append(row)
     grid(s, m, rows + [[Vector((p.x * 1.01, p.y * 1.01, -0.3)) for p in rows[-1]]])
@@ -149,37 +152,195 @@ def road(s, pts, w, n, close=False):
         s.roads.append((n, *P(i, 0, 0.05)))
 
 
-def flat(s, x, y, w, d, h, tint, turn=0.0, neon=None, small=False):
-    """A block: windows the game draws, a cornice, what's on its roof."""
-    s.box(paint("City|" + tint), x, y, -0.2, w, d, h + 0.2, turn, 0.0)
-    c, q = S("concrete", tint), T(x, y, h) @ RZ(turn)
-    slab(s, S("roofing", "8c8898"), q, w, d, 0.08, (0, 0, 0.03))
-    for sx, sy, a, b in ((0, d / 2, w + 0.16, 0.14), (0, -d / 2, w + 0.16, 0.14), (w / 2, 0, 0.14, d + 0.16), (-w / 2, 0, 0.14, d + 0.16)):
-        slab(s, c, q, a, b, 0.32, (sx, sy, 0.12))
-    if h > 4:
-        slab(s, c, T(x, y, 1.15) @ RZ(turn), w + 0.12, d + 0.12, 0.12)
-    r = s.r
-    for _ in range(r.randint(0, 2) if small else r.randint(1, 4)):
-        a, b = r.uniform(-0.3, 0.3) * w, r.uniform(-0.3, 0.3) * d
-        k = r.random()
-        if k < (0.8 if small else 0.45):
-            slab(s, S("plates", r.choice(["8c8c98", "70707c"])), q, 0.55, 0.45, 0.4, (a, b, 0.25))
-            s.turned(S("plates", "404048"), 0, 0, 0, [(0, 0.02), (0.16, 0)], 10, q @ T(a, b, 0.45))
-        elif k < 0.6 and h > 3:
+def roof(s, q, w, d, tint, busy, h):
+    """What's on top of a block: q stands on it. busy: how many things."""
+    r, c = s.r, S("concrete", tint)
+    slab(s, S("roofing", r.choice(["8c8898", "7c7480", "98908c", "6c7484", "a09088"])), q, w, d, 0.08, (0, 0, 0.03))
+    for sx, sy, a, b in ((0, d / 2, w + 0.16, 0.12), (0, -d / 2, w + 0.16, 0.12), (w / 2, 0, 0.12, d + 0.16), (-w / 2, 0, 0.12, d + 0.16)):
+        slab(s, c, q, a, b, 0.30, (sx, sy, 0.12))
+        slab(s, c, q, a + 0.06, b + 0.06, 0.05, (sx, sy, 0.28))
+    steel, dark, taken = S("plates", r.choice(["8c8c98", "70707c", "9c948c"])), S("plates", "404048"), []
+    for _ in range(busy * 4):
+        if len(taken) >= busy:
+            break
+        a, b, k = r.uniform(-0.36, 0.36) * w, r.uniform(-0.34, 0.34) * d, r.random()
+        if any(math.hypot(a - u, b - v) < 0.72 for u, v in taken):
+            continue
+        taken.append((a, b))
+        p = q @ T(a, b, 0.07)
+        if k < 0.26:                                                        # cooling: a box, its fan, a pipe off it
+            slab(s, steel, p, 0.55, 0.45, 0.36, (0, 0, 0.20))
             for e in range(4):
-                s.tube(S("plates", "5c4c44"), [q @ Vector((a + 0.24 * (-1) ** e, b + 0.24 * (-1) ** (e // 2), 0)), q @ Vector((a + 0.2 * (-1) ** e, b + 0.2 * (-1) ** (e // 2), 0.6))], 0.03, 4)
-            s.turned(S("planks", "7c5c48"), 0, 0, 0, [(0, 0.55), (0.34, 0.55), (0.34, 1.15), (0, 1.5)], 12, q @ T(a, b, 0))
-        elif k < 0.75:
-            s.tube(S("plates", "8c8c98"), [q @ Vector((a, b, 0)), q @ Vector((a, b, r.uniform(0.8, 2.0)))], 0.025, 4)
-        else:
-            slab(s, c, q, 0.9, 0.8, 0.75, (a, b, 0.4))
-            slab(s, Glow("ffc880", 0.9), q, 0.3, 0.02, 0.45, (a, b - 0.41, 0.3))
-    if neon:
+                slab(s, dark, p, 0.012, 0.36, 0.05, (-0.29, 0, 0.10 + 0.07 * e))
+            s.turned(dark, 0, 0, 0, [(0.17, 0), (0.17, 0.05), (0.14, 0.05), (0.14, 0.0)], 14, p @ T(0, 0, 0.38), False)
+            for e in range(3):
+                slab(s, steel, p @ T(0, 0, 0.40) @ RZ(TAU * e / 6), 0.28, 0.04, 0.01)
+            s.tube(steel, [p @ Vector((0.27, 0, 0.12)), p @ Vector((0.42, 0, 0.12)), p @ Vector((0.42, 0.05, -0.02))], 0.035, 6)
+        elif k < 0.36:                                                      # vents
+            for e in range(r.randint(2, 4)):
+                u, v, t = r.uniform(-0.25, 0.25), r.uniform(-0.2, 0.2), r.uniform(0.16, 0.36)
+                s.turned(steel, 0, 0, 0, [(0.05, 0), (0.05, t), (0.10, t), (0.09, t + 0.06), (0, t + 0.09)], 9, p @ T(u, v, 0))
+        elif k < 0.46 and h > 3 and min(w, d) > 1.6:                        # a water tank on its legs
+            t = r.uniform(0.5, 0.8)
+            for e in range(4):
+                s.tube(S("plates", "5c4c44"), [p @ Vector((0.26 * (-1) ** e, 0.26 * (-1) ** (e // 2), 0)), p @ Vector((0.22 * (-1) ** e, 0.22 * (-1) ** (e // 2), t))], 0.03, 4)
+            s.turned(S("planks", r.choice(["7c5c48", "8c6c50", "6c5048"])), 0, 0, 0, [(0, t), (0.34, t), (0.35, t + 0.6), (0.37, t + 0.6), (0, t + 0.94)], 16, p)
+            for e in range(3):
+                s.ring(dark, *(p @ Vector((0, 0, t + 0.12 + 0.18 * e))), 0.35, 0.012, None, 18)
+            slab(s, dark, p, 0.02, 0.10, t + 0.6, (0.37, 0, (t + 0.6) / 2))
+        elif k < 0.54:                                                      # a mast, wires, a red light on it
+            t = r.uniform(0.9, 2.2)
+            s.tube(steel, [p @ Vector((0, 0, 0)), p @ Vector((0, 0, t))], [0.03, 0.012], 5)
+            for e in range(3):
+                s.tube(steel, [p @ Vector((-0.16 + 0.03 * e, 0, t * (0.6 + 0.14 * e))), p @ Vector((0.16 - 0.03 * e, 0, t * (0.6 + 0.14 * e)))], 0.010, 4)
+                s.tube(dark, [p @ Vector((0, 0, t * 0.8)), p @ Vector((0.4 * math.cos(TAU * e / 3), 0.4 * math.sin(TAU * e / 3), 0))], 0.006, 3)
+            if r.random() < 0.5:
+                s.turned(Glow("ff3020", 4), 0, 0, 0, [(0, -0.03), (0.035, 0), (0, 0.04)], 7, p @ T(0, 0, t + 0.02))
+        elif k < 0.62:                                                      # a dish
+            o = p @ T(0, 0, 0.25) @ RZ(r.uniform(0, TAU)) @ RX(0.9)
+            s.tube(dark, [p @ Vector((0, 0, 0)), p @ Vector((0, 0, 0.25))], 0.02, 5)
+            s.turned(S("plates", "b8b8c0"), 0, 0, 0, [(0, 0), (0.12, 0.02), (0.22, 0.08), (0.23, 0.08), (0.12, 0.0), (0, -0.02)], 16, o, False)
+        elif k < 0.72:                                                      # a skylight, somebody up late
+            slab(s, dark, p, 0.62, 0.44, 0.10, (0, 0, 0.05))
+            for e in range(3):
+                slab(s, Glow(r.choice(["ffc880", "ffb060", "a0d0ff"]), r.choice([0.5, 0.9, 1.4])), p, 0.16, 0.36, 0.02, (-0.19 + 0.19 * e, 0, 0.11))
+        elif k < 0.80:                                                      # the way up
+            slab(s, c, p, 0.72, 0.62, 0.62, (0, 0, 0.31))
+            slab(s, steel, p, 0.80, 0.70, 0.05, (0, 0, 0.64))
+            slab(s, Glow("ffc880", 0.9), p, 0.24, 0.02, 0.40, (0, -0.32, 0.24))
+        elif k < 0.90:                                                      # somebody's garden
+            slab(s, S("planks", "8c6c50"), p, 0.8, 0.5, 0.12, (0, 0, 0.06))
+            slab(s, S("grass", "7c9858"), p, 0.74, 0.44, 0.04, (0, 0, 0.13))
+            for e in range(6):
+                o = p @ Vector((r.uniform(-0.3, 0.3), r.uniform(-0.16, 0.16), 0.2))
+                s.turned(S("grass", r.choice(["5c8c48", "4c7c50", "88a048"])), *o, [(0, -0.1), (0.08, -0.04), (0.10, 0.03), (0, 0.13)], 6)
+        else:                                                               # washing out
+            for e in (-0.4, 0.4):
+                s.tube(dark, [p @ Vector((e, 0, 0)), p @ Vector((e, 0, 0.5))], 0.015, 4)
+            s.tube(dark, [p @ Vector((-0.4, 0, 0.48)), p @ Vector((0, 0, 0.44)), p @ Vector((0.4, 0, 0.48))], 0.006, 3)
+            for e in range(5):
+                slab(s, S("canvas", r.choice(["b8b0a8", "a84848", "4868a8", "c8a858", "508868"])), p, 0.11, 0.01, r.uniform(0.16, 0.28), (-0.28 + 0.14 * e, 0, 0.33))
+    for _ in range(busy // 2):                                              # pipes across it
+        a, b = r.uniform(-0.4, 0.4) * d, r.uniform(-0.4, 0.4) * w
+        s.tube(steel, [q @ Vector((-w * 0.45, a, 0.11)), q @ Vector((b, a, 0.11)), q @ Vector((b, d * 0.45, 0.11))], 0.022, 5)
+
+
+AWNINGS = ["a83838", "38689c", "c89038", "4c8858", "8c4898", "b8b0a0"]
+SHOPS = ["ffb060", "ffd0a0", "ff70c0", "60c0ff", "a070ff", "70ffc8"]
+
+
+def flat(s, x, y, w, d, h, tint, turn=0.0, neon=None, small=False):
+    """A block: its windows, a street front, what's on its roof."""
+    r, c, q0 = s.r, S("concrete", tint), T(x, y, 0) @ RZ(turn)
+    wall = paint("City|" + tint)
+    s.box(wall, x, y, -0.2, w, d, h + 0.2, turn, 0.0)
+    q = q0 @ T(0, 0, h)
+    sides = [(q0, w, d), (q0 @ RZ(HALF), d, w), (q0 @ RZ(-HALF), d, w), (q0 @ RZ(math.pi), w, d)]     # (each side's own: x along it, -y out of it)
+    if not small or r.random() < 0.5:
+        for f in range(1, max(2, int((h - 0.6) / 1.24) + 1)):               # a ledge every other floor
+            if 0.62 + 1.24 * f < h - 0.3:
+                slab(s, c, q0, w + 0.09, d + 0.09, 0.055, (0, 0, 1.24 * f))
+        for sx in (-1, 1):                                                  # and its corners
+            for sy in (-1, 1):
+                slab(s, c, q0, 0.15, 0.15, h, (sx * (w / 2 - 0.045), sy * (d / 2 - 0.045), h / 2))
+    # The street: shops lit under their awnings, doors
+    for o, long, deep in sides[:3]:
+        n = max(1, int(long / 0.85))
+        slab(s, S("concrete", "3c3a42"), o, long + 0.05, 0.05, 0.52, (0, -deep / 2 - 0.01, 0.26))
+        for i in range(n):
+            a, k = (-0.5 + (i + 0.5) / n) * long, r.random()
+            if k < 0.62:
+                col = r.choice(SHOPS[:2] * 3 + SHOPS)
+                slab(s, Glow(col, r.choice([0.5, 0.9, 1.5])), o, long / n * 0.72, 0.02, 0.30, (a, -deep / 2 - 0.045, 0.24))
+                for e in (-1, 0, 1):
+                    slab(s, S("plates", "2c2c34"), o, 0.018, 0.02, 0.32, (a + e * long / n * 0.36, -deep / 2 - 0.055, 0.24))
+                if r.random() < 0.7:
+                    slab(s, S("canvas", r.choice(AWNINGS)), o @ T(a, -deep / 2 - 0.16, 0.50) @ RX(0.42), long / n * 0.86, 0.32, 0.02)
+                else:
+                    slab(s, Glow(r.choice(SHOPS), 1.8), o, long / n * 0.62, 0.03, 0.09, (a, -deep / 2 - 0.05, 0.50))
+            elif k < 0.8:
+                slab(s, S("planks", r.choice(["7c3c30", "3c5c50", "4c4c70"])), o, 0.22, 0.03, 0.40, (a, -deep / 2 - 0.045, 0.20))
+                slab(s, Glow("ffc070", 2.0), o, 0.05, 0.04, 0.05, (a, -deep / 2 - 0.06, 0.47))
+        if h > 2.2 and r.random() < 0.35:                                   # an iron stair up it
+            m, a, fl = S("plates", "4c4444"), r.uniform(-0.25, 0.25) * long, int((h - 0.6) / 0.62)
+            for f in range(1, fl + 1):
+                z = 0.62 * f
+                slab(s, m, o, 0.62, 0.22, 0.025, (a, -deep / 2 - 0.12, z))
+                for e in (-0.31, 0.31):
+                    slab(s, m, o, 0.018, 0.22, 0.16, (a + e, -deep / 2 - 0.12, z + 0.08))
+                slab(s, m, o, 0.62, 0.014, 0.018, (a, -deep / 2 - 0.23, z + 0.16))
+                if f < fl:
+                    slab(s, m, o @ T(a, -deep / 2 - 0.14, z + 0.31) @ RY(-0.95 if f % 2 else 0.95), 0.70, 0.09, 0.02)
+    # A second block on top, set back
+    busy = r.randint(1, 3) if small else r.randint(3, 7)
+    if h > 3.4 and not small and r.random() < 0.45:
+        k, up = r.uniform(0.5, 0.72), r.uniform(0.9, 2.6) * (1.6 if h > 9 else 1.0)
+        a, b = r.uniform(-0.1, 0.1) * w, r.uniform(-0.1, 0.1) * d
+        roof(s, q, w, d, tint, 0, h)
+        p = q @ T(a, b, 0)
+        slab(s, wall, p, w * k, d * k, up, (0, 0, up / 2))
         for sx in (-1, 1):
-            s.tube(Glow(neon, 2.0), [q @ Vector((sx * w / 2 * 1.02, -d / 2 * 1.02, 0.1)), q @ Vector((sx * w / 2 * 1.02, -d / 2 * 1.02, -h * r.uniform(0.4, 0.9)))], 0.05, 5)
-        if r.random() < 0.6:
-            slab(s, Glow(neon, 0.9), q, w * 0.55, 0.05, min(1.6, h * 0.25), (0, -d / 2 - 0.06, -h * 0.3))
+            for sy in (-1, 1):
+                slab(s, c, p, 0.12, 0.12, up, (sx * w * k / 2, sy * d * k / 2, up / 2))
+        q = p @ T(0, 0, up)
+        w, d = w * k, d * k
+        busy = r.randint(1, 3)
+    roof(s, q, w, d, tint, busy, h)
+    if neon:
+        top = -r.uniform(0.4, 0.9) * h
+        for sx in (-1, 1):
+            s.tube(Glow(neon, 2.0), [q @ Vector((sx * w / 2 * 1.02, -d / 2 * 1.02, 0.1)), q @ Vector((sx * w / 2 * 1.02, -d / 2 * 1.02, top))], 0.032, 5)
+        k = r.random()
+        if k < 0.45 and h > 2:                                              # a sign down its front, lit letter by letter
+            n, a = min(7, max(3, int(h / 0.7))), r.choice((-1, 1)) * w * 0.32
+            slab(s, S("plates", "24242c"), q, 0.30, 0.10, 0.34 * n + 0.1, (a, -d / 2 - 0.12, -0.17 * n - 0.15))
+            other = r.choice(SHOPS)
+            for e in range(n):
+                slab(s, Glow(neon if e % 2 else other, 1.7), q, r.choice([0.20, 0.16, 0.20]), 0.02, 0.05, (a, -d / 2 - 0.18, -0.26 - 0.34 * e))
+                slab(s, Glow(neon if e % 2 else other, 1.7), q, 0.05, 0.02, 0.22, (a + r.choice([-0.07, 0, 0.07]), -d / 2 - 0.18, -0.30 - 0.34 * e))
+        elif k < 0.8:                                                       # a hoarding on the roof, or a screen on its front
+            up = 0.55 if r.random() < 0.6 else -h * 0.4
+            ww, hh = w * 0.72, min(1.0, 0.34 * w)
+            o = q @ T(0, -d / 2 + (0.18 if up > 0 else -0.09), up + hh / 2 - 0.2)
+            slab(s, S("plates", "24242c"), o, ww + 0.1, 0.06, hh + 0.1)
+            slab(s, Glow(neon, 0.9), o, ww, 0.02, hh, (0, -0.04, 0))
+            for e in range(4):
+                slab(s, Glow(r.choice(SHOPS), r.choice([0.6, 1.6])), o, ww * r.uniform(0.15, 0.4), 0.02, hh * r.uniform(0.12, 0.5), (ww * r.uniform(-0.28, 0.28), -0.055, hh * r.uniform(-0.24, 0.24)))
+            if up > 0:
+                for e in (-0.4, 0.4):
+                    s.tube(S("plates", "4c4c54"), [o @ Vector((e * ww, 0.04, -hh / 2)), o @ Vector((e * ww, 0.3, -hh / 2 - 0.3))], 0.025, 4)
         s.lamp(x, y - d / 2 - 1.0, max(1.2, h * 0.6), neon, 160, 0.4, 0)
+
+
+def car(s, x, y, turn, tint, z=0.0):
+    q, m = T(x, y, z) @ RZ(turn), S("plates", tint)
+    slab(s, m, q, 0.36, 0.86, 0.13, (0, 0, 0.13))
+    slab(s, m, q, 0.32, 0.44, 0.10, (0, -0.03, 0.24))
+    slab(s, S("plates", "181820"), q, 0.335, 0.40, 0.065, (0, -0.03, 0.235))
+    slab(s, S("plates", "181820"), q, 0.27, 0.47, 0.06, (0, -0.03, 0.235))
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            slab(s, S("concrete", "18181c"), q, 0.07, 0.17, 0.15, (sx * 0.16, sy * 0.27, 0.075))
+        slab(s, Glow("ffe8c0", 1.4), q, 0.07, 0.01, 0.04, (sx * 0.12, 0.435, 0.14))
+        slab(s, Glow("ff2818", 1.4), q, 0.07, 0.01, 0.035, (sx * 0.12, -0.435, 0.15))
+
+
+def boat(s, x, y, turn, k, tint):
+    q, m = T(x, y, -0.72) @ RZ(turn) @ Matrix.Scale(k, 4), S("planks", tint)
+    rows = []
+    for i in range(9):
+        t = i / 8
+        w = 0.42 * math.sin(math.pi * min(1, 0.18 + t * 0.82)) ** 0.6 if i < 8 else 0.02
+        lift = 0.18 * abs(t - 0.4) ** 2 * 3
+        rows.append([q @ Vector((sx * w, -1.1 + 2.3 * t, z + lift)) for sx, z in ((-1, 0.34), (-0.8, 0.02), (0, -0.12), (0.8, 0.02), (1, 0.34))])
+    grid(s, m, rows)
+    grid(s, S("planks", "a08868"), [[rows[i][0].lerp(rows[i][4], t) - Vector((0, 0, 0.06)) for t in (0, 0.5, 1)] for i in range(9)])
+    slab(s, S("planks", "b8a890"), q, 0.44, 0.62, 0.42, (0, -0.35, 0.50))
+    slab(s, S("plates", "5c6470"), q, 0.54, 0.74, 0.04, (0, -0.35, 0.73))
+    for sx in (-1, 1):
+        slab(s, Glow("ffc070", 1.6), q, 0.01, 0.36, 0.16, (sx * 0.226, -0.35, 0.54))
+    s.tube(m, [q @ Vector((0, 0.35, 0.3)), q @ Vector((0, 0.35, 1.3))], 0.025, 5)
+    s.turned(Glow("ffd890", 3), *(q @ Vector((0, 0.35, 1.32))), [(0, -0.05), (0.05, 0), (0, 0.06)], 7)
 
 
 # ── The districts, each round (0, 0), 8 across from its middle ───────────────
@@ -351,6 +512,13 @@ def pine(s, x, y, z, h, snow=False):
             s.turned(S("snow", "7c90b8"), x, y, u + 0.025, [(0, h * 0.325), (r * 0.52, h * 0.115), (r * 0.86, h * 0.035)], 9, RZ(i * 0.7 + x), False)
 
 
+def pool(s, m, pts, z):
+    """Water up to its own bank."""
+    b = bmesh.new()
+    b.faces.new([b.verts.new((x, y, z)) for x, y in pts])
+    s.pour(b, m)
+
+
 def casino(s):
     go, re, cr = S("brass", "f0c870"), S("plaster", "a82430"), S("plaster", "e0c8a0")
     lot(s, S("tiles", "b89878"), 0.05, 0)
@@ -365,11 +533,12 @@ def casino(s):
     s.neon("ff5040", [(3.1 * math.cos(math.pi * i / 16), 1.8, 13.4 + 3.1 * math.sin(math.pi * i / 16)) for i in range(17)], 0.09, holder=False)
     s.box(cr, 0, -1.4, 0, 11, 5.2, 2.2, 0, 0.05)
     s.box(re, 0, -1.6, 2.2, 11.8, 5.8, 0.5, 0, 0.05)
-    s.turned(re, 0, -1.6, 2.7, [(3.6, 0), (3.2, 1.1), (2.0, 2.0), (0.4, 2.45), (0, 2.5)], 36)
+    s.turned(re, 0, -1.6, 2.7, [(2.8, 0), (2.5, 0.95), (1.6, 1.75), (0.3, 2.15), (0, 2.2)], 36)
     for i in range(12):
         a = TAU * i / 12
-        s.neon("ffc050", [((3.65 - 3.4 * (k / 6) ** 1.6) * math.cos(a), -1.6 + (3.65 - 3.4 * (k / 6) ** 1.6) * math.sin(a), 2.75 + 2.45 * math.sin(HALF * k / 6)) for k in range(7)], 0.05, holder=False)
-    s.sign("ff3c30", 0, -4.65, 2.75, 7.0, 1.1, 0, back="a02c30", words=["HIGH ROLLERS"])
+        s.neon("ffc050", [((2.85 - 2.66 * (k / 6) ** 1.6) * math.cos(a), -1.6 + (2.85 - 2.66 * (k / 6) ** 1.6) * math.sin(a), 2.75 + 2.15 * math.sin(HALF * k / 6)) for k in range(7)], 0.05, holder=False)
+    s.box(S("plates", "240810"), 0, -4.72, 2.72, 7.6, 0.2, 1.4, 0, 0.03)
+    text(s, Glow("fff0c0", 3.2), "HIGH ROLLERS", T(0, -4.86, 3.42), 1.0, 0.03, 6.8)
     for i in range(34):
         s.turned(Glow("ffe8a0", 3), -5.6 + 11.2 * i / 33, -4.55, 2.3, [(0, 0), (0.08, 0.05), (0, 0.13)], 6)
     for i in range(8):
@@ -577,9 +746,7 @@ def docks(s):
 def frozen(s):
     lot(s, S("snow", "7c90b8"), 0.1, 0.7)
     pts = [((4.4 + 0.5 * math.sin(3 * t + 1)) * math.cos(t), -0.8 + (3.3 + 0.4 * math.sin(2 * t)) * math.sin(t)) for t in [TAU * i / 40 for i in range(40)]]
-    b = bmesh.new()
-    b.faces.new([b.verts.new((x, y, 0.42)) for x, y in pts])
-    s.pour(b, S("ice", "6ca8e0"))
+    pool(s, S("ice", "6ca8e0"), pts, 0.42)
     for i in range(40):
         s.rock(S("snow", "7c90b8"), pts[i][0] * 1.06, pts[i][1] * 1.06 + 0.04, 0.0, 0.9, 0.8, 0.75, i, 0.2, 3, i, True)
     g = Glow("90dcff", 1.1)
@@ -648,8 +815,8 @@ def lab(s):
 
 
 def grove(s):
-    lot(s, S("grass", "5c7c80"), 0.08, 0.8)
-    s.ground(paint("Water|105868"), -2.4, -7.0, 1.6, 0.4, 0.34, step=1)
+    lot(s, S("grass", "5c7c80"), 0.08, 0.8, pond=lambda x, y: math.hypot((x + 0.4) / 2.1, (y + 3.3) / 3.8))
+    pool(s, paint("Water|105868"), [(-0.4 + 2.1 * math.cos(TAU * i / 40), -3.3 + 3.8 * math.sin(TAU * i / 40)) for i in range(40)], 0.34)
     for i in range(24):
         t = TAU * i / 24
         s.rock(S("rock", "6c7490"), -0.4 + 2.1 * math.cos(t), -3.3 + 3.8 * math.sin(t), 0, 0.9, 0.8, 0.65, i, 0.3, 3, t)
@@ -669,35 +836,67 @@ def grove(s):
 
 
 def canyon(s):
-    ro = S("rock", "d08a60")
-    def z(x, y):
-        d = math.hypot(x * 0.95, y * 1.1) + 0.5 * noise.noise(Vector((x * 0.5, y * 0.5, 3)))
-        step = d / 1.15
-        return -2.6 + 0.95 * min(4.4, math.floor(step) * 0.75 + min(1.0, (step % 1.0) * 3.2) * 0.75) if d < 7.4 else 0.35 * max(0, 8.2 - d)
-    lot(s, S("sand", "c88858"), 0.0, 0, fn=z)
-    for i in range(46):
-        a = TAU * i / 46
-        s.rock(ro, 7.7 * math.cos(a), 7.4 * math.sin(a), -0.3, s.r.uniform(0.9, 2.0), 1.1, s.r.uniform(0.7, 1.8), i, 0.32, 4, a, strata=0.12)
-    crane(s, -3.6, 1.0, 2.4, 4.6, -0.5, "a06c40", "box2", 0.5)
-    for x, y, h in ((5.2, -3.6, 2.6), (6.3, -2.6, 2.2), (5.0, -5.0, 1.9)):
-        s.turned(S("corrugated", "a08c80"), x, y, 0, [(0.7, 0), (0.7, h), (0.4, h + 0.4), (0, h + 0.5)], 18)
-    s.box(S("planks", "a87c54"), 3.0, 5.4, 0.4, 2.2, 1.6, 1.3, 0.2, 0.03)
-    slab(s, Glow("ffb860", 1.5), T(3.0, 4.58, 1.1) @ RZ(0.2), 0.6, 0.03, 0.5)
-    for x, y, h, k in ((-6.0, -3.4, 4.2, 1.0),):
-        for a in (-0.5, 0.5):
-            for b in (-0.5, 0.5):
-                s.tube(S("planks", "8c6848"), [(x + a, y + b, 0), (x + a * 0.2, y + b * 0.2, h)], 0.05, 4)
-        with s.moving("roll", 1.1, x, y - 0.3, h):
-            for i in range(12):
-                slab(s, S("plates", "c0b0a0"), RY(TAU * i / 12) @ RZ(0.45), 0.24, 0.02, 0.95, (0, 0, 0.62))
+    # Cut down in steps, each a cliff with a ledge over it, lower on the side it's seen from
+    steps, sides, faces = 5, 132, ["b8683c", "8c4a30", "cc8450", "9c5434", "d49860"]
+    edge = lambda i, a: (2.35 + 1.12 * i) * (1 + 0.17 * noise.noise(Vector((math.cos(a) * 1.9, math.sin(a) * 1.9, i * 0.75))) + 0.035 * noise.noise(Vector((math.cos(a) * 9, math.sin(a) * 9, i))))      # noqa: E731
+    top = lambda i, a: 0.07 + i * 0.66 * (0.74 + 0.26 * math.sin(a))         # noqa: E731
+    on = lambda d, a, z: Vector((d * math.cos(a), d * math.sin(a), z))       # noqa: E731
+    turn = [TAU * j / sides for j in range(sides + 1)]
+
+    def high(x, y):
+        d, a = math.hypot(x, y), math.atan2(y, x)
+        return top(sum(d > edge(i, a) for i in range(steps)), a)
+    lot(s, S("sand", "a87850"), 0.05)
+    for i in range(steps):
+        rows = []
+        for t in (0.0, 0.2, 0.28, 0.55, 0.62, 0.9, 1.0):                     # (a cliff of harder and softer beds)
+            out = 0.10 * t + (0.07 if t in (0.28, 0.55) else 0.0)
+            rows.append([on(edge(i, a) + out + 0.06 * noise.noise(Vector((math.cos(a) * 14, math.sin(a) * 14, t * 3 + i))), a, top(i, a) + (top(i + 1, a) - top(i, a)) * t) for a in turn])
+        grid(s, S("rock", faces[i]), rows)
+        far = (lambda a: edge(i + 1, a) + 0.05) if i < steps - 1 else (lambda a: 7.7)
+        grid(s, S("sand", "b0744a" if i % 2 else "98603c"), [[on(edge(i, a) + 0.10 + (far(a) - edge(i, a) - 0.10) * t, a, top(i + 1, a) + 0.05 * noise.noise(Vector((math.cos(a) * 6, math.sin(a) * 6, t * 4 + i))) * (0 < t < 1)) for a in turn] for t in (0, 0.33, 0.66, 1)])
+    grid(s, S("rock", "a8603c"), [[on(7.7, a, top(steps, a)) for a in turn], [on(8.0, a, top(steps, a) * 0.5) for a in turn], [on(8.25, a, 0.0) for a in turn]])
+    for i in range(50):
+        a = TAU * i / 50 + s.r.uniform(-0.04, 0.04)
+        h = top(steps, a)
+        s.rock(S("rock", s.r.choice(faces)), 7.75 * math.cos(a), 7.75 * math.sin(a), -0.2, s.r.uniform(0.7, 1.4), 0.9, h + s.r.uniform(0.0, 0.8), i, 0.30, 4, a, strata=0.12)
+    for i in range(34):                                                     # what's come down, on the ledges
+        a, k = s.r.uniform(0, TAU), s.r.randrange(steps)
+        d = edge(k, a) - s.r.uniform(0.12, 0.34)
+        s.rock(S("rock", faces[k]), d * math.cos(a), d * math.sin(a), top(k, a) - 0.05, s.r.uniform(0.16, 0.42), 0.3, s.r.uniform(0.14, 0.34), i, 0.4, 3, a)
+    bed = [Vector((0.9 * math.sin(2.1 * t) * (1 - 0.3 * t), 2.35 - 4.7 * t)) for t in [i / 16 for i in range(17)]]       # the river that made it
+    grid(s, paint("Water|208c98"), [[Vector((p.x + e * (0.34 + 0.08 * math.sin(i * 1.3)), p.y, 0.10)) for e in (-1, 0, 1)] for i, p in enumerate(bed)])
+    for i in range(22):
+        p = bed[s.r.randrange(17)]
+        e = s.r.choice((-1, 1)) * s.r.uniform(0.5, 0.8)
+        s.rock(S("canvas", s.r.choice(["6c8c4c", "88a05c", "587c48"])), p.x + e, p.y, 0.03, 0.3, 0.3, s.r.uniform(0.18, 0.36), i, 0.5, 3, i)
+    for x, y, h, r in ((-1.45, 0.75, 3.3, 0.42), (1.25, -0.35, 2.2, 0.36), (-3.0, 3.1, 2.3, 0.44), (3.7, 2.5, 2.0, 0.40), (0.2, 4.9, 2.4, 0.46)):       # towers the wind left
+        z = high(x, y) - 0.05
+        for j in range(7):
+            k = r * (1.0 - 0.06 * j + 0.20 * math.sin(j * 2.3 + x))
+            s.turned(S("rock", faces[(j * 2 + int(x * 3)) % 5]), x + 0.03 * math.sin(j * 3), y, z + h * j / 7, [(k * 0.94, 0), (k, h / 28), (k * 0.96, h / 9), (k * 0.8, h / 7), (0, h / 7)], 13)
+    crane(s, -3.7, 0.4, high(-3.7, 0.4), 3.4, -0.5, "a06c40", "box2", 0.5)
+    for x, y, h in ((5.0, -2.6, 2.0), (5.7, -1.4, 1.7), (4.6, -3.8, 1.5)):
+        s.turned(S("corrugated", "a08c80"), x, y, high(x, y) - 0.1, [(0.6, 0), (0.6, h), (0.35, h + 0.35), (0, h + 0.45)], 18)
+    s.box(S("planks", "a87c54"), 3.4, 5.2, high(3.4, 5.2) - 0.1, 2.0, 1.3, 1.3, 0.2, 0.03)
+    slab(s, Glow("ffb860", 1.5), T(3.52, 4.53, high(3.4, 5.2) + 0.6) @ RZ(0.2), 0.6, 0.03, 0.5)
+    x, y = -5.4, -3.2
+    h = high(x, y)
+    for a in (-0.5, 0.5):
+        for b in (-0.5, 0.5):
+            s.tube(S("planks", "8c6848"), [(x + a, y + b, h - 0.4), (x + a * 0.2, y + b * 0.2, h + 3.2)], 0.05, 4)
+    with s.moving("roll", 1.1, x, y - 0.3, h + 3.2):
+        for i in range(12):
+            slab(s, S("plates", "c0b0a0"), RY(TAU * i / 12) @ RZ(0.45), 0.24, 0.02, 0.95, (0, 0, 0.62))
     for i in range(9):
         a = TAU * i / 9 + 0.4
-        x, y, r = 5.6 * math.cos(a), 5.0 * math.sin(a), 0
-        s.tube(S("planks", "8c6848"), [(x, y, -1.4), (x, y, 1.3)], 0.05, 5)
-        s.turned(Glow("ffc060", 3), x, y, 1.3, [(0.05, 0), (0.15, 0.1), (0, 0.3)], 8)
-        s.lamp(x * 0.92, y * 0.92, 1.2, "ffa040", 260, 0.2, 0)
-    s.lamp(0, 0, 1.6, "ff9838", 1500, 0.8, 2.6, 13)
-    s.touch("dust", 0, 0, -1.0, 4.0)
+        x, y = 4.95 * math.cos(a), 4.95 * math.sin(a)
+        h = high(x, y)
+        s.tube(S("planks", "8c6848"), [(x, y, h - 0.1), (x, y, h + 0.9)], 0.05, 5)
+        s.turned(Glow("ffc060", 3), x, y, h + 0.9, [(0.05, 0), (0.15, 0.1), (0, 0.3)], 8)
+        s.lamp(x * 0.92, y * 0.92, h + 0.9, "ffa040", 200, 0.2, 0)
+    s.lamp(0, 0, 2.6, "ff9838", 480, 0.8, 2.6, 13)
+    s.touch("dust", 0, 0, 0.6, 4.0)
 
 
 def clocktower(s):
@@ -780,8 +979,8 @@ def mirror(s):
 
 
 def koi(s):
-    lot(s, S("grass", "7c9068"), 0.10, 0.7)
-    s.ground(paint("Water|1c6068"), -4.6, -6.4, 4.4, 0.8, 0.42, step=1)
+    lot(s, S("grass", "7c9068"), 0.10, 0.7, pond=lambda x, y: math.hypot((x + 0.1) / 4.6, (y + 2.8) / 3.7))
+    pool(s, paint("Water|1c6068"), [(-0.1 + 4.6 * math.cos(t) * (1 + 0.08 * math.sin(3 * t)), -2.8 + 3.7 * math.sin(t)) for t in [TAU * i / 48 for i in range(48)]], 0.42)
     for i in range(38):
         t = TAU * i / 38
         s.rock(S("rock", "8c94a0"), -0.1 + 4.6 * math.cos(t) * (1 + 0.08 * math.sin(3 * t)), -2.8 + 3.7 * math.sin(t), 0.0, s.r.uniform(0.8, 1.5), 0.9, s.r.uniform(0.6, 1.0), i, 0.3, 3, t)
@@ -834,36 +1033,58 @@ def koi(s):
 
 
 def caldera(s):
-    ro, hot = S("rock", "6c4c48"), Glow("ff6818", 2.0, "lava")
+    ro, hot = S("rock", "54403c"), Glow("ff6818", 2.0, "lava")
+    runs, sides = [(4.45, 0.9), (5.35, 2.1), (0.10, 3.3), (3.05, 4.2), (3.80, 5.6), (1.6, 1.2)], 190
+    way = lambda k, d: runs[k][0] + (0.26 * math.sin(d * 1.15 + runs[k][1]) + 0.10 * math.sin(d * 2.7 + 2 * runs[k][1])) * min(1.0, max(0.0, (d - 1.6) / 2))       # noqa: E731
+
     def z(x, y):
-        d = math.hypot(x, y) * (1 + 0.10 * noise.noise(Vector((x * 0.35, y * 0.35, 5))))
-        return 4.4 * max(0, 1 - abs(d - 3.0) / 5.2) ** 1.25 - 2.2 * max(0, 1 - d / 2.9) + 0.6 * noise.noise(Vector((x * 0.8, y * 0.8, 1))) if d < 8.4 else 0
-    lot(s, S("lava", "a89890"), 0.0, 0, fn=z)
-    s.turned(hot, 0, 0, 2.55, [(0, 0), (2.7, 0)], 36)
-    for k in range(5):                                                      # it runs down the sides
-        a, line = [4.4, 5.2, 0.2, 2.9, 3.7][k], []
-        for i in range(16):
-            r = 2.3 + 0.36 * i
-            a += s.r.uniform(-0.09, 0.09)
-            x, y = r * math.cos(a), r * math.sin(a)
-            line.append((x, y, max(z(x, y), 2.4 if r < 2.8 else 0) + 0.10))
-        s.tube(hot, line, [0.46 * (1 - i / 20) for i in range(16)], 7)
-        s.lamp(line[8][0], line[8][1], line[8][2] + 1.0, "ff6018", 500, 0.4, 0)
-    for i in range(26):
-        a, r = s.r.uniform(0, TAU), s.r.uniform(2.6, 7.8)
-        x, y = r * math.cos(a), r * math.sin(a)
-        s.rock(ro, x, y, z(x, y) - 0.4, s.r.uniform(0.6, 1.6), 1.0, s.r.uniform(0.7, 1.9), i, 0.42, 4, a)
-    s.lamp(0, 0, 4.6, "ff7020", 2200, 1.0, 3.4, 13)
-    s.lamp(0, -7.5, 2.4, "ff5010", 500, 0.5, 0)
-    s.touch("lava", 0, 0, 3.0, 3.6)
+        """The mountain: steep at the top, ribbed, a crater in it, a gully for everything that runs down it."""
+        d, a = math.hypot(x, y), math.atan2(y, x)
+        rim = 1.95 + 0.22 * noise.noise(Vector((math.cos(a) * 1.7, math.sin(a) * 1.7, 7)))
+        out = min(1.0, max(0.0, (d - rim) / 5.0))
+        h = 5.7 * (1 - out) ** 1.5 + 0.35 * noise.noise(Vector((math.cos(a) * 2.4, math.sin(a) * 2.4, 3))) * (1 - out) if d > rim else 5.7 - 1.7 * min(1.0, (rim - d) / 0.5)
+        h += (1.5 * noise.noise(Vector((math.cos(a) * 3.4, math.sin(a) * 3.4, d * 0.16))) + 0.5 * noise.noise(Vector((x * 1.5, y * 1.5, 2)))) * 3.2 * out * (1 - out)
+        h += 0.10 * math.sin(h * 8.5) * min(1.0, out * 6) * (1 - out)
+        for k in range(len(runs)):
+            by = abs((a - way(k, d) + math.pi) % TAU - math.pi) * d
+            h -= 0.62 * math.exp(-(by / 0.40) ** 2) * min(1.0, max(0.0, (d - 1.2) / 0.5)) * (1 - out)
+        return max(-0.05, h)
+    lot(s, S("lava", "a89890"), 0.07)
+    grid(s, ro, [[Vector((d * math.cos(TAU * j / sides), d * math.sin(TAU * j / sides), z(d * math.cos(TAU * j / sides), d * math.sin(TAU * j / sides)))) for j in range(sides + 1)]
+                 for d in [0.02 + 7.0 * i / 56 for i in range(57)]])
+    s.turned(hot, 0, 0, 4.72, [(0, 0), (2.05, 0)], 36)
+    for k in range(len(runs)):                                              # it runs down the sides
+        rows = []
+        for i in range(34):
+            d = 1.55 + 5.35 * i / 33
+            wide = 0.17 + 0.10 * math.sin(i * 0.9 + k) ** 2 + 0.24 * (i / 33) ** 3
+            rows.append([])
+            for e in (-1, -0.5, 0, 0.5, 1):
+                a = way(k, d) + e * wide / d
+                x, y = d * math.cos(a), d * math.sin(a)
+                rows[-1].append(Vector((x, y, max(z(x, y) + 0.05 + 0.07 * (1 - e * e), 4.74 if d < 2.0 else 0.10))))
+        grid(s, hot, rows)
+        a = way(k, 6.9)
+        s.turned(hot, 6.95 * math.cos(a), 6.95 * math.sin(a), 0.0, [(0, 0.15), (0.45, 0.13), (0.62, 0.0)], 14)
+        for d in (2.9, 4.6, 6.4):
+            x, y = d * math.cos(way(k, d)), d * math.sin(way(k, d))
+            s.lamp(x, y, max(0.1, z(x, y)) + 0.7, "ff6018", 170, 0.3, 0)
+    for i in range(34):
+        a, d = s.r.uniform(0, TAU), s.r.uniform(6.2, 7.9)
+        x, y = d * math.cos(a), d * math.sin(a)
+        if min(abs((a - way(k, d) + math.pi) % TAU - math.pi) * d for k in range(len(runs))) > 0.7:
+            s.rock(ro, x, y, -0.15, s.r.uniform(0.4, 1.2), 0.8, s.r.uniform(0.5, 1.5), i, 0.42, 4, a)
+    s.lamp(0, 0, 6.6, "ff7020", 1500, 0.9, 3.4, 13)
+    s.lamp(0, -8.0, 3.4, "ff7038", 700, 0.6, 0)
+    s.touch("lava", 0, 0, 4.4, 3.4)
 
 
 @place
 def turf(s):
     s.wide, s.nook = True, 4.0
     s.roads, s.names = [], DISTRICTS
-    s.ground(S("cobble", "5a5a68"), -84, -52, 84, 100, 0.0, 0, step=1.15, fn=lambda x, y: -2.6 * max(0.0, min(1.0, (wet(x, y) + 0.9) / 1.4)) - 0.02)
-    s.ground(paint("Water|2c5aa8"), -84, -30, 60, 100, -0.75, step=6)
+    s.ground(S("cobble", "5a5a68"), -150, -58, 150, 112, 0.0, 0, step=1.3, fn=lambda x, y: -2.6 * max(0.0, min(1.0, (wet(x, y) + 0.9) / 1.4)) - 0.02)
+    s.ground(paint("Water|2c5aa8"), -100, -30, 80, 112, -0.75, step=6)
     edge = S("blocks", "7c7490")
     x = -70.0
     while x < 66:                                                            # the embankments
@@ -892,10 +1113,11 @@ def turf(s):
     done = [(*c, R + 0.6) for c in DISTRICTS.values()]
     tints = ["5c5c70", "6c6068", "4c5470", "7c6460", "545c74", "6a5c58"]
     neons = ["ff40d0", "a050ff", "40b0ff", "ff60a0"]
-    for i in range(26000):
-        x, y = s.r.uniform(-80, 80), s.r.uniform(-49, 94)
+    for i in range(40000):
+        y = s.r.uniform(-56, 104)
+        x = s.r.uniform(-1, 1) * (76 + 0.56 * (y + 56))                      # (as far to the sides as the picture sees)
         back = max(0.0, min(1.0, (y - 50) / 22))
-        small = i > 2600                                                     # (then whatever still goes in between them)
+        small = i > 4200                                                     # (then whatever still goes in between them)
         if small and back > 0.4:
             continue
         w, d = (s.r.uniform(1.3, 2.5), s.r.uniform(1.3, 2.3)) if small else (s.r.uniform(2.6, 4.4) * (1 + 0.5 * back), s.r.uniform(2.4, 4.0) * (1 + 0.5 * back))
@@ -909,6 +1131,37 @@ def turf(s):
         done.append((x, y, r * 0.86))
         if s.r.random() < 0.40:
             s.lamp(x, y - d / 2 - 0.7, 1.2, s.r.choice(["ff8828", "ff9038", "ff9838", "b048ff"]), 340, 0.25, 0)
+    # What stands about between them: parked cars, bins, crates, lamps over back doors
+    free = lambda x, y, r: wet(x, y) < -1.3 and on_road(x, y) > 1.5 + r and all(math.hypot(x - a, y - b) > c + r for a, b, c in done)      # noqa: E731
+    for i in range(5200):
+        x, y, k = s.r.uniform(-66, 66), s.r.uniform(-46, 58), s.r.random()
+        if k < 0.35 and on_road(x, y) < 2.6 and free(x, y, 0.30):
+            car(s, x, y, s.r.uniform(0, TAU), s.r.choice(["7a2028", "24406c", "8c8c94", "a87828", "2c2c34", "3c6a58", "a8a8b0"]))
+            done.append((x, y, 0.4))
+        elif k < 0.70 and free(x, y, 0.12):
+            q = T(x, y, 0) @ RZ(s.r.uniform(0, TAU))
+            if k < 0.5:
+                slab(s, S("plates", s.r.choice(["3c6448", "3c4c6c", "6c4038"])), q, 0.46, 0.26, 0.26, (0, 0, 0.14))
+                slab(s, S("plates", "24242a"), q @ T(0, 0.02, 0.29) @ RX(0.12), 0.48, 0.28, 0.03)
+            else:
+                for e in range(3):
+                    slab(s, S("planks", "9c7c58"), q @ T(0.20 * e - 0.2, 0.1 * (e % 2), 0) @ RZ(0.3 * e), 0.18, 0.18, 0.18, (0, 0, 0.09))
+            done.append((x, y, 0.3))
+        elif k > 0.93 and free(x, y, 0.05):                                  # a lamp in an alley
+            s.tube(S("plates", "3c3a48"), [(x, y, 0), (x, y, 1.0), (x + 0.2, y, 1.1)], 0.022, 5)
+            s.turned(Glow("ffb860", 3), x + 0.2, y, 1.02, [(0, 0), (0.06, 0.03), (0.06, 0.08), (0, 0.1)], 7)
+            s.lamp(x + 0.2, y, 0.95, "ff9038", 90, 0.1, 0)
+            done.append((x, y, 0.8))
+    for a, b in LINKS:                                                       # crossings, where a street comes to a ring
+        d = (b - a).normalized()
+        for p, e in ((a, 1), (b, -1)):
+            for i in range(6):
+                o = p + d * e * 1.15 + Vector((-d.y, d.x)) * (-0.66 + 0.265 * i)
+                if wet(*o) < -1.6:
+                    q = T(o.x, o.y, 0.088) @ RZ(math.atan2(d.y, d.x))
+                    grid(s, S("plaster", "d8d0c0"), [[q @ Vector((a, b, 0)) for a in (-0.31, 0.31)] for b in (-0.065, 0.065)])
+    for x, y, turn, k in ((24.6, 42, 0.05, 1.0), (22.2, 56, 0.2, 0.8), (3.5, 28.6, 1.2, 0.9), (-1.6, 19, 0.2, 0.8), (-9, -6.0, 1.5, 0.9), (-31, -9.6, 1.45, 1.1), (-56, -9, 0.6, 1.4), (-61, -13.5, 1.1, 1.2), (-50, -14.6, 1.7, 0.9), (26.5, 70, 0.0, 1.0)):
+        boat(s, x, y, turn, k, s.r.choice(["7c3c34", "3c5c7c", "8c7850", "4c6c58"]))
     for i in range(420):                                                     # street trees in what's left
         x, y = s.r.uniform(-60, 60), s.r.uniform(-40, 56)
         if wet(x, y) < -1.4 and on_road(x, y) > 1.8 and all(math.hypot(x - a, y - b) > c + 0.3 for a, b, c in done):

@@ -3,6 +3,7 @@ extends Node
 ##   godot --path godot --fixed-fps 30 res://tests/arena_preview.tscn -- <folder> <bare|match> <arena> ... [--no-intro --autoplay]
 ## play: a menu of the arenas, to play a match in one against the CPU; no server, nothing's recorded:
 ##   godot --path godot res://tests/arena_preview.tscn -- . play menu --decks=<file: {clan: {deck, hideout, leader}}>
+## throw: a match's loose things picked up and thrown (yours, then the other player's).
 ## touch: everything in it that can be touched is, then a picture a moment after. bare: only the arena. match: a few turns in, both sides played by the CPU's rules (with --no-intro --autoplay).
 
 const Arena := preload("res://scripts/duel/arena_3d.gd")
@@ -74,6 +75,8 @@ func _ready() -> void:
 			var was := Time.get_ticks_usec()
 			await _frames(60)
 			print("%s: drawn at %s, eased %d, %.1f ms a frame" % [id, n._arena3d._view.size if n._arena3d else "-", n._arena3d._eased if n._arena3d else 0, (Time.get_ticks_usec() - was) / 60000.0])
+			if args[1] == "throw":
+				await _throw(n, id)
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_jpg("%s/%s_%s.jpg" % [_out, args[1], id], 0.92)
 		n.queue_free()
@@ -205,6 +208,9 @@ func _turf() -> void:
 	await _frames(110)
 	await _turf_shot("1_city" if n._map else "0_painted")
 	if not n._map:
+		for i in 4:
+			await _frames(40)
+			await _turf_shot("0_painted_%d" % (i + 1))
 		return
 	var was := Time.get_ticks_usec()
 	await _frames(90)
@@ -308,6 +314,84 @@ func _touch_all(n, id: String) -> void:
 	var broken: int = (n.props._props if n.props else []).filter(func(p): return p.broken).size()
 	print("TOUCH %s: %d marks (%s), %d parts, %d props broken" % [id, t._marks.size(), ", ".join(said.keys()), t._parts.size(), broken])
 	await _frames(9)
+
+
+## The loose things (arena_loose.gd): lying there, one in the hand, thrown, where it came down, and the other player's.
+func _throw(n, id: String) -> void:
+	var l = n._loose
+	if not l:
+		print(id, ": nothing to throw")
+		return
+	n._mode = "over"                      # (the match holds still)
+	await _snap("%s_0lie" % id)
+	# The other player's screen: they hear what's said, and see it end up at the same place, from across the table
+	var other = preload("res://scripts/duel/arena_loose.gd").make(id, {}, null)
+	other.name = "Other"
+	add_child(other)
+	while other._things.size() < 8:
+		await get_tree().process_frame
+	var pass_on := func(d): other.seen(JSON.parse_string(JSON.stringify(d)))
+	l.said.connect(pass_on)
+
+	for k in 2:
+		var from: Vector2 = l._spot(l._things[k].node.position)
+		print(id, " grabbed ", l._things[k].name, ": ", l.grab(from))
+		for i in 8:
+			var at := from.lerp(Vector2(1080 + 240 * k, 640), i / 8.0)
+			l._trail.append([Time.get_ticks_msec(), at])
+			l._things[k].target = l._carried(at, l.HELD_AT)
+			await _frames(1)
+		if k == 0:
+			await _frames(12)
+			await _snap("%s_1held" % id)
+		l._trail = [[Time.get_ticks_msec() - 60, Vector2(1080, 640)]]
+		l._let_go(Vector2(1000 + 130 * k, 520))
+		await _frames(7)
+	await _snap("%s_2fly" % id)
+	await _frames(45)
+	await _snap("%s_3down" % id)
+	for k in 2:
+		print("%s: %s came down at %s for you, %s for them" % [id, l._things[k].name, l._things[k].p, other._things[k + 4].p])
+	l.said.disconnect(pass_on)
+	other.queue_free()
+	# With the mouse, as a player does it
+	n._mode = "idle"
+	n._queue.clear()
+	while l._things.any(func(t): return t.state != "home" or not t.node.visible):
+		await get_tree().process_frame
+	var here: Vector2 = l._spot(l._things[2].node.position)
+	var win := get_viewport().get_screen_transform()      # (events are told in the window's pixels)
+	Game.pad.active = true                # (its cursor stands in for the mouse: a hidden desktop has none)
+	var go := func(at: Vector2, e: InputEvent):
+		Game.pad.cursor = at
+		e.device = Game.pad.DEVICE
+		if e is InputEventMouseMotion and l._held >= 0:
+			e.button_mask = MOUSE_BUTTON_MASK_LEFT
+		Input.parse_input_event(e)
+		await _frames(2)
+	await go.call(here, _moved(win * here))
+	var hand: bool = l._over == 2
+	await go.call(here, _mouse(MOUSE_BUTTON_LEFT, win * here, true))
+	var took: bool = l._held == 2
+	for i in 6:
+		await go.call(here + Vector2(-30, -45) * i, _moved(win * (here + Vector2(-30, -45) * i)))
+	await go.call(here + Vector2(-150, -225), _mouse(MOUSE_BUTTON_LEFT, win * (here + Vector2(-150, -225)), false))
+	Game.pad.active = false
+	print("%s: with the mouse: under it %s, picked up %s, thrown %s at %s" % [id, hand, took, l._things[2].state == "fly", l._things[2].v])
+	n._mode = "over"
+	l.seen({"do": "hold", "i": 1, "p": [300, 300, 1.1]})
+	for i in 10:
+		l.seen({"do": "hold", "i": 1, "p": [300 - 20 * i, 320 - 12 * i, 1.1]})
+		await _frames(3)
+	await _snap("%s_4theirs" % id)
+	l.seen({"do": "throw", "i": 1, "p": [100, 200, 1.1], "v": [-300, -900, 3.0]})
+	await _frames(170)
+	print("%s: %s, picture %s" % [id, l._things.map(func(t): return t.state), l._view.size])
+
+
+func _snap(name: String) -> void:
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_jpg("%s/%s.jpg" % [_out, name], 0.92)
 
 
 func _props_of(id: String) -> Array:

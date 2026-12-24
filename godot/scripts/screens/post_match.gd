@@ -23,6 +23,7 @@ var _level_icon: TextureRect
 var _level_text: Label
 var _mastery_box: VBoxContainer
 var _rewards: Label
+var _loot: HBoxContainer        # what was won, as pictures of it
 var _rematch: Button
 var _rematch_note: Label
 var _rematch_done := false   # asked, declined or expired: nothing more to tell the server
@@ -690,6 +691,10 @@ func _progress_panel(won: bool) -> Control:
 	_mastery_box = VBoxContainer.new()
 	v.add_child(_mastery_box)
 	v.add_child(HSeparator.new())
+	_loot = HBoxContainer.new()
+	_loot.alignment = BoxContainer.ALIGNMENT_CENTER
+	_loot.add_theme_constant_override("separation", 34)
+	v.add_child(_loot)
 	_rewards = UI.label("", 22, UI.GOLD, true)
 	_rewards.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_rewards.autowrap_mode = TextServer.AUTOWRAP_WORD
@@ -1046,17 +1051,18 @@ func _show_rewards(rw: Dictionary) -> void:
 	_count(_xp_label, gained, "+%d XP", 0.8, 0.4)
 	_fill_bar(_xp_fill, before.pct, after.pct, new_level - old_level, 0.4 + INTRO, func(_i):
 		_level_reached(_level_icon, _level_text, UI.level_icon(new_level), "LEVEL %d" % new_level, UI.BLUE, "LEVEL UP!"))
-	var lines := ["+%d Karat" % int(rw.get("karatEarned", 0))]
+	var lines := []
+	var loot := [["karats" if int(rw.get("karatEarned", 0)) >= 100 else "karat", int(rw.get("karatEarned", 0)), "KARAT", UI.GOLD]]
 	if rw.has("bossId"):   # Turf Defense (backend/economy/turf.js)
 		if rw.get("first", false):
 			lines.push_front("★ FIRST CLEAR! ★")
 		if int(rw.get("packs", 0)) > 0:
 			var n := int(rw.packs)
-			lines.append("🎁 %d free pack%s for the first clear" % [n, "" if n == 1 else "s"])
+			loot.append(["pack", n, "FREE PACK%s\nFOR THE FIRST CLEAR" % ("" if n == 1 else "S"), UI.GREEN])
 			Game.player.free_packs = int(Game.player.get("free_packs", 0)) + n
 			_free_pack_button()
 		if rw.get("unlockedNext", false):
-			lines.append("🔓 The next level is open")
+			lines.append("The next level is open")
 	if rw.has("story"):   # Story Mode (backend/economy/story.js)
 		var clan_name := str(CardDB.clan(str(rw.story)).get("name", "their clan"))
 		if rw.get("finished", false):
@@ -1066,9 +1072,9 @@ func _show_rewards(rw: Dictionary) -> void:
 			lines.push_front("★ MISSION CLEARED! ★")
 		var part := maxi(int(rw.get("percent", -1)), int((Game.match_result.get("story", {}) as Dictionary).get("percent", -1)))   # (an ending chosen since counts too)
 		if part >= 0:
-			lines.append("📖 %s: %d%% complete" % [str(Cutscene.campaign(str(rw.story)).get("title", "The campaign")), part])
+			lines.append("%s: %d%% complete" % [str(Cutscene.campaign(str(rw.story)).get("title", "The campaign")), part])
 		if int(rw.get("packs", 0)) > 0:
-			lines.append("🎁 %d free pack%s for the campaign" % [int(rw.packs), "" if int(rw.packs) == 1 else "s"])
+			loot.append(["pack", int(rw.packs), "FREE PACK%s\nFOR THE CAMPAIGN" % ("" if int(rw.packs) == 1 else "S"), UI.GREEN])
 			Game.player.free_packs = int(Game.player.get("free_packs", 0)) + int(rw.packs)
 			_free_pack_button()
 	var rp := int(rw.get("rankPointDelta", 0))
@@ -1081,7 +1087,7 @@ func _show_rewards(rw: Dictionary) -> void:
 	# Your record against them now, and the stake if it was yours (backend/economy/rivalry.js)
 	var rival = Game.match_result.get("rivalry")
 	if rival is Dictionary and int(rival.get("games", 0)) > 1:
-		lines.append("⚔ %s  %d – %d%s" % [str(rival.get("tier", "")).capitalize(), int(rival.get("wins", 0)), int(rival.get("losses", 0)),
+		lines.append("%s  %d – %d%s" % [str(rival.get("tier", "")).capitalize(), int(rival.get("wins", 0)), int(rival.get("losses", 0)),
 			"  ·  +%d XP" % int(rw.rivalryXp) if int(rw.get("rivalryXp", 0)) > 0 else ""])
 	# Level rewards (backend economy/postMatch.js): a free pack per level, a picture every 5 levels
 	var pics: Array = rw.get("avatarsUnlocked", [])
@@ -1090,10 +1096,13 @@ func _show_rewards(rw: Dictionary) -> void:
 		_new_avatar(str(pics[-1]))
 	var packs := int(rw.get("packsEarned", 0))
 	if packs > 0:
-		lines.append("🎁 %d free pack%s: pick %s in the Shop" % [packs, "" if packs == 1 else "s", "it" if packs == 1 else "them"])
+		loot.append(["pack", packs, "FREE PACK%s\nIN THE SHOP" % ("" if packs == 1 else "S"), UI.GREEN])
 		Game.player.free_packs = int(Game.player.get("free_packs", 0)) + packs
 		_free_pack_button()
+	for i in loot.size():
+		_loot.add_child(_loot_tile(loot[i], 0.9 + 0.22 * i))
 	_rewards.text = "\n".join(lines)
+	_rewards.visible = not lines.is_empty()
 	_rewards.visible_ratio = 0.0
 	var reveal := create_tween()
 	reveal.tween_interval(1.0 + INTRO)
@@ -1105,6 +1114,28 @@ func _show_rewards(rw: Dictionary) -> void:
 	var got = Game.match_result.get("achievements", [])
 	if got is Array and not got.is_empty():
 		get_tree().create_timer(2.4 + INTRO).timeout.connect(func(): Net.show_achievements(got))
+
+
+## Something won: [its picture (UI.icon), how many, what they are, colour]. It drops in and its number runs up.
+func _loot_tile(what: Array, delay: float) -> Control:
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 10)
+	var pic := UI.icon(what[0], 78)
+	pic.pivot_offset = Vector2(39, 39)
+	pic.scale = Vector2.ZERO
+	h.add_child(pic)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", -4)
+	v.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(v)
+	var n := UI.label("", 34, what[3], true)
+	v.add_child(n)
+	v.add_child(UI.label(what[2], 15, UI.MUTED, true))
+	_count(n, what[1], "+%d", 0.5, delay)
+	var t := pic.create_tween()
+	t.tween_interval(delay + INTRO)
+	t.tween_property(pic, "scale", Vector2.ONE, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	return h
 
 
 ## Roll a number up to its final value, ticking as it goes.
@@ -1258,10 +1289,7 @@ func _show_turf(t) -> void:
 		if str(c.get("id", "")) == clan:
 			name = str(c.get("name", clan))
 			col = c.color
-	var l := UI.label("🗺  +%d INFLUENCE FOR %s IN %s" % [int(t.points), name.to_upper(), str(t.get("name", "")).to_upper()], 18, col, true)
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	l.custom_minimum_size = Vector2(560, 0)
-	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var l := UI.sign_line("🗺  +%d INFLUENCE FOR %s IN %s" % [int(t.points), name.to_upper(), str(t.get("name", "")).to_upper()], 18, col, true, 560)
 	_mastery_box.add_child(l)
 	l.modulate.a = 0.0
 	l.create_tween().tween_property(l, "modulate:a", 1.0, 0.4).set_delay(1.2 + INTRO)
@@ -1302,10 +1330,7 @@ func _show_contract(c) -> void:
 		var left := int(c.get("matches_left", 0))
 		text = "📜  CONTRACT: %d MATCH%s LEFT TO %s" % [left, "" if left == 1 else "ES", str(c.get("text", "")).to_upper()]
 		col = UI.GOLD
-	var l := UI.label(text, 18, col, true)
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	l.custom_minimum_size = Vector2(560, 0)
-	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var l := UI.sign_line(text, 18, col, true, 560)
 	_mastery_box.add_child(l)
 	l.modulate.a = 0.0
 	l.create_tween().tween_property(l, "modulate:a", 1.0, 0.4).set_delay(1.4 + INTRO)

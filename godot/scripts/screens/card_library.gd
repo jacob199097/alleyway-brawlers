@@ -608,11 +608,13 @@ func _render_bar() -> void:
 		return
 	for c in _bar.get_children():
 		c.queue_free()
-	var dust := UI.label("✦ %d DUST" % int(_craft.get("dust", 0)), 26, UI.PURPLE, true)
+	if UI.icon("dust", 46):
+		_bar.add_child(UI.icon("dust", 46))
+	var dust := UI.label("%d DUST" % int(_craft.get("dust", 0)), 26, UI.PURPLE, true)
 	if _dust_was >= 0 and _dust_was != int(_craft.get("dust", 0)):   # (it runs to the new amount)
-		UI.count_up(dust, _dust_was, int(_craft.get("dust", 0)), 0.8, "✦ %d DUST", "click")
+		UI.count_up(dust, _dust_was, int(_craft.get("dust", 0)), 0.8, "%d DUST", "click")
 	_dust_was = int(_craft.get("dust", 0))
-	dust.custom_minimum_size = Vector2(230, 0)
+	dust.custom_minimum_size = Vector2(190, 0)
 	dust.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	dust.tooltip_text = "Scrap cards to make Dust, then spend it crafting the cards you're missing."
 	dust.mouse_filter = Control.MOUSE_FILTER_PASS

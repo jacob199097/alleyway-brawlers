@@ -20,7 +20,7 @@ func _ready() -> void:
 	_friend = id != ""
 	_friend_id = id
 	back_to = "social" if _friend else "main_menu"
-	UI.background(self, "menu_background.jpg", 0.62)
+	UI.background(self, "menu_background.jpg", 0.1)
 	Game.play_menu_music()
 	UI.back_button(self, func(): Game.go(back_to))
 	if not _friend:
@@ -176,7 +176,16 @@ func _render(p: Dictionary) -> void:
 		v.add_child(cap)
 		var val := UI.label(s[1], 44, UI.GOLD, true)
 		val.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		v.add_child(val)
+		var pic := UI.icon({"KARAT": "karat", "CONTRABAND": "contraband", "DUST": "dust", "WINS": "cup_gold", "ACHIEVEMENTS": "star", "MATCHES": "clash"}.get(s[0], ""), 52)
+		if pic:
+			var line := HBoxContainer.new()
+			line.alignment = BoxContainer.ALIGNMENT_CENTER
+			line.add_theme_constant_override("separation", 12)
+			line.add_child(pic)
+			line.add_child(val)
+			v.add_child(line)
+		else:
+			v.add_child(val)
 		grid.add_child(cell)
 		_count_in(val, str(s[1]))
 	UI.stagger(grid.get_children(), 0.15, 0.06)

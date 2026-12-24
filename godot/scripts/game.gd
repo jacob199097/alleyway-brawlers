@@ -82,7 +82,7 @@ const BUSY_SCREENS := ["boot", "duel", "matchmaking", "ffa_lobby", "nearby", "tu
 
 var settings := DEFAULT_SETTINGS.duplicate()
 var player := {}            # /api/profile/me
-var offline := false        # no server: CPU duels with the starter deck only, nothing is saved
+var offline := false        # no server: CPU duels (with a starter deck, or yours as this device last saw it) and nearby play, nothing is saved
 var last_email := ""
 ## Developer option: run against another server without saving it (launch with -- --server=<url>)
 var server_override := ""

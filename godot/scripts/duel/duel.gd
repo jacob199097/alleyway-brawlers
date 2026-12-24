@@ -66,7 +66,7 @@ const OPP_HAND_Y := -22.0
 const OPP_C := Vector2(1080, 216)
 const PLAYER_C := Vector2(1080, 632)
 const FFA_MID := Vector2(1028, 440)      # between the four boards (and between the side panels: x 403-1651)
-const FFA_MANHOLE := Vector2(768, 508)   # the steaming manhole in the middle of the crossroads (image pixels)
+const FFA_MANHOLE := Vector2(822, 432)   # and where that is in its picture (image pixels): the same view as the 3D arena's
 const FFA_CARD_K := 0.6                  # a card's size on an FFA board
 const FFA_STEP := Vector2(83, 117)       # lane to lane, row to row
 const FFA_GAP := Vector2(24, 60)         # between boards side by side; between the plates across the middle
@@ -104,6 +104,7 @@ const TurfShow := preload("res://scripts/duel/turf_show.gd")
 const Totem := preload("res://scripts/duel/totem.gd")   # the clans' emblems in 3D
 const ArenaProps := preload("res://scripts/duel/arena_props.gd")
 const Arena3D := preload("res://scripts/duel/arena_3d.gd")
+const ArenaLoose := preload("res://scripts/duel/arena_loose.gd")
 const Finisher := preload("res://scripts/duel/finisher.gd")   # (how each clan ends a match)
 const Entrance := preload("res://scripts/duel/clan_entrance.gd")   # (how each clan's Legendaries arrive)
 const PlayOfMatch := preload("res://scripts/ui/play_of_match.gd")   # (your biggest turn, before the results)
@@ -258,6 +259,7 @@ var _column_tex: Texture2D
 var _add_mat: CanvasItemMaterial
 var _slot_box: Plate
 var _slot_box_back: Plate
+var _shade_box: StyleBoxFlat   # under each board when there are three or four: the arena's edges come under them, and stay quiet
 var _pile_box: Plate
 var _ui := {}
 var _panels := {}
@@ -273,6 +275,7 @@ var _neon := {}            # the mat whose neon stutters now and then: {mat: Sha
 var _life: ArenaLife = null
 var _props: Node2D = null   # the 3D objects round the board (ArenaProps)
 var _arena3d: TextureRect = null   # the arena itself in 3D (Arena3D), when it can be: null, its picture
+var _loose: Node = null            # its loose things, to throw about (ArenaLoose; 1v1 only)
 var _crowd: Array = []
 var _drifts: Array = []
 var _pools: Array = []
@@ -328,7 +331,9 @@ func _ready() -> void:
 				for k in arena.get("alive", {}):
 					$BackLayer/Background.material.set_shader_parameter(k, float(arena.alive[k]))
 				_style_board(arena.get("board", {}))
-				_arena3d = Arena3D.open(str(arena.id), arena.get("props", []) if not ffa_start else [], arena.get("light", {}))
+				# (what breaks stands where the 1v1 board leaves corners free: not under three or four boards)
+				var wide: bool = ffa_start or (Game.duel_setup.get("start") is Dictionary and str(Game.duel_setup.start.get("mode", "")) == "coop")
+				_arena3d = Arena3D.open(str(arena.id), [] if wide else arena.get("props", []), arena.get("light", {}))
 				_arena_fx(arena, $BackLayer/Background.texture)
 				_arena_light(arena)
 				_arena_info = arena
@@ -375,6 +380,8 @@ func _ready() -> void:
 		_props = ArenaProps.make(_arena_info)
 		if _props:
 			$BackLayer.add_child(_props)
+	if not _ffa and not _coop and not _arena_info.is_empty():
+		_lay_out_loose()
 	# Card backs players chose (achievements): a clan, or none = their deck's clan back
 	_chosen_back.player = str(me.get("card_back")) if me.get("card_back") is String else ""
 	if _ffa:
@@ -487,7 +494,7 @@ func _ready() -> void:
 		duel = _tutorial.make_duel(self)
 		_set_morale("opponent", duel.sides.opponent.morale)   # the rival starts roughed up
 	else:
-		# The player's saved deck from Fight Mode (Game.duel_setup); the CPU uses the starter deck.
+		# The decks picked in Fight Mode (Game.duel_setup); a side without one gets every card there is (tests)
 		var setup := DuelAI.test_setup()
 		if chosen.has("deck"):
 			setup.decks.player = chosen.deck
@@ -1415,6 +1422,8 @@ func _toggle_emote_menu() -> void:
 	var who := "ALLY" if _coop else "RIVAL"
 	buttons.append(UI.button(("Unmute " if _emotes_muted else "Mute ") + who.to_lower(), func():
 		_emotes_muted = not _emotes_muted
+		if _loose and _emotes_muted:
+			_loose.dropped()
 		_toggle_emote_menu(), Vector2(190, 50), RED))
 	for b in buttons:   # (the plain, readable emote font, not the chunky headline one)
 		b.add_theme_font_override("font", _emote_font())
@@ -1606,6 +1615,8 @@ func _on_net_event(name: String, data) -> void:
 			_show_out_panel(data)
 		"mp:emote":
 			_show_emote("opponent", str(data.get("key", "")))
+		"mp:arena", "coop:arena":
+			_arena_said(data)
 		"coop:emote":
 			_show_emote("ally", str(data.get("key", "")))
 		"mp:spectators":
@@ -1875,6 +1886,8 @@ func _draw() -> void:
 		draw_line(Vector2(560, DIVIDER_Y), Vector2(1600, DIVIDER_Y), Color(1, 1, 1, 0.14), 2.0)
 	var pulse := 0.6 + 0.4 * sin(Time.get_ticks_msec() / 150.0)
 	for side in _sides:
+		if not _boards.is_empty() and _shade_box:
+			draw_style_box(_shade_box, _board_rect(side).grow(6.0))
 		var lk := _sc(side) * _depth(pile_pos(side, "leader"))
 		if not _paint.is_empty():
 			_draw_paint(Rect2(pile_pos(side, "leader") - CARD * lk / 2, CARD * lk), "pile", lk)
@@ -9574,7 +9587,9 @@ func _style_next() -> void:
 	b.add_theme_color_override("font_pressed_color", Color.WHITE)
 	b.add_theme_color_override("font_disabled_color", Color(0.82, 0.84, 0.95, 0.62))
 	var font_size := 28
-	while font_size > 15 and _font.get_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x > b.size.x - 22:
+	var words := b.get_theme_font("font")   # (the button's own: its letters are spaced)
+	var room := b.size.x - maxf(off.get_minimum_size().x, b.get_theme_stylebox("normal").get_minimum_size().x) - 6.0
+	while font_size > 15 and words.get_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x > room:
 		font_size -= 1
 	b.add_theme_font_size_override("font_size", font_size)
 
@@ -9791,6 +9806,11 @@ func _make_resources() -> void:
 	_slot_box = _box(Color(0.55, 0.4, 0.85, 0.07), Color(0.72, 0.56, 0.95, 0.4), 2, 8)
 	_slot_box_back = _box(Color(0.4, 0.55, 0.85, 0.06), Color(0.5, 0.66, 0.95, 0.32), 2, 8)
 	_pile_box = _box(Color(0, 0, 0, 0.3), Color(1, 1, 1, 0.16), 2, 8)
+	_shade_box = StyleBoxFlat.new()
+	_shade_box.bg_color = Color(0.02, 0.02, 0.05, 0.5)
+	_shade_box.set_corner_radius_all(14)
+	_shade_box.shadow_color = Color(0.02, 0.02, 0.05, 0.3)
+	_shade_box.shadow_size = 18
 	# On the alley mat the slots are painted lines like its parking bays (one bay's paint, nine-sliced)
 	if ResourceLoader.exists("res://assets/arena_paint.png") and ResourceLoader.exists("res://assets/arena_1v1.jpg"):
 		var paint: Texture2D = load("res://assets/arena_paint.png")
@@ -10237,6 +10257,65 @@ func _clear_highlights() -> void:
 	queue_redraw()
 
 
+## The arena's loose things (scripts/duel/arena_loose.gd): lying round the board, there to be thrown about. Only for show.
+## The other player sees what's done with them (mp:arena), unless they've muted us; a CPU throws one back now and then.
+func _lay_out_loose() -> void:
+	var start: Dictionary = Game.duel_setup.get("start", {}) if Game.duel_setup.get("online", false) else {}
+	if start.get("spectate", false) or Game.duel_setup.has("replay") or Game.duel_setup.get("mode") == "tutorial":
+		return
+	_loose = ArenaLoose.make(str(_arena_info.id), _arena_info.get("light", {}) if _arena_info.get("light") is Dictionary else {}, _arena3d)
+	if not _loose:
+		return
+	add_child(_loose)
+	_loose.answers = start.is_empty() or str(start.get("mode", "")).begins_with("cpu")
+	_loose.said.connect(_say_arena)
+	_loose.landed.connect(_loose_landed)
+	var sheets: Array = await _loose.sheets()
+	if sheets[0]:
+		$BackLayer.add_child(sheets[0])
+	if sheets[1]:
+		sheets[1].z_index = 405      # (over the cards, under what happens to them)
+		add_child(sheets[1])
+
+
+## One came down: the ground gives, or the card under it rocks.
+func _loose_landed(at: Vector2, power: float, _thing: String) -> void:
+	var v := _view_at(at)
+	if v and not v.busy and v != _held_view():
+		v.kick(Vector2(randf_range(-1, 1), randf_range(-1, 1)), 3.0 + 12.0 * power)
+	elif _arena3d and _arena3d.touch and _arena_free(at):
+		var on: Array = _arena3d.touch.under(at)
+		if not on.is_empty() and on[0] != "part":
+			_arena3d.touch.poke(at)
+		else:
+			_arena3d.strike(at, 0.25 * power)
+	if power > 0.45:
+		Game.buzz(25, 0.4 * power)
+
+
+func _held_view() -> CardView:
+	return _press if _dragging else null
+
+
+## Something done with the arena, for the other player to see (a CPU doesn't look).
+func _say_arena(what: Dictionary) -> void:
+	if not _online or _ffa and not _coop or _watching() or str(Game.duel_setup.get("start", {}).get("mode", "")).begins_with("cpu"):
+		return
+	if _coop and what.do != "poke":
+		return
+	Net.send("coop:arena" if _coop else "mp:arena", what.merged({"matchId": _match_id}))
+
+
+func _arena_said(data: Dictionary) -> void:
+	if _emotes_muted:
+		return
+	if str(data.get("do", "")) == "poke":
+		if _arena3d and _arena3d.touch and (data.get("n") is int or data.get("n") is float):
+			_arena3d.touch.answer(str(data.get("on", "")), int(data.n))
+	elif _loose:
+		_loose.seen(data)
+
+
 ## Nothing of the match's own at this spot: no card, pile or panel, only the arena.
 func _arena_free(at: Vector2) -> bool:
 	if _view_at(at) or _pile_at(at) != []:
@@ -10256,13 +10335,22 @@ func _unhandled_input(event: InputEvent) -> void:
 		_toggle_menu()
 		return
 	# Right-click a card you can see (when not in the middle of a play): zoom in, with a Striver's levels
-	if _arena3d and _arena3d.touch and event is InputEventMouse:   # (the arena answers to the pointer too, whoever's move it is)
+	if event is InputEventMouse and (_loose or (_arena3d and _arena3d.touch)):   # (the arena answers to the pointer too, whoever's move it is)
 		var at := Game.pad.pointer(self)
-		var clear := _arena_free(at)
+		var clear := _arena_free(at) and not _dragging and not _intro_on
 		if event is InputEventMouseMotion:
-			_arena3d.touch.over(at, clear and not _dragging)
+			var on: bool = _loose != null and _loose.over(at, clear and _mode == "idle")
+			if _arena3d and _arena3d.touch:
+				_arena3d.touch.over(at, clear and not on)
+			if on:
+				_loose.point()
 		elif event.button_index == MOUSE_BUTTON_LEFT and event.pressed and clear and _mode == "idle":
-			_arena3d.touch.poke(at)
+			if _loose and _loose.grab(at):
+				return
+			if _arena3d and _arena3d.touch:
+				var hit: Array = _arena3d.touch.poke(at)
+				if not hit.is_empty():
+					_say_arena({"do": "poke", "on": hit[0], "n": hit[1]})
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT and event.pressed 			and not _dragging and not _mode in ["menu", "place", "target", "choose", "discard"] and _zoom_hovered():
 		return
 	if _watching() and not event is InputEventMouseMotion:

@@ -26,7 +26,7 @@ const MAX_PACKET := 1 << 20      # zipped
 const MAX_TEXT := 8 << 20        # unzipped
 const RETRY_SECS := 60           # a guest whose link dropped mid-match keeps trying this long (its seat waits as long)
 const ALPHABET := "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"
-const FROM_HOST := ["mp:start", "mp:update", "mp:over", "mp:opponent", "mp:emote", "mp:error",
+const FROM_HOST := ["mp:start", "mp:update", "mp:over", "mp:opponent", "mp:emote", "mp:arena", "mp:error",
 	"ffa:start", "ffa:update", "ffa:out", "ffa:over", "ffa:error"]
 const START_KEYS := ["matchId", "mode", "near", "resync", "arena", "arenaBonus", "weather", "view", "clock", "players", "you", "opponent", "opponentGone"]
 const KEY_PATH := "user://near_key.txt"

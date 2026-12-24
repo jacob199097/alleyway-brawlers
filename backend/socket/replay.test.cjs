@@ -1,11 +1,13 @@
 // Run: node backend/socket/replay.test.cjs
 // Plays CPU matches through the real online service (fake sockets, instant timers), then checks
-// that replaySteps() rebuilds exactly what the human saw live. Also checks emotes are relayed.
+// that replaySteps() rebuilds exactly what the human saw live. Also checks emotes are relayed, and what's
+// thrown about in the arena (backend/socket/arenaPlay.js).
 const path = require('path');
 const root = process.argv[2] || path.join(__dirname, "../..");
 global.setTimeout = (fn) => setImmediate(fn);
 global.clearTimeout = (t) => t && clearImmediate(t);
 const { createOnlineService, replaySteps } = require(path.join(root, 'backend/socket/onlineMatch.js'));
+const { arenaPlay } = require(path.join(root, 'backend/socket/arenaPlay.js'));
 
 function fakeSocket() {
     const handlers = {}, got = [];
@@ -76,6 +78,26 @@ function dpath(a,b,p=""){if(JSON.stringify(a)===JSON.stringify(b))return null;if
         const got = b.got.filter(([e]) => e === 'mp:emote');
         console.log(`emotes: bob got ${got.length} (${got.map(([, d]) => d.key).join(',')}), expected 1 (gg)`);
         if (got.length !== 1) bad++;
+        // The arena's loose things and its scenery: passed on as they are, cleaned up, not too fast, nothing odd
+        const arena = (d) => a.handlers['mp:arena']({ matchId: id, ...d });
+        arena({ do: 'hold', i: 2, p: [100.123, -40, 1.15], extra: 'x' });
+        arena({ do: 'hold', i: 2, p: [101, -40, 1.15] });                                  // too soon
+        arena({ do: 'throw', i: 2, p: [100, -40, 1.15], v: [900, -1200, 3.4] });
+        arena({ do: 'poke', on: 'mark', n: 3 });
+        for (const odd of [null, undefined, 7, {}, { do: 'throw', i: 1, p: [1, 2, 3] }, { do: 'throw', i: 9, p: [1, 2, 3], v: [1, 2, 3] }, { do: 'throw', i: 1, p: [1, 2, 'a'], v: [1, 2, 3] },
+            { do: 'throw', i: 1, p: [1, 2, 3], v: [1e9, 2, 3] }, { do: 'throw', i: 1, p: [NaN, 2, 3], v: [1, 2, 3] }, { do: 'poke', on: 'floor', n: 1 }, { do: 'poke', on: 'mark', n: -1 }, { do: 'wipe' }]) {
+            if (arenaPlay({}, odd, undefined, 1e6)) { console.log('arena: passed on', JSON.stringify(odd)); bad++; }
+            a.handlers['mp:arena'](odd);
+        }
+        a.handlers['mp:arena']({ matchId: 'another', do: 'poke', on: 'mark', n: 3 });
+        const seen = b.got.filter(([e]) => e === 'mp:arena').map(([, d]) => d);
+        const want = [{ matchId: id, do: 'hold', i: 2, p: [100.12, -40, 1.15] }, { matchId: id, do: 'throw', i: 2, p: [100, -40, 1.15], v: [900, -1200, 3.4] }, { matchId: id, do: 'poke', on: 'mark', n: 3 }];
+        console.log(`arena: bob saw ${seen.map((d) => d.do).join(', ')}, expected hold, throw, poke`);
+        if (norm(seen) !== norm(want) || a.got.some(([e]) => e === 'mp:arena')) { console.log(norm(seen)); bad++; }
+        const s = {};
+        let n = 0;
+        for (let t = 1; t <= 700000; t += 100) if (arenaPlay(s, { do: 'hold', i: 0, p: [0, 0, 1] }, undefined, t)) n++;
+        if (n !== 6000) { console.log('arena: no end to it', n); bad++; }
     } else { console.log('emote test: no match started'); bad++; }
     console.log(bad ? `${bad} problem(s)` : 'all good');
     process.exit(bad ? 1 : 0);

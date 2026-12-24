@@ -11,7 +11,6 @@ uniform int kind = 0;           // 0 a lamp, 1 lava, 2 a tank, 3 a portal, 4 a m
 float fbm(vec2 p) { return lump(p) * 0.5 + lump(p * 2.1 + 7.3) * 0.3 + lump(p * 4.3 - 3.1) * 0.2; }
 
 void fragment() {
-	if (cleared(at)) { discard; }
 	vec3 n = normalize(out_way);
 	vec2 p = abs(n.y) > 0.7 ? at.xz : abs(n.x) > abs(n.z) ? vec2(at.z, at.y) : vec2(at.x, at.y);
 	float face = clamp(abs(dot(NORMAL, VIEW)), 0.0, 1.0);

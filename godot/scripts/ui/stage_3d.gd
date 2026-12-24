@@ -1,7 +1,7 @@
 extends TextureRect
 ## A place in 3D: a set (assets/models/set_<place>.glb, tools/blender/make_sets.py), lit, with its weather, its lamps, its
 ## props and what moves in it. data/stage.json has each place's light and weather. A match's arena (duel/arena_3d.gd) and
-## the turf map (ui/turf_3d.gd) are made of this; city_3d.gd shares its materials (skin).
+## the turf map (ui/turf_3d.gd) are made of this.
 ## (No class_name: a patch can't add one. Use preload.)
 
 const ModelFx := preload("res://scripts/ui/model_fx.gd")
@@ -404,6 +404,9 @@ func _move(delta: float) -> void:
 			"flame":
 				var f := sin(t * 13.0) * 0.10 + sin(t * 23.0) * 0.06 if not Game.photosafe() else sin(t * 2.0) * 0.05
 				n.transform = home * Transform3D(Basis.from_scale(Vector3(1.0 - f * 0.5, 1.0 + f + 1.3 * gust, 1.0 - f * 0.5)), Vector3.ZERO)
+			"wisp":      # a flame with nobody holding it
+				var f := sin(t * 5.0) * 0.08
+				n.transform = home * Transform3D(Basis.from_scale(Vector3(1.0 - f * 0.5, 1.0 + f + 0.8 * gust, 1.0 - f * 0.5)), Vector3(sin(t * 0.43) * 0.5, sin(t) * 0.16 + 0.3 * _gust, cos(t * 0.31) * 0.35))
 			"float":
 				n.transform = home * Transform3D(Basis(Vector3.UP, sin(t * 0.37) * 0.25), Vector3(0, sin(t) * 0.14 + 0.3 * _gust + absf(knock) * 0.5, 0))
 			"cheer":     # up and down on its feet, higher when it's just seen something

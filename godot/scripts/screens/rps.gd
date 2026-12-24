@@ -18,6 +18,7 @@ var _record := ""         # your record against them ("RIVALS 5 – 3"), once yo
 var _deadline := 0        # ms: when an unanswered pick or choice is made for you
 var _countdown: Label
 var _mine := ""
+var _mine_box: Control
 var _foe_box: Control
 var _arena: Control = null   # the arena roulette (bottom right)
 const ArenaRoulette := preload("res://scripts/ui/arena_roulette.gd")
@@ -134,11 +135,10 @@ func _choose() -> void:
 		b.position = Vector2(230 + i * 520, 250)
 		b.add_theme_stylebox_override("normal", UI.box(Color(0.05, 0.05, 0.12, 0.92), c.color, 3, 14))
 		b.add_theme_stylebox_override("hover", UI._glow(UI.box(Color(0.1, 0.1, 0.2, 0.95), Color(c.color.lightened(0.45), 1.0), 4, 14), c.color, 0.9))
-		var g := UI.label(c.glyph, 180, c.color, false)
-		g.size = Vector2(440, 360)
-		g.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		g.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		var g := _hand(k, Rect2(20, 26, 400, 360))
 		b.add_child(g)
+		b.mouse_entered.connect(func(): _swell(g, 1.07))
+		b.mouse_exited.connect(func(): _swell(g, 1.0))
 		var l := UI.label(c.label, 44, c.color, true)
 		l.size = Vector2(440, 60)
 		l.position = Vector2(0, 400)
@@ -166,15 +166,9 @@ func _throw(mine: String) -> void:
 	_reveal(mine, Vector2(360, 260), "YOU", UI.BLUE, true)
 	var cpu_box := _reveal(cpu, Vector2(1100, 260), "CPU", UI.RED, false)
 	await get_tree().create_timer(0.6).timeout
-	var glyph: Label = cpu_box.get_meta("glyph")
-	var t := create_tween()
-	t.tween_property(glyph, "scale:x", 0.0, 0.12)
-	t.tween_callback(func():
-		glyph.text = CHOICES[cpu].glyph
-		glyph.label_settings.font_color = CHOICES[cpu].color)
-	t.tween_property(glyph, "scale:x", 1.0, 0.18).set_trans(Tween.TRANS_BACK)
-	await t.finished
+	await _open(cpu_box, cpu)
 	Sfx.play("hit")
+	_settle("draw" if mine == cpu else "win" if CHOICES[mine].beats == cpu else "loss", cpu_box)
 	await get_tree().create_timer(0.4).timeout
 	if mine == cpu:
 		_text("DRAW!", Vector2(0, 820), 64, UI.GOLD)
@@ -208,15 +202,9 @@ func _show_result(mine: String, theirs: String, outcome: String) -> void:
 	for c in _layer.get_children():
 		if c is Label and c.text.begins_with("Waiting for"):
 			c.queue_free()
-	var glyph: Label = _foe_box.get_meta("glyph")
-	var t := create_tween()
-	t.tween_property(glyph, "scale:x", 0.0, 0.12)
-	t.tween_callback(func():
-		glyph.text = CHOICES[theirs].glyph
-		glyph.label_settings.font_color = CHOICES[theirs].color)
-	t.tween_property(glyph, "scale:x", 1.0, 0.18).set_trans(Tween.TRANS_BACK)
-	await t.finished
+	await _open(_foe_box, theirs)
 	Sfx.play("hit")
+	_settle(outcome, _foe_box)
 	match outcome:
 		"draw":
 			_text("DRAW!", Vector2(0, 820), 64, UI.GOLD)
@@ -239,15 +227,77 @@ func _reveal(choice: String, at: Vector2, who: String, accent: Color, show: bool
 	w.position = Vector2(0, 20)
 	w.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	p.add_child(w)
-	var g := UI.label(c.glyph if show else "?", 180, c.color if show else Color.WHITE, not show)
-	g.size = Vector2(460, 320)
-	g.position = Vector2(0, 80)
-	g.pivot_offset = g.size / 2
-	g.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	g.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	var g := _hand(choice if show else "rock", Rect2(20, 84, 420, 350), not show)
 	p.add_child(g)
-	p.set_meta("glyph", g)
+	p.set_meta("hand", g)
+	if show:
+		_mine_box = p
+		return p
+	g.modulate = Color(0.10, 0.10, 0.17)   # (a fist in the dark, shaking, until it opens)
+	var q := UI.label("?", 110, Color.WHITE, true)
+	q.size = Vector2(460, 270)
+	q.position = Vector2(0, 90)
+	q.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	q.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	p.add_child(q)
+	p.set_meta("asks", q)
+	var shake := g.create_tween().set_loops()
+	shake.tween_property(g, "position:y", 60.0, 0.16).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	shake.tween_property(g, "position:y", 92.0, 0.12).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	p.set_meta("shake", shake)
 	return p
+
+
+## A throw as its glove (modelled in Blender: tools/blender/render_icons.py), or its sign where there's no picture. foe: turned to face yours.
+func _hand(choice: String, at: Rect2, foe := false) -> Control:
+	var g: Control = UI.icon(choice, at.size.y)
+	if g:
+		g.flip_h = foe
+	else:
+		g = UI.label(CHOICES[choice].glyph, 180, CHOICES[choice].color, false)
+		g.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		g.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	g.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	g.position = at.position
+	g.size = at.size
+	g.pivot_offset = at.size / 2
+	return g
+
+
+func _swell(g: Control, to: float) -> void:
+	if is_instance_valid(g):
+		g.create_tween().tween_property(g, "scale", Vector2.ONE * to, 0.14).set_trans(Tween.TRANS_SINE)
+
+
+## The other's fist opens into what they threw.
+func _open(box: Control, choice: String) -> void:
+	var fist: Control = box.get_meta("hand")
+	(box.get_meta("shake") as Tween).kill()
+	(box.get_meta("asks") as Control).queue_free()
+	var t := box.create_tween()
+	t.tween_property(fist, "scale:x", 0.0, 0.12)
+	await t.finished
+	var g := _hand(choice, Rect2(20, 84, 420, 350), true)
+	g.scale.x = 0.0
+	box.add_child(g)
+	box.set_meta("hand", g)
+	fist.queue_free()
+	t = box.create_tween()
+	t.tween_property(g, "scale:x", 1.0, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	await t.finished
+
+
+## The hand that won swells, the one that lost sinks back into the dark.
+func _settle(outcome: String, foe_box: Control) -> void:
+	if outcome == "draw" or not is_instance_valid(_mine_box):
+		return
+	var hands: Array = [_mine_box.get_meta("hand"), foe_box.get_meta("hand")]
+	if outcome != "win":
+		hands.reverse()
+	var t := create_tween().set_parallel()
+	t.tween_property(hands[0], "scale", Vector2.ONE * 1.14, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	t.tween_property(hands[1], "scale", Vector2.ONE * 0.84, 0.3).set_trans(Tween.TRANS_SINE)
+	t.tween_property(hands[1], "modulate", Color(0.42, 0.42, 0.52), 0.3)
 
 
 func _launch(first: String) -> void:

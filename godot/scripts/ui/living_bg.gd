@@ -1,15 +1,20 @@
 extends Control
 ## Full-screen menu backdrop that never sits still: the art drifts and follows the mouse a
 ## little (parallax), rain streaks across it (outdoors), warm embers float up, and a vignette pulls
-## the eye to the middle. Built by UI.background().
+## the eye to the middle. Built by UI.background(). A picture with a map of itself (assets/film/<picture>_z.png:
+## tools/blender/render_rooms.py for the filmed rooms, tools/live_art/make_rooms.py for the painted ones) has
+## depth: near things slide past far ones, wet floors shiver, lamps breathe (room.gdshader).
 
 const PARALLAX := 22.0   # px the art shifts toward the mouse at the screen edge
 const OVERSCAN := 1.07   # art is drawn slightly larger so the drift never shows an edge
+const LEAN := Vector2(0.030, 0.018)   # how far the nearest things slide against the farthest, the mouse at an edge (of the picture)
 
 var _art: TextureRect
+var _room: ShaderMaterial   # (the picture has depth)
 var _rain_p: CPUParticles2D
 var _embers_p: CPUParticles2D
 var _t := 0.0
+var _lean := Vector2.ZERO
 
 
 func setup(texture: Texture2D, dim: float, rain := true) -> Control:
@@ -25,6 +30,13 @@ func setup(texture: Texture2D, dim: float, rain := true) -> Control:
 	_art.pivot_offset = _art.size / 2
 	_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_art)
+	var map: Texture2D = UI.tex("film/%s_z.png" % texture.resource_path.get_file().get_basename()) if texture and not Game.battery_saver() else null
+	if map:
+		_room = ShaderMaterial.new()
+		_room.shader = preload("res://shaders/room.gdshader")
+		_room.set_shader_parameter("map", map)
+		_room.set_shader_parameter("alive", 0.0 if Game.settings.get("photosensitive", false) else 1.0)
+		_art.material = _room
 	var veil := ColorRect.new()
 	veil.color = Color(0, 0, 0, dim)
 	veil.size = size
@@ -59,7 +71,12 @@ func fill_frame(m: Vector2) -> void:
 func _process(delta: float) -> void:
 	_t += delta
 	var m := (Game.pad.pointer(self) / size - Vector2(0.5, 0.5)).clamp(Vector2(-0.5, -0.5), Vector2(0.5, 0.5))
-	var target := -(_art.size - size) / 2 - m * PARALLAX * 2.0 + Vector2(sin(_t * 0.11), cos(_t * 0.07)) * 6.0
+	var sway := Vector2(sin(_t * 0.11), cos(_t * 0.07))
+	if _room:   # (the picture's own depth does most of the moving)
+		var lean := (m * 2.0 + sway * 0.35) * LEAN
+		_lean = _lean.lerp(lean, 1.0 - exp(-3.0 * delta))
+		_room.set_shader_parameter("lean", -_lean)
+	var target := -(_art.size - size) / 2 - m * PARALLAX * (1.0 if _room else 2.0) + sway * 6.0
 	_art.position = _art.position.lerp(target, 1.0 - exp(-3.0 * delta))
 	_art.scale = Vector2.ONE * (1.0 + 0.012 * sin(_t * 0.17))
 

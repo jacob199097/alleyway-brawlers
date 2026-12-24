@@ -139,17 +139,9 @@ func _daily_tile(n: int, reward: Dictionary, today: int) -> PanelContainer:
 			icon.add_child(UI.texture_rect(art, Vector2(80, 108)))
 		words.append("FREE PACK")
 	elif int(reward.get("dust", 0)) > 0:
-		icon.add_child(UI.label("✦", 76, UI.PURPLE, true))
+		icon.add_child(UI.icon("dust", 112))
 	else:
-		var coin := PanelContainer.new()
-		var cb := UI.box(Color("3b2a05"), UI.GOLD, 4, 40)
-		coin.add_theme_stylebox_override("panel", UI._glow(cb, UI.GOLD, 0.6))
-		coin.custom_minimum_size = Vector2(80, 80)
-		var k := UI.label("K", 44, UI.GOLD, true)
-		k.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		k.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		coin.add_child(k)
-		icon.add_child(coin)
+		icon.add_child(UI.icon("karats" if int(reward.get("karat", 0)) >= 100 else "karat", 112 if int(reward.get("karat", 0)) >= 100 else 92))
 	if int(reward.get("karat", 0)) > 0:
 		words.push_front("%d KARAT" % int(reward.karat))
 	if int(reward.get("dust", 0)) > 0:
@@ -472,7 +464,7 @@ func _build_right() -> void:
 		if it[2] == "shop" and free > 0 and not Game.offline:   # free packs from levelling up, waiting
 			var tag := PanelContainer.new()
 			tag.add_theme_stylebox_override("panel", UI.box(UI.GREEN, Color.WHITE, 2, 14))
-			tag.add_child(UI.label("🎁 %d FREE PACK%s" % [free, "" if free == 1 else "S"], 20, Color.WHITE, true))
+			tag.add_child(UI.sign_line("🎁 %d FREE PACK%s" % [free, "" if free == 1 else "S"], 20, Color.WHITE))
 			tag.position = b.position + Vector2(250, 6)
 			tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			add_child(tag)
@@ -596,11 +588,10 @@ func _claim(q: Dictionary, b: Button) -> void:
 ## A spray of coins from one point that curve up and into another.
 func _coins(from: Vector2, to: Vector2, col: Color) -> void:
 	for i in 14:
-		var dot := ColorRect.new()
-		dot.color = col.lightened(randf() * 0.4)
-		dot.size = Vector2(10, 10)
+		var dot := UI.icon("karat" if col == UI.GOLD else "contraband", 34)
+		dot.size = Vector2(34, 34)
 		dot.pivot_offset = dot.size / 2
-		dot.rotation = PI / 4
+		dot.rotation = randf_range(-0.6, 0.6)
 		dot.top_level = true
 		dot.z_index = 100
 		dot.position = from - dot.size / 2

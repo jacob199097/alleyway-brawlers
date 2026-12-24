@@ -6,6 +6,7 @@ extends Node
 ## Host: --players=N (start when N are in), --ffa (a free-for-all; CPUs fill it), --again (a second match after it).
 ## Either: --concede (gives up). --turn=N: when these happen (4). Guest: --drop (its link breaks once mid-match), --leave (leaves mid-match), --find (from the list, not by address).
 ## Several parties at once: --near-port=N, the same for each of a party.
+## --throw: throws the arena's loose things about (with a screen); the other prints where it saw them come down.
 ## --shots=<folder>: pictures of the Nearby screen (not headless). --secs=N: give up after this long.
 
 var _args := OS.get_cmdline_user_args()
@@ -100,6 +101,15 @@ func _process(_delta: float) -> void:
 			if _once("ready %d" % _matches):
 				near.set_ready(true)
 				_shot("ready", 0.4)
+	if scene.name == "Duel" and scene.get("_loose") and scene._loose._things.size() == 8:
+		if _once("loose"):
+			scene._loose.landed.connect(func(at, _p, what): print("[%s] %s came down at %s" % [_name, what, at]))
+			if "--throw" in _args:
+				_throw(scene._loose)
+		if not "--throw" in _args and scene._loose._things.slice(4).any(func(t): return t.state == "held"):
+			_shot("their_hand", 0.25)
+		if not "--throw" in _args and scene._loose._things.slice(4).any(func(t): return t.state == "lies"):
+			_shot("their_throw", 0.0)
 	if scene.name == "Duel" and scene.get("duel") != null and scene.duel.turn >= int(_arg("turn", "4")):
 		if "--drop" in _args and _once("drop"):
 			print("[%s] link breaks" % _name)
@@ -128,6 +138,24 @@ func _process(_delta: float) -> void:
 			_finish(0, "done")
 		else:
 			_finish(0, "done")
+
+
+func _throw(l) -> void:
+	await get_tree().create_timer(16.0).timeout
+	for n in 6:
+		await get_tree().create_timer(3.0).timeout
+		if not is_instance_valid(l) or not l.is_inside_tree():
+			return
+		var from: Vector2 = l._spot(l._things[n % 4].node.position)
+		if not l.grab(from):
+			continue
+		var to := Vector2(randf_range(850, 1300), 560)
+		for i in 30:
+			l._trail.append([Time.get_ticks_msec(), from.lerp(to, i / 30.0)])
+			l._things[l._held].target = l._carried(from.lerp(to, i / 30.0), l.HELD_AT)
+			await get_tree().create_timer(0.02).timeout
+		l._trail = [[Time.get_ticks_msec() - 60, to]]
+		l._let_go(to + Vector2(randf_range(-60, 60), randf_range(-90, -20)))
 
 
 func _finish(code: int, msg: String) -> void:

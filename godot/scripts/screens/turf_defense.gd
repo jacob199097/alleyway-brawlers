@@ -448,7 +448,12 @@ func _level_tab(l: Dictionary, col: Color) -> Control:
 	var on := n == _level
 	var b := Button.new()
 	b.custom_minimum_size = Vector2(250, 70)
-	b.text = "%s  %s%s" % [LEVEL_ICONS.get(n, str(n)), str(l.get("name", "")).to_upper(), "  ✓" if beaten else ("" if open else "  🔒")]
+	b.text = "%s  %s%s" % [LEVEL_ICONS.get(n, str(n)), str(l.get("name", "")).to_upper(), "  ✓" if beaten else ""]
+	if not open:   # (a padlock after the name)
+		b.icon = UI.tex("icons/lock.png")
+		b.icon_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		b.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		b.add_theme_constant_override("icon_max_width", 34)
 	b.add_theme_font_size_override("font_size", 24)
 	var accent: Color = col if on else (Color(1, 1, 1, 0.35) if open else Color(1, 1, 1, 0.15))
 	b.add_theme_stylebox_override("normal", UI.box(Color(col.darkened(0.7), 0.95) if on else Color(0.05, 0.05, 0.1, 0.9), accent, 3 if on else 2, 10))

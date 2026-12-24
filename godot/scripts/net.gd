@@ -187,8 +187,8 @@ static func normalize(v):
 
 func _on_global_event(name: String, data) -> void:
 	match name:
-		"mp:update", "mp:over", "mp:opponent", "mp:emote", "mp:spectators", "ffa:update", "ffa:over", "ffa:out", \
-				"coop:update", "coop:over", "coop:emote":
+		"mp:update", "mp:over", "mp:opponent", "mp:emote", "mp:arena", "mp:spectators", "ffa:update", "ffa:over", "ffa:out", \
+				"coop:update", "coop:over", "coop:emote", "coop:arena":
 			inbox.append([name, data])
 			if inbox.size() > 500:
 				inbox.pop_front()

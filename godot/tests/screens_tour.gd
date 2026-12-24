@@ -21,6 +21,14 @@ func _ready() -> void:
 	_run()
 
 
+## Until something's there (a busy computer takes longer), 20 seconds at most.
+func _until(there: Callable) -> void:
+	for i in 80:
+		if there.call():
+			return
+		await get_tree().create_timer(0.25).timeout
+
+
 var _sized := false
 
 
@@ -1006,6 +1014,13 @@ func _run() -> void:
 		await _overlap_tour()
 		get_tree().quit()
 		return
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--screens="):   # (only these: --screens=profile,shop)
+			for id in a.trim_prefix("--screens=").split(","):
+				Game.go(id)
+				await _shot("s_" + id, 3.2)
+			get_tree().quit()
+			return
 	if "--nearby" in OS.get_cmdline_user_args():   # (nearby play's way in and its screen; with --phone --mobile, the same on a phone)
 		for s in ["login", "main_menu", "fight_mode", "nearby"]:
 			Game.go(s)
@@ -1918,6 +1933,35 @@ func _run() -> void:
 		await _shot("a2_landed", 3.6)
 		get_tree().quit()
 		return
+	if "--offline-only" in OS.get_cmdline_user_args():   # (no server: a CPU match with a deck picked from those on this device)
+		Game.play_offline()
+		Game.go("fight_mode")
+		await _shot("o1_modes", 1.2)
+		var fight = _screen()
+		fight._start("cpu")
+		await _shot("o2_level", 0.6)
+		for b in fight.find_children("*", "Button", true, false):
+			if b.text == "NORMAL":
+				b.pressed.emit()
+		await _shot("o3_decks", 0.8)
+		var picks := fight.find_children("*", "GridContainer", true, false)
+		(picks[picks.size() - 1].get_child(1) as Button).pressed.emit()
+		await _shot("o4_throw", 1.5)
+		print("offline: %d cards for you, %d for the CPU" % [Game.duel_setup.deck.size(), Game.duel_setup.rival.deck.size()])
+		_screen()._launch("player")
+		await _shot("o5_match", 9.0)
+		get_tree().quit()
+		return
+	if "--throw-only" in OS.get_cmdline_user_args():   # (Scissors Paper Rock: the gloves, a throw, the fist opening, who won)
+		Game.duel_setup = {"mode": "cpu", "difficulty": "normal"}
+		Game.go("rps")
+		await _shot("t1_choose", 1.6)
+		_screen()._throw("paper")
+		await _shot("t2_fist", 0.35)
+		await _shot("t3_open", 0.55)
+		await _shot("t4_won", 1.1)
+		get_tree().quit()
+		return
 	if "--evolve-only" in OS.get_cmdline_user_args():   # (a Striver evolving, a shot every 0.25 s)
 		var deck := await Game.load_duel_deck()
 		Game.duel_setup = deck
@@ -1985,7 +2029,9 @@ func _run() -> void:
 	Game.go("profile")
 	await _shot("02_friend_profile", 2.2)
 	Game.go("leaderboard")
-	await _shot("02_leaderboard", 2.4)
+	await get_tree().create_timer(1.0).timeout
+	await _until(func() -> bool: return not _screen().find_children("*", "Label", true, false).any(func(l: Label) -> bool: return l.text.begins_with("LOADING")))
+	await _shot("02_leaderboard", 1.8)
 	# The daily reward on the main menu (day 3: two days ticked off, today glowing)
 	Game.go("main_menu")
 	await get_tree().create_timer(1.6).timeout
@@ -1996,6 +2042,7 @@ func _run() -> void:
 	Game.go("card_library")
 	await get_tree().create_timer(2.0).timeout
 	var lib = _screen()
+	await _until(func() -> bool: return not lib._tiles.is_empty())
 	var first: Dictionary = lib._tiles.values()[0].card
 	lib._select(first)
 	await _shot("02_card_library_craft", 0.8)

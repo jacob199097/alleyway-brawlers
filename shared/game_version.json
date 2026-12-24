@@ -1,12 +1,12 @@
 {
-    "latest": "0.9.192",
-    "minimum": "0.9.188",
-    "patchBase": "0.9.189",
+    "latest": "0.9.193",
+    "minimum": "0.9.193",
+    "patchBase": "0.9.193",
     "macos": {
-        "patchBase": "0.9.189"
+        "patchBase": "0.9.193"
     },
     "notes": "latest: the newest Windows build. minimum: older builds must update before playing online. Raise both when you ship a build with code changes; card-only changes need neither (the game downloads new cards itself). patchBase: the oldest full build a patch (downloads/AlleywayBrawlers-<latest>-patch.pck) can update in place; raise it with a full build when project settings or autoloads change. macos.patchBase: the same for the Mac build (patches: downloads/AlleywayBrawlers-<latest>-patch-macos.pck, full builds -macos.zip). android.patchBase: the same for Android (patches -patch-android.pck, made against builds/android_<patchBase>/AlleywayBrawlers.pck; full builds -android.apk). Every platform shares latest and minimum, so they always play each other.",
     "android": {
-        "patchBase": "0.9.172"
+        "patchBase": "0.9.193"
     }
 }

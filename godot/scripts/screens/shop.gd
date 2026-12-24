@@ -9,7 +9,7 @@ extends Screen
 ## shows up with its name, and art from assets/<id>_booster.png once that file exists.
 const PACKS := []
 
-var _balance: Label
+var _balance: HBoxContainer
 var _free := 0                   # free packs from levelling up (any pack, the player's choice)
 var _free_buttons: Array[Button] = []
 var _busy := false
@@ -43,10 +43,7 @@ func _ready() -> void:
 	UI.background(self, "menu_background.jpg", 0.6)
 	Game.play_menu_music()
 	_title = UI.title(self, "CARD PACKS")
-	_balance = UI.label("", 26, UI.GOLD, true)
-	_balance.size = Vector2(1920, 34)
-	_balance.position = Vector2(0, 100)
-	_balance.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_balance = UI.purse(96)
 	add_child(_balance)
 	_refresh_balance()
 	UI.back_button(self, func(): Game.go("main_menu"))
@@ -222,9 +219,7 @@ func _unhandled_input(e: InputEvent) -> void:
 
 
 func _refresh_balance() -> void:
-	_balance.text = "KARAT  %d     ·     CONTRABAND  %d" % [int(Game.player.get("karat", 0)), int(Game.player.get("contraband", 0))]
-	if _free > 0:
-		_balance.text += "     ·     FREE PACKS  %d" % _free
+	UI.purse_show(_balance, _free)
 	for b in _free_buttons:
 		b.visible = _free > 0
 		b.text = "OPEN FREE  (%d LEFT)" % _free
@@ -279,8 +274,8 @@ func _pack(p: Dictionary) -> Control:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 16)
 	row.position = at + Vector2(8, 646)
-	row.add_child(UI.button("200 KARAT", _buy.bind(p, "karat"), Vector2(184, 60), UI.GOLD))
-	row.add_child(UI.button("100 CB", _buy.bind(p, "contraband"), Vector2(184, 60), UI.PURPLE))
+	row.add_child(UI.button("🪙 200 KARAT", _buy.bind(p, "karat"), Vector2(184, 60), UI.GOLD))
+	row.add_child(UI.button("💼 100 CB", _buy.bind(p, "contraband"), Vector2(184, 60), UI.PURPLE))
 	holder.add_child(row)
 	# A free pack from levelling up: any pack the player picks
 	var free := UI.button("", _buy.bind(p, "free"), Vector2(384, 60), UI.GREEN)
@@ -344,8 +339,8 @@ func _starter(d: Dictionary) -> Control:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 16)
 	row.position = Vector2(8, 690)
-	row.add_child(UI.button("%d KARAT" % int(_starter_cost.get("karat", 800)), _buy_starter.bind(d, "karat"), Vector2(184, 60), UI.GOLD))
-	row.add_child(UI.button("%d CB" % int(_starter_cost.get("contraband", 400)), _buy_starter.bind(d, "contraband"), Vector2(184, 60), UI.PURPLE))
+	row.add_child(UI.button("🪙 %d KARAT" % int(_starter_cost.get("karat", 800)), _buy_starter.bind(d, "karat"), Vector2(184, 60), UI.GOLD))
+	row.add_child(UI.button("💼 %d CB" % int(_starter_cost.get("contraband", 400)), _buy_starter.bind(d, "contraband"), Vector2(184, 60), UI.PURPLE))
 	holder.add_child(row)
 	return holder
 
@@ -392,7 +387,7 @@ func _animated_offer(o: Dictionary) -> Control:
 	note.size = Vector2(400, 22)
 	note.position = Vector2(0, 604)
 	holder.add_child(note)
-	var b := UI.button("OWNED  ✓" if owned else "BUY  ·  %d CB" % int(o.get("contraband", 0)), _buy_animated.bind(o), Vector2(340, 64), UI.GREEN if owned else UI.PURPLE)
+	var b := UI.button("OWNED  ✓" if owned else "💼 BUY  ·  %d CB" % int(o.get("contraband", 0)), _buy_animated.bind(o), Vector2(340, 64), UI.GREEN if owned else UI.PURPLE)
 	b.position = Vector2(30, 650)
 	b.disabled = owned
 	holder.add_child(b)
@@ -441,13 +436,15 @@ func _contract(o: Dictionary) -> Control:
 	paper.add_theme_stylebox_override("panel", UI.box(Color(0.05, 0.045, 0.07, 0.9), Color(col, 0.8 if bought == "active" else 0.4), 2, 12))
 	holder.add_child(paper)
 	var rows := [
-		[UI.label("📜", 64, col), 30, 90],
 		[UI.label("CONTRACT", 22, col, true), 130, 30],
 		[UI.label(str(o.get("text", "")), 30, Color.WHITE, true), 175, 150],
 		[UI.label("ONLY IN A MATCH YOU WIN" if o.get("win", false) else "WIN OR LOSE", 15, UI.MUTED, true), 330, 22],
 		[UI.label("PAYS %d KARAT" % int(o.get("payout", 0)), 34, UI.GOLD, true), 380, 44],
 		[UI.label("COSTS %d KARAT  ·  LASTS %d MATCHES" % [int(o.get("price", 0)), int(o.get("matches", 3))], 17, UI.MUTED), 430, 26],
 	]
+	var deed := UI.icon("contract", 112)
+	deed.position = Vector2(144, 14)
+	paper.add_child(deed)
 	for r in rows:
 		var l: Label = r[0]
 		# (wrap first, then the width: a Label sized before it wraps grows to fit its text on one line)
@@ -458,7 +455,7 @@ func _contract(o: Dictionary) -> Control:
 		l.size = Vector2(360, r[2])
 		l.position = Vector2(20, r[1])
 		paper.add_child(l)
-	var text := "TAKE IT  ·  %d KARAT" % int(o.get("price", 0))
+	var text := "🪙 TAKE IT  ·  %d KARAT" % int(o.get("price", 0))
 	if bought == "active":
 		var left := int(active.get("matches_left", 0)) if active is Dictionary else 0
 		text = "YOURS: %d MATCH%s LEFT" % [left, "" if left == 1 else "ES"]

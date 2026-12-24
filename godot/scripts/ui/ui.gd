@@ -291,8 +291,8 @@ static func label(text: String, font_size := 20, color := Color.WHITE, heading :
 
 static func button(text: String, on_press: Callable, size := Vector2(240, 56), accent := BLUE) -> Button:
 	var b := Button.new()
-	b.text = text
 	b.custom_minimum_size = size
+	say(b, text)
 	if accent != BLUE:
 		tint_button(b, accent)
 	juice(b)
@@ -300,6 +300,91 @@ static func button(text: String, on_press: Callable, size := Vector2(240, 56), a
 		Sfx.play("click")
 		on_press.call())
 	return b
+
+
+## The game's pictures of things: a coin, a lock, a trophy ... (made in Blender: tools/blender/render_icons.py -> assets/icons).
+## Words that begin with one of these signs get its picture instead of it: on buttons, in dialogs' headings, in a sign_line.
+const SIGNS := {"⚔": "clash", "🏆": "cup_gold", "🎁": "pack", "👑": "crown", "👤": "person", "💬": "chat", "👥": "crew", "🔒": "lock",
+	"🗺": "turf", "📖": "story", "📜": "contract", "🛡": "shield", "⚡": "bolt", "★": "star", "🪙": "karat", "💼": "contraband", "💎": "dust"}
+
+
+## A picture of one of them, this big (null if there's none).
+static func icon(what: String, px: float) -> TextureRect:
+	var t := tex("icons/%s.png" % what)
+	if t == null:
+		return null
+	var r := texture_rect(t, Vector2(px, px))
+	r.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	r.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	r.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	r.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	return r
+
+
+## The sign some words begin with, as the name of its picture ("" if they don't), and the words without it.
+static func signed(text: String) -> Array:
+	var s := text.strip_edges()
+	if s != "" and SIGNS.has(s[0]) and tex("icons/%s.png" % SIGNS[s[0]]):
+		return [SIGNS[s[0]], s.substr(1).strip_edges()]
+	return ["", text]
+
+
+## What a button says, a sign in front as its picture.
+static func say(b: Button, text: String) -> void:
+	var s := signed(text)
+	b.text = s[1]
+	b.icon = tex("icons/%s.png" % s[0]) if s[0] != "" else null
+	if b.icon:
+		b.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		b.add_theme_constant_override("icon_max_width", int(clampf(b.custom_minimum_size.y * 0.66, 26.0, 60.0)))
+
+
+## Words with the picture of their sign in front, in the middle of their row (wide: they wrap at this, picture and all).
+static func sign_line(text: String, font_size := 20, color := Color.WHITE, heading := true, wide := 0.0) -> HBoxContainer:
+	var s := signed(text)
+	var words: String = s[1]
+	var twice: bool = s[0] == "star" and words.ends_with("★")   # (★  like this  ★)
+	if twice:
+		words = words.trim_suffix("★").strip_edges()
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override("separation", 10)
+	var px := roundf(text_size(type_size(font_size)) * 1.55)
+	if s[0] != "":
+		row.add_child(icon(s[0], px))
+	var l := label(words, font_size, color, heading)
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	if wide > 0.0:
+		var room := wide - (px + 10.0) * (2 if twice else 1 if s[0] != "" else 0)
+		var full := l.label_settings.font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, l.label_settings.font_size).x if l.label_settings.font else room
+		if full > room:
+			l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			l.custom_minimum_size.x = room
+	row.add_child(l)
+	if twice:
+		row.add_child(icon(s[0], px))
+	return row
+
+
+## What the player has to spend, across the screen at this height: Karat, Contraband and any free packs. Fill it with purse_show.
+static func purse(y: float) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override("separation", 44)
+	row.position = Vector2(0, y)
+	row.size = Vector2(1920, 40)
+	return row
+
+
+static func purse_show(row: HBoxContainer, free: int) -> void:
+	for c in row.get_children():
+		c.free()
+	for x in [["🪙", int(Game.player.get("karat", 0)), "KARAT", GOLD], ["💼", int(Game.player.get("contraband", 0)), "CONTRABAND", PURPLE], ["🎁", free, "FREE PACK%s" % ("" if free == 1 else "S"), GREEN]]:
+		if x[2].begins_with("FREE") and free <= 0:
+			continue
+		row.add_child(sign_line("%s %d %s" % [x[0], x[1], x[2]], 24, (x[3] as Color).lightened(0.15)))
 
 
 ## A button that can't be used for now: switched off, with a line struck through its words (why shows
@@ -802,6 +887,10 @@ static func dialog(parent: Control, heading: String, text: String, buttons: Arra
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 18)
 	p.add_child(col)
+	var sign_ := signed(heading)
+	if sign_[0] != "":
+		col.add_child(icon(sign_[0], 84))
+		heading = sign_[1]
 	col.add_child(panel_title(heading, 38, accent, 420.0))
 	if text != "":
 		var t := label(text, 22, Color(0.85, 0.85, 0.95))

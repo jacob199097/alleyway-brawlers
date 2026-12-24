@@ -1,12 +1,7 @@
-# Builds the city for Story Mode: six districts, one a clan, round the old town, on an island.
-#   blender --background --factory-startup --python tools/blender/make_city.py [-- lite]
-# writes assets/models/city.glb, or with "lite" assets/models/city_lite.glb (the phones': the same city without its
-# small things). Then run godot/tools/sync_assets. godot/scripts/ui/city_3d.gd shows it.
+# Builds the city for Story Mode: six districts, one a clan, round the old town, on an island. render_city.py films it.
 #
-# It's built like the arenas' sets (make_sets.py: real metres, named materials, the lamps' light worked out here and
-# kept on the corners of the mesh), one District at a time, so the game can put a district's lights out and bring them
-# back. What the game reads: "D_<clan>_<n>" a district's meshes, "At_<clan>" its middle, "Move_<clan>_<speed>_<n>" what
-# turns round its own upright (speed: thousandths of a radian a second), "Smoke_<clan>_<size>_<n>" where smoke rises.
+# It's built like the arenas' sets (make_sets.py: real metres, named materials), one District at a time, so each has its own
+# lights and the game can put them out and bring them back.
 # Materials of its own: "Front|<style>|<surface>|<tint>" a building's front (its UVs count windows and floors) and
 # "Beam|<colour>" a searchlight's.
 import math
@@ -22,7 +17,7 @@ from make_sets import Glow, RX, RY, RZ, S, Set, T, TAU, paint  # noqa: E402
 import set_places as sp                     # noqa: E402
 from make_totems import OUT                 # noqa: E402
 
-LITE = False
+LITE = False           # (True: without its small things, for a quick look)
 MIDDLE = 91.0          # from the town's middle to a district's
 RIM = 138.0            # the island's edge
 ROAD = (46.5, 56.5)    # the ring road, the railway over it
@@ -1298,62 +1293,37 @@ def bridge(d):
         d.cube(m, q, x, 4.5 * (1 if i % 2 else -1), 3.8, 0.16, 0.16, 5.3)
 
 
+def hill(a, r):
+    """How high the mainland is, this far round and this far out: flat by the water, then hills with a ridge."""
+    c, t = 1.6 * math.cos(a), 1.6 * math.sin(a)
+    top = 44 + 60 * noise.noise(Vector((c, t, 7.7))) + 22 * noise.noise(Vector((3.1 * c, 3.1 * t, 2.2)))
+    k = min(1.0, max(0.0, (r - 730) / 270))
+    return 0.5 + max(18.0, top) * k * k * (3 - 2 * k)
+
+
 def shore(d):
-    """The mainland, far off over the water: a dark line of it, and its windows."""
-    n = 90 if LITE else 300
+    """The mainland, far off over the water: towns along it, lamps up the roads on its hills, all of it one dark shape with lights in it."""
+    n = 90 if LITE else 2300
+    WINDOW["punched"] = (5.5, 7.0)                                    # (far off: only its biggest windows show)
     for i in range(n):
         a = TAU * i / n + d.r.uniform(-0.02, 0.02)
-        r = d.r.uniform(655, 760)
+        r = d.r.uniform(655, 740) if i % 2 == 0 else 655 + 325 * d.r.random() ** 1.2
+        up = hill(a, r)
         tall = 0.5 + 1.2 * max(0.0, noise.noise(Vector((3 * math.cos(a), 3 * math.sin(a), 4.2)))) * 2
-        WINDOW["punched"] = (5.5, 7.0)                                # (far off: only its biggest windows show)
-        d.shell(T(r * math.cos(a), r * math.sin(a), 0) @ RZ(a), d.r.uniform(14, 30), d.r.uniform(14, 30), -2, d.r.uniform(10, 30) * tall * (1.8 if d.r.random() < 0.15 else 1), "30303c", "punched")
-    b = d.mesh(S("rock", "16161e"))
-    n = 96
-    rows = [[b.verts.new((r * math.cos(TAU * i / n), r * math.sin(TAU * i / n), z)) for i in range(n)] for r, z in ((638, -2.5), (650, 0.5), (770, 1.0), (1000, 60))]
+        high = 2 + d.r.uniform(10, 30) * tall * (1.8 if d.r.random() < 0.15 else 1) if r < 760 else d.r.uniform(6, 11)
+        wide = (14, 30) if r < 760 else (9, 17)
+        d.shell(T(r * math.cos(a), r * math.sin(a), up) @ RZ(a), d.r.uniform(*wide), d.r.uniform(*wide), -5, 5 + high, "30303c", "punched")
+    for i in range(12 if LITE else 150):                               # the roads: lamps along them, winding up and round
+        a, r, way = d.r.uniform(0, TAU), d.r.uniform(735, 960), d.r.uniform(-0.5, 0.5)
+        lamp = Glow(*d.r.choice((("ffb46a", 2.6), ("ffb46a", 2.6), ("ffd9a0", 2.6), ("9cc8ff", 2.2))))
+        for j in range(d.r.randint(5, 16)):
+            a, r, way = a + 13 * math.cos(way) / r, r + 13 * math.sin(way), way + d.r.uniform(-0.22, 0.22)
+            if 660 < r < 985:
+                d.cube(lamp, T(r * math.cos(a), r * math.sin(a), hill(a, r)), 0, 0, 4.0, 1.3, 1.3, 1.3)
+    b = d.mesh(paint("Hills|0b0b11"))
+    n, out = 288, (650, 700, 740, 780, 820, 860, 900, 940, 970, 1000)
+    rows = [[b.verts.new((638 * math.cos(TAU * i / n), 638 * math.sin(TAU * i / n), -2.5)) for i in range(n)]]
+    rows += [[b.verts.new((r * math.cos(TAU * i / n), r * math.sin(TAU * i / n), hill(TAU * i / n, r))) for i in range(n)] for r in out]
     for p, r in zip(rows, rows[1:]):
         for i in range(n):
             b.faces.new((p[i], r[i], r[(i + 1) % n], p[(i + 1) % n]))
-
-
-def main():
-    global LITE
-    args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
-    LITE = "lite" in args
-    bpy.ops.wm.read_factory_settings(use_empty=True)
-    places = [(town, "town", Matrix.Identity(4))]
-    for i, name in enumerate(ORDER):       # (a district's +y points out of the city)
-        places.append((globals()[name], name, RZ(-TAU * i / 6) @ T(0, MIDDLE, 0)))
-    every, lit, first = [], [], None
-    for k, (fn, name, place) in enumerate(places):
-        d = District(name, place, 100 + k)
-        fn(d)
-        a, b = d.objects()
-        every += a
-        lit += b
-        first = first or d
-        print("%s: %d triangles" % (name, sum(len(f.vertices) - 2 for o in a for f in o.data.polygons)), flush=True)
-    first.light(lit)
-    far = District("town", Matrix.Identity(4), 9)
-    far.name, far.fine = "far", 9999.0
-    shore(far)
-    every += far.objects()[0]
-    for o in every:
-        if "Lit" not in o.data.color_attributes:
-            a = o.data.color_attributes.new("Lit", "FLOAT_COLOR", "POINT")
-            v = [0.13, 0.13, 0.15, 1.0] if o.name.startswith("D_far") else [0.35, 0.35, 0.35, 1.0]
-            a.data.foreach_set("color", v * len(o.data.vertices))
-    for o in list(bpy.data.objects):
-        if o.type == "LIGHT":
-            bpy.data.objects.remove(o)
-    for m in bpy.data.materials:           # (only their names go to the game)
-        m.node_tree.nodes.clear()
-        b = m.node_tree.nodes.new("ShaderNodeBsdfPrincipled")
-        m.node_tree.links.new(b.outputs[0], m.node_tree.nodes.new("ShaderNodeOutputMaterial").inputs[0])
-    path = os.path.join(OUT, "city_lite.glb" if LITE else "city.glb")
-    bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", export_yup=True, export_apply=True, export_animations=False, export_texcoords=True,
-                              export_vertex_color="ACTIVE", export_all_vertex_colors=False, export_active_vertex_color_when_no_material=True, export_materials="EXPORT")
-    print("%s: %d triangles, %d meshes, %d KB" % (os.path.basename(path), sum(len(f.vertices) - 2 for o in every for f in o.data.polygons), len(every), os.path.getsize(path) // 1024))
-
-
-if __name__ == "__main__":
-    main()

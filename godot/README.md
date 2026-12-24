@@ -24,7 +24,7 @@ download screen) and checks its version (see `docs/CARD_PIPELINE.md`).
 ## Screens
 | Screen | What it does |
 |---|---|
-| Login | Log in, register or reset your password. **Play Offline** gives CPU duels with the starter deck; nothing is saved. |
+| Login | Log in, register or reset your password. **Play Offline** gives CPU duels (with your own decks as this device last saw them, or any clan's starter: `near/near_decks.gd`) and nearby play; nothing is saved. |
 | Clan select | Choose your starting clan on first login. The server seeds your starter inventory and deck. |
 | Main menu | The player bar shows your level, XP, currencies and unread mail. It also has quests (with Claim buttons), Fight, Deck Editor, Card Library, Shop, Profile and Social. **Esc** opens Settings. |
 | Fight mode | Casual, Ranked (from level 5), VS CPU or Free-for-all. Every mode uses your saved active deck, which must have 40 cards. **How to Play** starts the tutorial. |
@@ -101,7 +101,8 @@ Right-click any card to zoom it.
 | `scripts/duel/clan_entrance.gd` | A Legendary's entrance: a comic panel that bursts open, by its clan (`data/entrances.json`). |
 | `scripts/ui/play_of_match.gd` | Your biggest turn as a comic page, before the results, and SAVE PICTURE. |
 | `scripts/ui/stage_3d.gd` | A 3D place, its light, weather and what moves in it: the base of the arenas and the turf map. |
-| `scripts/ui/city_3d.gd` | The city in 3D: Story Mode's map and the fight screen's strip. |
+| `scripts/ui/city_view.gd` | Story Mode's city, filmed: its map's backdrop and the fight screen's strip. Each district's lights come on by themselves. |
+| `scripts/ui/living_bg.gd` | The backdrop of a menu screen: it leans with the mouse, its wet floors waver and its lamps breathe (`shaders/room.gdshader`). |
 | `scripts/ui/pack_3d.gd` | The foil pack that the pack opening tears. |
 | `scripts/near/near.gd` | Nearby play without internet (`Net.near`): the party, the links between devices, codes, finding games on the network. |
 | `scripts/near/near_match.gd`, `near_view.gd` | A nearby match on the host's device, and what each player may see of it. |
@@ -119,20 +120,55 @@ Everything 3D is built by scripts in `tools/blender` (Blender 5.3; each file's t
 
 | Script | What it makes |
 |---|---|
+| `make_loose.py` | The arenas' loose things, to pick up and throw about: `assets/models/loose_<name>.glb`. Which lie where and how each flies: `data/loose.json`. |
 | `make_totems.py`, `make_finishers.py`, `make_props.py` | The clans' totems, each clan's finisher, the arenas' props. `detail.py` bakes their wear, dirt and shine into pictures (Cycles, on the graphics card). |
-| `make_sets.py`, `set_places.py`, `set_dress.py` | The arenas, their lighting worked out in Blender and kept on the mesh. |
-| `set_table.py` | What's round the board: the ground's design, what lies and hangs round the board, what moves, what can be touched (`s.touch`). |
+| `set_places.py`, `set_dress.py` | The arenas' places: buildings, trees, what they're built of (`make_sets.py`: how a set is made). |
+| `set_table.py`, `set_rim.py` | What's round the board: rails and what's piled along them, what moves, what can be touched (`s.touch`); each place's own big shapes and small clutter. |
+| `render_arena.py` | Films an arena: its set through the game's camera, with Cycles (`film.py`: the surfaces, `develop.py`: ink and paint). Each arena's light and floor is its line in `LOOKS`. |
 | `set_turf.py` | The turf map's city, every district the arena it is. |
-| `make_city.py` | The city; `-- lite` makes the phones' lighter one. |
+| `render_turf.py` | Films it (as `render_arena.py` does an arena), and says where its districts and streets are in the still picture. |
+| `render_rooms.py` | Films the rooms behind the menus (the vault, the locker room, the bar...), each a function in it. |
+| `render_icons.py` | The small pictures of things: coins, Dust, trophies, a padlock... (256 pixels), and the gloves of Scissors Paper Rock (`rock paper scissors`, 512) |
+| `make_city.py` | Story Mode's city, every district a clan's. |
+| `render_city.py` | Films it: the whole of it and each district, with the lights on, off, and whose light is where. |
 | `make_surfaces.py` | The brick, concrete, planks... sets and city are built of; `-- --small` only remakes the city's small copies. |
 | `make_pack.py` | The foil pack and its creases. |
 | `make_live_fx.py` | The fire, smoke, explosions and tumbling things in animated cards (`tools/live_art/pack_fx.py` packs them; docs/CARD_PIPELINE.md, "Living art"). |
 
-Matches are played in those places too (`scripts/duel/arena_3d.gd`): the ground under the cards is the arena's painting laid on the
-floor, the rest is the model, drawn with a painter's hand by `arena3d.gdshader`; each one's light and look is its `table` in
-`data/stage.json`. Clicking what's there does something (`arena_touch.gd`: every kind of touch is in its `TOUCH`). The turf map
-flies over its city the same way (`scripts/ui/turf_3d.gd`). Without the models (phones), with Settings → Display → 3D Arenas
-off, or for an arena without a set, it's the paintings, as before. `tests/arena_preview.tscn` takes pictures of all of it.
+Matches are played in those places (`scripts/duel/arena_3d.gd`). They're filmed: Blender renders each arena once from where the
+game's camera stands, and the game lays that picture back on the arena's own shapes, simplified (`shaders/film3d.gdshader`), so it
+has a film's light and still shifts as the camera leans. What moves, the three props that break and the flames are separate and
+live. An arena's files: `assets/film/<id>.webp`, `_b` (what's behind what stands in front), `_l` (the lamps' light alone), `_m`
+(what moves), `_z.png` (how far off, water, what burns), `assets/models/set_<id>.glb` (the shapes) and, seen flat,
+`assets/arena_1v1_<id>.jpg`, for phones and with 3D Arenas off. Clicking what's there does something (`arena_touch.gd`: every kind of touch is in its `TOUCH`). In a 1v1 the loose things round the
+board can be picked up and thrown (`arena_loose.gd`, `data/loose.json`): both players work a throw out from the same numbers, so it lands in the same place on
+both screens, turned about the board's middle. What's clicked and thrown goes to the other player as `mp:arena` (`backend/socket/arenaPlay.js` says what may be
+passed on, `near_match.gd` for nearby matches; co-op shares the clicks only, `coop:arena`). It's only for show: no rule knows of it. The turf map
+flies over its city (`scripts/ui/turf_3d.gd`), which is filmed the same way: its camera stands still and only its lens narrows, so one
+picture (8K) does for every zoom. `tests/arena_preview.tscn` takes pictures of all of it.
+
+To film an arena again (after changing its set, or for a new one):
+1. `blender --background --factory-startup --python tools/blender/render_arena.py -- <folder> 0.45 look <id>`: one small picture
+   to judge it by. Then the same with `1 full` (some minutes each) for all its files.
+2. Copy `<id>*.webp`, `<id>_z.png` to `assets/film`, `set_<id>.glb` to `assets/models`, `<id>_flat.jpg` to `assets/arena_1v1_<id>.jpg`
+   (the alley's is `arena_1v1.jpg`, the crossroads' `arena_ffa.jpg`).
+3. `node tools/arena_spots.mjs <folder> <id>` (the still one's flickering lights), `godot/tools/make_arena_thumbs.gd`, `tools/sync_assets`.
+
+The turf map again (after `set_turf.py` or a new arena): `render_turf.py -- <folder> 1 full` (`0.22 look` for a small one first), copy `turf*.webp` and
+`turf_z.png` to `assets/film`, `set_turf.glb` to `assets/models`, `turf_city.jpg` to `assets` (the still map, and Story Mode's city), then
+`node tools/turf_places.mjs <folder>` (its districts' places, streets and lights, `data/turf_city.json`), the thumbs and `sync_assets`.
+
+Story Mode's city again (after `make_city.py`, or for a new clan's district): `render_city.py -- <folder> 1 full` (`0.3 look <view>` for a small one
+first), copy `city_*.webp` and `city_*_z.png` to `assets/city`, `story_city.json` to `data`, then `sync_assets`. A clan with no picture
+of its own keeps the whole city's.
+
+A menu screen's backdrop is `assets/bg_<screen>.jpg` if there is one (`UI.background`), and it has depth if `assets/film/bg_<screen>_z.png`
+says how far off everything in it is. `render_rooms.py` makes both for a filmed room (`-- <folder> 1 full <screen>`: some minutes);
+`tools/live_art/make_rooms.py` reads the second from a painted backdrop. The pack opening's room is one of them (`bg_pack.jpg`), lit by the pack itself
+(`shaders/pack_stage.gdshader`). `tests/room_preview.tscn` photographs them, leaning.
+
+The icons are `assets/icons/<name>.png`. A button or a heading that begins with an emoji in `UI.SIGNS` (🪙 💼 💎 🏆 🔒...) shows its
+picture instead by itself; elsewhere it's `UI.icon(name, size)`, `UI.sign_line(text)` or, for what the player has to spend, `UI.purse(y)`.
 
 A scene's lines in `data/story.json`: `key: words` (someone speaks), `> words` (told), directions, and questions:
 

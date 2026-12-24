@@ -8,7 +8,7 @@ extends Screen
 ## story lends or your own. Alone, the cutscene before the fight plays here; together, in the duel, for both of you.
 ## (Net opens this screen with Net.coop_join when joining someone; Game.story_at: the campaign to open on.)
 
-const City := preload("res://scripts/ui/city_3d.gd")
+const City := preload("res://scripts/ui/city_view.gd")
 const Cutscene := preload("res://scripts/ui/cutscene.gd")
 const ArenaRoulette := preload("res://scripts/ui/arena_roulette.gd")
 const PREFIX := "story-"
@@ -22,7 +22,7 @@ const DOWN := 74.0                     # the panel's lower half, under the map
 static var _own_deck := false  # play with your own deck, not the lent one (kept while the game is open)
 
 var _data := {}                # GET /api/story
-var _city: TextureRect
+var _city: Control
 var _picture: TextureRect      # the chapter's arena, where there's no 3D
 var _tiles: Control            # the six campaigns
 var _open: Control             # the campaign being looked at
@@ -368,7 +368,7 @@ func _select(clan: String, n: int) -> void:
 	_n = n
 	_tiles.visible = false
 	if _city and fresh:
-		_city.focus(clan, 1.8, 2.6)
+		_city.focus(clan, 1.8, 1.0)
 	elif _picture:
 		_show_arena(str(Cutscene.chapter(clan, n).get("arena", "rooftop")))
 	_build(fresh)
@@ -689,7 +689,7 @@ func _mission(s: Dictionary, col: Color, code: String, next: bool, walked: bool)
 		t.position = Vector2(4, 4)
 		t.modulate = Color(1, 1, 1, 0.5 if on else 0.28) if open else Color(0.5, 0.5, 0.5, 0.16)
 		b.add_child(t)
-	var head := UI.label("%s%s" % [code, "  ✓" if done else "" if open else "  🔒"], 22, UI.GREEN.lightened(0.3) if done else (Color.WHITE if open else UI.MUTED), true)
+	var head := UI.label("%s%s" % [code, "  ✓" if done else ""], 22, UI.GREEN.lightened(0.3) if done else (Color.WHITE if open else UI.MUTED), true)
 	head.position = Vector2(10, 4)
 	if next:
 		var tag := UI.label(" NEXT ", 16, Color("1a1200"), true)
@@ -697,6 +697,12 @@ func _mission(s: Dictionary, col: Color, code: String, next: bool, walked: bool)
 		tag.position = Vector2(NODE.x - 58, 6)
 		b.add_child(tag)
 	b.add_child(head)
+	if not open and not done:
+		var lock := UI.icon("lock", 28)
+		if lock:
+			lock.position = Vector2(NODE.x - 38, 6)
+			lock.modulate = Color(1, 1, 1, 0.75)
+			b.add_child(lock)
 	var l := _line(str(ch.get("title", "")), 18, Color.WHITE if open else Color(1, 1, 1, 0.45))
 	l.label_settings.outline_color = Color(0, 0, 0, 0.85)
 	l.label_settings.outline_size = 6

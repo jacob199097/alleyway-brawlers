@@ -24,6 +24,9 @@ def own(fn):
 def lay(s, name):
     if name in LAY:
         LAY[name](s)
+        import set_rim
+        if name in set_rim.RIM:
+            set_rim.RIM[name](s)
         if name in FRAMES:
             frame(s, **FRAMES[name])
 
@@ -55,18 +58,24 @@ class Room:
         return not any((round(x * 5) + i, round(y * 5) + j) in self.full for i in range(-n, n + 1) for j in range(-n, n + 1) if i * i + j * j <= (r * 5) ** 2 + 1)
 
 
-def track(rx=5.55, near=-4.75, far=9.0, corner=1.7, step=0.1):
-    """The way round it: up one side, across the near end, up the other; its corners rounded."""
-    pts = [(-rx, far - i * step) for i in range(int((far - near - corner) / step))]
-    pts += [(-rx + corner - corner * math.cos(t), near + corner - corner * math.sin(t)) for t in [HALF * i / 16 for i in range(17)]]
-    n = int((rx - corner) * 2 / step)
-    pts += [(-rx + corner + i * step, near) for i in range(1, n)]
-    pts += [(rx - corner + corner * math.sin(t), near + corner - corner * math.cos(t)) for t in [HALF * i / 16 for i in range(17)]]
-    pts += [(rx, near + corner + i * step) for i in range(1, int((far - near - corner) / step))]
+def side(y, sx, rx=9.0):
+    """Where the board stops, this far up the table: it leans away from us, so it's wider at the far end."""
+    return max(-rx, -4.55 - 0.27 * (y + 4.1)) if sx < 0 else min(rx, 4.15 + 0.33 * (y + 4.1))
+
+
+def track(rx=9.0, near=-4.75, far=9.0, corner=1.5, step=0.1):
+    """The way round it: down one side, across the near end, up the other; its corners rounded."""
+    pts = [(side(y, -1, rx), y) for y in (far - i * step for i in range(int((far - near - corner) / step)))]
+    a, b = side(near + corner, -1, rx), side(near + corner, 1, rx)
+    pts += [(a + corner - corner * math.cos(t), near + corner - corner * math.sin(t)) for t in [HALF * i / 16 for i in range(17)]]
+    n = int((b - a - corner * 2) / step)
+    pts += [(a + corner + i * step, near) for i in range(1, n)]
+    pts += [(b - corner + corner * math.sin(t), near + corner - corner * math.cos(t)) for t in [HALF * i / 16 for i in range(17)]]
+    pts += [(side(y, 1, rx), y) for y in (near + corner + i * step for i in range(1, int((far - near - corner) / step)))]
     return [Vector(p) for p in pts]
 
 
-def frame(s, rail, tint, lamp, colour, items=(), gap=2.05, h=0.8, n=150, power=60, post=None, touch=None, rx=5.55):
+def frame(s, rail, tint, lamp, colour, items=(), gap=2.05, h=0.8, n=330, power=60, post=None, touch=None, rx=9.0, small=()):
     room = Room(s)
     line, posts, run = track(rx), [], 0.0
     for i, p in enumerate(line):
@@ -98,11 +107,15 @@ def frame(s, rail, tint, lamp, colour, items=(), gap=2.05, h=0.8, n=150, power=6
     if not items:
         return
     got = 0
-    for _ in range(n * 14):                                               # the clutter: big things first, small ones between
+    for _ in range(n * 9):                                                # the clutter: big things first, small ones between
         if got >= n:
             break
         f = got / n
-        x, y = (s.r.choice((-1, 1)) * s.r.uniform(5.9, 9.2), s.r.uniform(-6.9, 7.5)) if s.r.random() < 0.72 else (s.r.uniform(-6.5, 6.5), s.r.uniform(-6.6, -5.1))
+        if s.r.random() < 0.78:
+            y, sx = s.r.uniform(-6.6, 8.5), s.r.choice((-1, 1))
+            x = side(y, sx, rx) + sx * (0.4 + 4.2 * s.r.random() ** 1.5)
+        else:
+            x, y = s.r.uniform(-6.5, 5.5), s.r.uniform(-6.6, -5.1)
         r, make = items[min(len(items) - 1, int(f * len(items) * 0.7 + s.r.random() * len(items) * 0.3))]
         if room.free(x, y, r):
             make(s, x, y)
@@ -453,14 +466,43 @@ def i_fern(tint):
     return lambda s, x, y: fern(s, x, y, _rnd(s, 0.6, 1.2), tint)
 
 
+HEART = [(0, -0.62), (0.34, -0.22), (0.56, 0.10), (0.52, 0.38), (0.30, 0.50), (0.10, 0.42), (0, 0.26), (-0.10, 0.42), (-0.30, 0.50), (-0.52, 0.38), (-0.56, 0.10), (-0.34, -0.22)]
+SPADE = [(0, 0.62)] + [(x, -y - 0.05) for x, y in HEART[1:6]] + [(0.05, -0.36), (0.18, -0.64), (-0.18, -0.64), (-0.05, -0.36)] + [(x, -y - 0.05) for x, y in HEART[7:]]
+DIAMOND = [(0, -0.62), (0.4, 0), (0, 0.62), (-0.4, 0)]
+CHIPS = {"c02828": "e8dcc0", "28407a": "e8dcc0", "d8d0c0": "a82430", "20202a": "e0b850", "2a7a48": "e8dcc0", "c09a30": "2a1c20"}       # (each, and what its marks are)
+
+
+def chip(s, x, y, z, r, h, colour, turn=0.0, top=False):
+    """A casino chip: stripes over its edge, a ring inside them, a suit on the one on top."""
+    m, mark = S("plaster", colour), S("plaster", CHIPS[colour])
+    s.turned(m, x, y, z, [(0, 0), (0.95 * r, 0), (r, 0.18 * h), (r, 0.82 * h), (0.95 * r, h), (0, h)], 30, None, False)
+    for e in range(8):
+        a = TAU * e / 8 + turn
+        way = [(math.cos(a + d), math.sin(a + d)) for d in (-0.17, 0.0, 0.17)]
+        rows = [(0.955 * r, h + 0.0012), (r + 0.0012, 0.82 * h), (r + 0.0012, 0.18 * h)]
+        if top:
+            rows.insert(0, (0.74 * r, h + 0.0012))
+        grid(s, mark, [[(x + k * c, y + k * d, z + zz) for c, d in way] for k, zz in rows], False)
+    if top:
+        for r0, r1 in ((0.60, 0.66),):
+            grid(s, mark, [[(x + k * r * math.cos(TAU * i / 30), y + k * r * math.sin(TAU * i / 30), z + h + 0.0012) for i in range(31)] for k in (r1, r0)], False)
+        b, k = bmesh.new(), 0.62 * r
+        c, d = math.cos(turn), math.sin(turn)
+        suit = (HEART, SPADE, DIAMOND)[int(abs(x * 7 + y * 5)) % 3]
+        f = b.faces.new([b.verts.new((x + k * (p * c - q * d), y + k * (p * d + q * c), z + h + 0.0012)) for p, q in suit])
+        f.normal_update()
+        if f.normal.z < 0:
+            f.normal_flip()
+        s.pour(b, mark)
+
+
 def i_chips(s, x, y):
-    ch = ["c02828", "28407a", "d8d0c0", "20202a", "2a7a48", "c09a30"]
+    ch = list(CHIPS)
     for i in range(s.r.randint(3, 6)):
-        px, py, m = x + _rnd(s, -0.3, 0.3), y + _rnd(s, -0.3, 0.3), S("tiles", s.r.choice(ch))
-        for j in range(s.r.randint(1, 8)):
-            s.turned(m, px + _rnd(s, -0.01, 0.01), py, 0.052 * j, [(0, 0), (0.15, 0), (0.16, 0.01), (0.16, 0.04), (0.15, 0.048), (0, 0.048)], 16, None, False)
-            for e in range(6):
-                slab(s, S("plaster", "d8ccb0"), T(px, py, 0.025 + 0.052 * j) @ RZ(TAU * e / 6 + j), 0.02, 0.05, 0.032, (0.155, 0, 0))
+        px, py, m = x + _rnd(s, -0.3, 0.3), y + _rnd(s, -0.3, 0.3), s.r.choice(ch)
+        n = s.r.randint(1, 8)
+        for j in range(n):
+            chip(s, px + _rnd(s, -0.01, 0.01), py, 0.052 * j, 0.16, 0.049, m, j + 7 * px, j == n - 1)
 
 
 def i_cards(s, x, y):
@@ -622,12 +664,12 @@ def i_blossom(s, x, y):
 
 
 FRAMES = {
-    "alley": dict(rail="kerb", tint="5c5c68", lamp="beacon", colour="b050ff", touch="sparks", items=[(0.42, i_crate("8c7c6c")), (0.36, i_bags), (0.32, i_drum), (0.34, i_carton), (0.30, i_tyre), (0.22, i_junk), (0.16, i_bottles)]),
+    "alley": dict(rx=4.55, rail="kerb", tint="5c5c68", lamp="beacon", colour="b050ff", touch="sparks", items=[(0.42, i_crate("8c7c6c")), (0.36, i_bags), (0.32, i_drum), (0.34, i_carton), (0.30, i_tyre), (0.22, i_junk), (0.16, i_bottles)]),
     "rooftop": dict(rail="kerb", tint="4c4c60", lamp="beacon", colour="40a0ff", touch="sparks", items=[(0.45, i_box), (0.40, i_crate("8a8078")), (0.3, i_junk), (0.28, i_carton), (0.2, i_bottles)]),
-    "crossroads": dict(rail="kerb", tint="585862", lamp="beacon", colour="ff50a8", touch="sparks", n=70, items=[(0.36, i_bags), (0.34, i_carton), (0.32, i_drum), (0.2, i_bottles), (0.22, i_junk)]),
-    "base": dict(rail="block", tint="6c7458", lamp="flood", colour="ffe0a0", power=80, touch="lamp", items=[(0.45, i_crate("7c8860")), (0.34, i_drum), (0.36, i_sack("98907c")), (0.3, i_tyre), (0.45, i_box), (0.2, i_grass("90a060")), (0.22, i_junk)]),
+    "crossroads": dict(rail="kerb", tint="585862", lamp="beacon", colour="ff50a8", power=22, touch="sparks", n=170, items=[(0.36, i_bags), (0.34, i_carton), (0.42, i_crate("5c5048")), (0.3, i_tyre), (0.36, i_bags), (0.2, i_bottles), (0.22, i_junk)]),
+    "base": dict(rail="block", tint="6c7458", lamp="flood", colour="ffe0a0", power=80, touch="lamp", items=[(0.45, i_crate("7c8860")), (0.40, i_crate("4c5438")), (0.36, i_sack("68604c")), (0.3, i_tyre), (0.45, i_box), (0.2, i_grass("90a060")), (0.22, i_junk)]),
     "junkyard": dict(rail="block", tint="8a6450", lamp="brazier", colour="ff8a30", touch="fire", items=[(0.3, i_junk), (0.34, i_tyre), (0.34, i_drum), (0.24, i_junk), (0.4, i_crate("9a7a60")), (0.22, i_junk), (0.2, i_grass("b0a060"))]),
-    "docks": dict(rail="rope", tint="7c6454", lamp="lantern", colour="ffa848", power=80, touch="lamp", items=[(0.36, i_cask()), (0.42, i_crate("9a8064")), (0.34, i_sack()), (0.36, i_coil), (0.3, i_cask("6c5444")), (0.16, i_bottles)]),
+    "docks": dict(rail="rope", tint="7c6454", lamp="lantern", colour="ffa848", power=80, touch="lamp", items=[(0.36, i_cask()), (0.42, i_crate("9a8064")), (0.34, i_sack("7c6444")), (0.36, i_coil), (0.3, i_cask("6c5444")), (0.16, i_bottles)]),
     "crypt": dict(rail="stone", tint="8c80a4", lamp="brazier", colour="b040ff", touch="fire", items=[(0.5, i_stone("8c80a0")), (0.36, i_bones), (0.26, i_candles("ffb060")), (0.36, i_rock("6c6480", 0.3, 0.6)), (0.24, i_candles("d070ff")), (0.3, i_bones)]),
     "graveyard": dict(rail="iron", tint="50545e", lamp="lantern", colour="ffa040", power=80, touch="lamp", items=[(0.44, i_stone()), (0.3, i_rock("7c8490", 0.3, 0.6)), (0.42, i_stone("848c98")), (0.24, i_candles()), (0.18, i_grass("6c8070", 0.45)), (0.34, i_bones), (0.16, i_grass("7c8c78", 0.35))]),
     "clocktower": dict(rail="brass", tint="c8a870", lamp="globe", colour="ffb850", touch="lamp", items=[(0.4, i_gears), (0.42, i_crate("8c7050")), (0.34, i_gears), (0.3, i_books), (0.3, i_gears), (0.24, i_gears)]),
@@ -640,7 +682,7 @@ FRAMES = {
     "mirror": dict(rail="rock", tint="6c5490", lamp="crystal", colour="c060ff", touch="shard", items=[(0.45, i_rock("5c4480")), (0.4, i_shard), (0.3, i_shard), (0.34, i_rock("6c5490", 0.3, 0.6)), (0.26, i_shard)]),
     "caldera": dict(rail="rock", tint="5c4c48", lamp="brazier", colour="ff7020", power=90, touch="fire", items=[(0.42, i_basalt), (0.5, i_rock("5c4c48")), (0.36, i_ember), (0.36, i_basalt), (0.3, i_rock("4c4040", 0.3, 0.6)), (0.34, i_ember), (0.3, i_bones)]),
     "canyon": dict(rail="rope", tint="a07c5c", lamp="lantern", colour="ffa040", touch="lamp", items=[(0.5, i_rock("d08a5c")), (0.32, i_pot), (0.4, i_crate("b08c64")), (0.18, i_grass("c8a860", 0.4)), (0.36, i_rock("c07c50", 0.3, 0.6)), (0.34, i_cask("a07850")), (0.3, i_bones), (0.16, i_grass("a89858", 0.45))]),
-    "grove": dict(rail="log", tint="5c4840", lamp="lantern", colour="ffa848", touch="lamp", n=190, items=[(0.36, i_shroom), (0.4, i_rock("6c7c84")), (0.32, i_fern("4c7858")), (0.34, i_moss("5c8c60")), (0.28, i_shroom), (0.26, i_fern("5c8450")), (0.22, i_shroom), (0.2, i_grass("5c8c70", 0.4))]),
+    "grove": dict(rail="log", tint="5c4840", lamp="lantern", colour="ffa848", touch="lamp", n=420, items=[(0.36, i_shroom), (0.4, i_rock("6c7c84")), (0.32, i_fern("4c7858")), (0.34, i_moss("5c8c60")), (0.28, i_shroom), (0.26, i_fern("5c8450")), (0.22, i_shroom), (0.2, i_grass("5c8c70", 0.4))]),
 }
 
 
@@ -660,8 +702,17 @@ class Floor:
                 best = hit.z
         return best if best is not None else 0.0
 
+    def clear(self, m, pts):
+        """Is this paint (or light) under the cards? That's left off: nothing there may pull the eye from them."""
+        k = m.name.split("|")
+        if k[0] == "S" and k[1] in ("ice", "grass", "canvas"):
+            return False
+        return sum(math.hypot(p[0] - TABLE[0], (p[1] - TABLE[1]) * 1.1) < 4.6 for p in pts) > len(pts) * 0.4
+
     def band(self, m, pts, w, up=0.012, close=False, fine=0.25, worn=0.0):
         """A stripe. worn: how much of it has gone."""
+        if self.clear(m, pts):
+            return
         pts = [Vector((p[0], p[1])) for p in pts] + ([Vector((pts[0][0], pts[0][1]))] if close else [])
         line = [pts[0]]
         for a, b in zip(pts, pts[1:]):
@@ -686,6 +737,8 @@ class Floor:
 
     def shape(self, m, pts, up=0.012, at=TABLE, turn=0.0, k=1.0):
         """A flat piece with these corners (a star, a leaf: any outline), cut fine enough to follow the ground."""
+        if self.clear(m, [at]):
+            return
         b = bmesh.new()
         c, s_ = math.cos(turn) * k, math.sin(turn) * k
         b.faces.new([b.verts.new((at[0] + x * c - y * s_, at[1] + x * s_ + y * c, 0)) for x, y in pts])
@@ -709,6 +762,8 @@ class Floor:
         bpy.data.meshes.remove(me)
 
     def words(self, m, line, x, y, size, turn=0.0, fit=None):
+        if self.clear(m, [(x, y)]):
+            return
         text(self.s, m, line, T(x, y, self.z(x, y) + 0.016) @ RZ(turn) @ RX(-HALF), size, 0.004, fit)
 
 
@@ -1294,8 +1349,8 @@ def graveyard(s):
     post(s, S("plates", "3c4048"), -4.7, -5.4, 2.0, "80ffc8", 2.4, 0.4, 0.6, 120)
     post(s, S("plates", "3c4048"), 7.0, -3.6, 2.2, "80ffc8", 2.2, 0.4, 2.8, 120)
     for i in range(5):
-        with s.moving("float", 0.5 + 0.08 * i, [-5.6, 5.3, -6.9, 6.9, 0.6][i], [1.6, 2.2, -2.4, -1.2, 7.6][i], 1.3 + 0.2 * i):      # lights with nobody holding them
-            s.turned(Glow("90ffd8", 2.6), 0, 0, 0, [(0, -0.05), (0.05, -0.02), (0.06, 0.02), (0.03, 0.10), (0, 0.2)], 12)
+        with s.moving("wisp", 0.5 + 0.08 * i, [-5.6, 5.3, -6.9, 6.9, 0.6][i], [1.6, 2.2, -2.4, -1.2, 7.6][i], 1.3 + 0.2 * i):      # lights with nobody holding them
+            s.turned(Glow("90ffd8", 2.6), 0, 0, 0, [(0, -0.05), (0.05, -0.02), (0.06, 0.02), (0.03, 0.10), (0, 0.24)], 12)
     grass(s, S("grass", "7c8c78"), [(x, y, f.z(x, y)) for x, y in spots(s, 260, -8, -6, 8, 7, lambda x, y: math.hypot(x, y - 1.2) < 3.8)], 0.3, 8, 0.12)
     leaves(s, spots(s, 150, -7, -6, 7, 6, None), ["6c4c34", "7c5c3c", "4c3c34"], 0.05, 0.09)
     s.touch("ghost", 0, 1.2, 0.0, 1.0)
@@ -1447,16 +1502,13 @@ def casino(s):
         a = HALF * i + HALF / 2
         f.shape(m, sh, 0.016, (1.72 * math.cos(a), 1.2 + 1.72 * math.sin(a)), 0, 1.0)
     # Gold everywhere: chips by the stack, a fountain of coins, cards the size of doors, ropes
-    ch = ["c02828", "28407a", "d8d0c0", "20202a", "2a7a48", "c09a30"]
+    ch = list(CHIPS)
     for x, y, k in ((-5.2, -1.2, 1), (-5.8, -4.6, 1.2), (5.4, -5.0, 1.3), (6.0, -1.3, 1.1), (2.6, -5.3, 0.8), (-3.2, -5.4, 0.8), (6.8, -3.2, 1.0)):
         for i in range(7):
             a, d = TAU * i / 7, 0.38 * k * (i > 0)
-            px, py, m = x + d * math.cos(a), y + d * math.sin(a), S("tiles", ch[(i + int(x * 3)) % 6])
-            for j in range(s.r.randint(2, 9)):
-                z = 0.055 * k * j
-                s.turned(m, px + s.r.uniform(-0.008, 0.008), py, z, [(0, 0), (0.17 * k, 0), (0.18 * k, 0.01), (0.18 * k, 0.042 * k), (0.17 * k, 0.05 * k), (0, 0.05 * k)], 20, None, False)
-                for e in range(6):
-                    slab(s, iv, T(px, py, z + 0.026 * k) @ RZ(TAU * e / 6 + j), 0.02, 0.06 * k, 0.034 * k, (0.174 * k, 0, 0))
+            px, py, n = x + d * math.cos(a), y + d * math.sin(a), s.r.randint(2, 9)
+            for j in range(n):
+                chip(s, px + s.r.uniform(-0.008, 0.008), py, 0.055 * k * j, 0.18 * k, 0.052 * k, ch[(i + int(x * 3)) % 6], j + 7 * px, j == n - 1)
     for i in range(260):
         x, y = s.r.choice((s.r.gauss(-6.2, 0.7), s.r.gauss(6.4, 0.7))), s.r.gauss(-2.8, 1.2)
         s.turned(S("brass", "e0c070"), x, y, s.r.uniform(0.0, 0.03), [(0, 0), (0.055, 0), (0.06, 0.006), (0.055, 0.012), (0, 0.012)], 10, RX(s.r.uniform(-0.2, 0.2)), False)
@@ -1947,7 +1999,7 @@ def grove(s):
 @own
 def crossroads(s):
     f = Floor(s, *_of(s, "asphalt"))
-    w, ye = S("plaster", "c8c8c4"), S("plaster", "d0a030")
+    w, ye = S("plaster", "66666c"), S("plaster", "d0a030")
     # The manhole everything meets at, zebra crossings, arrows, the skid of whoever left last
     c = (0.0, 0.8)
     for r, z in ((0.62, 0.012), (0.80, 0.004)):

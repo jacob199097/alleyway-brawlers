@@ -37,6 +37,7 @@
 
 const { randomUUID } = require('crypto');
 const { awayNotGone } = require('./away');
+const { arenaPlay } = require('./arenaPlay');   // (a click on the arena's scenery: what may be passed on)
 const { viewFor, filterEvent, statsFilter } = require('./onlineMatch');
 const { rename } = require('./ffaMatch');
 const { arenaBonus } = require('../utils/arenas');   // (the district's arena: its effect for everyone)
@@ -532,6 +533,15 @@ function createCoopService(io, deps) {
             s.lastEmote = now;
             s.emotes = (s.emotes || 0) + 1;
             emitTo(match.seats[partnerOf(seatOf(match, me))].playerId, 'coop:emote', { matchId, key });
+        });
+
+        // A click on the arena's scenery: the partner sees it too
+        socket.on('coop:arena', (data = {}) => {
+            const match = byPlayer.get(me);
+            if (!match || match.id !== data?.matchId || match.over) return;
+            const seat = seatOf(match, me);
+            const play = arenaPlay(match.seats[seat], data, ['poke']);
+            if (play) emitTo(match.seats[partnerOf(seat)].playerId, 'coop:arena', { matchId: match.id, ...play });
         });
 
         socket.on('coop:concede', ({ matchId } = {}) => {

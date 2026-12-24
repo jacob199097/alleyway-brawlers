@@ -61,6 +61,10 @@ const LIGHTER = [
       params: { 'process/size_limit': 2400 } },
     { test: (p) => p.startsWith('assets/live/card_') && p.endsWith('.webp.import') && !p.endsWith('_p.webp.import'),   // animated cards' depth
       params: { 'process/size_limit': 640 } },
+    { test: (p) => /^assets\/city\/city_[^_]+\.webp\.import$/.test(p),   // Story Mode's city (the rest of its pictures are small already)
+      params: { 'process/size_limit': 2560 } },
+    { test: (p) => /^assets\/city\/.*_z\.png\.import$/.test(p),   // (numbers, not colours: made smaller, its windows would run into each other)
+      params: { 'process/size_limit': 0 } },
     { test: (p) => p === 'assets/live/fx.webp.import',   // and their effects
       params: { 'process/size_limit': 2048 } },
     { test: (p) => p.endsWith('.png.import'),   // everything else: the menu signs, title, card backs, ... are
@@ -68,8 +72,8 @@ const LIGHTER = [
 
 ];
 
-// What a phone's build leaves out: the 3D arenas, the arenas' props and the turf map's city (phones show the paintings).
-const LEFT_OUT = /^assets\/(models\/(set_|prop_|city\.glb)|surfaces\/[^/]+\.)/;
+// What a phone's build leaves out: the 3D arenas, the arenas' props and the turf map (phones show the same as stills).
+const LEFT_OUT = /^assets\/(film\/|models\/(set_|prop_)|surfaces\/[^/]+\.)/;
 
 const signing = debug || prepare ? null : releaseKey();
 const PUSH = join(ROOT, 'android', 'alleyway_push');

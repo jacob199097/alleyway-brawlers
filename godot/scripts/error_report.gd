@@ -86,7 +86,7 @@ func _add(kind: String, message: String, location: String, detail: String) -> vo
 static func _last_log_tail(lines: int) -> String:
 	var dir := "user://logs"
 	var files: Array = []
-	for f in DirAccess.get_files_at(dir):
+	for f in DirAccess.get_files_at(dir) if DirAccess.dir_exists_absolute(dir) else PackedStringArray():   # (none yet, the first time)
 		if f.begins_with("godot") and f.ends_with(".log") and f != "godot.log":
 			files.append(f)
 	if files.is_empty():
