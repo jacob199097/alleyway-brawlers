@@ -87,6 +87,7 @@ const INK := Color(0.03, 0.03, 0.08, 0.92)
 const AttackArrow := preload("res://scripts/duel/attack_arrow.gd")
 const Tutorial := preload("res://scripts/duel/tutorial.gd")
 const Keywords := preload("res://scripts/keywords.gd")
+const Weight := preload("res://scripts/duel/weight_fx.gd")   # (how hard a card lands, and on what)
 const ArenaRoulette := preload("res://scripts/ui/arena_roulette.gd")
 const Plate := preload("res://scripts/ui/plate.gd")
 const Banner := preload("res://scripts/ui/banner.gd")
@@ -104,6 +105,10 @@ const Totem := preload("res://scripts/duel/totem.gd")   # the clans' emblems in 
 const ArenaProps := preload("res://scripts/duel/arena_props.gd")
 const Arena3D := preload("res://scripts/duel/arena_3d.gd")
 const Finisher := preload("res://scripts/duel/finisher.gd")   # (how each clan ends a match)
+const Entrance := preload("res://scripts/duel/clan_entrance.gd")   # (how each clan's Legendaries arrive)
+const PlayOfMatch := preload("res://scripts/ui/play_of_match.gd")   # (your biggest turn, before the results)
+const CrewBadge := preload("res://scripts/ui/crew_badge.gd")
+const KoFx := preload("res://scripts/duel/ko_fx.gd")     # (how each clan's characters go)
 const Hype := preload("res://scripts/duel/hype.gd")     # the crowd's meter beside the board
 const COOP_BOSS_K := 0.74   # the boss's board is bigger than yours and your ally's
 const REPLAY_GAP := 0.35   # seconds between moves when watching a replay
@@ -522,6 +527,7 @@ func _exit_tree() -> void:
 	CardView.scene_light = Color(0, 0, 0, 0)   # (the arena's light stays in its match)
 	CardView.depth_at = Callable()   # (and its table perspective)
 	Game.sound.calm(0.8)   # (and its music's layers and filter)
+	Game.sound.room({})      # (and its echo)
 
 
 ## The opening: the two leaders square off. Each slides in large over its clan's colour with its name,
@@ -613,6 +619,16 @@ func _match_intro(effect_title := "") -> void:
 		var prof := _intro_profile(side)
 		if prof.get("clan") is String and str(prof.clan) == str(v.card.get("clan", "")) and prof.get("clan_level") != null:
 			clan_l.text += "  ·  MASTERY %d" % int(prof.clan_level)   # (their mastery with the clan they're playing)
+		if prof.get("crew") is Dictionary:   # who they run with (screens/crew.gd)
+			var with := HBoxContainer.new()
+			with.alignment = BoxContainer.ALIGNMENT_CENTER
+			with.add_theme_constant_override("separation", 10)
+			with.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			with.add_child(CrewBadge.make(prof.crew, 40))
+			var with_l := _label(24, CrewBadge.tint(prof.crew).lightened(0.35), true)
+			with_l.text = str(prof.crew.get("name", "")).to_upper()
+			with.add_child(with_l)
+			box.add_child(with)
 		var plate := _intro_plate(side, prof, col)   # their nameplate, over their leader
 		plate.position = Vector2(spots[side].x - 310.0, 128)
 		plate.modulate.a = 0.0
@@ -1748,7 +1764,7 @@ func _process(delta: float) -> void:
 	if not _valid.is_empty():
 		queue_redraw()
 	if _dragging and _press:
-		_press.position = _press.position.lerp(Game.pad.pointer(self), minf(1.0, delta * 25.0))
+		_press.carry(Game.pad.pointer(self), delta)
 	if not _replay.is_empty():
 		_step_replay(delta)
 	elif _online:
@@ -2691,8 +2707,31 @@ func _start_match_session(ranked: bool) -> void:
 		_match_id = str(r.data.get("matchId", ""))
 
 
+## The turn's blows, for the Play of the Match (play_of_match.gd note).
+var _play_log := {}
+
+
+func _note_play(ev: Dictionary) -> void:
+	var seen := {}
+	match str(ev.get("type", "")):
+		"clash":
+			var foe := str(ev.get("foe", DuelState.other(ev.side)))
+			var a: CardView = field[ev.side].get(ev.from)
+			var b: CardView = field[foe].get(ev.target) if field.has(foe) else null
+			seen = {"from": a.card if a else {}, "target": b.card if b else {}, "leader": _leader_seen.get(foe, {})}
+		"damage", "ko":
+			if duel.active == "player" and _last_played.get("side") == "player":   # (no blow behind it: your last card's doing)
+				seen = {"played": _last_played.get("card", {}), "leader": _leader_seen.get(ev.side, {})}
+		"attack", "turn":
+			pass
+		_:
+			return
+	PlayOfMatch.note(_play_log, ev, duel.turn, seen)
+
+
 ## Bookkeeping for the post-match screen: cards the player played and morale dealt per card.
 func _track(ev: Dictionary) -> void:
+	_note_play(ev)
 	match ev.type:
 		"summon", "set", "hustle":
 			if ev.side == "player" and not ev.get("set", false):
@@ -3062,14 +3101,15 @@ func _ev_summon(ev: Dictionary) -> void:
 		elif _clan_style(c, "summon") == "spotlight":
 			await _spotlight_in(v, target, heavy)
 		else:
-			var rise := Vector2(0, -70 if side == "player" else 70)
-			await v.move_to(target + rise, 1.75, v.home_rot, 0.3 if heavy else 0.24).finished
+			var w := v.weight   # (a heavy one goes up higher and slower, hangs, and comes down like a stone)
+			var rise := Vector2(0, -lerpf(50.0, 95.0, w) if side == "player" else lerpf(50.0, 95.0, w))
+			await v.move_to(target + rise, lerpf(1.5, 1.95, w), v.home_rot, lerpf(0.2, 0.34, w)).finished
 			if heavy:
 				_cam_focus(target, 1.07, 0.3)
-			await _wait(0.16 if heavy else 0.05)
-			await v.move_to(target, 1.0, v.home_rot, 0.1, Tween.TRANS_QUAD, Tween.EASE_IN).finished
+			await _wait(lerpf(0.03, 0.18, w))
+			await v.move_to(target, 1.0, v.home_rot, lerpf(0.13, 0.09, w), Tween.TRANS_QUART, Tween.EASE_IN).finished
 			v.kick(Vector2(0, 1 if side == "player" else -1), 16.0)
-			await _impact(target, heavy)
+			await _impact(target, heavy, v)
 			if heavy:
 				_cam_reset(0.45)
 				_dim(0.0, 0.35)
@@ -3754,7 +3794,7 @@ func _airdrop(v: CardView, target: Vector2, col: Color, heavy: bool) -> void:
 	var gone := create_tween()
 	gone.tween_property(reticle, "alpha", 0.0, 0.25)
 	gone.tween_callback(reticle.queue_free)
-	await _impact(target, heavy)
+	await _impact(target, heavy, v)
 	if heavy:
 		_cam_reset(0.45)
 		_dim(0.0, 0.35)
@@ -3813,7 +3853,7 @@ func _grave_rise(v: CardView, target: Vector2, heavy: bool) -> void:
 	cool.tween_method(func(x: float): rm.set_shader_parameter("heat", x), 1.0, 0.0, 0.8)
 	cool.tween_callback(rift.queue_free)
 	_ring(target, violet, 1.5 if heavy else 1.15)
-	await _impact(target, heavy)
+	await _impact(target, heavy, v)
 	if heavy:
 		_cam_reset(0.45)
 		_dim(0.0, 0.35)
@@ -3949,7 +3989,7 @@ func _deal_in(v: CardView, target: Vector2, heavy: bool) -> void:
 	_ring(target, gold, 1.3 if heavy else 1.0)
 	_flame_burst(target, 280.0 if heavy else 220.0, Color(1.0, 0.97, 0.82), Color(1.0, 0.7, 0.18), 0.45)
 	_suits(target, 8 if heavy else 6)
-	await _impact(target, heavy)
+	await _impact(target, heavy, v)
 	if heavy:
 		_cam_reset(0.45)
 		_dim(0.0, 0.35)
@@ -4383,62 +4423,10 @@ func _wave_in(v: CardView, target: Vector2, heavy: bool) -> void:
 	close.tween_property(pool, "modulate:a", 0.0, 0.5)
 	close.tween_callback(pool.queue_free)
 	_ring(target, sea, 1.5 if heavy else 1.15)
-	await _impact(target, heavy)
+	await _impact(target, heavy, v)
 	if heavy:
 		_cam_reset(0.45)
 		_dim(0.0, 0.35)
-
-
-## Pirates KO: a whirlpool opens under the card and it spins down into it, darkening, bubbles rising,
-## until the water closes over it in a last splash.
-func _sink_ko(v: CardView) -> void:
-	var sea := Color(0.2, 0.85, 0.8)
-	var at := v.position
-	var size := CardView.SIZE * v.scale
-	Sfx.play("ko", 0.9)
-	Sfx.play("splash", 0.75, -3.0)
-	shake(9)
-	_post_pulse("aberration", 5.0, 0.35)
-	_stamp(at, "K.O.", Color(0.35, 0.95, 0.85))
-	var swirl := Node2D.new()   # (rings of water turning, drawn as broken arcs)
-	swirl.position = at + Vector2(0, size.y * 0.2)
-	swirl.z_index = v.z_index - 1
-	swirl.scale = Vector2(1.0, 0.55)
-	swirl.draw.connect(func():
-		for i in 4:
-			var r := size.x * (0.25 + 0.2 * i)
-			for j in 3:
-				var a0 := j * TAU / 3.0 + i * 0.7
-				swirl.draw_arc(Vector2.ZERO, r, a0, a0 + 1.4, 18, Color(sea, 0.55 - 0.1 * i), 5.0 - i, true))
-	cards_layer.add_child(swirl)
-	var pit := Sprite2D.new()   # (the dark eye of it)
-	pit.texture = ArenaLife._soft_dot()
-	pit.position = swirl.position
-	pit.modulate = Color(0.0, 0.08, 0.1, 0.85)
-	pit.scale = Vector2(2.4, 1.2) * size.x / 64.0
-	pit.z_index = v.z_index - 2
-	cards_layer.add_child(pit)
-	var turn := swirl.create_tween().set_parallel()
-	turn.tween_property(swirl, "rotation", -TAU * 1.6, 1.3)
-	turn.tween_property(swirl, "modulate:a", 0.0, 0.4).set_delay(0.95)
-	_bubbles(at, size)
-	var down := create_tween().set_parallel()
-	down.tween_property(v, "rotation", v.rotation + 2.2, 1.0).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	down.tween_property(v, "scale", v.scale * 0.25, 1.0).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	down.tween_property(v, "position", swirl.position, 1.0).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	down.tween_property(v, "modulate", Color(0.1, 0.35, 0.4, 0.0), 1.0).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	await down.finished
-	Sfx.play("splash", 1.2, -5.0)
-	_water_spray(swirl.position, size.x * 0.5, 14, sea, Color(0.85, 1.0, 0.98))
-	_ring(swirl.position, sea, 1.0)
-	var shut := pit.create_tween()
-	shut.tween_property(pit, "modulate:a", 0.0, 0.5)
-	shut.tween_callback(pit.queue_free)
-	get_tree().create_timer(0.5).timeout.connect(swirl.queue_free)
-	if v == _hovered:
-		_hovered = null
-	v.queue_free()
-	await _wait(0.2)
 
 
 ## Sea spray bursting up from at: water drops thrown up and falling back, and white foam
@@ -4921,83 +4909,10 @@ func _firewall_in(v: CardView, target: Vector2, heavy: bool) -> void:
 	land.tween_property(v, "scale", Vector2.ONE * v.board_scale, 0.22)
 	_burst(target, ember, 18 if heavy else 12, 300.0, 0.9, -160.0)
 	_ring(target, ember, 1.5 if heavy else 1.15)
-	await _impact(target, heavy)
+	await _impact(target, heavy, v)
 	if heavy:
 		_cam_reset(0.45)
 		_dim(0.0, 0.35)
-
-
-## Arsonists KO: the card catches fire, chars, and burns away from the top down, cinders and ash
-## drifting up off it, then a last curl of smoke.
-func _ash_ko(v: CardView) -> void:
-	var ember := Color(1.0, 0.42, 0.08)
-	var hot := Color(1.0, 0.88, 0.5)
-	Sfx.play("ko", 0.95)
-	Sfx.play("fire_roar", 1.25, -5.0)
-	shake(10)
-	_post_pulse("aberration", 6.0, 0.35)
-	_stamp(v.position, "K.O.", Color(1.0, 0.5, 0.15))
-	var size := CardView.SIZE * v.scale
-	var fire := _flame_row(v.position + Vector2(0, size.y * 0.45), size.x * 1.1, size.y * 1.15, 4, v.get_parent(), v.z_index + 1, hot, ember, 0.55)
-	var roar := create_tween()
-	roar.tween_method(_row_life.bind(fire), 0.0, 1.0, 0.15)
-	roar.tween_interval(0.55)
-	roar.tween_method(_row_life.bind(fire), 1.0, 0.0, 0.5)
-	roar.tween_callback(_row_free.bind(fire))
-	_cinders(v.position, size)
-	v.reveal_color = ember
-	var burn := create_tween().set_parallel()
-	burn.tween_property(v, "modulate", Color(0.6, 0.42, 0.34), 0.35)   # (scorched)
-	burn.tween_property(v, "reveal", 0.0, 0.95).set_delay(0.12).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
-	await burn.finished
-	_smoke_puff(v.position + Vector2(0, -size.y * 0.3), size.x * 1.6, Color(0.14, 0.12, 0.12))
-	if v == _hovered:
-		_hovered = null
-	v.queue_free()
-	await _wait(0.2)
-
-
-## Militia KO: an explosion under the card throws it up, spinning and blackened, debris and smoke
-## flying, and leaves a scorch mark on the ground, smoking.
-func _blast_ko(v: CardView) -> void:
-	var at := v.position
-	var size := CardView.SIZE * v.scale
-	Sfx.play("ko", 0.9)
-	Sfx.play("boom", 0.75)
-	shake(20)
-	_shockwave(at, 0.8)
-	_post_pulse("aberration", 10.0, 0.35)
-	_stamp(at, "K.O.", Color(0.75, 1.0, 0.35))
-	_flame_burst(at + Vector2(0, size.y * 0.15), size.x * 2.2, Color(1.0, 0.85, 0.5), Color(1.0, 0.4, 0.08), 0.5)
-	_shards(at, Vector2.UP, 18, [Color(0.45, 0.42, 0.36, 1.0), Color(0.3, 0.28, 0.24, 0.9), Color(0.2, 0.18, 0.16, 0.0)])   # (debris)
-	_sparks(at, Vector2.UP, Color(1.0, 0.7, 0.3), 26, 150.0)
-	_smoke_puff(at, size.x * 2.4, Color(0.16, 0.15, 0.13))
-	# The scorch mark, left smoking
-	var mark := Sprite2D.new()
-	mark.texture = ArenaLife._soft_dot()
-	mark.position = at + Vector2(0, size.y * 0.2)
-	mark.scale = Vector2(2.6, 1.3) * size.x / 64.0
-	mark.modulate = Color(0.0, 0.0, 0.0, 0.75)
-	mark.z_index = 5
-	cards_layer.add_child(mark)
-	var fade := mark.create_tween()
-	fade.tween_interval(0.9)
-	fade.tween_property(mark, "modulate:a", 0.0, 1.0)
-	fade.tween_callback(mark.queue_free)
-	get_tree().create_timer(0.5).timeout.connect(func(): _smoke_puff(mark.position + Vector2(0, -30), size.x * 1.4, Color(0.2, 0.19, 0.17)))
-	# The card thrown up, spinning, blackened, and gone
-	var side := 1.0 if randf() < 0.5 else -1.0
-	var t := create_tween().set_parallel()
-	t.tween_property(v, "modulate", Color(0.3, 0.28, 0.24, 1.0), 0.15)
-	t.tween_property(v, "position", at + Vector2(side * 70.0, -140.0), 0.45).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	t.tween_property(v, "rotation", v.rotation + side * 2.6, 0.6)
-	t.tween_property(v, "scale", v.scale * 0.6, 0.6)
-	t.tween_property(v, "modulate:a", 0.0, 0.3).set_delay(0.3)
-	await t.finished
-	if v == _hovered:
-		_hovered = null
-	v.queue_free()
-	await _wait(0.2)
 
 
 ## Neutral summon: a streetlamp flickers on over the spot, the card drops into its light and lands in
@@ -5058,7 +4973,7 @@ func _spotlight_in(v: CardView, target: Vector2, heavy: bool) -> void:
 	_smoke_puff(Vector2(target.x + size.x * 0.45, foot_y - 20.0), size.x * 1.1 * k, dust)
 	_burst(Vector2(target.x, foot_y - 10.0), Color(0.62, 0.58, 0.5), 14 if heavy else 9, 260.0, 0.5, 600.0)   # (grit)
 	_ring(target, warm, 1.4 if heavy else 1.1)
-	await _impact(target, heavy)
+	await _impact(target, heavy, v)
 	var off := create_tween().set_parallel()
 	off.tween_property(cone, "modulate:a", 0.0, 0.45)
 	off.tween_property(pool, "modulate:a", 0.0, 0.45)
@@ -5117,34 +5032,6 @@ func _brawl_strike(a: CardView, d: CardView, tpos: Vector2, dir: Vector2, big: b
 	if big:
 		_impact_frame(0.06)
 	a.create_tween().tween_property(a, "rotation", a.home_rot, 0.22).set_trans(Tween.TRANS_SINE)
-
-
-## Neutral KO: knocked out cold. K.O.! bursts out, the card is sent spinning back toward its own side
-## and drops, cartoon stars circle where it stood, and a puff of alley dust.
-func _knockout_ko(v: CardView) -> void:
-	var at := v.position
-	var size := CardView.SIZE * v.scale
-	Sfx.play("ko", 1.0)
-	Sfx.play("slam", 0.8)
-	shake(14)
-	_post_pulse("aberration", 7.0, 0.35)
-	_comic_burst(at + Vector2(0, -size.y * 0.2), "K.O.!", true)
-	_dizzy_stars(at + Vector2(0, -size.y * 0.42), size.x * 0.45)
-	var away := 1.0 if at.y > DIVIDER_Y else -1.0   # (back toward its owner's side)
-	var side := 1.0 if randf() < 0.5 else -1.0
-	var t := create_tween().set_parallel()
-	t.tween_property(v, "position", at + Vector2(side * 60.0, away * 110.0), 0.5).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	t.tween_property(v, "rotation", v.rotation + side * 3.4, 0.5).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	t.tween_property(v, "scale", v.scale * 0.72, 0.5)
-	t.tween_property(v, "modulate", Color(0.45, 0.43, 0.42, 1.0), 0.3)
-	t.tween_property(v, "modulate:a", 0.0, 0.3).set_delay(0.45)
-	await _wait(0.42)
-	_smoke_puff(at + Vector2(side * 60.0, away * 110.0 + size.y * 0.2), size.x * 1.5, Color(0.42, 0.4, 0.37))
-	await t.finished
-	if v == _hovered:
-		_hovered = null
-	v.queue_free()
-	await _wait(0.25)
 
 
 ## A comic-book word in a jagged yellow starburst with a black outline: it pops in big, wobbles, and fades.
@@ -5262,42 +5149,6 @@ func _dizzy_stars(center: Vector2, radius: float) -> void:
 			s.queue_free())
 
 
-## Wildcard KO: the card turns away and bursts into a hand of playing cards that fan out, then
-## scatter, spinning, with a spill of chips.
-func _fold_ko(v: CardView) -> void:
-	var gold := Color(1.0, 0.82, 0.35)
-	var at := v.position
-	Sfx.play("ko", 1.1)
-	Sfx.play("shuffle", 1.3, -2.0)
-	shake(12)
-	_post_pulse("aberration", 6.0, 0.35)
-	_stamp(at, "K.O.", gold)
-	var turn := create_tween().set_parallel()
-	turn.tween_property(v, "scale:x", 0.0, 0.16).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	turn.tween_property(v, "modulate:a", 0.0, 0.16).set_delay(0.06)
-	for col in [Color(0.85, 0.1, 0.12), Color(0.1, 0.08, 0.1), gold]:   # (chips)
-		_burst(at, col, 7, 360.0, 0.6, 600.0)
-	var n := 7
-	for i in n:
-		var c := _playing_card(i)
-		c.position = at - c.pivot_offset
-		c.rotation = v.home_rot
-		var fan := (i - (n - 1) / 2.0) * 0.28
-		var out := at + Vector2.from_angle(-PI / 2 + fan * 1.6) * randf_range(170.0, 240.0) + Vector2(0, 60) - c.pivot_offset
-		var t := c.create_tween()
-		t.tween_property(c, "rotation", fan, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)   # (a hand, fanned)
-		t.tween_interval(0.12)
-		t.tween_property(c, "position", out, 0.6).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)   # (then scattered)
-		t.parallel().tween_property(c, "rotation", fan + randf_range(-4.0, 4.0), 0.6)
-		t.parallel().tween_property(c, "modulate:a", 0.0, 0.3).set_delay(0.35)
-		t.tween_callback(c.queue_free)
-	_ring(at, gold, 1.3)
-	await _wait(0.7)
-	if v == _hovered:
-		_hovered = null
-	v.queue_free()
-
-
 ## A small playing card (Wildcard's KO): white with a gold edge, a suit in the middle.
 func _playing_card(i: int) -> Control:
 	var c := Panel.new()
@@ -5322,42 +5173,6 @@ func _playing_card(i: int) -> Control:
 	c.z_index = 450
 	fx.add_child(c)
 	return c
-
-
-## Underworld KO: the ground cracks open under the card in violet light and it's pulled down into the
-## rift, darkening as it sinks; souls escape as the cracks close.
-func _rift_ko(v: CardView) -> void:
-	var violet := Color(0.72, 0.32, 1.0)
-	var at := v.position
-	var size := CardView.SIZE * v.scale
-	Sfx.play("ko", 0.8)
-	Sfx.play("slam", 0.55, -3.0)
-	Sfx.play("riser", 0.5, -8.0)
-	shake(12)
-	_post_pulse("aberration", 8.0, 0.35)
-	_stamp(at, "K.O.", violet.lightened(0.3))
-	var rift := _fx_rect(FX_RIFT, at + Vector2(0, size.y * 0.3), Vector2(size.x * 2.0, size.y * 1.0), {"color": violet, "seed": randf() * 50.0, "gain": 0.85}, cards_layer, v.z_index - 1)
-	var rm: ShaderMaterial = rift.material
-	create_tween().tween_method(func(x: float): rm.set_shader_parameter("open", x), 0.0, 1.0, 0.3).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
-	_burst(at + Vector2(0, size.y * 0.3), violet, 14, 240.0, 0.6, -80.0)
-	await _wait(0.15)
-	# Pulled down: it lurches, then sinks into the light, shrinking and darkening
-	var t := create_tween()
-	t.tween_property(v, "position", at + Vector2(0, -12), 0.08)
-	t.set_parallel()
-	t.chain().tween_property(v, "position", at + Vector2(0, size.y * 0.32), 0.55).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	t.tween_property(v, "scale", Vector2(v.scale.x * 0.55, v.scale.y * 0.3), 0.55).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	t.tween_property(v, "modulate", Color(0.45, 0.25, 0.7, 0.0), 0.55).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	await t.finished
-	_souls(at + Vector2(0, size.y * 0.2), violet, 14)
-	_flame_burst(at + Vector2(0, size.y * 0.3), size.x * 1.2, Color(1.0, 0.82, 1.0), violet, 0.4)
-	var close := create_tween()
-	close.tween_method(func(x: float): rm.set_shader_parameter("heat", x), 1.0, 0.0, 0.7)
-	close.tween_callback(rift.queue_free)
-	if v == _hovered:
-		_hovered = null
-	v.queue_free()
-	await _wait(0.2)
 
 
 ## Cinders and ash coming off a burning card (size: the card's), drifting up and swaying.
@@ -5398,52 +5213,6 @@ func _cinders(at: Vector2, size: Vector2) -> void:
 		get_tree().create_timer(2.8).timeout.connect(p.queue_free)
 
 
-## Nebula KO: the card shatters into stardust that drifts up and away.
-func _stardust(v: CardView, col: Color) -> void:
-	v.flash()
-	Sfx.play("ko", 1.25)
-	Sfx.play("effect", 0.6, -2.0)
-	shake(12)
-	_post_pulse("aberration", 8.0, 0.35)
-	_stamp(v.position, "K.O.", col.lightened(0.3))
-	var dust := CPUParticles2D.new()
-	dust.position = v.position
-	dust.one_shot = true
-	dust.explosiveness = 0.75
-	dust.amount = 140
-	dust.lifetime = 1.4
-	dust.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
-	dust.emission_rect_extents = CardView.SIZE / 2.0 * v.scale.x
-	dust.direction = Vector2.UP
-	dust.spread = 180.0
-	dust.initial_velocity_min = 20.0
-	dust.initial_velocity_max = 140.0
-	dust.gravity = Vector2(0, -70)
-	dust.damping_min = 20.0
-	dust.damping_max = 40.0
-	dust.scale_amount_min = 1.5
-	dust.scale_amount_max = 4.0
-	var g := Gradient.new()
-	g.set_color(0, Color.WHITE)
-	g.add_point(0.35, col.lightened(0.25))
-	g.set_color(g.get_point_count() - 1, Color(col, 0.0))
-	dust.color_ramp = g
-	dust.material = _add_mat
-	dust.z_index = 450
-	fx.add_child(dust)
-	dust.emitting = true
-	get_tree().create_timer(2.0).timeout.connect(dust.queue_free)
-	_ring(v.position, col.lightened(0.4), 1.6)
-	var t := create_tween().set_parallel()
-	t.tween_property(v, "modulate:a", 0.0, 0.45)
-	t.tween_property(v, "scale", v.scale * 1.15, 0.45).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	await t.finished
-	if v == _hovered:
-		_hovered = null
-	v.queue_free()
-	await _wait(0.2)
-
-
 ## Promotion: chevrons stream up through the card.
 func _level_chevrons(pos: Vector2, col: Color) -> void:
 	for i in 5:
@@ -5460,36 +5229,11 @@ func _level_chevrons(pos: Vector2, col: Color) -> void:
 		t.chain().tween_callback(ch.queue_free)
 
 
-## A Legendary enters (summoned, called in or played): the screen darkens, the card trembles in a
-## pillar of gold light, rises to centre stage under turning rays with "LEGENDARY" and its name,
-## and lands with a shockwave (like a leader awakening).
+## A Legendary enters (summoned, called in or played): as a comic panel its clan has its way with, that bursts
+## open with the card in it (clan_entrance.gd). The clan's own summon then takes it to its place.
 func _legendary_entrance(v: CardView, c: Dictionary) -> void:
-	var col := UI.rarity_color(5)
-	_dim(0.82, 0.3)
-	Sfx.play("riser", 0.6)
-	_light_column(v.position, col)
-	for i in 6:   # it stirs
-		v.kick(Vector2(randf_range(-1, 1), randf_range(-1, 1)), 10.0 + i * 3.0)
-		shake(2.0 + i)
-		if i % 2 == 0:
-			_sparks(v.position, Vector2.UP, col.lightened(0.3), 6, 120.0)
-		await _wait(0.07)
-	Sfx.play("ambush", 0.9)
-	var totem := _totem_behind(c)
-	await _showcase(v, c, col, "LEGENDARY · %s" % str(c.get("name", "")).to_upper())
-	var center := Vector2(1080, DIVIDER_Y)
-	_shockwave(center, 1.0)
-	_impact_frame(0.06)
-	shake(20)
-	_post_pulse("aberration", 12.0, 0.45)
-	_burst(center, col.lightened(0.4), 50, 700, 1.0, -100.0)
-	_ring(center, Color.WHITE, 2.8)
-	Sfx.play("legendary")
-	if totem:
-		totem.knock(0.5)
-	await _wait(0.35)
-	if totem:
-		totem.leave()
+	Game.buzz(120, 0.5)
+	await Entrance.play(self, v, c, "LEGENDARY · %s" % str(c.get("name", "")).to_upper(), _clan_color(c))
 
 
 ## Luck: a coin flips (or a die tumbles) over the card, then lands on the result: outlined green
@@ -6383,7 +6127,8 @@ func _ev_ko(ev: Dictionary) -> void:
 	if v == null:
 		return
 	Game.buzz(80, 1.0)   # (a KO: the longest buzz)
-	_scar(v.position, "splat", 170.0, _clan_color(v.card))   # (it leaves a stain of its colour where it fell)
+	if not v.face_up or _clan_style(v.card, "ko") == "":
+		_scar(v.position, "splat", 170.0, _clan_color(v.card))   # (it leaves a stain of its colour where it fell)
 	v.show_badge = false
 	v.z_index = 440
 	if ev.card.get("token", false):   # a token doesn't go to the Gutter: it dissolves
@@ -6398,14 +6143,7 @@ func _ev_ko(ev: Dictionary) -> void:
 		v.queue_free()
 		return
 	if v.face_up and _clan_style(v.card, "ko") != "":
-		match _clan_style(v.card, "ko"):
-			"stardust": await _stardust(v, _clan_color(v.card))
-			"ash": await _ash_ko(v)
-			"sink": await _sink_ko(v)
-			"blast": await _blast_ko(v)
-			"fold": await _fold_ko(v)
-			"rift": await _rift_ko(v)
-			"knockout": await _knockout_ko(v)
+		await KoFx.play(self, _clan_style(v.card, "ko"), v, _clan_color(v.card))   # (its clan's way to go, and the mark it leaves)
 		return
 	v.flash()
 	Sfx.play("ko")
@@ -6445,6 +6183,7 @@ func _ev_damage(ev: Dictionary) -> void:
 		_finisher(_panels[side].root)
 	elif side == "player" and int(ev.morale) <= DuelState.START_MORALE / 4:
 		Sfx.play("heartbeat", 1.0, -2.0)
+		Game.buzz_heart()
 	# (just off the plate, so it never covers the Morale counting down: above yours, below the others')
 	var up: bool = side in ["player", "ally"]
 	_float_text(Vector2(root.position.x + root.size.x / 2, root.position.y - 50 if up else root.position.y + root.size.y + 50),
@@ -7267,7 +7006,7 @@ func _ev_promote(ev: Dictionary) -> void:
 	v.home_rot = PI / 2 if c.position == "def" else 0.0
 	v.home_scale = 1.0
 	await v.move_to(pos, 1.0, v.home_rot, 0.3, Tween.TRANS_QUAD, Tween.EASE_IN).finished
-	await _impact(pos, false)
+	await _impact(pos, false, v)
 	v.busy = false
 	v.z_index = 10
 	v.show_badge = true
@@ -7676,7 +7415,7 @@ func _ev_awaken(ev: Dictionary) -> void:
 	await _awaken_cinematic(v, c, side)
 	await v.move_to(target + Vector2(0, -60 if side == "player" else 60), 1.9, 0.0, 0.26).finished
 	await v.move_to(target, 1.0, 0.0, 0.12, Tween.TRANS_QUAD, Tween.EASE_IN).finished
-	await _impact(target, true)
+	await _impact(target, true, v)
 	_cam_reset(0.4)
 	_dim(0.0, 0.35)
 	v.busy = false
@@ -7829,6 +7568,7 @@ func _finish_match(won: bool) -> void:
 		"turns": duel.turn, "cards_played": _cards_played, "mvp": mvp,
 		"match_id": _match_id, "snapshot": snap, "tutorial": _tutorial != null, "reason": _end_reason,
 		"hype": _hype.best_rank() if _hype else {},
+		"play": _play_log.get("best", {}), "arena": str(_arena_info.get("id", "")),
 	}
 	if not _replay.is_empty():
 		await _wait(1.2)
@@ -8093,20 +7833,57 @@ func _pace() -> void:
 		Engine.time_scale = _base_speed * _catch_up
 
 
-func _impact(pos: Vector2, heavy: bool) -> void:
-	Sfx.play("heavy" if heavy else "slam", randf_range(0.95, 1.05))
-	shake(24.0 if heavy else 8.0)
-	_shockwave(pos, 0.9 if heavy else 0.35)
+## A card lands. v: the card (its weight says how hard); without one, heavy does.
+func _impact(pos: Vector2, heavy: bool, v: CardView = null) -> void:
+	var w := v.weight if v else (0.85 if heavy else 0.3)
+	if heavy:
+		w = maxf(w, 0.7)
+	Sfx.play("heavy" if heavy else "slam", randf_range(0.96, 1.04) * lerpf(1.2, 0.82, w), lerpf(-4.0, 1.0, w))
+	shake(lerpf(5.0, 28.0, w * w if not heavy else w))
+	_shockwave(pos, lerpf(0.2, 1.0, w))
+	_ground_burst(pos, v, w)
+	_rattle(pos, v, w)
+	if v and w > 0.45:   # (it squashes against the table)
+		var s := v.scale
+		var t := v.create_tween()
+		t.tween_property(v, "scale", s * Vector2(1.0 + 0.07 * w, 1.0 - 0.06 * w), 0.04)
+		t.tween_property(v, "scale", s, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	if w > 0.72:
+		_scar(pos, "crack", 90.0 + 90.0 * w, Color.WHITE)
 	if heavy:
 		Sfx.play("boom", 0.85)
 		_post_pulse("aberration", 12.0, 0.45)
 		_impact_frame(0.05)
-	_ring(pos, GOLD if heavy else Color(0.85, 0.9, 1.0), 2.2 if heavy else 1.2)
-	_burst(pos + Vector2(0, CARD.y / 2 - 10), Color(0.75, 0.7, 0.65), 26 if heavy else 14, 380.0, 0.5, 900.0)
+	_ring(pos, GOLD if heavy else Color(0.85, 0.9, 1.0), 2.2 if heavy else lerpf(0.8, 1.5, w))
 	if heavy:
 		_burst(pos, GOLD, 40, 700, 0.9)
 		_screen_flash(Color.WHITE, 0.25)
-		await _hit_stop(0.1)
+		await _hit_stop(lerpf(0.06, 0.13, w))
+
+
+## What the arena's ground throws up from under a card that lands (arenas.json "ground", weight_fx.gd).
+func _ground_burst(pos: Vector2, v: CardView, w: float) -> void:
+	var g = _arena_info.get("ground")
+	var k := _depth(pos) if _boards.is_empty() else 1.0
+	var half := CARD / 2.0 * (v.board_scale if v else k)
+	if v and absf(sin(v.home_rot)) > 0.7:   # (lying sideways)
+		half = Vector2(half.y, half.x)
+	Weight.land(cards_layer, pos, half, w, g if g is Dictionary else {}, 0.45 if Game.battery_saver() else 1.0)
+
+
+## Everything on the table near a card that lands jumps: the closer and the heavier it was, the more.
+func _rattle(pos: Vector2, from: CardView, w: float) -> void:
+	var reach := lerpf(170.0, 620.0, w)
+	for v in cards_layer.get_children():
+		if not (v is CardView) or v == from or v.busy or v == _press:
+			continue
+		var d: Vector2 = v.position - pos
+		var near := 1.0 - d.length() / reach
+		if near > 0.0:
+			var hit: CardView = v
+			get_tree().create_timer(d.length() / 2600.0).timeout.connect(func():   # (as the thud reaches it)
+				if is_instance_valid(hit):
+					hit.kick(d, 26.0 * w * near))
 
 
 func _burst(pos: Vector2, color: Color, amount: int, speed: float, life := 0.6, gravity := 700.0) -> void:
@@ -9023,6 +8800,7 @@ func _splash_name(card_name: String, color: Color, y := DIVIDER_Y) -> void:
 	var f := UI.font_of("title")
 	l.label_settings.font = f
 	l.text = card_name.to_upper()
+	l.label_settings.font_size = mini(84, int(84.0 * 1060.0 / maxf(1.0, f.get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 84).x)))   # (clear of the panels either side)
 	l.size = Vector2(1200, 110)
 	l.position = Vector2(1080 - 600, y - 55)
 	l.pivot_offset = l.size / 2
@@ -9930,6 +9708,7 @@ func _play_music() -> void:
 	if _turf == null or Game.duel_setup.get("start", {}).get("resync", false):
 		_music.call_deferred(2.0)
 	Game.sound.ambience(_ambience)
+	Game.sound.room(_arena_info.get("echo", {}))
 	_neon_loop()
 
 
@@ -10987,9 +10766,11 @@ func _start_drag() -> void:
 	_press = v
 	_dragging = true
 	_hovered = null
-	v.stop_moving()
+	v.hold()
 	v.z_index = 500
-	create_tween().tween_property(v, "scale", Vector2.ONE * 1.1, 0.1)
+	create_tween().tween_property(v, "scale", Vector2.ONE * 1.16, 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	Sfx.play("draw", lerpf(1.35, 0.95, v.weight), -9.0)
+	Game.buzz(14, 0.2)
 	var c := v.card
 	var over := false
 	for slot in 10:

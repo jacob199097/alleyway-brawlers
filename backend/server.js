@@ -98,6 +98,7 @@ app.use('/api/account', require('./routes/account'));   // account deletion
 app.use('/api/story', require('./routes/story'));   // Story Mode chapters and progress (economy/story.js)
 app.use('/api/turf', require('./routes/turf'));   // Turf Defense bosses and progress (economy/turf.js)
 app.use('/api/steam', require('./routes/steam'));   // Steam sign-in, linking and purchases (utils/steam.js)
+app.use('/api/crews',     require('./routes/crews'));       // crews (economy/crews.js)
 app.use('/api/territory', require('./routes/territory'));   // the turf map (economy/territory.js)
 app.use('/api/veterans', require('./routes/veterans'));   // veteran cards (economy/veterans.js)
 app.use('/api/auction', require('./routes/auction'));   // the auction house (economy/auction.js)

@@ -33,4 +33,4 @@ func _ready() -> void:
 	await d._cannon_strike(v, foe, fat, (fat - at).normalized(), true, false)
 	v.go_home(0.28)
 	await get_tree().create_timer(0.6).timeout
-	await d._sink_ko(foe)
+	await d.KoFx.play(d, "sink", foe, Color("2ac8c0"))

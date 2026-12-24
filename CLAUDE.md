@@ -83,6 +83,12 @@
 - The turf map (weekly clan control of districts = the arenas) is `backend/economy/territory.js` + `screens/territory.gd`;
   veteran cards (three mastery quests per card, `godot/data/veteran_quests.json`, counted by the server from match events
   → a bronze / chrome / gold frame, card.gdshader) are `backend/economy/veterans.js`.
+- Crews (up to 20 players; influence won on the turf map counts for the crew too: a weekly goal that pays its members, its standing, the
+  districts it leads): `backend/economy/crews.js` (every number at its top) + `routes/crews.js`, `screens/crew.gd`, `ui/crew_badge.gd`.
+- Game feel in a match: cards by their weight (`duel/weight_fx.gd`; what a landing throws up is an arena's `ground`, how its sounds ring
+  its `echo`, both in `arenas.json`), each clan's knockout (`duel/ko_fx.gd`) and its Legendaries' comic entrance (`duel/clan_entrance.gd`,
+  `data/entrances.json`), Play of the Match before the results (`ui/play_of_match.gd`; the turn is picked in `duel.gd _note_play`).
+  `tests/juice_preview.tscn` photographs them.
 - The auction house (players sell cards for Karat): `backend/economy/auction.js` + `screens/auction_house.gd`, every number
   (price floors and ceilings, fees, level / account-age limits) in `backend/economy/auction_settings.js`. Sales that look like one
   person trading with their own accounts get flagged: `node backend/scripts/auction_report.mjs` on the server.

@@ -2,6 +2,8 @@ extends Screen
 ## Social club: friends, requests, add a friend; CHAT opens the friends chat (Net.chat).
 ## Challenges and live chat go over the realtime connection (Net).
 
+const Badge := preload("res://scripts/ui/crew_badge.gd")
+
 var _list: VBoxContainer
 var _search: LineEdit
 var _panel: PanelContainer   # the list's panel: as tall as the list needs, up to PANEL_MAX
@@ -20,6 +22,10 @@ func _ready() -> void:
 	add.position = Vector2(560, 120)
 	add.add_theme_constant_override("separation", 12)
 	add_child(add)
+	var crew_b := UI.button("👥  CREWS", func(): Game.go("crew"), Vector2(230, 56), UI.GOLD)
+	crew_b.position = Vector2(1650, 24)
+	add_child(crew_b)
+	_invited(crew_b)
 	_search = LineEdit.new()
 	_search.placeholder_text = "Username to add…"
 	_search.custom_minimum_size = Vector2(560, 56)
@@ -39,6 +45,21 @@ func _ready() -> void:
 	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(_list)
 	_load()
+
+
+## Your crew's badge beside the button, or how many crews want you in.
+func _invited(b: Button) -> void:
+	var r := await Api.request("GET", "/api/crews")
+	if not is_instance_valid(b) or not r.ok or not (r.data is Dictionary):
+		return
+	if r.data.get("crew") is Dictionary:
+		var badge: Control = Badge.make(r.data.crew, 64)
+		badge.position = b.position + Vector2(-76, -4)
+		add_child(badge)
+		b.text = "👥  YOUR CREW"
+	elif not r.data.get("invites", []).is_empty():
+		b.text = "👥  CREWS  (%d)" % r.data.invites.size()
+		UI.toast(self, "%s wants you in their crew." % r.data.invites[0].name, UI.GOLD)
 
 
 func _load() -> void:

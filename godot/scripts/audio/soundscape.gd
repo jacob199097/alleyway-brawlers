@@ -103,6 +103,31 @@ func heat(h: float, fade := 3.0) -> void:
 	_heat = h
 
 
+## The room the sounds ring in (an arena's "echo", data/arenas.json): room (0 a closet, 1 a cathedral), dull (how soft
+## its walls are), wet (how much of it is heard), gap (ms before it answers) and repeat (how much answers again: a
+## canyon, a frozen lake). {}: none, everywhere outside a match.
+func room(echo: Dictionary) -> void:
+	var bus := AudioServer.get_bus_index("SFX")
+	if bus < 0:
+		return
+	for i in range(AudioServer.get_bus_effect_count(bus) - 1, -1, -1):
+		if AudioServer.get_bus_effect(bus, i) is AudioEffectReverb:
+			AudioServer.remove_bus_effect(bus, i)
+	var wet := clampf(float(echo.get("wet", 0.0)), 0.0, 0.6)
+	if wet <= 0.0:
+		return
+	var r := AudioEffectReverb.new()
+	r.room_size = clampf(float(echo.get("room", 0.5)), 0.0, 1.0)
+	r.damping = clampf(float(echo.get("dull", 0.5)), 0.0, 1.0)
+	r.spread = 1.0
+	r.hipass = 0.12   # (the low thumps stay tight)
+	r.dry = 1.0
+	r.wet = wet
+	r.predelay_msec = clampf(float(echo.get("gap", 30.0)), 20.0, 500.0)
+	r.predelay_feedback = clampf(float(echo.get("repeat", 0.0)), 0.0, 0.6)
+	AudioServer.add_bus_effect(bus, r)
+
+
 ## Back to plain music: the layers out and the filter off (leaving a duel).
 func calm(fade := 1.0) -> void:
 	for name in _layers:

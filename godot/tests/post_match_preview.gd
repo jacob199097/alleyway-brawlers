@@ -1,7 +1,8 @@
 extends Node
 ## Opens the post-match screen with made-up results, to look at (or record) the Victory and
 ## Defeat reveals without playing a match. Offline, so nothing reaches the server.
-## Run:  godot --path godot res://tests/post_match_preview.tscn -- [win|loss|levelup|ranked]
+## Run:  godot --path godot res://tests/post_match_preview.tscn -- [win|loss|levelup|ranked|crew]
+## (crew: a win for your crew on the turf map; with a second argument, pictures into that folder)
 ## (levelup: a win that reaches level 5, with its free pack and new profile picture; ranked: game 1 of
 ## a Ranked best of 3 won, with the series score and its rematch)
 
@@ -28,4 +29,23 @@ func _ready() -> void:
 		Game.match_result.rewards = {"outcome": "win", "xpEarned": 160, "karatEarned": 40, "newLevel": 8, "newXp": 5200,
 			"leveledUp": false, "rankChanged": false, "rankPointDelta": 25}
 		Game.match_result.series = {"game": 1, "of": 3, "over": false, "you": 1, "them": 0, "rankPoints": 25}
+	if args.size() > 0 and args[0] == "crew":
+		Game.match_result.merge({"online": true, "mode": "cpu", "rewards": {"outcome": "win", "xpEarned": 90, "karatEarned": 30, "newLevel": 5, "newXp": 1710, "leveledUp": false, "rankChanged": false},
+			"turf": {"district": "docks", "name": "The Docks", "clan": str(mvp_card.get("clan", "")), "points": 3,
+				"crew": {"name": "Night Shift", "tag": "NS", "color": "#3f8cff", "shape": 0, "points": 3, "total": 101, "goals": [{"at": 40, "karat": 50}, {"at": 100, "karat": 100}, {"at": 200, "karat": 200}]}},
+			"arena": "alley", "play": {"turn": 6, "worth": 3400, "damage": 2600, "kos": 1, "last": false,
+				"hits": [{"card": mvp_card, "target": CardDB.get_card("card_mili_001"), "damage": 2600, "ko": true}]}}, true)
 	Game.go("post_match")
+	if args.size() > 1:   # (Play of the Match first, then the results)
+		_shots(args[1])
+
+
+func _shots(dir: String) -> void:
+	DirAccess.make_dir_recursive_absolute(dir)
+	reparent.call_deferred(get_tree().root)   # (kept when the screen changes)
+	get_tree().set_deferred("current_scene", null)
+	for at in [["play", 5.2], ["results", 9.0]]:
+		await get_tree().create_timer(at[1]).timeout
+		get_viewport().get_texture().get_image().save_png("%s/pm_%s.png" % [dir, at[0]])
+		print("shot ", at[0])
+	get_tree().quit()

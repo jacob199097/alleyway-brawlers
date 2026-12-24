@@ -192,6 +192,8 @@ func _match(server: String, clan: String, n: int, who := "") -> void:
 			Engine.time_scale = 1.0
 			await _wait(5.0)
 			await _shot("9_result")
+			var play = Game.match_result.get("play", {})   # (its Play of the Match: duel.gd _note_play)
+			print("play of the match: turn ", play.get("turn"), ", ", play.get("damage"), " Morale, ", play.get("kos"), " KOs, ", play.get("hits", []).size(), " blows, by ", play.hits.map(func(h): return h.card.get("name")) if play.has("hits") else "")
 			return
 		elif was == "duel" and scene._turf_phase >= 1 and shots == 0:
 			shots = 1

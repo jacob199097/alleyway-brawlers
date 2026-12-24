@@ -5,6 +5,8 @@ extends Screen
 ## After a match against a player, either can offer a REMATCH (backend/socket/onlineMatch.js).
 
 const Cutscene := preload("res://scripts/ui/cutscene.gd")
+const CrewBadge := preload("res://scripts/ui/crew_badge.gd")
+const PlayOfMatch := preload("res://scripts/ui/play_of_match.gd")
 const ART_SIZE := Vector2(920, 613)     # victory.png / defeat.png are 1536×1024
 const ART_POS := Vector2(500, 0)
 
@@ -40,6 +42,13 @@ func _ready() -> void:
 	Game.sound.ambience("")
 	_add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
 	_dot = _soft_dot()
+	var play: Dictionary = d.get("play") if d.get("play") is Dictionary else {}
+	if not play.is_empty() and not d.get("play_seen", false) and Game.settings.get("play_of_match", true) and not d.get("tutorial", false) \
+			and DisplayServer.get_name() != "headless" and not "--autoplay" in OS.get_cmdline_user_args():
+		d.play_seen = true
+		await PlayOfMatch.open(self, play, str(d.get("arena", ""))).closed   # (your biggest turn first)
+		if not is_inside_tree():
+			return
 	_build_backdrop(d.get("snapshot"))
 	var rays := _rays(ART_POS + ART_SIZE * Vector2(0.5, 0.42)) if _won else null
 	var art := UI.texture_rect(UI.tex("victory.png" if _won else "defeat.png"), ART_SIZE)
@@ -66,6 +75,10 @@ func _ready() -> void:
 		Game.story_at = {"clan": story.clan, "chapter": int(story.pick) if story.get("pick") is int else 0 if _won else int(story.chapter)}
 	_result_button(Vector2(645, 488), ("NEXT MISSION" if _won and not story.get("pick") is String else "THE STORY") if not story.is_empty() else "FIGHT AGAIN" if d.get("coop", false) else "BRAWL AGAIN", UI.RED, func(): Game.go(again))
 	_result_button(Vector2(975, 488), "MENU", UI.BLUE, func(): Game.go("main_menu"))
+	if not play.is_empty():
+		var again_ := UI.button("▶ PLAY OF THE MATCH", func(): PlayOfMatch.open(self, play, str(d.get("arena", "")), true), Vector2(320, 52), UI.GOLD)
+		again_.position = Vector2(1560, 40)
+		add_child(again_)
 	# Turf Defense's first clear of Street: the boss's prize card, where the MVP usually goes
 	var prize := str(d.get("rewards", {}).get("prize", "")) if d.get("rewards") is Dictionary and d.rewards.get("prize") is String else ""
 	var side_panel: Control = _prize_panel(prize) if prize != "" else _mvp_panel(d.get("mvp", {}) if d.get("mvp") is Dictionary else {})
@@ -1242,6 +1255,26 @@ func _show_turf(t) -> void:
 	_mastery_box.add_child(l)
 	l.modulate.a = 0.0
 	l.create_tween().tween_property(l, "modulate:a", 1.0, 0.4).set_delay(1.2 + INTRO)
+
+
+	if t.get("crew") is Dictionary:   # (and for their crew: how far it is this week)
+		var c: Dictionary = t.crew
+		var next := ""
+		for g in c.get("goals", []):
+			if int(c.total) < int(g.at):
+				next = "  ·  %d / %d" % [int(c.total), int(g.at)]
+				break
+			if int(c.total) - int(c.points) < int(g.at):   # (this match took it there)
+				next = "  ·  GOAL REACHED: %d KARAT EACH" % int(g.karat)
+				break
+		var h := HBoxContainer.new()
+		h.alignment = BoxContainer.ALIGNMENT_CENTER
+		h.add_theme_constant_override("separation", 8)
+		h.add_child(CrewBadge.make(c, 34))
+		h.add_child(UI.label("+%d FOR %s%s" % [int(c.points), str(c.name).to_upper(), next], 18, CrewBadge.tint(c).lightened(0.3), true))
+		_mastery_box.add_child(h)
+		h.modulate.a = 0.0
+		h.create_tween().tween_property(h, "modulate:a", 1.0, 0.4).set_delay(1.4 + INTRO)
 
 
 ## The player's contract after the match (backend/economy/contracts.js): done (paid), how many matches it

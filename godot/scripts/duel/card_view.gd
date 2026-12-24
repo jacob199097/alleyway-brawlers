@@ -25,6 +25,7 @@ const STATUS_STYLE := {
 	"flying": [Color("9fe2ff"), "FLY", "FLYING"],
 }
 const Keywords := preload("res://scripts/keywords.gd")
+const Weight := preload("res://scripts/duel/weight_fx.gd")
 const StatusFx := preload("res://scripts/duel/status_fx.gd")
 static var _status_shader: Shader = preload("res://shaders/status.gdshader")
 ## The statuses drawn by shaders/status.gdshader: its name there, and how fast it comes on (frost creeps)
@@ -154,7 +155,12 @@ var _spin_hover := 1.6                  # ...and while a face-down card is hover
 ## Speeds per moving back (CardDB.BACK_STYLES): [at rest, hovered]
 const BACK_SPEEDS := {"galaxy": [0.09, 1.6], "radar": [1.5, 4.8], "roulette": [0.22, 1.4], "hellfire": [0.5, 2.0], "embers": [0.5, 2.0], "streetlight": [0.5, 2.0], "tide": [0.5, 2.0]}
 var _tilt := Vector2.ZERO        # current (y_rot, x_rot) in the card's own frame
-var _kick := Vector2.ZERO        # recoil from hits, decays
+var _kick := Vector2.ZERO        # recoil from hits: it rocks back and forth and settles
+var _kick_v := Vector2.ZERO
+var weight := 0.3                # 0..1 (weight_fx.gd): how it hangs from the pointer and how hard it lands
+var held := false                # hanging from the pointer (hold): it swings
+var _swing_v := 0.0
+var _vel := Vector2.ZERO         # how fast it has been moving, smoothed
 var _flip_deg := 0.0             # extra turn while flipping over
 var _flash := 0.0
 var _last_pos := Vector2.INF
@@ -238,6 +244,7 @@ func set_back(tex: Texture2D, style := "") -> void:
 
 func set_card(c: Dictionary) -> void:
 	card = c
+	weight = Weight.of(c)
 	uid = int(c.get("uid", uid))
 	veteran = int(vets.get(str(c.get("id", "")), 0)) if not c.get("token", false) else 0
 	animated = not c.get("token", false) and anims.has(str(c.get("id", "")))
@@ -316,10 +323,23 @@ func kick(dir: Vector2, degrees := 22.0) -> void:
 	_kick += Vector2(d.x, -d.y) * degrees
 
 
+## Picked up: it hangs from the pointer and swings as it's carried, until its next move_to. Its owner moves it
+## (carry), a heavy one trailing further behind.
+func hold() -> void:
+	stop_moving()
+	held = true
+	_swing_v = 0.0
+
+
+func carry(to: Vector2, delta: float) -> void:
+	position = position.lerp(to, 1.0 - exp(-lerpf(30.0, 13.0, weight) * delta))
+
+
 ## Tween to a position/scale/rotation, replacing any move already running (awaitable via .finished).
 func move_to(pos: Vector2, s: float, rot: float, duration := 0.22,
 		trans := Tween.TRANS_CUBIC, ease_type := Tween.EASE_OUT) -> Tween:
 	stop_moving()
+	held = false
 	_tw = create_tween().set_parallel().set_trans(trans).set_ease(ease_type)
 	_tw.tween_property(self, "position", pos, duration)
 	_tw.tween_property(self, "scale", Vector2.ONE * s * board_scale, duration)
@@ -456,6 +476,8 @@ func _process(delta: float) -> void:
 	_update_tilt(delta)
 	_update_levitate(delta)
 	var lift := clampf(scale.x / maxf(home_scale, 0.01) - 1.0, 0.0, 1.0)
+	if held:
+		lift = maxf(lift, move_toward(_lift, 0.6, delta * 5.0))
 	if absf(lift - _lift) > 0.01:
 		_lift = lift
 		queue_redraw()
@@ -515,6 +537,13 @@ func _update_tilt(delta: float) -> void:
 	var pos := global_position
 	var vel := Vector2.ZERO if _last_pos == Vector2.INF or delta <= 0.0 else (pos - _last_pos) / delta
 	_last_pos = pos
+	var dt := minf(delta, 0.033)
+	_vel = _vel.lerp(vel, 1.0 - exp(-18.0 * delta))
+	if held:   # (it hangs from the pointer: its foot trails behind and swings past when it stops, slower the heavier it is)
+		var pull := lerpf(210.0, 95.0, weight)
+		var lean := clampf(_vel.x * lerpf(0.00030, 0.00042, weight), -0.42, 0.42)
+		_swing_v += ((lean - rotation) * pull - _swing_v * 2.0 * 0.26 * sqrt(pull)) * dt
+		rotation += _swing_v * dt
 	# Screen-space lean: the leading edge drags back as the card flies, plus any resting lean
 	var screen := rest_tilt + Vector2(clampf(-vel.x * 0.012, -MAX_TILT, MAX_TILT), clampf(vel.y * 0.012, -MAX_TILT, MAX_TILT))
 	# ...turned into the card's own frame (a sideways DEF card leans the same way on screen)
@@ -528,7 +557,13 @@ func _update_tilt(delta: float) -> void:
 		target += Vector2(sin(bt * 0.9), sin(bt * 0.7 + 1.3)) * (0.7 if downed else 1.4)
 	target = target.clamp(-Vector2.ONE * MAX_TILT * 1.5, Vector2.ONE * MAX_TILT * 1.5)
 	_tilt = _tilt.lerp(target, 1.0 - exp(-14.0 * delta))
-	_kick = _kick.lerp(Vector2.ZERO, 1.0 - exp(-7.0 * delta))
+	if _kick != Vector2.ZERO:   # (a card knocked rocks on the table: a light one quickly, a heavy one slow)
+		var stiff := lerpf(420.0, 210.0, weight)
+		_kick_v += (-_kick * stiff - _kick_v * 2.0 * 0.30 * sqrt(stiff)) * dt
+		_kick += _kick_v * dt
+		if _kick.length_squared() < 0.01 and _kick_v.length_squared() < 1.0:
+			_kick = Vector2.ZERO
+			_kick_v = Vector2.ZERO
 	if _back_mat:
 		# The back's animation speeds up while a face-down card is hovered, and eases back after
 		var want := _spin_hover if hovered and not face_up else _spin_idle

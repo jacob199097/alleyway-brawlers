@@ -24,6 +24,7 @@ const SCREENS := {
 	"card_library": "res://scenes/card_library.tscn",
 	"profile": "res://scenes/profile.tscn",
 	"social": "res://scenes/social.tscn",
+	"crew": "res://scenes/crew.tscn",
 	"mailbox": "res://scenes/mailbox.tscn",
 	"achievements": "res://scenes/achievements.tscn",
 	"leaderboard": "res://scenes/leaderboard.tscn",
@@ -47,7 +48,8 @@ const DEFAULT_SETTINGS := {
 	"anim_speed": 1.0,              # duel animation speed (1, 1.5 or 2)
 	"turn_alert": true,             # flash the taskbar + sound when it's your move and the game isn't in front
 	"rival_emotes": true,           # show the opponent's emotes
-	"haptics": true,                # phones: a buzz on big hits and KOs (Game.buzz)
+	"play_of_match": true,          # your biggest turn, before the results (ui/play_of_match.gd)
+	"haptics": true,                # phones and controllers: a buzz on big hits and KOs (Game.buzz)
 	"adaptive_music": true,         # the duel's music opens up and layers come in as it heats up (duel.gd _heat_music)
 	"phone_notifications": true,    # Android: invites, the daily reward, results and updates (scripts/push.gd)
 	"battery_saver": true,          # phones: 30 fps and solid panels instead of frosted glass (else 60 fps)
@@ -477,19 +479,31 @@ func window_size() -> Vector2i:
 
 
 ## A phone or tablet (the Android build; "--mobile" tries it on a PC): touch, no windows, no keyboard.
-## Phone haptics: a short buzz (ms long, strength 0..1) on a big hit or a KO. Android only (the APK has the
-## vibrate permission from 0.9.172); Settings → Vibration turns it off. Buzzes closer together than 90 ms merge.
+## Haptics: a short buzz (ms long, strength 0..1) on a big hit or a KO: a phone's (Android; the APK has the vibrate
+## permission from 0.9.172), and the controller's while it's in use. Settings → Vibration turns it off. Buzzes
+## closer together than 90 ms merge, unless the new one is harder.
 var _buzz_at := 0
+var _buzz_was := 0.0
 
 
 func buzz(ms: int, strength := 1.0) -> void:
-	if not OS.has_feature("android") or not settings.get("haptics", true):
+	if not settings.get("haptics", true) or not (pad.active or OS.has_feature("android")):
 		return
 	var now := Time.get_ticks_msec()
-	if now - _buzz_at < 90:
+	if now - _buzz_at < 90 and (strength <= _buzz_was or not pad.active):
 		return
 	_buzz_at = now
-	Input.vibrate_handheld(ms, clampf(strength, 0.1, 1.0))
+	_buzz_was = strength
+	if pad.active:   # (its light motor hums for anything; the heavy one thumps on what's hard)
+		Input.start_joy_vibration(pad.device(), clampf(strength * 0.8, 0.08, 1.0), clampf((strength - 0.25) * 1.3, 0.0, 1.0), ms * 2.2 / 1000.0)
+	else:
+		Input.vibrate_handheld(ms, clampf(strength, 0.1, 1.0))
+
+
+## Two beats (lub-dub), for when it's nearly over.
+func buzz_heart() -> void:
+	buzz(45, 0.45)
+	get_tree().create_timer(0.2).timeout.connect(func(): buzz(60, 0.6))
 
 
 func mobile() -> bool:

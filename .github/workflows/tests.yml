@@ -193,6 +193,13 @@ jobs:
           DB_PORT: 5432
           DB_USER: postgres
           DB_PASS: postgres
+      - name: Crews (joining, who may do what, influence, the weekly goal paid once)
+        run: node backend/economy/crews.test.cjs
+        env:
+          DB_HOST: localhost
+          DB_PORT: 5432
+          DB_USER: postgres
+          DB_PASS: postgres
       - name: Veteran cards and the turf map
         run: node backend/economy/territory.test.cjs
         env:

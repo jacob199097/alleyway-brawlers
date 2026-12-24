@@ -9,7 +9,7 @@
  *
  * The password is checked, then the player and everything that is theirs goes for good: the
  * collection, decks, currencies, progress, friends, messages, mail, quests, achievements, replays
- * of their matches and their error reports (ON DELETE CASCADE, db/migrate_account_deletion.sql).
+ * of their matches, their place in a crew and their error reports (ON DELETE CASCADE, db/migrate_account_deletion.sql).
  * Other players' match history keeps those matches with the deleted side left empty, and
  * redeemed payments stay marked as used (without the player) so they can't be claimed twice.
  */
@@ -60,6 +60,7 @@ async function deleteAccount(playerId) {
         if (t.replays) await client.query('DELETE FROM match_replays WHERE p1 = $1 OR p2 = $1', [String(playerId)]);
         if (t.errors) await client.query('DELETE FROM client_errors WHERE player_id = $1', [String(playerId)]);
         await require('../economy/auction').forgetPlayer(client, playerId);   // (bids on their auctions are refunded)
+        await require('../economy/crews').forgetPlayer(client, playerId);   // (their crew gets a new boss, or ends)
         const { rowCount } = await client.query('DELETE FROM players WHERE id = $1', [playerId]);
         await client.query('COMMIT');
         return rowCount > 0;

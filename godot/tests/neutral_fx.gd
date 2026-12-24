@@ -30,4 +30,4 @@ func _ready() -> void:
 	await d._brawl_strike(v, foe, fat, (fat - at).normalized(), true, false)
 	v.go_home(0.28)
 	await get_tree().create_timer(0.5).timeout
-	await d._knockout_ko(foe)
+	await d.KoFx.play(d, "knockout", foe, Color.WHITE)

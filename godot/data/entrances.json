@@ -1,0 +1,12 @@
+{
+    "_about": "How each clan's Legendaries arrive (scripts/duel/clan_entrance.gd): as a comic panel, inked and coloured, that something of the clan's happens to before it bursts open and the card comes out of it. kind: fire, guns, void, water, grave, cards or brawl (any clan not listed). word: what's lettered across it. sounds: [sound, pitch, louder or quieter in dB], as the panel opens up.",
+    "clans": {
+        "arsonists": {"kind": "fire", "word": "FWOOOOSH!", "sounds": [["ignite", 0.8, 0], ["fire_roar", 0.9, -2]]},
+        "militia": {"kind": "guns", "word": "RATATATAT!", "sounds": [["lockon", 1.0, -4]]},
+        "nebula": {"kind": "void", "word": "VWOOOM!", "sounds": [["riser", 0.5, -2], ["effect", 0.5, -2]]},
+        "pirates": {"kind": "water", "word": "KER-SPLASH!", "sounds": [["creak", 0.6, 0], ["splash", 0.7, 0]]},
+        "underworld": {"kind": "grave", "word": "RRRUMBLE!", "sounds": [["slam", 0.45, 0], ["riser", 0.45, -4]]},
+        "wildcard": {"kind": "cards", "word": "ALL IN!", "sounds": [["shuffle", 1.1, 0], ["karat", 0.9, -4]]},
+        "neutral": {"kind": "brawl", "word": "KRAKK!", "sounds": [["hit", 0.8, 0]]}
+    }
+}

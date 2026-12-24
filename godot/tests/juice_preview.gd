@@ -1,0 +1,163 @@
+extends Node
+## Takes pictures of how cards land, fall and arrive, for checking them by eye (not part of the test suite):
+##   godot --path godot res://tests/juice_preview.tscn -- <folder> ko <clan>...      each clan's knockout, frame by frame
+##   godot --path godot res://tests/juice_preview.tscn -- <folder> land <arena>...   a light and a heavy card landing
+##   godot --path godot res://tests/juice_preview.tscn -- <folder> enter <clan>...   a Legendary's entrance
+##   godot --path godot res://tests/juice_preview.tscn -- <folder> drag              a card carried about
+
+const COLORS := {"nebula": "#8b4dff", "militia": "#7a9a3a", "wildcard": "#ffcf4a", "underworld": "#9a4dff", "arsonists": "#ff6a2a", "pirates": "#2ac8c0", "neutral": "#c0c0c8"}
+var _out := ""
+
+
+func _ready() -> void:
+	var args := OS.get_cmdline_user_args()
+	_out = args[0]
+	DirAccess.make_dir_recursive_absolute(_out)
+	for what in args.slice(2):
+		await call("_" + args[1], str(what))
+	if args.size() < 3:
+		await call("_" + args[1], "")
+	get_tree().quit()
+
+
+func _duel(arena := "alley") -> Node:
+	Game.duel_setup = {"arena": arena}
+	var d: Node = load("res://scenes/duel.tscn").instantiate()
+	add_child(d)
+	d._intro_skip = true
+	await get_tree().create_timer(2.0).timeout
+	d._act("player", {"kind": "choose", "option": "keep"})
+	for c in d.overlay.get_children():   # (the opening hand's question: out of the way)
+		c.visible = false
+	await get_tree().create_timer(4.6 if arena == "alley" else 5.0).timeout   # (the first turn's banners, too)
+	return d
+
+
+## A character of this clan: the lightest or the heaviest there is (legend: a Legendary).
+func _card(clan: String, heavy := false, legend := false) -> Dictionary:
+	var best := {}
+	for id in CardDB.all():
+		var c: Dictionary = CardDB.all()[id]
+		if str(c.get("clanTag", "")) != clan or c.get("cardType") != "gang_member" or c.get("token", false) or (int(c.get("rarity", 1)) >= 5) != legend:
+			continue
+		if best.is_empty() or (int(c.get("authority", 0)) > int(best.get("authority", 0))) == heavy:
+			best = c
+	return best.duplicate(true)
+
+
+func _put(d: Node, clan: String, side: String, slot: int, heavy := false) -> Node2D:
+	var v = d._new_view(_card(clan, heavy), side, true)
+	v.card.clanTag = clan
+	v.position = d.slot_pos(side, slot)
+	v.home = v.position
+	v.scale = Vector2.ONE * v.board_scale
+	d.field[side][slot] = v
+	v.show_badge = true
+	return v
+
+
+## n pictures step seconds apart (of the game's own time), round a point, on one sheet.
+func _sheet(name: String, n: int, step: float, about := Rect2(0, 0, 1920, 1080), across := 6, k := 0.34) -> void:
+	var shots: Array = []
+	for i in n:
+		var from: float = _now
+		await RenderingServer.frame_post_draw
+		var img := get_viewport().get_texture().get_image()
+		var s := Vector2(img.get_size()) / Vector2(1920, 1080)
+		img = img.get_region(Rect2i(Rect2(about.position * s, about.size * s)))
+		img.resize(int(about.size.x * k), int(about.size.y * k), Image.INTERPOLATE_LANCZOS)
+		img.convert(Image.FORMAT_RGB8)
+		shots.append(img)
+		while _now - from < step:
+			await get_tree().process_frame
+	var w: int = shots[0].get_width()
+	var h: int = shots[0].get_height()
+	var sheet := Image.create(w * mini(across, n), h * ceili(float(n) / across), false, Image.FORMAT_RGB8)
+	for i in n:
+		sheet.blit_rect(shots[i], Rect2i(0, 0, w, h), Vector2i(i % across * w, i / across * h))
+	sheet.save_png("%s/%s.png" % [_out, name])
+	print("saved ", name)
+
+
+var _now := 0.0
+
+func _process(delta: float) -> void:
+	_now += delta
+
+
+func _ko(clan: String) -> void:
+	var d := await _duel()
+	for slot in [1, 2, 3]:
+		_put(d, clan, "opponent", slot, slot != 1)
+	_put(d, clan, "player", 2)
+	d._ev_ko({"side": "opponent", "slot": 2, "card": d.field.opponent[2].card})
+	await _sheet("ko_" + clan, 20, 0.09, Rect2(840, 110, 480, 380), 5, 0.8)
+	await get_tree().create_timer(0.4).timeout
+	await _sheet("mark_" + clan, 1, 0.1, Rect2(780, 120, 600, 400), 1, 1.6)
+	d.queue_free()
+	await get_tree().process_frame
+
+
+func _land(arena: String) -> void:
+	var d := await _duel(arena)
+	for slot in [0, 1, 3, 4]:
+		_put(d, "neutral", "player", slot)
+	for heavy in [false, true]:
+		var v = d._new_view(_card("nebula", heavy), "player", true)
+		v.position = d.slot_pos("player", 2)
+		v.home = v.position
+		v.scale = Vector2.ONE * v.board_scale
+		d._impact(v.position, heavy, v)
+		await _sheet("land_%s_%s" % [arena, "heavy" if heavy else "light"], 6, 0.07, Rect2(640, 480, 880, 400), 3, 0.6)
+		v.queue_free()
+	d.queue_free()
+	await get_tree().process_frame
+
+
+func _enter(clan: String) -> void:
+	var d := await _duel()
+	var v = d.hand.player[0]
+	d.hand.player.erase(v)
+	v.set_card(_card(clan, true, true))
+	v.busy = true
+	v.z_index = 440
+	v.home = d.slot_pos("player", 2)
+	d._legendary_entrance(v, v.card)
+	await _sheet("enter_" + clan, 24, 0.13, Rect2(0, 0, 1920, 1080), 6, 0.33)
+	d.queue_free()
+	await get_tree().process_frame
+
+
+func _drag(_what: String) -> void:
+	var d := await _duel()
+	var v = d.hand.player[0]
+	v.hold()
+	v.z_index = 500
+	v.scale = Vector2.ONE * 1.16
+	var path := {"t": 0.0}
+	var mover := func():
+		while path.t < 1.6 and is_instance_valid(v):
+			var x := 960.0 + 520.0 * signf(sin(path.t * 4.0))
+			v.carry(Vector2(x, 520), get_process_delta_time())
+			path.t += get_process_delta_time()
+			await get_tree().process_frame
+	mover.call()
+	await _sheet("drag", 18, 0.08, Rect2(300, 300, 1320, 440), 3, 0.45)
+
+
+## The Play of the Match page, played on made-up turns: "ko" or "last" (a direct attack that ends it).
+func _play(what: String) -> void:
+	var PlayOfMatch: GDScript = load("res://scripts/ui/play_of_match.gd")
+	var foe := _card("underworld", true)
+	var log := {}
+	var a := _card("arsonists", true, true)
+	PlayOfMatch.note(log, {"type": "clash", "side": "player", "foe": "opponent"}, 7, {"from": _card("arsonists"), "target": _card("underworld")})
+	PlayOfMatch.note(log, {"type": "ko", "side": "opponent", "card": _card("underworld")}, 7, {})
+	PlayOfMatch.note(log, {"type": "clash", "side": "player", "foe": "opponent"}, 7, {"from": a, "target": foe if what != "last" else {}, "leader": foe})
+	PlayOfMatch.note(log, {"type": "damage", "side": "opponent", "amount": 1800, "morale": 0 if what == "last" else 900}, 7, {})
+	if what != "last":
+		PlayOfMatch.note(log, {"type": "ko", "side": "opponent", "card": foe}, 7, {})
+	print("play: ", log.best.damage, " ", log.best.kos, " ", log.best.worth)
+	PlayOfMatch.open(self, log.best, "caldera", true)
+	await _sheet("play_" + what, 24, 0.25, Rect2(0, 0, 1920, 1080), 6, 0.33)
+	await _sheet("play_end_" + what, 1, 0.1, Rect2(0, 0, 1920, 1080), 1, 0.8)

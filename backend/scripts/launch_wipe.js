@@ -38,6 +38,7 @@ const CLEARED = {
     player_counters: 'achievement counters', player_achievements: 'achievements',
     clan_mastery: 'clan mastery records', weekly_challenge_wins: 'weekly challenge wins',
     card_veterans: 'veteran card records', animated_cards: 'animated cards',
+    crew_influence: 'crew scores', crew_claims: 'crew payouts',
     territory_influence: 'turf map scores', territory_claims: 'turf map payouts',
     boss_clears: 'Turf Defense records', story_progress: 'Story Mode records', story_runs: null, story_endings: 'Story Mode endings',
     matches: 'matches in the history', solo_matches: 'CPU match records', match_replays: 'replays',
@@ -45,7 +46,8 @@ const CLEARED = {
 };
 const KEPT = ['players', 'friendships', 'messages', 'seasons', 'player_seasons', 'payment_grants', 'steam_orders',
     'player_avatar_gifts', 'match_stats', 'client_errors', 'site_counts', 'cards', 'level_thresholds',
-    'push_tokens', 'push_outbox', 'push_sent', 'news_outbox', 'news_sent'];
+    'push_tokens', 'push_outbox', 'push_sent', 'news_outbox', 'news_sent',
+    'crews', 'crew_members', 'crew_requests'];
 
 /**
  * The wipe, inside the caller's transaction. → { lines: what it did, problems: why --apply must not go ahead }

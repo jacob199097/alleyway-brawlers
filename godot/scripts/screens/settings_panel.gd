@@ -127,12 +127,16 @@ func _show(tab: String) -> void:
 			_cycle("Show FPS", [true, false], ["ON", "OFF"], "show_fps")
 		"gameplay":
 			_cycle("Animation Speed", ANIM_SPEEDS, ["NORMAL", "FAST (1.5×)", "FASTER (2×)"], "anim_speed")
+			_cycle("Play of the Match", [true, false], ["SHOW", "HIDE"], "play_of_match")
 			_cycle("Turn Alerts", [true, false], ["ON", "OFF"], "turn_alert")
 			_cycle("Rival Emotes", [true, false], ["SHOW", "HIDE"], "rival_emotes")
 			if Net.push.available():   # (an Android phone)
 				_cycle("Phone Notifications", [true, false], ["ON", "OFF"], "phone_notifications", false, func(on): Net.push.set_enabled(on))
-			if OS.has_feature("android"):   # (a buzz on big hits and KOs: Game.buzz)
-				_cycle("Vibration", [true, false], ["ON", "OFF"], "haptics")
+			if OS.has_feature("android") or not Input.get_connected_joypads().is_empty():   # (a phone's or a controller's: Game.buzz)
+				_cycle("Vibration", [true, false], ["ON", "OFF"], "haptics", false, func(on):
+					Game.set_setting("haptics", on)
+					if on:
+						Game.buzz(60, 0.8))
 			if Game.mobile():   # 30 fps and solid panels (Game.battery_saver), else 60 fps
 				_cycle("Battery Saver", [true, false], ["ON (30 FPS)", "OFF (60 FPS)"], "battery_saver")
 			var note := UI.label("Turn alerts flash the game in the taskbar, with a sound, when it's your move and the game isn't in front. Colour-blind help, text size and photosensitive mode are on the Accessibility tab.", 20, UI.MUTED)

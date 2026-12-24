@@ -1,5 +1,16 @@
 [
     {
+        "version": "0.9.190",
+        "notes": [
+            "Crews: start one with your friends or join one (Social Club, CREWS), up to 20 players. The influence you win on the turf map counts for your crew too. Reach the week's goal together and every member who helped is paid when the week ends. The turf map shows how the crews stand and which one leads each district.",
+            "Play of the Match: before the results, your biggest turn plays again in slow motion on a comic page. SAVE PICTURE keeps it. Don't want it? Turn it off in Settings.",
+            "Cards have weight: they swing as you drag them, strong ones land harder and shake the cards beside them, and what flies up suits the arena: dust, snow, sparks, water.",
+            "Every clan knocks cards out in its own way, from burning to ash to being dragged under, and leaves its mark on the board.",
+            "Legendary cards arrive through a comic panel that bursts open, different for each clan.",
+            "Controllers vibrate with the big hits, and every arena has its own echo."
+        ]
+    },
+    {
         "version": "0.9.189",
         "notes": [
             "A fresh full version of the game for Windows and Mac. Download it once, and the updates after it are small again.",

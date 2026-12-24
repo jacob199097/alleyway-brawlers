@@ -5,6 +5,8 @@ extends Screen
 ## the same stats without currencies or the look button, their clan mastery, best cards and recent
 ## matches (watched as a spectator sees them).
 
+const CrewBadge := preload("res://scripts/ui/crew_badge.gd")
+
 var _friend := false
 var _friend_id := ""
 var _p := {}          # the profile shown
@@ -84,6 +86,16 @@ func _render(p: Dictionary) -> void:
 		var most := UI.label("MOST PLAYED  ·  %s  ·  MASTERY LV %d" % [str(mp.get("name", mp.clan)).to_upper(), int(mp.get("level", 1))], 22, mc, true)
 		most.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		left.add_child(most)
+	if p.get("crew") is Dictionary:   # who they run with (yours opens it)
+		var crew_row := HBoxContainer.new()
+		crew_row.alignment = BoxContainer.ALIGNMENT_CENTER
+		crew_row.add_theme_constant_override("separation", 10)
+		crew_row.add_child(CrewBadge.make(p.crew, 46))
+		if _friend:
+			crew_row.add_child(UI.label(str(p.crew.name).to_upper(), 24, CrewBadge.tint(p.crew).lightened(0.3), true))
+		else:
+			crew_row.add_child(UI.button(str(p.crew.name).to_upper(), func(): Game.go("crew"), Vector2(260, 44), UI.GOLD))
+		left.add_child(crew_row)
 	var lv_box := CenterContainer.new()
 	lv_box.add_child(UI.texture_rect(UI.level_icon(int(p.get("level", 1))), Vector2(120, 120)))
 	left.add_child(lv_box)

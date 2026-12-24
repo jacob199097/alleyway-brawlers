@@ -418,7 +418,7 @@ function createOnlineService(io, deps) {
         return { username: seat.profile.username, level: seat.profile.level, avatar_url: seat.profile.avatar_url, rank: seat.profile.rank || null,
             clan: seat.profile.clan || null, clan_level: seat.profile.clan_level || null,
             title: seat.profile.title || null, card_back: seat.profile.card_back || null, vets: seat.vets || {}, vet_xp: seat.vetXp || {}, anim: seat.anim || [],
-            showcase: seat.profile.showcase || [], champion: seat.profile.champion || [], border_tier: seat.profile.border_tier || null,
+            showcase: seat.profile.showcase || [], champion: seat.profile.champion || [], crew: seat.profile.crew || null, border_tier: seat.profile.border_tier || null,
             ...(seat.profile.bot ? { bot: true, subtitle: seat.profile.subtitle || 'CPU OPPONENT', ...(seat.profile.stars ? { stars: seat.profile.stars } : {}) } : {}) };   // (a CPU: who it is; a turf gang's stars)
     }
 
@@ -1189,6 +1189,7 @@ async function loadProfileFromDb(pool, playerId) {
     return { ...p, title: await titleText(p.title, playerId).catch(() => null),
         champion: await require('../economy/story').championsOf(playerId).catch(() => []),
         border_tier: await require('../economy/seasons').borderTier(playerId, border).catch(() => null),
+        crew: await require('../economy/crews').badge(playerId).catch(() => null),
         showcase: await require('../economy/showcase').get(playerId).catch(() => []) };
 }
 

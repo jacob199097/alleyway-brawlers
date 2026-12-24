@@ -9,6 +9,7 @@ const mastery         = require('../economy/mastery');
 const veterans        = require('../economy/veterans');
 const seasons         = require('../economy/seasons');   // (a season border's rank)
 const showcase        = require('../economy/showcase');
+const crews           = require('../economy/crews');
 
 // ── GET /api/profile/me ───────────────────────────────────────────────────────
 router.get('/me', requireAuth, async (req, res) => {
@@ -35,6 +36,7 @@ router.get('/me', requireAuth, async (req, res) => {
         const firstWinReady = (fw ? fw.toISOString().slice(0, 10) : null) !== new Date().toISOString().slice(0, 10);
         res.json({ ...me, first_win_ready: firstWinReady, first_win_xp: require('../economy/postMatch').FIRST_WIN_BONUS_XP, title: await achievements.titleText(me.title_id, req.playerId),
             border_tier: await seasons.borderTier(req.playerId, me.border).catch(() => null),
+            crew: await crews.badge(req.playerId).catch(() => null),
             most_played: await mastery.mostPlayed(req.playerId).catch(() => null), showcase: await showcase.get(req.playerId).catch(() => []) });
     } catch (err) {
         res.status(500).json({ error: err.message });
@@ -60,7 +62,7 @@ router.get('/player/:id', requireAuth, async (req, res) => {
                 `SELECT 1 FROM friendships WHERE status = 'accepted'
                    AND ((requester_id = $1 AND addressee_id = $2) OR (requester_id = $2 AND addressee_id = $1))`,
                 [req.playerId, id]);
-            if (!rowCount) return res.status(403).json({ error: "You can only see your friends' profiles." });
+            if (!rowCount && !await crews.together(req.playerId, id)) return res.status(403).json({ error: "You can only see your friends' and crewmates' profiles." });
         }
         const { rows } = await pool.query(
             `SELECT p.id, p.username, p.level, p.xp, p.rank, p.rank_points, p.wins, p.losses, p.draws,
@@ -83,7 +85,7 @@ router.get('/player/:id', requireAuth, async (req, res) => {
         const best = Object.entries(vet.cards).sort((a, b) => b[1].xp - a[1].xp).slice(0, 5)
             .map(([cardId, v]) => ({ id: cardId, plays: v.plays, wins: v.wins, tier: v.tier }));
         res.json({ ...rows[0], title: await achievements.titleText(rows[0].title_id, id), border_tier: await seasons.borderTier(id, rows[0].border).catch(() => null),
-            mastery: ms, best_cards: best,
+            mastery: ms, best_cards: best, crew: await crews.badge(id).catch(() => null),
             most_played: await mastery.mostPlayed(id).catch(() => null), showcase: await showcase.get(id).catch(() => []) });
     } catch (err) {
         res.status(500).json({ error: err.message });

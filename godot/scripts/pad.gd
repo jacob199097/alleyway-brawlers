@@ -61,6 +61,11 @@ func _ready() -> void:
 	_ink.visible = false
 
 
+## The controller in use (Input.start_joy_vibration).
+func device() -> int:
+	return _dev
+
+
 ## Where the mouse is for this canvas item: the controller's pointer while it's in use.
 ## (Use instead of get_global_mouse_position() wherever a script reads the position itself.)
 func pointer(ci: CanvasItem) -> Vector2:

@@ -69,6 +69,8 @@ Questions: ${contactLink()}.</p>
   when you last played. For each card you have played: how many matches you played it in and how many of those you
   won, and what it did in them for its mastery quests (characters it KO'd or Downed, its direct damage, the times its effects were used, it PROMOTED or Awakened): its card XP and veteran frame. On the turf map: the influence you won for a clan in each district each week, and the
   weekly rewards you claimed.</li>
+ <li><b>Crews:</b> if you join or start a crew: its name, tag and badge, your place in it and when you joined, invites and
+  requests to join, the influence you won for it in each district each week, and the weekly rewards you claimed.</li>
  <li><b>The auction house:</b> the cards you put up for auction, their reserve and Buy Now prices, the bids you make, and who
   bought what for how much. To spot one person using several accounts to move cards or Karat between them, we also
   keep a scrambled form of the IP address you signed up from and of the ones you list and bid from: a one-way code
@@ -124,7 +126,9 @@ phone number, contacts or location.</p>
 sees your username, picture, level, rank and mastery of the clan you're playing, and how many matches each of you has won against the other, as a match begins; your finisher is gold if you finished that clan's Story Mode campaign), the
 cards you play in a match with their veteran frames, card XP and animated art, the cards you showcase (on your profile and in the match intro), replays of matches you played against them, and your username on the cards you sell in the auction house (bidders'
 names aren't shown). On the turf
-map, the player who won the most influence in a district for the clan holding it is shown by username. Direct messages are seen only by the
+map, the player who won the most influence in a district for the clan holding it is shown by username. Your crew's name and
+badge show on your profile and as a match begins, and anyone can see a crew's name, how many members it has and its influence that week; its members also see each other's
+username, picture, level, profile, whether they're online and the influence each won for the crew that week, and the players a crew invites or who ask to join it are shown to its boss and captains. Direct messages are seen only by the
 person you send them to. Your email address and Steam ID aren't shown to other players.</p>
 
 <h2>Who we share it with</h2>
@@ -260,7 +264,7 @@ function deletePage() {
 <h1>Delete your account</h1>
 <p class="date">${GAME}</p>
 <p>Deleting your account removes it for good: your cards and packs, decks, Karat, Contraband and Dust, progress,
-achievements, friends, messages, mail and match recordings. Contraband you bought is lost and isn't refunded. This
+achievements, friends, messages, mail, place in a crew and match recordings. Contraband you bought is lost and isn't refunded. This
 can't be undone. See the <a href="/privacy">privacy policy</a> for what's kept.</p>
 
 <h2>In the game</h2>

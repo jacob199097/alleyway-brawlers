@@ -13,6 +13,7 @@
 const fs = require('fs');
 const path = require('path');
 const { pool } = require('../db/pool');
+const crews = require('./crews');
 
 const KARAT = { district: 50, boss: 50 };
 const CLAIM_WEEKS = 4;
@@ -111,7 +112,9 @@ async function record({ playerId, district, clan, mode, outcome, difficulty = nu
         `INSERT INTO territory_influence (week, district, clan, player_id, points) VALUES ($1, $2, $3, $4, $5)
          ON CONFLICT (week, district, clan, player_id) DO UPDATE SET points = territory_influence.points + EXCLUDED.points`,
         [weekOf(at), district, clan, playerId, points]);
-    return { district, name: DISTRICTS.find(d => d.id === district).name, clan, points };
+    // (their crew gets the same: economy/crews.js)
+    const crew = await crews.record({ playerId, district, points, week: weekOf(at) }).catch(err => { console.error('[Crews]', err.message); return null; });
+    return { district, name: DISTRICTS.find(d => d.id === district).name, clan, points, ...(crew ? { crew } : {}) };
 }
 
 /**
@@ -179,6 +182,8 @@ async function overview(playerId, now = new Date()) {
     const last = await weekMap(addDays(week, -7));
     const { clanList } = await import('../../shared/clans.js');
     const pending = await unclaimed(playerId, now);
+    const standing = await crews.standings(week);   // (the crews' own race: who leads, and who runs each district)
+    const mine = await crews.badge(playerId);
     return {
         week, endsAt: addDays(week, 7) + 'T00:00:00Z',
         clans: clanList().map(c => ({ id: c.id, name: c.name, color: c.color })),
@@ -186,9 +191,11 @@ async function overview(playerId, now = new Date()) {
             id: d.id, name: d.name, image: d.image, locals: d.locals, clans: d.clans, holder: d.holder,
             boss: d.boss ? { username: d.boss.username, points: d.boss.points } : null,
             mine: Object.fromEntries(d.fighters.filter(f => f.playerId === playerId).map(f => [f.clan, f.points])),
+            crew: standing.districts[d.id] || null,
             lastHolder: last.districts.find(x => x.id === d.id)?.holder || '',
         })),
         reward: pending.length ? { karat: pending.reduce((s, w) => s + w.karat, 0), weeks: pending } : null,
+        crews: { top: standing.list.slice(0, 8), mine: mine ? { ...mine, ...(standing.list.find(c => c.tag === mine.tag) || { points: 0, rank: null, runs: [] }) } : null },
         karat: KARAT, points: POINTS,
     };
 }

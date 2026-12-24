@@ -1711,7 +1711,7 @@ func _run() -> void:
 		if ko._menu:
 			ko._menu.visible = false
 		var kids: Array = CardDB.all().keys().filter(func(i): return CardDB.get_card(i).get("cardType") == "gang_member")
-		var styles := {"nebula": "_stardust", "militia": "_blast_ko", "wildcard": "_fold_ko", "underworld": "_rift_ko", "arsonists": "_ash_ko"}
+		var styles := {"nebula": "stardust", "militia": "blast", "wildcard": "fold", "underworld": "rift", "arsonists": "ash"}
 		var slot := 1
 		for clan in styles:
 			var kc: Dictionary = CardDB.get_card(kids[slot]).duplicate()
@@ -1719,10 +1719,7 @@ func _run() -> void:
 			var kv = ko._new_view(kc, "opponent", true)
 			kv.position = ko.slot_pos("opponent", slot)
 			kv.z_index = 440
-			if clan == "nebula":
-				ko._stardust(kv, Color(0.7, 0.35, 1.0))
-			else:
-				ko.call(styles[clan], kv)
+			ko.KoFx.play(ko, styles[clan], kv, Color(0.7, 0.35, 1.0))
 			for i in 9:
 				await _shot("k_%s_%02d" % [clan, i], 0.1)
 			await get_tree().create_timer(0.6).timeout
@@ -1842,7 +1839,7 @@ func _run() -> void:
 		var kv = ars._new_view(kc, "opponent", true)
 		kv.position = ars.slot_pos("opponent", 3)
 		kv.z_index = 440
-		ars._ash_ko(kv)
+		ars.KoFx.play(ars, "ash", kv, Color("ff6a2a"))
 		for i in 14:
 			await _shot("r%02d_ash" % i, 0.1)
 		await _shot("r_back", 0.6)
@@ -1935,6 +1932,25 @@ func _run() -> void:
 		return
 	if "--craft-only" in OS.get_cmdline_user_args():   # (the card zoom and craft reveal, a shot every 0.3 s)
 		await _craft_shots()
+		get_tree().quit()
+		return
+	if "--crews" in OS.get_cmdline_user_args():   # (crews: none yet, then the boss of one, and where else they show)
+		Game.go("crew")
+		await _shot("09_crew_none", 2.4)
+		await Api.request("POST", "/api/crews/crew-0/join")
+		Game.go("social")
+		await _shot("09_crew_social", 2.2)
+		Game.go("crew")
+		await _shot("09_crew_yours", 3.2)
+		_screen()._tab = "crews"
+		_screen()._build()
+		await _shot("09_crew_all", 1.8)
+		_screen()._edit(_screen()._data.crew)
+		await _shot("09_crew_badge", 1.0)
+		Game.go("territory")
+		await _shot("09_crew_turf", 12.0)
+		_screen()._open(_screen()._data.districts[0])
+		await _shot("09_crew_district", 2.0)
 		get_tree().quit()
 		return
 	if "--ffa-only" in OS.get_cmdline_user_args():   # (just the free-for-all screens)

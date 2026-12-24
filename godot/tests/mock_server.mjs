@@ -28,6 +28,13 @@ const vetXp = (i) => vetWins(i) * 3 + 4;   // (4 losses each)
 const vetTier = (xp) => VET_TIERS.filter(t => xp >= t.xp).length;
 // The turf map (backend/economy/territory.js overview shape): made-up standings over the real arenas
 const ARENA_LIST = JSON.parse(fs.readFileSync(new URL('../data/arenas.json', import.meta.url), 'utf8'));
+const CREWS = [['Night Shift', 'NS', '#3f8cff', 0], ['Dockside Kings', 'DOCK', '#ff8a2a', 1], ['Neon Saints', 'NEON', '#ff5fb0', 2], ['Brickyard', 'BRK', '#e23b3b', 4], ['The Quiet Ones', 'Q1', '#4fd06a', 5]]
+    .map(([name, tag, color, shape], i) => ({ id: 'crew-' + i, name, tag, color, shape }));
+const crewOf = (c) => ({ id: c.id, name: c.name, tag: String(c.tag).toUpperCase(), color: c.color, shape: c.shape, open: c.open ?? true, role: 'boss', points: 118, rank: 2, crews: 5, runs: ['The Docks', 'Neon Rooftop'],
+    members: [['me', player.username, 'boss', 41, true], ['m1', 'AlleyCat', 'captain', 38, true], ['m2', 'Brickhouse', 'member', 27, false], ['m3', 'Lucky', 'member', 9, false], ['m4', 'NewKid', 'member', 3, true]]
+        .map(([id, username, role, points, on], i) => ({ id: i ? id : player.id, username, avatar: i ? 'level:' + (i * 5) : player.avatar_url, level: 4 + i * 6, online: on, role, points })),
+    requests: [{ id: 'r1', username: 'Knuckles', avatar: 'level:10', level: 12, kind: 'request' }], invites: [{ id: 'r2', username: 'Sparrow', avatar: null, level: 7, kind: 'invite' }] });
+let myCrew = null, crewClaimed = false;
 let turfClaimed = false;
 
 const cards = Object.values(CARD_CATALOG).map(c => ({
@@ -220,6 +227,24 @@ const routes = {
         const pool = [...new Set(ids.length ? ids : cards.map(c => c.id))].slice(0, 6);
         return [200, { tiers: VET_TIERS, cards: Object.fromEntries(pool.map((id, i) => [id, { wins: vetWins(i), plays: vetWins(i) + 4, xp: vetXp(i), tier: vetTier(vetXp(i)) }])) }];
     },
+    // Crews (backend/economy/crews.js): five made-up ones; the player starts in none, invited by one (MOCK_CREW=1: the boss of one)
+    'GET /api/crews': () => [200, { crew: myCrew, invites: myCrew ? [] : [{ ...CREWS[1], members: 7 }], asked: [], goals: [{ at: 40, karat: 50 }, { at: 100, karat: 100 }, { at: 200, karat: 200 }],
+        reward: myCrew && !crewClaimed ? { karat: 150, weeks: [] } : null, endsAt: new Date(Date.now() + 3 * 86400e3 + 5 * 3600e3).toISOString(), minOwn: 5, topKarat: 50, max: 20, shapes: 6 }],
+    'GET /api/crews/search': () => [200, CREWS.map((c, i) => ({ ...c, open: i % 2 === 0, members: 20 - i * 4, full: i === 0, points: 131 - i * 24 }))],
+    'POST /api/crews': (b) => { if (!b.name || !b.tag) return [400, { error: 'A crew name is 3 to 20 letters or digits.' }]; myCrew = crewOf({ ...b, id: 'crew-mine' }); return [200, {}]; },
+    'PATCH /api/crews': (b) => { Object.assign(myCrew, b); return [200, { ok: true }]; },
+    'POST /api/crews/claim': () => { crewClaimed = true; player.karat += 150; return [200, { karat: 150, newKarat: player.karat }]; },
+    'POST /api/crews/leave': () => { myCrew = null; return [200, { karat: 0, newKarat: player.karat }]; },
+    'POST /api/crews/invite': (b) => { (myCrew.invites ??= []).push({ id: 'i-' + b.username, username: b.username, avatar: null, level: 4, kind: 'invite' }); return [200, { joined: false }]; },
+    'POST /api/crews/requests/:id': (b, id) => {
+        const r = myCrew.requests.find(x => x.id === id);
+        for (const k of ['requests', 'invites']) myCrew[k] = myCrew[k].filter(x => x.id !== id);
+        if (r && b.yes) myCrew.members.push({ ...r, role: 'member', points: 0, online: true });
+        return [200, { ok: true }];
+    },
+    'POST /api/crews/members/:id': (b, id) => { if (b.kick) myCrew.members = myCrew.members.filter(m => m.id !== id); else myCrew.members.find(m => m.id === id).role = b.role; return [200, { ok: true }]; },
+    'POST /api/crews/:id/join': (_b, id) => { myCrew = crewOf(CREWS.find(c => c.id === id)); return [200, { joined: true }]; },
+    'POST /api/crews/:id/decline': () => [200, { ok: true }],
     'GET /api/territory': () => {
         const clans = pickableClans();
         const gangs = ['The Rust Jackals', 'The Neon Saints', 'The Bone Hounds', 'The Glass Vipers', 'The Ash Crows'];
@@ -229,11 +254,13 @@ const routes = {
             const holder = standings[0] && standings[0].points > strength && standings[0].points !== standings[1]?.points ? standings[0].clan : '';
             return { id: a.id, name: a.name, image: a.image, locals: { name: gangs[i % gangs.length], strength, stars: 1 + i % 5 }, clans: standings, holder,
                 boss: holder ? { username: i % 2 ? 'AlleyCat' : player.username, points: standings[0].points - 2 } : null,
-                mine: i % 3 === 0 && standings[0] ? { [standings[0].clan]: 3 + (i % 4) } : {}, lastHolder: i % 4 === 0 ? clans[i % clans.length].id : '' };
+                mine: i % 3 === 0 && standings[0] ? { [standings[0].clan]: 3 + (i % 4) } : {}, lastHolder: i % 4 === 0 ? clans[i % clans.length].id : '',
+                crew: i % 3 === 0 ? { ...CREWS[i % CREWS.length], points: 12 + i } : null };
         });
         const ends = new Date(Date.now() + 3 * 86400e3 + 5 * 3600e3).toISOString().slice(0, 19) + 'Z';
         return [200, { week: '2026-10-26', endsAt: ends, clans: clans.map(c => ({ id: c.id, name: c.name, color: c.color })), districts,
             reward: turfClaimed ? null : { karat: 150, weeks: [{ week: '2026-10-19', karat: 150, districts: [{ id: districts[0].id, name: districts[0].name, clan: clans[0].id, boss: true }, { id: districts[3].id, name: districts[3].name, clan: clans[0].id, boss: false }] }] },
+            crews: { top: CREWS.map((c, i) => ({ ...c, rank: i + 1, points: 131 - i * 24, runs: [] })), mine: myCrew && { ...myCrew, members: undefined } },
             karat: { district: 50, boss: 50 }, points: {} }];
     },
     'POST /api/territory/claim': () => {

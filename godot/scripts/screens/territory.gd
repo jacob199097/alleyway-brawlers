@@ -14,6 +14,7 @@ const COLS := 6
 const TILE := Vector2(290, 236)
 const GAP := Vector2(15, 16)
 const GRID := Vector2(52, 232)
+const Badge := preload("res://scripts/ui/crew_badge.gd")
 const Turf3D := preload("res://scripts/ui/turf_3d.gd")
 const ArenaRoulette := preload("res://scripts/ui/arena_roulette.gd")
 ## A gang's star rating: how it plays and what beating it is worth (index = stars; the server's
@@ -98,6 +99,7 @@ func _build() -> void:
 		add_child(sub)
 	if _data.get("reward") is Dictionary:
 		_reward_banner(_data.reward)
+	_crews()
 	var districts: Array = _data.get("districts", [])
 	if not _city.is_empty():
 		_build_city(districts)
@@ -118,6 +120,48 @@ func _build() -> void:
 	band.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(band)
 	add_child(how)
+
+
+## The crews' race this week, in the top right corner: the leaders and yours (screens/crew.gd). Pressed, it opens CREWS.
+func _crews() -> void:
+	var crews: Dictionary = _data.get("crews", {}) if _data.get("crews") is Dictionary else {}
+	if crews.is_empty():   # (a server without them)
+		return
+	var p := UI.panel(UI.GOLD, Color(0.03, 0.03, 0.08, 0.86))
+	p.custom_minimum_size = Vector2(300, 0)
+	p.position = Vector2(1600, 14)
+	add_child(p)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 5)
+	p.add_child(v)
+	v.add_child(UI.label("CREWS THIS WEEK", 18, UI.GOLD, true))
+	var rows: Array = crews.get("top", []).slice(0, 3)
+	var mine = crews.get("mine")
+	if mine is Dictionary and not rows.any(func(c): return c.tag == mine.tag):
+		rows.append(mine)
+	for c in rows:
+		var h := HBoxContainer.new()
+		h.add_theme_constant_override("separation", 8)
+		v.add_child(h)
+		h.add_child(Badge.make(c, 30))
+		var name_l := UI.label(str(c.name), 18, Badge.tint(c).lightened(0.35) if mine is Dictionary and c.tag == mine.tag else Color.WHITE, true)
+		name_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		name_l.clip_text = true
+		h.add_child(name_l)
+		h.add_child(UI.label(str(int(c.points)), 18, UI.GOLD, true))
+	if rows.is_empty():
+		v.add_child(UI.label("None on the streets yet.", 16, UI.MUTED))
+	v.add_child(UI.button("YOUR CREW" if mine is Dictionary else "JOIN OR START ONE", func(): Game.go("crew"), Vector2(270, 40), UI.GOLD))
+
+
+## "The Night Shift" with its badge, for the crew that runs a district.
+func _run_by(c: Dictionary, px: int) -> Control:
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 8)
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_child(Badge.make(c, px * 1.7))
+	h.add_child(UI.label("TOP CREW: %s  ·  %d" % [str(c.name).to_upper(), int(c.points)], px, Badge.tint(c).lightened(0.3), true))
+	return h
 
 
 ## The rules line along the bottom.
@@ -565,6 +609,8 @@ func _show_hint(d: Dictionary, m: Control) -> void:
 	var boss = d.get("boss")
 	if boss is Dictionary:
 		v.add_child(UI.label("👑 %s" % str(boss.get("username", "")), 15, UI.GOLD))
+	if d.get("crew") is Dictionary:
+		v.add_child(_run_by(d.crew, 16))
 	v.add_child(UI.label(UI.touch_words("Click to open"), 14, UI.MUTED))
 	add_child(p)
 	_hint = p
@@ -806,6 +852,8 @@ func _open(d: Dictionary) -> void:
 	var boss = d.get("boss")
 	if boss is Dictionary:
 		right.add_child(UI.label("👑  BOSS OF THE DISTRICT: %s (%d)" % [str(boss.get("username", "")), int(boss.get("points", 0))], 20, UI.GOLD, true))
+	if d.get("crew") is Dictionary:   # (the crew with the most influence here this week)
+		right.add_child(_run_by(d.crew, 22))
 	var mine: Dictionary = d.get("mine", {}) if d.get("mine") is Dictionary else {}
 	for id in mine:
 		right.add_child(UI.label("YOU: +%d FOR %s" % [int(mine[id]), _clan_name(id).to_upper()], 20, _clan_col(id), true))
@@ -864,7 +912,7 @@ func _reward_banner(rw: Dictionary) -> void:
 			held += 1
 			if d.get("boss", false):
 				bosses += 1
-	var text := "YOUR CREWS TOOK %d DISTRICT%s" % [held, "" if held == 1 else "S"]
+	var text := "YOUR CLANS TOOK %d DISTRICT%s" % [held, "" if held == 1 else "S"]
 	if bosses > 0:
 		text += "  ·  BOSS OF %d" % bosses
 	var l := UI.label(text, 22 if _world == null else 18, UI.GREEN, true)

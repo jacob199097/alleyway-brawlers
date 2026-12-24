@@ -94,6 +94,11 @@ Right-click any card to zoom it.
 | `scripts/duel/attack_arrow.gd` | The curved targeting arrow. |
 | `scripts/duel/totem.gd` | The clans' 3D totems (`assets/models/*.glb`, made by `tools/blender/make_totems.py`): behind the leaders in the opening, awakenings, Legendary entrances, and the finisher that ends a 1v1. |
 | `scripts/ui/cutscene.gd` | Story Mode's scenes as comic pages, from `data/story.json`: panels (`comic_panel.gd`, `shaders/comic.gdshader`) from the card art and the painted city, balloons (`comic_balloon.gd`), questions. `data/comic.json` has each card's face, places' pictures and lettered sounds. |
+| `scripts/duel/weight_fx.gd` | How heavy a card is, and what it throws up where it lands (an arena's `ground`). |
+| `scripts/duel/card_bits.gd` | A card's picture cut into pieces that fly, fall or sink. |
+| `scripts/duel/ko_fx.gd` | How each clan's KO looks, and the mark it leaves. |
+| `scripts/duel/clan_entrance.gd` | A Legendary's entrance: a comic panel that bursts open, by its clan (`data/entrances.json`). |
+| `scripts/ui/play_of_match.gd` | Your biggest turn as a comic page, before the results, and SAVE PICTURE. |
 | `scripts/ui/stage_3d.gd` | A 3D place, its light, weather and what moves in it: the base of the arenas and the turf map. |
 | `scripts/ui/city_3d.gd` | The city in 3D: Story Mode's map and the fight screen's strip. |
 | `scripts/ui/pack_3d.gd` | The foil pack that the pack opening tears. |

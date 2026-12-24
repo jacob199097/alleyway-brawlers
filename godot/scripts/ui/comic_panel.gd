@@ -12,6 +12,7 @@ var shape: PackedVector2Array
 var box := Rect2()                 # round the shape
 var face := Rect2()                # where the face ended up (nothing: no face in it)
 var _mat: ShaderMaterial
+var _uv: PackedVector2Array        # each corner in the texture, 0..1
 var _line: Line2D
 
 
@@ -54,6 +55,8 @@ func _build(points: PackedVector2Array, picture: Dictionary, at: float, close: f
 	for q in shape:
 		uv.append(crop.position + (q - box.position) / box.size * crop.size)
 	pic.uv = uv
+	for q in uv:
+		_uv.append(q / tex.get_size() if tex else Vector2.ZERO)
 	_mat = ShaderMaterial.new()
 	_mat.shader = SHADER
 	var size := tex.get_size() if tex else Vector2.ONE
@@ -69,6 +72,10 @@ func _build(points: PackedVector2Array, picture: Dictionary, at: float, close: f
 	_line.default_color = INK
 	_line.antialiased = true
 	add_child(_line)
+
+
+func uv() -> PackedVector2Array:
+	return _uv
 
 
 ## Onto the page: the ink first, then the colour. quick: it's all there at once.
