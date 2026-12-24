@@ -339,7 +339,7 @@ func corner_toast(p: Control, sound := "", on_click := Callable(), secs := 4.5) 
 		if is_instance_valid(t):
 			t.create_tween().tween_property(t, "position:y", t.position.y - h, 0.25).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	_friend_toasts.append(p)
-	var home := Vector2(1920 + Game.wide.margin.x - p.size.x - 24, 1080 - p.size.y - 24)
+	var home := Vector2(1920 + Game.wide.margin.x - p.size.x - 24, UI.frame().y - p.size.y - 24)
 	p.position = Vector2(1940 + Game.wide.margin.x, home.y)   # (a wide phone: from its screen's edge, widescreen.gd)
 	if sound != "":
 		Sfx.play(sound, 1.0, -8.0)

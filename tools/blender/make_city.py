@@ -13,6 +13,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy                                  # noqa: E402
 import bmesh                                # noqa: E402
 from mathutils import Matrix, Vector, noise  # noqa: E402
+import set_dress                            # noqa: E402
+import set_life as sl                       # noqa: E402
 from make_sets import Glow, RX, RY, RZ, S, Set, T, TAU, paint  # noqa: E402
 import set_places as sp                     # noqa: E402
 from make_totems import OUT                 # noqa: E402
@@ -160,10 +162,11 @@ class District(Set):
             f, (ac, out) = q @ RZ(side * math.pi / 2), ((w, d) if side % 2 == 0 else (d, w))
             hh, zz, xx = min(12.0, h * 0.42) if kind != "deco" else 6.0, 7.0, r.choice((-1, 1)) * (ac / 2 - 0.9)
             self.cube(dark, f, xx, -out / 2 - 1.0, zz, 0.34, 1.7, hh)
-            for a in (-0.19, 0.19):
-                n = int(hh / 1.35)
-                for i in range(n):
-                    self.cube(Glow(c, 2.6), f, xx + a, -out / 2 - 1.0, zz + 0.35 + i * (hh - 0.4) / n, 0.05, 1.1, 0.8)
+            word = r.choice([w_ for w_ in DOWN if len(w_) * 1.5 <= hh] or ["BAR"])
+            for i, ch in enumerate(word):
+                z = zz + hh - (i + 0.5) * hh / len(word)
+                for a in (-1, 1):
+                    set_dress.text(self, Glow(c, 2.6), ch, f @ T(xx + a * 0.20, -out / 2 - 1.0, z) @ RZ(a * math.pi / 2), min(1.75, hh / len(word)), 0.06, 1.35)
             for b in (-1.86, -0.14):
                 self.cube(Glow(c, 1.5), f, xx, -out / 2 + b, zz, 0.4, 0.07, hh)
             p = f @ Vector((xx, -out / 2 - 3.2, zz + hh / 2))
@@ -1105,18 +1108,20 @@ def nebula(d):
     d.fringe(18, 33, 0.25, ("8c8ca4", "7c84a0"), panels)
 
 
+DOWN = ("BAR", "HOTEL", "ROOMS", "CARDS", "LOANS", "PAWN", "DINER", "CLUB", "GYM", "BETS", "PIZZA", "TATTOO", "KARAOKE", "NOODLES")     # (signs: down a corner, and across a roof with a line under it)
+ACROSS = (("CASINO", "OPEN ALL NIGHT"), ("JACKPOT", "TABLES AND SLOTS"), ("LUCKY 7", "NOBODY LEAVES"), ("GRAND HOTEL", "ROOMS BY THE HOUR"), ("ALL IN", "CARDS TILL DAWN"), ("HIGH ROLLER", "TOP FLOOR"))
+
+
 def sign_(self, q, w, h, colour, lines=2):
     """A sign on a frame, facing +y of q, writing on it."""
     f = q @ RZ(math.pi)
     self.cube(S("plates", "2c2830"), f, 0, 0, -0.2, w + 0.5, 0.35, h + 0.4)
     for a, b, ww, hh in ((0, 0, w + 0.3, 0.14), (0, h - 0.1, w + 0.3, 0.14), (-w / 2 - 0.1, 0, 0.14, h), (w / 2 + 0.1, 0, 0.14, h)):
         self.cube(Glow(colour, 2.6), f, a, -0.22, b, ww, 0.1, hh)
-    for i in range(lines):
-        z, x0 = 0.45 + i * (h - 0.6) / lines, -w / 2 + 0.5
-        while x0 < w / 2 - 0.8:
-            l = min(self.r.uniform(0.5, 1.3), w / 2 - 0.4 - x0)
-            self.cube(Glow("fff0d0", 2.6), f, x0 + l / 2, -0.24, z, l, 0.1, (h - 0.9) / lines - 0.25)
-            x0 += l + 0.24
+    big, small = self.r.choice(ACROSS)
+    set_dress.text(self, Glow("fff0d0", 2.6), big, f @ T(0, -0.24, h * (0.62 if lines > 1 else 0.5)), h * (0.56 if lines > 1 else 0.8), 0.1, w - 0.8)
+    if lines > 1:
+        set_dress.text(self, Glow(colour, 2.6), small, f @ T(0, -0.24, h * 0.21), h * 0.24, 0.1, w - 1.0)
     p = f @ Vector((0, -4, h / 2))
     self.lamp(p.x, p.y, p.z, colour, 1500, 1.5, 0)
 
@@ -1249,6 +1254,97 @@ def take_ring(self, m, q, r, thick):
 
 
 District.take_ring = take_ring
+
+
+# Who's about in each, and what they've brought: how many, how much room each needs, what (set_life.py), and how it's made. "on": the ground
+# they stand on; "crowd": how many people, and what sort.
+HILLY = {"tol": 0.7, "steep": 0.72}
+LIFE = {
+    "arsonists": {"on": ("soil", "concrete"), "crowd": ((90, "worker", {}), (60, "folk", {})), "things": (
+        (5, 1.8, sl.scrap, HILLY), (26, 1.3, (sl.barrels, sl.crates, sl.tyres, sl.scrap), HILLY), (3, 3.6, sl.lorry, {}), (2, 3.6, sl.digger, {}), (4, 1.6, sl.forklift, {"kits": 3}),
+        (6, 2.4, sl.campfire, dict(lamp=("ff8030", 1500, 1.4), **HILLY)), (20, 1.0, sl.snag, HILLY), (30, 1.1, sl.boulders, dict(m="S|rock|5a4844", **HILLY)), (3, 3.2, sl.container, {}))},
+    "militia": {"on": ("concrete",), "crowd": ((150, "guard", {}), (30, "folk", {})), "things": (
+        (12, 2.5, sl.car, {"sort": "jeep", "kits": 3}), (5, 3.8, sl.lorry, {"tint": "5c6840", "kits": 2}), (12, 2.3, sl.tent, {"c": "6c7850"}), (24, 1.3, (sl.crates, sl.barrels, sl.flags), {}), (3, 3.2, sl.container, {"tint": "6c7850"}),
+        (30, 1.4, sl.fir, {"kits": 8}), (16, 1.0, (sl.bush, sl.boulders), {}))},
+    "wildcard": {"on": ("asphalt", "tiles", "concrete", "marble"), "crowd": ((260, "smart", {}), (150, "folk", {})), "things": (
+        (2, 7.6, sl.market, {"kits": 2, "tries": 400, "lamp": ("ffb060", 7000, 4.0)}), (3, 3.0, sl.fountain, {"kits": 2, "lamp": ("80d0ff", 2600, 1.4)}), (9, 2.5, sl.car, {"sort": "taxi", "lit": True, "kits": 2}),
+        (12, 2.5, sl.car, {"kits": 12, "lit": True}), (26, 1.0, sl.palm, {}), (18, 1.6, (sl.cafe, sl.cart), {}), (40, 1.1, (sl.flowerbed, sl.bench, sl.vending, sl.lamp_post), {}))},
+    "pirates": {"on": ("cobble", "planks", "concrete"), "crowd": ((200, "folk", {}), (60, "worker", {})), "things": (
+        (2, 7.6, sl.market, {"kits": 2, "tries": 400, "lamp": ("ffb060", 7000, 4.0)}), (8, 3.2, sl.container, {}), (4, 1.6, sl.forklift, {"kits": 3}), (44, 1.4, (sl.crates, sl.crates, sl.barrels, sl.tyres), {}),
+        (12, 1.8, (sl.stall, sl.cafe, sl.cart), {"lamp": ("ffb868", 900, 2.2)}), (6, 1.0, sl.flags, {}), (3, 3.6, sl.lorry, {}))},
+    "underworld": {"on": ("soil", "cobble", "blocks", "concrete"), "crowd": ((130, "hood", HILLY), (40, "robe", HILLY)), "things": (
+        (90, 1.0, sl.grave, dict(kits=10, **HILLY)), (20, 1.1, sl.snag, HILLY), (22, 0.9, sl.lantern, dict(lamp=("ffa050", 500, 1.4), **HILLY)), (44, 0.8, sl.candles, HILLY), (24, 1.1, sl.boulders, HILLY), (8, 1.0, sl.fireflies, dict(c="c080ff", **HILLY)))},
+    "nebula": {"on": ("rock", "concrete", "marble"), "crowd": ((110, "coat", HILLY), (50, "folk", HILLY)), "things": (
+        (8, 2.5, sl.car, dict(kits=12, **HILLY)), (3, 3.0, sl.statue, HILLY), (5, 3.0, sl.solar, HILLY), (10, 1.8, (sl.dishes, sl.mast), HILLY), (34, 1.5, (sl.tree, sl.fir), dict(kits=8, **HILLY)), (30, 1.1, (sl.bush, sl.boulders, sl.bench, sl.lantern), HILLY),
+        (16, 0.9, sl.crystal, HILLY))},
+    "town": {"on": ("asphalt", "cobble", "concrete"), "crowd": ((900, "folk", {}), (80, "smart", {})), "things": (
+        (3, 7.6, sl.market, {"kits": 3, "tries": 900, "lamp": ("ffb060", 7000, 4.0)}), (30, 1.6, (sl.cafe, sl.stall, sl.cart, sl.newsstand), {"lamp": ("ffb868", 500, 2.3)}), (60, 2.5, sl.car, {"kits": 22}), (4, 3.6, sl.lorry, {}),
+        (70, 1.2, (sl.tree, sl.tree, sl.bench, sl.flowerbed, sl.dumpster, sl.bicycles), {}), (120, 0.75, (sl.rubbish, sl.litter_bin, sl.hydrant, sl.postbox, sl.phonebox, sl.manhole), {}))},
+}
+
+
+def life(d):
+    """Everybody and everything that's out in it tonight (set_life.py), its roofs, its hoardings."""
+    r, kind = d.r, LIFE[d.name]
+    g = sl.Town(d, 1.0, 11 + len(d.name))
+    if d.name == "town":
+        a, here = (0.0, 0.0, ROAD[1]), lambda x, y: math.hypot(x, y) < ROAD[1] - 0.6 and not ROAD[0] - 0.2 < math.hypot(x, y) < ROAD[1] - 1.9      # noqa: E731  (not on the ring: there's traffic)
+    else:
+        a = (0.0, 0.0, 48.0)
+
+        def here(x, y):
+            far, side = math.hypot(x, y + MIDDLE), abs(math.atan2(x, y + MIDDLE))
+            return ROAD[1] + 0.8 < far < RIM - 1.6 and not COAST[0] < far < COAST[1] and (math.radians(30) - side) * far > 4.4
+    on = kind["on"]
+    for n, room, what, how in kind["things"]:
+        how = dict(how)
+        g.put(n, room, list(what) if isinstance(what, tuple) else what, a, on, (-1.0, 30.0 if "steep" in how else 3.4), here, kits=how.pop("kits", 5), **how)
+    for n, sort, how in kind["crowd"]:
+        g.crowd(n, a, sort, on, (-1.0, 30.0 if how else 3.4), here, 1.12, tol=how.get("tol"), steep=how.get("steep", 0.9))
+    if d.name != "town":                                              # the pavement along the shore, and the harbour's edge
+        for i in range(170):
+            t, far = math.pi / 2 + math.radians(r.uniform(-27, 27)), r.choice((COAST[0] - 0.8, COAST[1] + 0.9, COAST[1] + 1.4, RIM - 2.4))
+            p = (far * math.cos(t), far * math.sin(t) - MIDDLE, t + r.choice((0, math.pi)))
+            if i % 7:
+                g.put(1, 0.35, sl.person, [p], None, (-0.5, 1.2), None, None, 1.12, kits=22, sort="folk")
+            else:
+                g.put(1, 1.0, r.choice((sl.bench, sl.bench, sl.tree, sl.flowerbed, sl.cart, sl.litter_bin)), [(p[0], p[1], t + math.pi / 2)], None, (-0.5, 1.2))
+    # The roofs
+    top, high = ("roofing",), (6.0, 80.0)
+    g.put(5 if d.name == "town" else 3, 4.0, [sl.terrace, sl.terrace, sl.pool, sl.helipad], a, top, high, kits=2, tries=400, lamp=("ffb868", 2600, 3.2))
+    g.put(40, 1.7, [sl.stairhead, sl.ducts, sl.washing, sl.solar, sl.allotment, sl.skylight], a, top, high, kits=4, tries=40)
+    g.put(90, 1.0, [sl.cooler, sl.chimneys, sl.dishes, sl.pigeons, sl.tar], a, top, high, kits=4, tries=20)
+    boards = 0
+    for i in range(9000):                                             # hoardings, facing out to sea: who's fighting tonight
+        t, far = r.uniform(0, TAU), a[2] * math.sqrt(r.random())
+        x, y = far * math.cos(t), far * math.sin(t)
+        h = g.flat(x, y, 1.3, top, (8.0, 44.0)) if g.free(x, y, 1.0) else None
+        if h is None:
+            continue
+        g.take(x, y, 4.0)
+        out = math.pi if d.name != "town" else math.atan2(y, x) + math.pi / 2
+        w = r.uniform(6.5, 9.0)
+        tall, q = w * r.choice((0.55, 0.62, 0.72)), T(x, y, h) @ RZ(out + r.uniform(-0.25, 0.25))
+        g.bag.box(sl.DARK, 0, 0.25, 1.75, w + 0.5, 0.35, tall + 0.5, q=q)
+        for e in (-0.4, 0.0, 0.4):
+            g.bag.rod(sl.STEEL, q @ Vector((e * w, 0.4, 0)), q @ Vector((e * w, 0.4, 2.0)), 0.13, 5)
+            g.bag.rod(sl.STEEL, q @ Vector((e * w, 2.2, 0)), q @ Vector((e * w, 0.5, 1.8 + tall * 0.7)), 0.09, 4)
+            g.bag.rod(sl.DARK, q @ Vector((e * w, 0.1, 1.7)), q @ Vector((e * w, -1.2, 1.5)), 0.04, 4)
+            g.bag.box(sl.Glow("ffe8c0", 3.0), e * w, -1.25, 1.45, 0.7, 0.25, 0.18, q=q)
+        g.poster(q @ T(0, 0.06, 2.0 + tall / 2), w, tall, 0.6)
+        p = q @ Vector((0, -3.0, 2.4))
+        d.lamp(p.x, p.y, p.z, r.choice(d.neon_of), 500, 0.5, 0)
+        boards += 1
+        if boards >= (7 if d.name == "town" else 4):
+            break
+    if d.name == "town":                                              # out on the water
+        for i in range(30):
+            t, far = TAU * i / 30 + r.uniform(-0.07, 0.07), r.uniform(RIM + 9, RIM + 95)
+            if abs(math.remainder(t, TAU)) < 0.16:                    # (the bridge)
+                continue
+            what = r.choice((sl.cruiser, sl.cruiser, sl.cruiser, sl.barge, sl.party, sl.rowing, sl.buoy, sl.buoy))
+            g.stand(g.kit(what, 4), far * math.cos(t), far * math.sin(t), -1.6, t + r.uniform(-0.5, 0.5) + r.choice((0, math.pi)), 1.5)
+    print("  %s: %d things, %d hoardings" % (d.name, g.done(), boards), flush=True)
 
 
 def bridge(d):

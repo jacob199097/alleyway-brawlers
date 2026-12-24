@@ -10,6 +10,10 @@ var _panel: PanelContainer   # the list's panel: as tall as the list needs, up t
 const PANEL_MAX := 800.0
 
 
+func _low() -> bool:
+	return true
+
+
 func _ready() -> void:
 	back_to = "main_menu"
 	UI.background(self, "menu_background.jpg", 0.06)
@@ -19,11 +23,11 @@ func _ready() -> void:
 	if not needs_server("Social"):
 		return
 	var add := HBoxContainer.new()
-	add.position = Vector2(560, 120)
+	add.position = Vector2(560, UI.low(120, 90))
 	add.add_theme_constant_override("separation", 12)
 	add_child(add)
 	var crew_b := UI.button("👥  CREWS", func(): Game.go("crew"), Vector2(230, 56), UI.GOLD)
-	crew_b.position = Vector2(1650, 24)
+	crew_b.position = Vector2(1650, UI.low(24, 14))
 	add_child(crew_b)
 	_invited(crew_b)
 	_search = LineEdit.new()
@@ -33,7 +37,7 @@ func _ready() -> void:
 	add.add_child(_search)
 	add.add_child(UI.button("+ ADD FRIEND", _add_friend, Vector2(230, 56), UI.GREEN))
 	var p := UI.glass(UI.panel(Color(1, 1, 1, 0.14), Color(0, 0, 0, 0.5)))
-	p.position = Vector2(260, 200)
+	p.position = Vector2(260, UI.low(200, 160))
 	p.size = Vector2(1400, 150)
 	add_child(p)
 	_panel = p
@@ -121,7 +125,7 @@ func _fit_panel() -> void:
 	await get_tree().process_frame   # (the old rows are gone and the new ones measured)
 	if not is_instance_valid(_panel):
 		return
-	var h := clampf(_list.get_combined_minimum_size().y + 44.0, 110.0, PANEL_MAX)
+	var h := clampf(_list.get_combined_minimum_size().y + 44.0, 110.0, UI.low(PANEL_MAX, 606))
 	_panel.create_tween().tween_property(_panel, "size:y", h, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 

@@ -75,7 +75,7 @@ func _build() -> void:
 	stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	var m: Vector2 = Game.wide.margin if Game.wide else Vector2.ZERO
 	position = -m
-	size = Vector2(1920, 1080) + m * 2.0
+	size = UI.frame() + m * 2.0
 	_view = SubViewport.new()
 	_view.own_world_3d = true
 	_view.mesh_lod_threshold = 0.0

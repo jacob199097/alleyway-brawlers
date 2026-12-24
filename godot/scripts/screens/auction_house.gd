@@ -50,6 +50,10 @@ var _bid_button: Button
 var _spot: TextureRect
 
 
+func _low() -> bool:
+	return true
+
+
 func _ready() -> void:
 	back_to = "main_menu"
 	if UI.tex("bg_auction_house.jpg") or UI.tex("bg_auction_house.png"):
@@ -65,9 +69,9 @@ func _ready() -> void:
 	_build_ticker()
 	_filters = HBoxContainer.new()
 	_filters.add_theme_constant_override("separation", 10)
-	_filters.position = Vector2(40, 186)
+	_filters.position = Vector2(40, UI.low(186, 134))
 	add_child(_filters)
-	var lp := _glass_panel(Vector2(40, 246), Vector2(1220, 744), Color(HOT, 0.35))
+	var lp := _glass_panel(Vector2(40, UI.low(246, 188)), Vector2(1220, UI.low(744, 582)), Color(HOT, 0.35))
 	_scroll = ScrollContainer.new()
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	lp.add_child(_scroll)
@@ -75,11 +79,11 @@ func _ready() -> void:
 	_grid_box.add_theme_constant_override("separation", 18)
 	_grid_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_scroll.add_child(_grid_box)
-	_side_panel = _glass_panel(Vector2(1280, 186), Vector2(600, 804), Color(HOT, 0.55))
+	_side_panel = _glass_panel(Vector2(1280, UI.low(186, 134)), Vector2(600, UI.low(804, 712)), Color(HOT, 0.55))
 	_spot = _spotlight()
 	_side_panel.add_child(_spot)
 	_side = VBoxContainer.new()
-	_side.add_theme_constant_override("separation", 10)
+	_side.add_theme_constant_override("separation", int(UI.low(10, 5)))
 	_side_panel.add_child(_side)
 	var r := await Api.request("GET", "/api/auction")
 	if not r.ok:
@@ -126,12 +130,12 @@ func _build_header() -> void:
 	title.label_settings.shadow_color = Color(1.0, 0.62, 0.1, 0.55)
 	title.label_settings.shadow_size = 14
 	title.label_settings.shadow_offset = Vector2.ZERO
-	title.position = Vector2(40, 20)
+	title.position = Vector2(40, UI.low(20, 0))
 	add_child(title)
 	_neon_flicker(title)
 	var live := HBoxContainer.new()
 	live.add_theme_constant_override("separation", 10)
-	live.position = Vector2(44, 98)
+	live.position = Vector2(44, UI.low(98, 62))
 	add_child(live)
 	_live_dot = ColorRect.new()
 	_live_dot.color = UI.RED
@@ -142,7 +146,7 @@ func _build_header() -> void:
 	# Tabs, with a gold line that slides to the one open
 	var tabs := HBoxContainer.new()
 	tabs.add_theme_constant_override("separation", 6)
-	tabs.position = Vector2(700, 34)
+	tabs.position = Vector2(700, UI.low(34, 12))
 	add_child(tabs)
 	for t in [["browse", "LIVE AUCTIONS"], ["sell", "SELL"], ["mine", "MY AUCTIONS"]]:
 		var b := Button.new()
@@ -166,7 +170,7 @@ func _build_header() -> void:
 	_tab_line = ColorRect.new()
 	_tab_line.color = HOT
 	_tab_line.size = Vector2(0, 4)
-	_tab_line.position = Vector2(700, 92)
+	_tab_line.position = Vector2(700, UI.low(92, 70))
 	add_child(_tab_line)
 	# The balance, top right
 	var pill := PanelContainer.new()
@@ -184,7 +188,7 @@ func _build_header() -> void:
 	row.add_child(_balance)
 	row.add_child(UI.label("KARAT", 16, Color(HOT, 0.8), true))
 	add_child(pill)
-	pill.position = Vector2(1880 - 300, 32)
+	pill.position = Vector2(1880 - 300, UI.low(32, 6))
 	pill.custom_minimum_size = Vector2(300, 0)
 	pill.set_meta("pill", true)
 
@@ -228,7 +232,7 @@ func _coin(d: float) -> Control:
 func _build_ticker() -> void:
 	var band := Panel.new()
 	band.add_theme_stylebox_override("panel", UI.box(Color(0.02, 0.01, 0.03, 0.82), Color(HOT, 0.45), 1, 0))
-	band.position = Vector2(0, 132)
+	band.position = Vector2(0, UI.low(132, 88))
 	band.size = Vector2(1920, 40)
 	band.clip_contents = true
 	band.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -280,7 +284,7 @@ func _dust() -> void:
 	p.texture = CardTile._soft_dot()
 	p.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
 	p.emission_rect_extents = Vector2(980, 560)
-	p.position = Vector2(960, 560)
+	p.position = Vector2(960, UI.frame().y / 2 + 20)
 	p.direction = Vector2(0.3, -1)
 	p.spread = 35.0
 	p.gravity = Vector2(0, -6)
@@ -351,7 +355,7 @@ func _load(quiet := false) -> void:
 	var spin: Label = null
 	if not quiet:
 		_clear(_grid_box)
-		spin = UI.spinner(self, Vector2(650, 600), "OPENING THE BOOKS…")
+		spin = UI.spinner(self, Vector2(650, UI.low(600, 470)), "OPENING THE BOOKS…")
 	match _tab:
 		"browse":
 			var r := await Api.request("GET", "/api/auction/browse" + _query())
@@ -499,7 +503,7 @@ func _grid() -> GridContainer:
 
 func _empty_state(head: String, text: String) -> void:
 	var box := VBoxContainer.new()
-	box.custom_minimum_size = Vector2(1180, 560)
+	box.custom_minimum_size = Vector2(1180, UI.low(560, 480))
 	box.alignment = BoxContainer.ALIGNMENT_CENTER
 	box.add_theme_constant_override("separation", 12)
 	_grid_box.add_child(box)
@@ -737,16 +741,17 @@ func _render_side() -> void:
 		return
 	var card: Dictionary = _picked if _tab == "sell" else CardDB.get_card(str(_picked.get("card", "")))
 	var stage := Control.new()
-	stage.custom_minimum_size = Vector2(560, 372)
+	var k := UI.low(1.0, 0.72)   # (a phone's lower panel: its card smaller, a tap shows it big)
+	stage.custom_minimum_size = Vector2(560, 16 + 356 * k)
 	_side.add_child(stage)
-	var tile := CardTile.make(card, Vector2(252, 356))
-	tile.position = Vector2(154, 8)
+	var tile := CardTile.make(card, (Vector2(252, 356) * k).round())
+	tile.position = Vector2(280.0 - tile.custom_minimum_size.x / 2.0, 8)
 	tile.zoomed.connect(func(t): UI.card_zoom(self, t.card))
 	tile.pressed.connect(func(t): UI.card_zoom(self, t.card))
 	stage.add_child(tile)
 	_float(tile)
 	if _tab != "sell" and str(_picked.get("status", "active")) != "active":
-		_stamp_on(stage, _result(_picked), _result_color(_picked), false, Vector2(280, 190))
+		_stamp_on(stage, _result(_picked), _result_color(_picked), false, Vector2(280, 190 * k))
 	var name_l := UI.label(str(card.get("name", "?")), 34, Color.WHITE, true)
 	name_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	name_l.autowrap_mode = TextServer.AUTOWRAP_WORD
@@ -1107,7 +1112,7 @@ func _sold_show(a: Dictionary, text: String, color: Color) -> void:
 	if not l.is_empty() and is_instance_valid(l.root):
 		_stamp_on(l.root, text, color, true)
 	if _side.get_child_count() > 0:
-		_stamp_on(_side.get_child(0), text, color, true, Vector2(280, 190))
+		_stamp_on(_side.get_child(0), text, color, true, Vector2(280, UI.low(190, 137)))
 	_shake(self, 10.0)
 	_coins(_balance.get_global_rect().get_center(), Vector2(1580, 380), 18)
 
@@ -1139,7 +1144,7 @@ func _do_list(card: Dictionary, price: int, buy_now: int) -> void:
 	lim["activeUsed"] = int(lim.get("activeUsed", 0)) + 1
 	lim["todayUsed"] = int(lim.get("todayUsed", 0)) + 1
 	if _side.get_child_count() > 0:
-		_stamp_on(_side.get_child(0), "LISTED", HOT, true, Vector2(280, 190))
+		_stamp_on(_side.get_child(0), "LISTED", HOT, true, Vector2(280, UI.low(190, 137)))
 	Sfx.play("whoosh", 0.9, -8.0)
 	UI.toast(self, "%s is on the block." % str(card.get("name", "")), UI.GREEN)
 	await get_tree().create_timer(1.3).timeout

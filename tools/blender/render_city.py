@@ -22,9 +22,10 @@ import render_arena as ra                   # noqa: E402
 
 W, H = 4608, 2160                            # (wider than a screen: the game slides it across)
 SEA = -1.6
+RIM = mc.RIM
 MOON = Vector((-0.1256, 0.9902, 0.0490)).normalized()   # (low over the far shore in the view of the whole city, clear of the title)
 TURN = 0.22                                  # a district's seen from a little to one side
-LOOK = {"glow": 1.1, "lit": 1.5, "hot": 4.0, "sky": 1.0, "exposure": 1.45, "wet": 0.55, "rich": 1.16, "white": (0.97, 0.98, 1.08), "clear_to": 170.0, "thick": 0.0011,
+LOOK = {"town": True, "coarse": 7.0, "rust": 0.35, "glow": 1.1, "lit": 1.5, "hot": 4.0, "sky": 1.0, "exposure": 1.45, "wet": 0.55, "rich": 1.16, "white": (0.97, 0.98, 1.08), "clear_to": 170.0, "thick": 0.0011,
         "haze": (0.066, 0.038, 0.125), "air": (0.42, 420.0, 1100.0), "pen": 150.0, "far": 2500.0, "fold": 0.22, "edge": 0.16, "ground": {"stains": [(0.12, 0.56, None, 0.35)]}}
 
 
@@ -67,7 +68,14 @@ def sea(m, tint=(0.006, 0.018, 0.028)):
     f.inputs["Strength"].default_value, f.inputs["Distance"].default_value = 0.55, 0.5
     x, y, _ = s.split(at)[:3]
     s.put(f.inputs["Height"], s.add(s.noise(s.join(x, s.mul(y, 1.7), 0.0), 0.10, 7, 0.62, 0.8), s.mul(s.noise(at, 0.5, 5, 0.6), 0.35)))
-    s.put(b.inputs["Base Color"], tint)
+    q, lines = s.join(s.mul(x, 0.10), s.mul(y, 0.10), 0.0), None         # (a line of light along the top of the waves, foam where they come ashore)
+    for k, wide, seen in ((1.0, 0.026, 0.7), (2.6, 0.034, 0.45)):
+        l = s.mul(s.step(s.math("ABSOLUTE", s.sub(s.noise(q, k, 3, 0.45, 1.4), 0.52)), wide, wide * 0.2), s.step(s.noise(q, k * 0.6 + 0.3, 4), 0.46, 0.62))
+        lines = s.mul(l, seen) if lines is None else s.math("MAXIMUM", lines, s.mul(l, seen))
+    out = s.math("SQRT", s.add(s.mul(x, x), s.mul(y, y)))
+    foam = s.mul(s.step(s.add(out, s.mul(s.noise(at, 0.22, 5, 0.6), 9.0)), RIM + 9.0, RIM + 3.5), s.mul(s.step(out, RIM - 2.0, RIM + 0.5), s.step(s.noise(at, 0.7, 6, 0.7), 0.42, 0.58)))
+    lines = s.math("MAXIMUM", s.mul(lines, s.step(out, 420.0, 180.0)), s.mul(foam, 0.9))
+    s.put(b.inputs["Base Color"], s.mix(lines, tint, (0.10, 0.17, 0.22)))
     b.inputs["Roughness"].default_value, b.inputs["IOR"].default_value = 0.06, 1.33
     s.put(b.inputs["Normal"], f.outputs[0])
     film.tell(s, "wet", 1.0)
@@ -85,13 +93,13 @@ def hills(m):
 
 
 def beam(m, colour):
-    """A searchlight's beam: brightest through its thick, gone by the clouds."""
+    """A searchlight's beam: brightest through its thick, gone by the clouds and before its own end."""
     m.use_nodes = True
     s = film.Nodes(m.node_tree)
     s.n.clear()
     g = s.new("NewGeometry").outputs
     face = s.math("POWER", s.math("ABSOLUTE", s.vec("DOT_PRODUCT", g["Normal"], g["Incoming"], 1)), 3.2)
-    f = s.mul(face, s.step(s.split(g["Position"])[2], 150.0, 15.0))
+    f = s.mul(face, s.mul(s.step(s.split(g["Position"])[2], 150.0, 15.0), s.step(s.vec("LENGTH", s.new("TexCoord").outputs["Object"], (0, 0, 0), 1), 74.0, 6.0)))
     e, t, a = s.new("Emission"), s.new("BsdfTransparent"), s.new("AddShader")
     s.put(e.inputs[0], film.lin(colour))
     s.put(e.inputs[1], s.mul(f, s.mul(0.045, s.new("LightPath").outputs["Is Camera Ray"])))
@@ -109,6 +117,7 @@ def build():
         d = mc.District(name, place, 100 + k)
         d.fine = 9999.0
         fn(d)
+        mc.life(d)
         objs = d.objects()[0]
         for o in objs:
             m = o.data.materials[0]
@@ -144,8 +153,10 @@ def dress(lit):
     look = dict(LOOK) if lit else {**LOOK, "glow": 0.0, "lit": 0.0}
     for m in bpy.data.materials:
         p = m.name.split("|")
-        if p[0] in ("S", "Glow", "Water", "Glass"):
+        if p[0] in ("S", "Glow", "Water", "Glass", "Paint", "Shatter"):
             film.make(m, look)
+        elif p[0] == "Pic":
+            film.printed(m, p[1], float(p[2]) if lit else 0.0, p[3], look)
         elif p[0] == "Front":
             film.make(m, {**look, "colour": mc.NEON.get(p[4] if len(p) > 4 else "town", mc.NEON["town"])[0]})
         elif p[0] == "Beam":

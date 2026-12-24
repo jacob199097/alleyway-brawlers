@@ -46,6 +46,10 @@ var _rows := {}                 # card id -> its row in the deck list
 var _curve_was: Array = [0, 0, 0, 0, 0, 0, 0]
 
 
+func _low() -> bool:
+	return true
+
+
 func _ready() -> void:
 	UI.background(self, "menu_background.jpg", 0.72)
 	Game.play_menu_music()
@@ -82,24 +86,24 @@ func _unhandled_input(e: InputEvent) -> void:
 
 func _build_header() -> void:
 	var back := UI.button("←  BACK", _exit, Vector2(180, 56))
-	back.position = Vector2(24, 20)
+	back.position = Vector2(24, UI.low(20, 10))
 	add_child(back)
 	var t := UI.panel_title("DECK BUILDER", 44, UI.GOLD, 420.0)
 	t.size = Vector2(1920, 60)
-	t.position = Vector2(0, 12)
+	t.position = Vector2(0, UI.low(12, 2))
 	add_child(t)
 	_count = UI.label("0 / 40", 34, UI.RED, true)
-	_count.position = Vector2(1560, 26)
+	_count.position = Vector2(1560, UI.low(26, 16))
 	add_child(_count)
 	var save := UI.button("SAVE", _save, Vector2(180, 56), UI.GREEN)
-	save.position = Vector2(1716, 20)
+	save.position = Vector2(1716, UI.low(20, 10))
 	add_child(save)
 	if Game.offline:
 		return
 	# The filters fit above the collection (x 24-1190), clear of the deck switcher: the search box
 	# takes what's left. More than three clans: one dropdown instead of a button each.
 	var bar := HBoxContainer.new()
-	bar.position = Vector2(24, 96)
+	bar.position = Vector2(24, UI.low(96, 76))
 	bar.add_theme_constant_override("separation", 10)
 	add_child(bar)
 	var search := LineEdit.new()
@@ -134,7 +138,7 @@ func _build_header() -> void:
 	_sync_chips()
 
 	var sel := HBoxContainer.new()
-	sel.position = Vector2(1210, 96)
+	sel.position = Vector2(1210, UI.low(96, 76))
 	sel.add_theme_constant_override("separation", 8)
 	add_child(sel)
 	sel.add_child(UI.button("◀", _cycle.bind(-1), Vector2(56, 52)))
@@ -149,7 +153,7 @@ func _build_header() -> void:
 	# The deck's record, in the top row left of the card count (clear of the leader panel)
 	_record = UI.label("", 18, UI.MUTED)
 	_record.size = Vector2(310, 24)
-	_record.position = Vector2(1226, 40)
+	_record.position = Vector2(1226, UI.low(40, 30))
 	_record.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	add_child(_record)
 
@@ -197,8 +201,8 @@ func _sync_chips() -> void:
 func _build_collection() -> void:
 	# No panel: the collection lies on the workbench in the background art
 	var p := UI.panel(Color(0, 0, 0, 0), Color(0, 0, 0, 0))
-	p.position = Vector2(20, 166)
-	p.size = Vector2(1170, 894)
+	p.position = Vector2(20, UI.low(166, 136))
+	p.size = Vector2(1170, UI.frame().y - p.position.y - UI.low(20, 10))
 	add_child(p)
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -215,11 +219,11 @@ func _build_collection() -> void:
 
 func _build_deck_panel() -> void:
 	var p := UI.glass(UI.panel(Color(1, 1, 1, 0.14), Color(0, 0, 0, 0.45)))
-	p.position = Vector2(1206, 166)
-	p.size = Vector2(694, 894)
+	p.position = Vector2(1206, UI.low(166, 136))
+	p.size = Vector2(694, UI.frame().y - p.position.y - UI.low(20, 10))
 	add_child(p)
 	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 12)
+	col.add_theme_constant_override("separation", int(UI.low(12, 8)))
 	p.add_child(col)
 	var lp := UI.glass(UI.panel(UI.STEEL, Color(0.05, 0.05, 0.11, 0.95)), Color(0.03, 0.03, 0.08, 0.6))
 	col.add_child(lp)
@@ -1056,7 +1060,7 @@ func _render_leader() -> void:
 		return
 	for c in _leader_box.get_children():
 		c.queue_free()
-	var art := UI.texture_rect(UI.card_art(_leader) if _leader is Dictionary else null, Vector2(96, 136))
+	var art := UI.texture_rect(UI.card_art(_leader) if _leader is Dictionary else null, Vector2(96, 136) * UI.low(1.0, 0.65))
 	_leader_box.add_child(art)
 	var info := VBoxContainer.new()
 	info.custom_minimum_size = Vector2(220, 0)
@@ -1071,7 +1075,7 @@ func _render_leader() -> void:
 	# The leader's clan deck box (assets/<clan>_deckbox.png), when there is one
 	var clan := str(CardDB.get_card(str(_leader.get("art_url", ""))).get("clanTag", "")) if _leader is Dictionary else ""
 	var box := UI.tex("%s_deckbox.png" % clan) if clan != "" else null
-	_leader_box.add_child(UI.texture_rect(box, Vector2(136, 136)))
+	_leader_box.add_child(UI.texture_rect(box, Vector2(136, 136 * UI.low(1.0, 0.65))))
 	_leader_box.add_child(UI.button("CHANGE" if _leader is Dictionary else "CHOOSE", _pick_leader, Vector2(150, 56), UI.GOLD))
 	_render_stats()   # (the "no leader" warning)
 
@@ -1111,7 +1115,7 @@ func _pick_leader() -> void:
 	await get_tree().process_frame
 	var p: Control = dlg.get_child(0)
 	p.reset_size()
-	p.position = (Vector2(1920, 1080) - p.size) / 2
+	p.position = (UI.frame() - p.size) / 2
 
 
 ## The deck's clan: its leader's, or with no leader the first card that isn't Neutral ("" = any).

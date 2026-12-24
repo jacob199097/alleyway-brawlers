@@ -49,6 +49,10 @@ static func city() -> Dictionary:
 	return c if c is Dictionary and c.get("anchors") is Dictionary and UI.tex(str(c.get("image", ""))) != null else {}
 
 
+func _low() -> bool:
+	return not city().is_empty()   # (without its city, the districts are tiles, as tall as a PC's screen)
+
+
 func _ready() -> void:
 	back_to = "main_menu"
 	_city = city()
@@ -65,7 +69,7 @@ func _ready() -> void:
 	UI.back_button(self, func(): Game.go("main_menu"))
 	if not needs_server("The turf map"):
 		return
-	var spin := UI.spinner(self, Vector2(960, 540), "LOADING THE CITY…")
+	var spin := UI.spinner(self, UI.frame() / 2, "LOADING THE CITY…")
 	await _load()
 	while _map and is_inside_tree() and not _map._up:   # (the city's still coming)
 		await get_tree().process_frame
@@ -206,7 +210,7 @@ func _city_backdrop() -> void:
 		blur.texture = tex
 	blur.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	blur.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	blur.size = Vector2(1920, 1080)
+	blur.size = UI.frame()
 	blur.modulate = Color(0.34, 0.32, 0.42)
 	blur.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	blur.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -242,8 +246,16 @@ func _city_backdrop() -> void:
 	for path in _city.get("traffic", []):
 		if path is Array and path.size() >= 2:
 			_traffic(path)
-	_fit = minf(1920.0 / ts.x, 1080.0 / ts.y)
-	_pos = (Vector2(1920, 1080) - ts * _fit) / 2.0
+	_fit = minf(1920.0 / ts.x, 1080.0 / ts.y)   # (as wide as the glass: a phone sees a little less of its height, and drags or pinches)
+	_pos = (UI.frame() - ts * _fit) / 2.0
+	if UI.cut() > 0.0:   # (a phone starts a little further out, every district's name between the title and the tally)
+		_zoom = UI.low(1.0, 0.9)
+		_zoom_to = _zoom
+		var ys: Array = _city.anchors.values().filter(func(a): return a is Array and a.size() > 1).map(func(a): return float(a[1]))
+		var s := _fit * _zoom
+		_pos = Vector2((UI.frame().x - ts.x * s) / 2.0, 0)
+		if not ys.is_empty():   # (a marker reaches 36 up from its spot and 96 down)
+			_pos.y = (78.0 + 36.0 - ys.min() * s + UI.frame().y - 62.0 - 96.0 - ys.max() * s) / 2.0
 	_pos_to = _pos
 	_place_world()
 	_shades()
@@ -251,7 +263,7 @@ func _city_backdrop() -> void:
 
 ## Shade at the top and bottom, so the title and the panels read.
 func _shades() -> void:
-	for edge in [[0.0, 150.0, 0.0], [1080.0 - 140.0, 140.0, 1.0]]:   # (top and bottom shade)
+	for edge in [[0.0, 150.0, 0.0], [UI.frame().y - 140.0, 140.0, 1.0]]:   # (top and bottom shade)
 		var g := Gradient.new()
 		g.set_color(0, Color(0, 0, 0, 0.78 if edge[2] == 0.0 else 0.0))
 		g.set_color(1, Color(0, 0, 0, 0.0 if edge[2] == 0.0 else 0.85))
@@ -341,11 +353,12 @@ func _place_world() -> void:
 ## Where _world's corner may go at a zoom: centred while it fits the screen, else kept covering it.
 func _clamp_pos(p: Vector2, zoom: float) -> Vector2:
 	var size := _world.size * _fit * zoom
+	var full := UI.frame()
 	for axis in 2:
-		if size[axis] <= [1920.0, 1080.0][axis]:
-			p[axis] = ([1920.0, 1080.0][axis] - size[axis]) / 2.0
-		else:
-			p[axis] = clampf(p[axis], [1920.0, 1080.0][axis] - size[axis], 0.0)
+		if size[axis] <= full[axis]:
+			p[axis] = (full[axis] - size[axis]) / 2.0
+		else:   # (on a phone it comes clear of the title and of the panel along the bottom, too)
+			p[axis] = clampf(p[axis], full[axis] - size[axis] - (UI.low(0, 62) if axis == 1 else 0.0), UI.low(0, 76) if axis == 1 else 0.0)
 	return p
 
 
@@ -371,7 +384,7 @@ func _gui_input(e: InputEvent) -> void:
 		_map_input(e)
 		return
 	if e is InputEventMouseButton and e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
-		var z := clampf(_zoom_to * (1.15 if e.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0 / 1.15), 1.0, ZOOM_MAX)
+		var z := clampf(_zoom_to * (1.15 if e.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0 / 1.15), UI.low(1.0, 0.8), ZOOM_MAX)   # (0.8: all of it on a phone)
 		var at: Vector2 = e.position
 		var p := (at - _pos_to) / (_fit * _zoom_to)   # the picture point under the mouse
 		_zoom_to = z
@@ -440,16 +453,18 @@ func _build_city(districts: Array) -> void:
 		else:
 			held[who] = int(held.get(who, 0)) + 1
 	# The week's tally and the rules sit on a dark band, so they read over the map and its markers
+	# (a phone has the tally alone there: the rules are behind a button, so they don't hide the city's near side)
+	var brief := UI.cut() > 60.0
 	var band := Panel.new()
 	band.add_theme_stylebox_override("panel", UI.box(Color(0.03, 0.03, 0.08, 0.8), Color(1, 1, 1, 0.14), 1, 12))
-	band.position = Vector2(250, 956)
-	band.size = Vector2(1420, 102)
+	band.position = Vector2(250, UI.frame().y - 58.0 if brief else 956.0 - UI.cut())
+	band.size = Vector2(1420, 48 if brief else 102)
 	band.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(band)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 26)
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.position = Vector2(260, 966)
+	row.position = band.position + Vector2(10, 7 if brief else 10)
 	row.size = Vector2(1400, 34)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(row)
@@ -460,11 +475,16 @@ func _build_city(districts: Array) -> void:
 		row.add_child(UI.label("%s %d" % [_clan_name(id).to_upper(), held[id]], 22, _clan_col(id), true))
 	row.add_child(UI.label("LOCAL GANGS %d" % locals, 22, UI.MUTED, true))
 	row.add_child(UI.label("·   WEEK ENDS IN %s" % _ends_in().to_upper(), 22, Color(0.85, 0.85, 0.95), true))
+	if brief:
+		var ask := UI.button("HOW IT WORKS", func(): UI.dialog(self, "HOW THE TURF WAR WORKS", _rules_text() + UI.touch_words("   Scroll to zoom, drag to look around."), [["GOT IT", func(): pass]]), Vector2(216, 48), UI.BLUE)
+		ask.position = Vector2(1688, band.position.y)
+		add_child(ask)
+		return
 	var how := UI.label(_rules_text() + UI.touch_words("   ·   Scroll to zoom, drag to look around."), 15, Color(0.8, 0.8, 0.9))
 	how.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	how.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	how.size = Vector2(1400, 44)
-	how.position = Vector2(260, 1006)
+	how.position = Vector2(260, 1006.0 - UI.cut())
 	how.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(how)
 
@@ -786,7 +806,7 @@ func _open(d: Dictionary) -> void:
 		_map.play(str(d.get("id", "")))
 	var veil := ColorRect.new()
 	veil.color = Color(0, 0, 0, 0.55 if _map else 0.82)
-	veil.size = Vector2(1920, 1080)
+	veil.size = UI.frame()
 	veil.z_index = 50
 	veil.gui_input.connect(func(e):
 		if e is InputEventMouseButton and e.pressed:
@@ -950,7 +970,7 @@ func _fight(d: Dictionary) -> void:
 		return
 	_close()   # (the district panel sits over everything: what follows goes on the map)
 	_starting = true
-	var spin := UI.spinner(self, Vector2(960, 980), "LOADING YOUR DECK…")
+	var spin := UI.spinner(self, Vector2(960, UI.frame().y - 100), "LOADING YOUR DECK…")
 	var deck := await Game.load_duel_deck()
 	spin.queue_free()
 	if deck.has("error"):
@@ -960,8 +980,8 @@ func _fight(d: Dictionary) -> void:
 			buttons.push_front(["DECK EDITOR", func(): Game.go("deck_builder"), UI.BLUE])
 		UI.dialog(self, "CAN'T START DUEL", deck.error, buttons, UI.RED)
 		return
-	_spin = UI.spinner(self, Vector2(960, 1000), "STARTING MATCH…")
-	_arena = ArenaRoulette.spin(self, str(d.get("id", "")), Vector2(1460, 784), true, false, true)   # (no spin: it's the district picked)
+	_spin = UI.spinner(self, Vector2(960, UI.frame().y - 80), "STARTING MATCH…")
+	_arena = ArenaRoulette.spin(self, str(d.get("id", "")), Vector2(1460, UI.low(784, 568)), true, false, true)   # (no spin: it's the district picked)
 	var why := await Game.request_cpu_match(false, "", false, str(d.get("id", "")), true)   # (the gang's stars decide how it plays)
 	if why != "":
 		on_online_error(why)

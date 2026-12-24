@@ -780,7 +780,7 @@ static func title(parent: Control, text: String, color := GOLD) -> Label:
 	var l := label(text, 50, TEXT, true)
 	l.label_settings.font = font_of("title")
 	l.size = Vector2(1920, 70)
-	l.position = Vector2(0, 22)
+	l.position = Vector2(0, low(22, 0))
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	parent.add_child(l)
 	l.add_child(rule(color, 520.0, func(): return Vector2(l.size.x / 2.0, l.size.y + 1.0)))
@@ -833,9 +833,46 @@ static func headroom(grid: Control, top := 14) -> MarginContainer:
 	return m
 
 
+## The frame a screen is laid out on: 1920×1080, or lower on a phone (widescreen.gd). What stands at a screen's bottom goes by it.
+static func frame() -> Vector2:
+	return Game.wide.frame if Game.wide else Vector2(1920, 1080)
+
+
+## How much lower than 1080 that is (0 on a PC).
+static func cut() -> float:
+	return 1080.0 - frame().y
+
+
+## A place, size or scale on the full frame, and what it is on the lowest one (864): in between, in between.
+static func low(full: float, lowest: float) -> float:
+	return lerpf(full, lowest, cut() / 216.0)
+
+
+## Something full-screen laid out on 1920×1080 (Street School): smaller, in the middle of a phone's lower frame; its dimmer
+## still covers all of it.
+static func shrink(whole: Control, veil: Control) -> void:
+	var k := frame().y / 1080.0
+	if k >= 1.0:
+		return
+	whole.scale = Vector2.ONE * k
+	whole.position.x = 960.0 * (1.0 - k)
+	veil.position.x = -960.0 / k
+	veil.size.x = 3840.0 / k
+
+
+## A panel as tall as what's in it: smaller if it's taller than `room` (a phone's lower frame), its top where it is.
+static func fit(p: Control, room: float) -> void:
+	if cut() <= 0.0 or not p.is_inside_tree():
+		return
+	await p.get_tree().process_frame
+	if is_instance_valid(p):
+		p.pivot_offset = Vector2(p.size.x / 2.0, 0.0)
+		p.scale = Vector2.ONE * minf(1.0, room / maxf(1.0, p.get_combined_minimum_size().y))
+
+
 static func back_button(parent: Control, on_press: Callable, text := "←  BACK") -> Button:
 	var b := button(text, on_press, Vector2(200, 56))
-	b.position = Vector2(32, 1080 - 56 - 28)
+	b.position = Vector2(32, frame().y - 56 - 28)
 	parent.add_child(b)
 	return b
 
@@ -854,7 +891,7 @@ static func toast(parent: Control, msg: String, color := BLUE) -> void:
 	p.set_meta("toast", true)
 	parent.add_child(p)
 	var sz := p.get_combined_minimum_size()
-	p.position = Vector2(960 - sz.x / 2, 1080 - 150 - up * 74)
+	p.position = Vector2(960 - sz.x / 2, frame().y - 150 - up * 74)
 	p.modulate.a = 0.0
 	var t := p.create_tween()
 	t.set_parallel()
@@ -883,7 +920,7 @@ static func dialog_open(parent: Node) -> Control:
 static func dialog(parent: Control, heading: String, text: String, buttons: Array, accent := BLUE) -> Control:
 	var veil := ColorRect.new()
 	veil.color = Color(0, 0, 0, 0.7)
-	veil.size = Vector2(1920, 1080)
+	veil.size = frame()
 	parent.add_child(veil)
 	var p := panel(accent, Color(0.04, 0.04, 0.12, 0.98))
 	p.custom_minimum_size = Vector2(760, 0)
@@ -927,7 +964,7 @@ static func dialog(parent: Control, heading: String, text: String, buttons: Arra
 	veil.add_child(p)
 	p.reset_size()
 	var sz := p.get_combined_minimum_size()
-	p.position = (Vector2(1920, 1080) - sz) / 2
+	p.position = (frame() - sz) / 2
 	pop_open(p, veil)
 	Sfx.play("phase", 0.8, -8.0)
 	return veil
@@ -947,12 +984,16 @@ static func pop_open(panel: Control, veil: CanvasItem = null) -> void:
 	if panel == null:
 		return
 	var sz := panel.size if panel.size != Vector2.ZERO else panel.get_combined_minimum_size()
+	var fit := 1.0
+	if cut() > 0.0 and panel.position.y + sz.y > frame().y - 6.0:   # (a phone's lower frame: in its middle, and smaller if it's still too tall)
+		panel.position.y = roundf((frame().y - sz.y) / 2.0)
+		fit = minf(1.0, (frame().y - 16.0) / sz.y)
 	panel.pivot_offset = sz / 2.0
-	panel.scale = Vector2.ONE * 0.92
+	panel.scale = Vector2.ONE * 0.92 * fit
 	if veil == null:
 		panel.modulate.a = 0.0
 		panel.create_tween().tween_property(panel, "modulate:a", 1.0, OPEN_SECS * 0.7)
-	panel.create_tween().tween_property(panel, "scale", Vector2.ONE, OPEN_SECS).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	panel.create_tween().tween_property(panel, "scale", Vector2.ONE * fit, OPEN_SECS).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 ## Close what pop_open opened: `node` (the veil, or the whole popup) fades and is freed, `panel` shrinks a little.
@@ -1357,7 +1398,7 @@ static func card_art(c: Dictionary) -> Texture2D:
 static func card_zoom(parent: Control, c: Dictionary, instant := false) -> void:
 	var veil := ColorRect.new()
 	veil.color = Color(0, 0, 0, 0.88)
-	veil.size = Vector2(1920, 1080)
+	veil.size = frame()
 	veil.z_index = 100   # (over a screen's own overlays, and the duel's HUD)
 	parent.add_child(veil)
 	veil.gui_input.connect(func(e):
@@ -1366,7 +1407,7 @@ static func card_zoom(parent: Control, c: Dictionary, instant := false) -> void:
 	if not instant:
 		pop_open(null, veil)
 	var art := texture_rect(card_art(c) if card_art(c) else CardDB.back(), Vector2(520, 736))
-	art.position = Vector2(400, 172)
+	art.position = Vector2(400, 172.0 - cut() / 2.0)
 	var rarity_ := int(c.get("rarity", 1)) if c.get("rarity") != null else 1
 	var mat := card_material(art.size, rarity_, Game.anim_card(c), not c.is_empty())
 	art.material = mat
@@ -1522,8 +1563,8 @@ static func card_zoom(parent: Control, c: Dictionary, instant := false) -> void:
 		if not is_instance_valid(info):
 			return
 		var h := info.get_combined_minimum_size().y
-		info.position.y = clampf(995.0 - h, 40.0, 230.0)
-		info.scale = Vector2.ONE * minf(1.0, (995.0 - info.position.y) / maxf(1.0, h))
+		info.position.y = clampf(995.0 - cut() - h, 30.0, 230.0 - cut() / 2.0)
+		info.scale = Vector2.ONE * minf(1.0, (995.0 - cut() - info.position.y) / maxf(1.0, h))
 	fit.call_deferred()
 	# Keys: ◀ ▶ step through a Striver's levels; Esc (or Space / Enter) closes
 	veil.focus_mode = Control.FOCUS_ALL
@@ -1540,7 +1581,7 @@ static func card_zoom(parent: Control, c: Dictionary, instant := false) -> void:
 	veil.grab_focus.call_deferred()
 	var hint := label(touch_words("Click anywhere to close" + ("  ·  ◀ ▶ or click a level to see it" if levels.size() > 1 else "")), 18, MUTED)
 	hint.size = Vector2(1920, 26)
-	hint.position = Vector2(0, 1010)
+	hint.position = Vector2(0, frame().y - (70.0 if cut() == 0.0 else 44.0))
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	veil.add_child(hint)
 	if not instant:

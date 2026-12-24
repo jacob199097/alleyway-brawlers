@@ -10,6 +10,10 @@ var _karat: Label
 var _quest_box: Control
 
 
+func _low() -> bool:
+	return true
+
+
 func _ready() -> void:
 	UI.background(self, "menu_background.jpg", 0.24)
 	UI.prefetch("arena_rooftop.jpg")   # (PLAY's screen, fight_mode.gd: its backdrop loads in the background)
@@ -45,7 +49,7 @@ func _ready() -> void:
 	if Game.offline:
 		var l := UI.label("OFFLINE  ·  vs CPU, or friends nearby (PLAY, then NEARBY)  ·  nothing is saved", 22, UI.PURPLE, true)
 		l.size = Vector2(1920, 30)
-		l.position = Vector2(0, 1040)
+		l.position = Vector2(0, UI.frame().y - 40)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		add_child(l)
 
@@ -66,11 +70,11 @@ func _daily_popup(s: Dictionary) -> Control:
 	var rewards: Array = s.get("rewards", [])
 	var veil := ColorRect.new()
 	veil.color = Color(0, 0, 0, 0.62)
-	veil.size = Vector2(1920, 1080)
+	veil.size = UI.frame()
 	veil.z_index = 40
 	add_child(veil)
 	var panel := UI.glass(UI.panel(UI.STEEL, Color(0.05, 0.05, 0.1, 0.9)), Color(0.04, 0.03, 0.08, 0.7))
-	panel.position = Vector2(300, 250)
+	panel.position = Vector2(300, UI.low(250, 150))
 	panel.custom_minimum_size = Vector2(1320, 0)
 	veil.add_child(panel)
 	var col := VBoxContainer.new()
@@ -173,7 +177,7 @@ func _daily_paid(d: Dictionary, tile) -> void:
 	Game.player.dust = int(d.get("dust", Game.player.get("dust", 0)))
 	Game.player.free_packs = int(d.get("free_packs", Game.player.get("free_packs", 0)))
 	Sfx.play("level_up", 1.1, -4.0)
-	var from := Vector2(960, 540)
+	var from := UI.frame() / 2
 	if tile is Control and is_instance_valid(tile):
 		var tc: Control = tile
 		from = tc.get_global_rect().get_center()
@@ -246,7 +250,7 @@ func _show_patch_notes(seen: String, mine: String) -> void:
 	text.text = "
 ".join(lines)
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(1020, mini(620, 34 * lines.size()))
+	scroll.custom_minimum_size = Vector2(1020, minf(620.0 - UI.cut(), 34.0 * lines.size()))
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.add_child(text)
 	col.add_child(scroll)
@@ -254,7 +258,7 @@ func _show_patch_notes(seen: String, mine: String) -> void:
 	await get_tree().process_frame
 	var p: Control = dlg.get_child(0)
 	p.reset_size()
-	p.position = (Vector2(1920, 1080) - p.size) / 2
+	p.position = (UI.frame() - p.size) / 2
 	p.pivot_offset = p.size / 2
 
 
@@ -285,7 +289,7 @@ static func _bar(x: float, y: float) -> Vector2:
 func _version_label() -> void:
 	var v := UI.label("v" + str(ProjectSettings.get_setting("application/config/version", "")), 18, Color(1, 1, 1, 0.45))
 	v.size = Vector2(300, 24)
-	v.position = Vector2(1600, 1048)
+	v.position = Vector2(1600, UI.frame().y - 32)
 	v.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(v)
@@ -420,16 +424,16 @@ func _mail_badge(anchor: Control) -> void:
 
 func _build_center() -> void:
 	var fight := UI.image_button("fight_menu.png", Vector2(560, 306), func(): Game.go("fight_mode"), "FIGHT")
-	fight.position = Vector2(760, 236)
+	fight.position = Vector2(760, UI.low(236, 170))   # (lower: closer together, the pictures have room round their signs)
 	add_child(fight)
 	var deck := UI.image_button("deck_editor.png", Vector2(560, 306), func(): Game.go("deck_builder"), "DECK EDITOR")
-	deck.position = Vector2(760, 560)
+	deck.position = Vector2(760, UI.low(560, 404))
 	add_child(deck)
 	# A wide neon sign under DECK EDITOR once assets/achievements_menu.png exists, a button until then
 	var go_ach := func(): Game.go("achievements")
 	if UI.tex("achievements_menu.png"):
 		var sign := UI.image_button("achievements_menu.png", Vector2(560, 170), go_ach, "ACHIEVEMENTS")
-		sign.position = Vector2(760, 878)
+		sign.position = Vector2(760, UI.low(878, 686))
 		sign.disabled = Game.offline
 		add_child(sign)
 	else:
@@ -451,8 +455,8 @@ func _build_right() -> void:
 		map.position = Vector2(1490, 966)
 		map.disabled = Game.offline
 		add_child(map)
-	var top := 222.0 if sign else 236.0
-	var step := 200.0 if sign else 244.0
+	var top := UI.low(222, 153) if sign else 236.0
+	var step := UI.low(200, 178) if sign else 244.0
 	for i in items.size():
 		var it: Array = items[i]
 		var b := UI.image_button(it[0], Vector2(420, 229), func(): Game.go(it[2]), it[1])
@@ -486,10 +490,12 @@ func _build_quests() -> void:
 	var k := at.atlas.get_width() / 2400.0 if at.atlas else 1.0   # (a build with the picture made smaller)
 	at.region = Rect2(QUEST_REGION.position * k, QUEST_REGION.size * k)
 	var frame := UI.texture_rect(at if at.atlas else null, QUEST_REGION.size * QUEST_SCALE)
-	frame.position = Vector2(40, 236)
+	frame.position = Vector2(40, UI.low(236, 204))
+	frame.scale = Vector2.ONE * UI.low(1.0, 0.86)
 	add_child(frame)
 	_quest_box = Control.new()
 	_quest_box.position = frame.position
+	_quest_box.scale = frame.scale
 	add_child(_quest_box)
 	if Game.offline:
 		return

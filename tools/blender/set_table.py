@@ -673,7 +673,7 @@ FRAMES = {
     "crypt": dict(rail="stone", tint="8c80a4", lamp="brazier", colour="b040ff", touch="fire", items=[(0.5, i_stone("8c80a0")), (0.36, i_bones), (0.26, i_candles("ffb060")), (0.36, i_rock("6c6480", 0.3, 0.6)), (0.24, i_candles("d070ff")), (0.3, i_bones)]),
     "graveyard": dict(rail="iron", tint="50545e", lamp="lantern", colour="ffa040", power=80, touch="lamp", items=[(0.44, i_stone()), (0.3, i_rock("7c8490", 0.3, 0.6)), (0.42, i_stone("848c98")), (0.24, i_candles()), (0.18, i_grass("6c8070", 0.45)), (0.34, i_bones), (0.16, i_grass("7c8c78", 0.35))]),
     "clocktower": dict(rail="brass", tint="c8a870", lamp="globe", colour="ffb850", touch="lamp", items=[(0.4, i_gears), (0.42, i_crate("8c7050")), (0.34, i_gears), (0.3, i_books), (0.3, i_gears), (0.24, i_gears)]),
-    "observatory": dict(rail="brass", tint="d0b078", lamp="globe", colour="ffc070", touch="lamp", items=[(0.34, i_books), (0.3, i_books), (0.24, i_candles()), (0.34, i_gears), (0.4, i_crate("6c4c3c")), (0.28, i_books)]),
+    "observatory": dict(rail="brass", tint="d0b078", lamp="globe", colour="ffc070", touch="lamp", items=[(0.34, i_books), (0.3, i_books), (0.24, i_books), (0.34, i_gears), (0.4, i_crate("6c4c3c")), (0.28, i_books)]),
     "casino": dict(rail="brass", tint="e0b860", lamp="globe", colour="ffd080", touch="lamp", items=[(0.42, i_chips), (0.36, i_cards), (0.22, i_glass), (0.4, i_chips), (0.34, i_cards), (0.36, i_chips), (0.2, i_glass)]),
     "frozen": dict(rail="rope", tint="8a7260", lamp="lantern", colour="ffa850", power=80, touch="lamp", items=[(0.55, i_snow), (0.45, i_pine), (0.4, i_snow), (0.3, i_ice), (0.4, i_pine), (0.4, i_crate("8a7058")), (0.3, i_snow), (0.24, i_ice)]),
     "pit": dict(rail="cage", tint="6c6864", lamp="brazier", colour="ffa040", touch="fire", items=[(0.36, i_sack("a0907c")), (0.4, i_crate("8a6a4c")), (0.34, i_cask()), (0.16, i_bottles), (0.34, i_drum), (0.2, i_bottles)]),
@@ -814,9 +814,37 @@ def coil(s, x, y, r=0.32, n=4, tint="b8a078"):
         s.ring(S("planks", tint), x, y, 0.05 + 0.075 * k, r - 0.02 * (k % 2), 0.042, RX(HALF), 24)
 
 
+def sack(s, m, q, w=0.78, d=0.46, h=0.27, seed=0.0, tied=True):
+    """A full sack lying down: flat under it, its ends pinched and creased, one of them tied (or sewn)."""
+    rows, n = [], 26
+    for i in range(n + 1):
+        u = -1 + 2 * i / n
+        e = abs(u)
+        fat = max(0.0, 1 - e ** 3.2) ** 0.55
+        wide = d / 2 * (0.42 + 0.58 * fat if not (tied and u > 0) else 0.16 + 0.84 * fat) * (1 + 0.10 * max(0, e - 0.93) / 0.07 * (2.2 if tied and u > 0 else 1))
+        row = []
+        for j in range(22):
+            a = math.tau * j / 22
+            crease = 1 + 0.26 * max(0.0, e - 0.40) * math.sin(a * 8 + seed + u) + 0.09 * noise.noise(Vector((u * 3.1 + seed, math.cos(a) * 1.7, math.sin(a) * 1.7)))
+            z = math.sin(a)
+            z = math.copysign(abs(z) ** 0.72, z) * (h * 0.52 * fat + 0.018) * crease
+            z = max(z, -h * 0.30) + h * 0.30 + 0.018 * noise.noise(Vector((u * 5 + seed, a * 2, 3)))
+            row.append(q @ Vector((u * w / 2, math.copysign(abs(math.cos(a)) ** 0.85, math.cos(a)) * wide * crease, z)))
+        rows.append(row + row[:1])
+    grid(s, m, rows)
+    for e in (0, -1):
+        s.mesh(m).faces.new([s.mesh(m).verts.new(p) for p in (rows[e][:-1] if e else rows[e][-2::-1])])
+    if tied:
+        s.tube(S("planks", "8c7850"), [p.lerp(sum(rows[-3][:-1], Vector()) / 22, -0.10) for p in rows[-3]], 0.011, 5)
+    else:
+        for e in (0, -1):
+            s.tube(S("planks", "8c7850"), [rows[e][j] for j in range(0, 12)], 0.007, 4)
+
+
 def sacks(s, pts, tint="a08c68"):
     for i, (x, y, *z) in enumerate(pts):
-        s.rock(S("canvas", tint), x, y, (z[0] if z else 0) - 0.05, 0.75, 0.5, 0.36, i * 3 + x, 0.14, 3, i * 1.3 + 0.2, True)
+        a = i * 1.3 + 0.2 if len(pts) < 8 else (0.05 * math.sin(i * 5.1))    # (a wall of them's laid straight)
+        sack(s, S("canvas", tint), T(x, y, z[0] if z else 0) @ RZ(a), 0.80, 0.48, 0.30, i * 3 + x, len(pts) < 8)
 
 
 def chain(s, a, b, sag=0.3, m=None, k=1.0):

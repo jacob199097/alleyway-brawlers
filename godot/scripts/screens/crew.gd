@@ -4,8 +4,8 @@ extends Screen
 ## among the crews and the districts it runs. In no crew: start one, or join one.
 
 const Badge := preload("res://scripts/ui/crew_badge.gd")
-const LEFT := Rect2(60, 130, 700, 840)
-const RIGHT := Rect2(790, 130, 1070, 840)
+const LEFT := Rect2(60, 0, 700, 0)
+const RIGHT := Rect2(790, 0, 1070, 0)   # (how high they stand: _panel)
 
 var _data := {}
 var _body: Control           # both panels, built again whenever something changed
@@ -13,6 +13,10 @@ var _tab := "members"        # your crew's right panel: members | crews
 var _look := {"color": Badge.COLORS[5], "shape": 0, "tag": "TAG", "name": ""}   # the one being made or changed
 var _words := ""             # what was searched for
 var _busy := false
+
+
+func _low() -> bool:
+	return true
 
 
 func _ready() -> void:
@@ -41,7 +45,7 @@ func _build() -> void:
 	if _body:
 		_body.queue_free()
 	_body = Control.new()
-	_body.size = Vector2(1920, 1080)
+	_body.size = UI.frame()
 	_body.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_body)
 	if _data.get("crew") is Dictionary:
@@ -74,9 +78,9 @@ func _do(method: String, path: String, body := {}, done := "") -> Dictionary:
 
 func _panel(r: Rect2, accent := Color(1, 1, 1, 0.14)) -> VBoxContainer:
 	var p := UI.glass(UI.panel(accent, Color(0, 0, 0, 0.55)))
-	p.position = r.position
-	p.custom_minimum_size = r.size
-	p.size = r.size
+	p.position = Vector2(r.position.x, UI.low(130, 92))
+	p.custom_minimum_size = Vector2(r.size.x, UI.low(840, 676))
+	p.size = p.custom_minimum_size
 	_body.add_child(p)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 12)
@@ -399,11 +403,11 @@ func _edit(c: Dictionary) -> void:
 	_look = {"name": c.name, "tag": c.tag, "color": c.color, "shape": int(c.shape), "open": c.open}
 	var veil := ColorRect.new()
 	veil.color = Color(0, 0, 0, 0.75)
-	veil.size = Vector2(1920, 1080)
+	veil.size = UI.frame()
 	add_child(veil)
 	var p := UI.panel(Badge.tint(c), Color(0.04, 0.04, 0.1, 0.98))
 	p.custom_minimum_size = Vector2(760, 0)
-	p.position = Vector2(580, 200)
+	p.position = Vector2(580, UI.low(200, 60))
 	veil.add_child(p)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 16)

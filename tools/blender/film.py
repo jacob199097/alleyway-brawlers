@@ -226,11 +226,12 @@ def surface(m, kind, tint, look):
             e = s.math("POWER", s.step(d, 0.16, 0.0), 3.0)
             net = e if net is None else s.add(net, e)
         col = s.vec("SCALE", col, s.add(1.0, s.mul(s.mul(net, under), look["ripples"])))
+    col, rough, high = fine_grain(s, kind, at, up, col, rough, look)
     strength = s.mul(k, {"snow": 0.7, "plaster": 0.5, "rock": 1.3, "brick": 1.3, "blocks": 1.3, "planks": 1.2, "cobble": 1.4}.get(kind, 1.0))
     way = s.vec("NORMALIZE", s.vec("ADD", n, s.vec("SCALE", bump, strength)))
     fine = s.new("Bump")
-    fine.inputs["Strength"].default_value, fine.inputs["Distance"].default_value = 0.35, 0.02
-    s.put(fine.inputs["Height"], s.mul(s.noise(at, 28.0, 6, 0.7), k))
+    fine.inputs["Strength"].default_value, fine.inputs["Distance"].default_value = 0.6, 0.01
+    s.put(fine.inputs["Height"], s.mul(s.add(s.noise(at, 28.0, 6, 0.7), high), k))
     s.put(fine.inputs["Normal"], way)
     b = s.new("BsdfPrincipled")
     s.put(b.inputs["Base Color"], col)
@@ -253,6 +254,142 @@ def surface(m, kind, tint, look):
         s.put(b.inputs["Emission Strength"], s.mul(hot, look.get("hot", 9.0)))
         tell(s, "hot", s.sat(s.mul(hot, 3.0)))
     s.t.links.new(b.outputs[0], s.new("OutputMaterial").inputs[0])
+
+
+def lacquer(m, rust, tint, look):
+    """A car's paint: what the sun's done to it on top, scratches down to the primer, rust blistering out from under."""
+    s = Nodes(m.node_tree)
+    s.n.clear()
+    geo = s.new("NewGeometry").outputs
+    at, flat = geo["Position"], geo["Normal"]
+    r = s.new("Bevel", samples=4)
+    r.inputs["Radius"].default_value = 0.012
+    n = r.outputs[0]
+    up = s.split(n)[2]
+    x, y, z = s.split(at)[:3]
+    c = lin(tint)
+    bleach = s.mul(s.step(up, 0.35, 0.95), s.step(s.noise(at, 0.9, 6, 0.6), 0.36, 0.66))
+    col = s.mix(s.mul(bleach, 0.55 * min(1.0, rust + 0.2)), s.vec("SCALE", c, s.add(0.72, s.mul(s.noise(at, 1.1, 4), 0.5))), [v * 0.55 + 0.10 for v in c])
+    skew = s.join(s.add(s.mul(x, 2.0), s.mul(y, 1.1)), s.sub(s.mul(y, 34.0), s.mul(x, 9.0)), s.mul(z, 30.0))
+    scratch = s.mul(s.step(s.noise(skew, 1.0, 5, 0.6), 0.66, 0.70), s.step(s.noise(at, 1.9, 4), 0.46, 0.60))
+    col = s.mix(s.mul(scratch, min(1.0, 0.3 + rust)), col, (0.34, 0.32, 0.30))
+    edge = s.inv(s.vec("DOT_PRODUCT", n, flat, 1))
+    ao = s.new("AmbientOcclusion", samples=6)
+    ao.inputs["Distance"].default_value = 0.30
+    nook = s.step(ao.outputs["AO"], 0.80, 0.25)
+    h = s.add(s.add(s.noise(at, 1.8, 11, 0.74), s.mul(s.step(edge, 0.01, 0.10), 0.12)), s.mul(nook, 0.09))
+    cut = 0.80 - 0.23 * rust
+    eaten, halo = s.step(h, cut, cut + 0.025), s.step(h, cut - 0.07, cut + 0.01)
+    if rust <= 0.0:
+        eaten = halo = 0.0
+    old = s.mix(s.step(s.noise(at, 17.0, 7, 0.75), 0.36, 0.64), (0.055, 0.020, 0.010), (0.34, 0.115, 0.028))
+    col = s.mix(s.mul(halo, 0.55), col, s.vec("ADD", s.vec("SCALE", col, 0.40), (0.05, 0.018, 0.006)))
+    col = s.mix(eaten, col, old)
+    runs = s.mul(s.step(s.math("ABSOLUTE", up), 0.6, 0.3), s.step(s.noise(s.join(s.mul(x, 7.0), s.mul(y, 7.0), s.mul(z, 0.5)), 1.0, 4), 0.52, 0.72))
+    col = s.mix(s.mul(runs, 0.75 * rust), col, s.vec("MULTIPLY", col, (0.42, 0.20, 0.10)))
+    col = s.mix(s.mul(nook, 0.75), col, s.vec("MULTIPLY", col, look.get("dirt", (0.16, 0.13, 0.11))))
+    dust = s.mul(s.step(up, 0.6, 0.98), s.step(s.noise(at, 2.7, 9, 0.7), 0.50, 0.72))
+    col = s.mix(s.mul(dust, 0.40 * rust), col, look.get("dust", (0.085, 0.066, 0.050)))
+    b, f = s.new("BsdfPrincipled"), s.new("Bump")
+    f.inputs["Strength"].default_value, f.inputs["Distance"].default_value = 0.55, 0.018
+    s.put(f.inputs["Height"], s.add(s.mul(eaten, s.noise(at, 24.0, 6, 0.75)), s.sub(s.mul(halo, 0.35), s.mul(scratch, 0.25))))
+    s.put(f.inputs["Normal"], n)
+    s.put(b.inputs["Base Color"], col)
+    s.put(b.inputs["Roughness"], s.mix(s.sat(s.add(eaten, s.mul(dust, 0.7))), s.add(0.24, s.mul(bleach, 0.25)), 0.92))
+    s.put(b.inputs["Metallic"], s.mul(s.inv(eaten), 0.15))
+    s.put(b.inputs["Coat Weight"], s.mul(s.inv(s.sat(s.add(eaten, bleach))), 0.6))
+    b.inputs["Coat Roughness"].default_value = 0.08
+    s.put(b.inputs["Normal"], f.outputs[0])
+    s.t.links.new(b.outputs[0], s.new("OutputMaterial").inputs[0])
+
+
+def shattered(m, tint, look):
+    """Safety glass that's been hit: crazed white all over, a hole in it here and there."""
+    s = Nodes(m.node_tree)
+    s.n.clear()
+    at = s.new("NewGeometry").outputs["Position"]
+    w = s.vec("ADD", at, s.vec("SCALE", s.join(s.noise(at, 6.0, 3), s.noise(s.vec("ADD", at, (4.0, 0.0, 0.0)), 6.0, 3), 0.0), 0.06))
+    d, e = s.cells(w, 26.0, "DISTANCE_TO_EDGE"), s.cells(w, 5.0, "DISTANCE_TO_EDGE")
+    line = s.math("MAXIMUM", s.mul(s.step(d, 0.09, 0.02), 0.45), s.mul(s.step(e, 0.05, 0.010), 0.8))
+    hole = s.step(s.noise(at, 1.7, 5, 0.6), 0.60, 0.61)
+    frost = s.step(s.noise(at, 2.6, 7, 0.7), 0.42, 0.70)
+    col = s.mix(s.mul(line, s.add(0.35, s.mul(frost, 0.65))), s.vec("SCALE", lin(tint), s.add(0.20, s.mul(frost, 0.75))), (0.42, 0.52, 0.52))
+    b = s.new("BsdfPrincipled")
+    s.put(b.inputs["Base Color"], s.mix(hole, col, (0.004, 0.004, 0.005)))
+    s.put(b.inputs["Roughness"], s.mix(hole, s.add(0.08, s.mul(line, 0.4)), 0.9))
+    s.t.links.new(b.outputs[0], s.new("OutputMaterial").inputs[0])
+
+
+def fine_grain(s, kind, at, up, col, rough, look):
+    """What a surface has when you come close: stone crazed and pitted, metal scratched and weeping rust, sand in ripples, a crust on snow.
+    Not on the floor where the cards lie. -> its colour, how rough, and how high (in centimetres)"""
+    x, y, z = s.split(at)[:3]
+    off = s.math("MAXIMUM", s.step(away(s, at, look), 0.92, 1.10), s.step(z, 0.12, 0.30))
+    if look.get("town"):
+        off = 1.0
+    high = 0.0
+    if look.get("coarse"):                                     # (a city from the air: all of it that much bigger, or none of it would show)
+        at = s.vec("SCALE", at, 1.0 / look["coarse"])
+        x, y, z = s.split(at)[:3]
+    if kind in ("rock", "blocks", "concrete", "plaster", "marble", "lava", "asphalt", "brick", "tiles"):
+        w = s.vec("ADD", at, s.vec("SCALE", s.join(s.sub(s.noise(at, 2.4, 5), 0.5), s.sub(s.noise(s.vec("ADD", at, (5.0, 1.0, 0.0)), 2.4, 5), 0.5), s.sub(s.noise(s.vec("ADD", at, (0.0, 7.0, 2.0)), 2.4, 5), 0.5)), 0.7))
+        much = {"rock": 1.0, "lava": 1.0, "concrete": 0.8, "plaster": 0.8, "blocks": 0.6}.get(kind, 0.35)
+        for scale, thin, seen in ((0.9, 0.011, 0.40), (2.6, 0.016, 0.52)):
+            line = s.mul(s.step(s.cells(w, scale, "DISTANCE_TO_EDGE"), thin, thin * 0.3), s.step(s.noise(at, 1.3 * scale, 5), seen, seen + 0.10))
+            line = s.mul(s.mul(line, off), much)
+            col = s.mix(s.mul(line, 0.88), col, s.vec("SCALE", col, 0.16))
+            high = s.sub(high, s.mul(line, 1.6))
+        pits = s.mul(s.mul(s.step(s.cells(s.vec("ADD", at, (3.0, 3.0, 3.0)), 9.0), 0.30, 0.14), s.step(s.noise(at, 2.1, 4), 0.50, 0.62)), s.mul(off, much))
+        col = s.mix(s.mul(pits, 0.62), col, s.vec("SCALE", col, 0.34))
+        high = s.sub(high, s.mul(pits, 1.2))
+        if kind in ("rock", "lava"):                          # (the beds it was laid down in, and one side of a break paler than the other)
+            beds = s.noise(s.join(s.mul(x, 0.35), s.mul(y, 0.35), s.mul(z, 4.2)), 1.0, 7, 0.68)
+            col = s.vec("SCALE", col, s.add(0.62, s.mul(beds, 0.76)))
+            high = s.add(high, s.mul(beds, 1.6))
+        moss = look.get("moss")
+        if moss and kind in ("rock", "blocks", "concrete", "brick"):
+            f = s.mul(s.step(s.add(s.noise(at, 2.3, 9, 0.74), s.mul(up, 0.10)), 0.60, 0.66), off)
+            col = s.mix(s.mul(f, 0.8), col, s.vec("SCALE", lin(moss), s.add(0.4, s.noise(at, 19.0, 5))))
+            rough, high = s.mix(f, rough, 0.95), s.add(high, s.mul(f, s.noise(at, 30.0, 4)))
+    elif kind in ("plates", "corrugated"):
+        skew = s.join(s.add(s.mul(x, 1.6), s.mul(y, 0.8)), s.sub(s.mul(y, 40.0), s.mul(x, 12.0)), s.mul(z, 34.0))
+        scratch = s.mul(s.step(s.noise(skew, 1.0, 5, 0.6), 0.64, 0.69), s.step(s.noise(at, 2.2, 4), 0.44, 0.58))
+        col = s.mix(s.mul(scratch, 0.55), col, s.vec("ADD", s.vec("SCALE", col, 1.6), (0.05, 0.05, 0.05)))
+        old = look.get("rust", 0.5)
+        if old:
+            h = s.add(s.noise(at, 2.9, 11, 0.76), s.mul(s.step(s.noise(s.join(s.mul(x, 8.0), s.mul(y, 8.0), s.mul(z, 0.7)), 1.0, 4), 0.5, 0.8), 0.10))
+            f = s.step(h, 0.72 - 0.14 * old, 0.76 - 0.14 * old)
+            col = s.mix(s.mul(f, 0.85), col, s.mix(s.step(s.noise(at, 20.0, 6, 0.75), 0.35, 0.65), (0.050, 0.018, 0.009), (0.27, 0.090, 0.022)))
+            rough, high = s.mix(f, rough, 0.9), s.add(high, s.mul(f, s.mul(s.noise(at, 26.0, 5, 0.7), 0.6)))
+    elif kind == "sand":
+        q = s.vec("ADD", at, s.vec("SCALE", s.join(s.noise(at, 0.8, 4), s.noise(s.vec("ADD", at, (3.0, 0.0, 0.0)), 0.8, 4), 0.0), 1.6))
+        wave = s.add(0.5, s.mul(s.math("SINE", s.mul(s.add(s.split(q)[1], s.mul(s.split(q)[0], 0.35)), 21.0)), 0.5))
+        f = s.mul(s.mul(s.math("POWER", wave, 1.6), s.step(s.noise(at, 0.7, 4), 0.40, 0.58)), s.mul(off, s.step(up, 0.75, 0.95)))
+        col = s.vec("SCALE", col, s.add(0.90, s.mul(f, 0.28)))
+        high = s.mul(f, 2.4)
+    elif kind == "snow":
+        crust = s.noise(s.join(s.mul(x, 1.0), s.mul(y, 2.6), s.mul(z, 2.0)), 2.6, 8, 0.62)
+        lip = s.step(crust, 0.52, 0.56)
+        col = s.vec("MULTIPLY", col, s.mix(lip, (0.80, 0.88, 1.0), (1.04, 1.02, 1.0)))
+        high = s.add(s.mul(lip, 2.6), s.mul(s.noise(at, 9.0, 5), 1.4))
+        hole = s.step(s.cells(at, 3.4), 0.17, 0.08)
+        col = s.mix(s.mul(hole, 0.35), col, s.vec("MULTIPLY", col, (0.45, 0.62, 0.86)))
+        high = s.sub(high, s.mul(hole, 2.0))
+    elif kind == "canvas":
+        fold = s.noise(at, 3.2, 5, 0.55, 1.6)
+        ridge = lambda scale, off_: s.math("POWER", s.inv(s.math("ABSOLUTE", s.sub(s.mul(s.noise(s.vec("ADD", at, (off_, 0.0, 0.0)), scale, 2, 0.5, 1.2), 2.0), 1.0))), 7.0)      # noqa: E731
+        crease = s.sat(s.add(s.mul(ridge(3.4, 0.0), 0.55), s.mul(ridge(7.0, 3.0), 0.16)))
+        col = s.vec("SCALE", col, s.mul(s.add(0.74, s.mul(fold, 0.52)), s.sub(1.12, s.mul(crease, 0.50))))
+        f = s.step(s.noise(at, 1.7, 9, 0.72), 0.56, 0.62)
+        col = s.mix(s.mul(f, 0.42), col, s.vec("SCALE", col, 0.45))
+        high = s.sub(s.mul(fold, 3.0), s.mul(crease, 2.2))
+    elif kind == "planks":                                    # (split along the grain, worm in it)
+        worm = s.mul(s.step(s.cells(at, 21.0), 0.13, 0.08), s.step(s.noise(at, 1.6, 4), 0.54, 0.62))
+        col = s.mix(s.mul(s.mul(worm, off), 0.8), col, s.vec("SCALE", col, 0.15))
+        f = s.mul(s.step(s.noise(at, 0.9, 8, 0.7), 0.52, 0.66), off)
+        col = s.mix(s.mul(f, 0.30), col, s.vec("SCALE", s.vec("DOT_PRODUCT", col, (0.3, 0.6, 0.1), 1), 1.5))      # (greyed)
+        high = s.sub(0.0, s.mul(worm, 1.0))
+    return col, rough, high
 
 
 def away(s, at, look):
@@ -400,7 +537,23 @@ def glow(m, colour, power, kind, look):
     else:
         s.put(e.inputs[0], c)
         e.inputs[1].default_value = p
-        if look.get("soft"):                                   # (light in the flesh of a thing, not a sign: rounded, blotched)
+        if look.get("soft") and power < 1.0:                   # (light in the flesh of a thing, not a sign: wet skin, blotched and pitted, deeper in colour where it turns away)
+            geo, b, f = s.new("NewGeometry").outputs, s.new("BsdfPrincipled"), s.new("Bump")
+            spots, pits = s.noise(geo["Position"], 2.4, 7, 0.68, 1.2), s.cells(geo["Position"], 9.0)
+            face = s.math("ABSOLUTE", s.vec("DOT_PRODUCT", geo["Normal"], geo["Incoming"], 1))
+            deep, pale = [v * k for v, k in zip(c, (0.34, 0.20, 0.42))], [min(1.0, v * 0.86 + 0.10) for v in c]
+            skin = s.mix(s.step(spots, 0.36, 0.66), deep, c)
+            skin = s.mix(s.mul(s.step(spots, 0.60, 0.80), s.step(face, 0.35, 0.95)), skin, pale)
+            s.put(b.inputs["Base Color"], skin)
+            s.put(b.inputs["Roughness"], s.add(0.24, s.mul(spots, 0.30)))
+            f.inputs["Strength"].default_value, f.inputs["Distance"].default_value = 0.40, 0.03
+            s.put(f.inputs["Height"], s.add(spots, s.mul(pits, 0.6)))
+            s.put(b.inputs["Normal"], f.outputs[0])
+            s.put(b.inputs["Emission Color"], skin)
+            s.put(b.inputs["Emission Strength"], s.mul(s.add(0.22, s.mul(s.math("POWER", face, 1.4), 0.78)), s.mul(s.add(0.45, s.mul(s.step(pits, 0.0, 0.5), 0.55)), p * 0.95)))
+            s.t.links.new(b.outputs[0], s.new("OutputMaterial").inputs[0])
+            return
+        if look.get("soft") is True:
             geo = s.new("NewGeometry").outputs
             round_ = s.add(0.30, s.mul(s.step(s.split(geo["Normal"])[2], -0.3, 1.0), 0.70))
             s.put(e.inputs[1], s.mul(s.mul(round_, s.add(0.45, s.mul(s.noise(geo["Position"], 3.2, 7, 0.68), 1.1))), p))
@@ -533,6 +686,20 @@ def water(m, tint, look):
     c = [min(1.0, v * 1.0) for v in lin(tint)]
     b = s.new("BsdfPrincipled")
     s.put(b.inputs["Base Color"], c)
+    if look.get("waves"):                                      # (the swell, darker and lighter, a line of light along the top of each little wave, scum drifting on it)
+        x, y, _ = s.split(at)[:3]
+        size, much = look["waves"]
+        q = s.join(s.math("DIVIDE", x, size), s.math("DIVIDE", s.mul(y, 1.9), size), 0.0)
+        lines = None
+        for k, wide, seen in ((1.1, 0.030, 0.85), (2.7, 0.036, 0.55)):
+            h = s.noise(q, k, 3, 0.45, 1.4)
+            l = s.mul(s.step(s.math("ABSOLUTE", s.sub(h, 0.52)), wide, wide * 0.2), s.step(s.noise(q, k * 0.8 + 0.5, 4), 0.44, 0.62))
+            l = s.mul(l, seen)
+            lines = l if lines is None else s.math("MAXIMUM", lines, l)
+        swell = s.step(s.noise(q, 0.55, 5, 0.5, 0.8), 0.34, 0.68)
+        s.put(b.inputs["Base Color"], s.mix(s.mul(lines, much), s.vec("SCALE", c, s.add(0.45, s.mul(swell, 1.1))), [min(1.0, v * 1.8 + 0.12) for v in c]))
+        s.put(b.inputs["Emission Color"], [min(1.0, v * 1.8 + 0.12) for v in c])
+        s.put(b.inputs["Emission Strength"], s.mul(lines, much * look.get("shine", 0.25)))
     b.inputs["Roughness"].default_value, b.inputs["IOR"].default_value = 0.04, 1.33
     b.inputs["Transmission Weight"].default_value = look.get("clear", 0.0)
     tell(s, "wet", 1.0)
@@ -592,6 +759,9 @@ def printed(m, name, lit, how, look):
     s.t.links.new(b.outputs[0], s.new("OutputMaterial").inputs[0])
 
 
+KINDS = ("S", "Glow", "City", "Front", "Water", "Glass", "Sky", "Pane", "Turned", "Pic", "Paint", "Shatter")       # (what make() knows)
+
+
 def make(m, look):
     """The material m, by its name."""
     m.use_nodes = True
@@ -614,5 +784,9 @@ def make(m, look):
         water(m, look.get("water", p[1]), look)
     elif p[0] == "Glass":
         glass(m, p[1], look)
+    elif p[0] == "Paint":
+        lacquer(m, float(p[1]), p[2], look)
+    elif p[0] == "Shatter":
+        shattered(m, p[1], look)
     elif p[0] == "Pic":
         printed(m, p[1], float(p[2]), p[3], look)

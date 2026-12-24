@@ -20,6 +20,10 @@ var _starting := false
 var _count := 0
 
 
+func _low() -> bool:
+	return true
+
+
 func _ready() -> void:
 	back_to = "" if Net.near.on() else "fight_mode"
 	UI.background(self, "arena_lobby.jpg" if UI.tex("arena_lobby.jpg") else "menu_background.jpg", 0.46)
@@ -27,7 +31,7 @@ func _ready() -> void:
 	UI.title(self, "NEARBY", ACCENT)
 	var sub := UI.label("Play the people around you  ·  no internet needed  ·  no rewards", 24, UI.MUTED)
 	sub.size = Vector2(1920, 32)
-	sub.position = Vector2(0, 96)
+	sub.position = Vector2(0, UI.low(96, 78))
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	add_child(sub)
 	_decks = Decks.all()
@@ -56,7 +60,7 @@ func on_online_start(data) -> void:
 	_starting = true
 	var arena = data.get("arena") if data is Dictionary else null
 	if arena is String and arena != "" and not data.get("resync", false):
-		var r := preload("res://scripts/ui/arena_roulette.gd").spin(self, arena, Vector2(1440, 640), false, str(data.get("mode")) == "ffa", true)
+		var r := preload("res://scripts/ui/arena_roulette.gd").spin(self, arena, Vector2(1440, UI.low(640, 560)), false, str(data.get("mode")) == "ffa", true)
 		await r.landed
 		await get_tree().create_timer(0.6).timeout
 		if not is_inside_tree():
@@ -98,7 +102,7 @@ func _build() -> void:
 	if _body:
 		_body.queue_free()
 	_body = Control.new()
-	_body.size = Vector2(1920, 1080)
+	_body.size = UI.frame()
 	_body.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_body)
 	var in_party: bool = Net.near.on() and not Net.near.party.is_empty()
@@ -109,9 +113,9 @@ func _build() -> void:
 		_calling()
 	else:
 		_door()
-	_deck_strip(Vector2(60 if in_party else 690, 850))
+	_deck_strip(Vector2(60 if in_party else 690, UI.low(850, 658)))
 	var how := UI.button("HOW TO CONNECT", _how, Vector2(300, 60), ACCENT)
-	how.position = Vector2(1560, 990)
+	how.position = Vector2(1560, UI.frame().y - 84)
 	_body.add_child(how)
 
 
@@ -144,7 +148,7 @@ func _put(parent: Control, c: Control, at: Vector2) -> Control:
 # ── In no party: host or join ────────────────────────────────────────────────
 
 func _door() -> void:
-	var a := _panel(Rect2(60, 160, 860, 650), UI.GOLD)
+	var a := _panel(Rect2(60, UI.low(160, 118), 860, UI.low(650, 530)), UI.GOLD)
 	_text(a, "HOST A GAME", Vector2(40, 30), 44, UI.GOLD, 0, true)
 	_text(a, "Your device runs the match. You choose one on one or a free-for-all for up to four, and the others join you.", Vector2(40, 100), 24, Color(0.86, 0.88, 1.0), 780)
 	if Game.offline:
@@ -159,15 +163,15 @@ func _door() -> void:
 		_put(a, name, Vector2(40, 240))
 	else:
 		_text(a, "You'll play as %s." % Decks.me().username, Vector2(40, 210), 22, UI.MUTED)
-	_put(a, UI.button("HOST", _host, Vector2(780, 84), UI.GOLD), Vector2(40, 530))
-	var b := _panel(Rect2(1000, 160, 860, 650), ACCENT)
+	_put(a, UI.button("HOST", _host, Vector2(780, 84), UI.GOLD), Vector2(40, UI.low(530, 420)))
+	var b := _panel(Rect2(1000, UI.low(160, 118), 860, UI.low(650, 530)), ACCENT)
 	_text(b, "JOIN A GAME", Vector2(40, 30), 44, ACCENT, 0, true)
 	_list = VBoxContainer.new()
 	_list.add_theme_constant_override("separation", 12)
 	_list.custom_minimum_size = Vector2(780, 0)
 	_put(b, _list, Vector2(40, 104))
 	_show_games()
-	_text(b, "NOT IN THE LIST? TYPE THE HOST'S CODE", Vector2(40, 490), 18, UI.MUTED, 0, true)
+	_text(b, "NOT IN THE LIST? TYPE THE HOST'S CODE", Vector2(40, UI.low(490, 384)), 18, UI.MUTED, 0, true)
 	_code = LineEdit.new()
 	_code.placeholder_text = "CODE"
 	_code.max_length = 15
@@ -175,8 +179,8 @@ func _door() -> void:
 	_code.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_code.add_theme_font_size_override("font_size", 44)
 	_code.text_submitted.connect(func(_t): _join_code())
-	_put(b, _code, Vector2(40, 530))
-	_put(b, UI.button("JOIN", _join_code, Vector2(260, 84), ACCENT), Vector2(560, 530))
+	_put(b, _code, Vector2(40, UI.low(530, 420)))
+	_put(b, UI.button("JOIN", _join_code, Vector2(260, 84), ACCENT), Vector2(560, UI.low(530, 420)))
 	UI.back_button(_body, func(): Game.go("fight_mode"))
 
 
@@ -246,9 +250,9 @@ func _party() -> void:
 	var seats := 4 if ffa or party.players.size() > 2 else 2
 	var left := 960.0 - (seats * (SEAT.x + 30) - 30) / 2.0
 	for i in seats:
-		_seat(Vector2(left + i * (SEAT.x + 30), 150), party.players[i] if i < party.players.size() else {}, hosting, ffa and party.cpus)
+		_seat(Vector2(left + i * (SEAT.x + 30), UI.low(150, 116)), party.players[i] if i < party.players.size() else {}, hosting, ffa and party.cpus)
 	# What's being played: the host's choice
-	var y := 505.0
+	var y := UI.low(505, 458)
 	if hosting:
 		var modes := HBoxContainer.new()
 		modes.add_theme_constant_override("separation", 16)
@@ -282,7 +286,7 @@ func _party() -> void:
 		words = "Lost the host. Trying again…"
 	elif not hosting:
 		words = "The last match is still being played" if party.playing else "Ready up: the host starts the match" if not _mine().get("ready", false) else "Waiting for the host to start"
-	var status := _text(_body, words, Vector2(0, 742), 26, UI.GREEN if words == "" else UI.MUTED, 1920, true)
+	var status := _text(_body, words, Vector2(0, UI.low(742, 672)), 26, UI.GREEN if words == "" else UI.MUTED, 1920, true)
 	status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 24)
@@ -296,7 +300,7 @@ func _party() -> void:
 		ready.disabled = not near.linked()
 		row.add_child(ready)
 	row.add_child(UI.button("CLOSE THE GAME" if hosting else "LEAVE", _leave, Vector2(280, 84), UI.RED))
-	_put(_body, row, Vector2(960 - 332, 800))
+	_put(_body, row, Vector2(960 - 332, UI.low(800, 714)))
 
 
 func _mine() -> Dictionary:
@@ -388,7 +392,7 @@ func _pick(step: int) -> void:
 func _how() -> void:
 	var veil := ColorRect.new()
 	veil.color = Color(0, 0, 0, 0.75)
-	veil.size = Vector2(1920, 1080)
+	veil.size = UI.frame()
 	add_child(veil)
 	var p := UI.panel(ACCENT, Color(0.04, 0.04, 0.12, 0.98))
 	veil.add_child(p)
@@ -410,5 +414,5 @@ func _how() -> void:
 	veil.set_meta("ui_dialog", true)   # (Esc closes it)
 	veil.set_meta("cancel", close)
 	p.reset_size()
-	p.position = Vector2(960, 540) - p.get_combined_minimum_size() / 2.0
+	p.position = UI.frame() / 2 - p.get_combined_minimum_size() / 2.0
 	UI.pop_open(p, veil)

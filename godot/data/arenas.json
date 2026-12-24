@@ -7,9 +7,9 @@
         "fx": [
             {"kind": "glow", "mode": "breathe", "r": 120, "strength": 0.18, "color": "#fe5f46", "points": [[432, 497]]},
             {"kind": "glow", "mode": "breathe", "r": 120, "strength": 0.18, "color": "#1ffedb", "points": [[1448, 268]]},
-            {"kind": "glow", "mode": "breathe", "r": 120, "strength": 0.18, "color": "#a13dfe", "points": [[352, 421], [1251, 336], [509, 752], [1096, 752], [1141, 148]]},
+            {"kind": "glow", "mode": "breathe", "r": 120, "strength": 0.18, "color": "#a13dfe", "points": [[352, 421], [1251, 336], [509, 752], [1096, 752]]},
             {"kind": "glow", "mode": "breathe", "r": 120, "strength": 0.18, "color": "#2c91fe", "points": [[502, 235], [1373, 558], [1307, 212]]},
-            {"kind": "glow", "mode": "breathe", "r": 120, "strength": 0.18, "color": "#fe3dc1", "points": [[310, 796]]},
+            {"kind": "glow", "mode": "breathe", "r": 120, "strength": 0.18, "color": "#fe3dc1", "points": [[1178, 203], [310, 796], [157, 638]]},
             {"kind": "fog", "rect": [0, 0, 1536, 1024], "color": "#5a4f8f", "density": 0.28, "frame": 0.9, "drift": [0.02, 0.006]},
             {"kind": "rain", "amount": 170, "wind": 0.12, "alpha": 0.22},
             {"kind": "lightning", "every": 22, "strength": 0.18, "color": "#b9b4ff"},
@@ -24,7 +24,7 @@
             {"kind": "glow", "mode": "breathe", "r": 120, "strength": 0.18, "color": "#fe2cb1", "points": [[1495, 206], [130, 513]]},
             {"kind": "glow", "mode": "breathe", "r": 120, "strength": 0.18, "color": "#b15ffe", "points": [[1402, 69], [1471, 335]]},
             {"kind": "glow", "mode": "breathe", "r": 120, "strength": 0.18, "color": "#feb56a", "points": [[416, 145], [560, 204]]},
-            {"kind": "glow", "mode": "breathe", "r": 120, "strength": 0.18, "color": "#2ca1fe", "points": [[266, 289], [354, 451], [412, 748], [980, 752]]},
+            {"kind": "glow", "mode": "breathe", "r": 120, "strength": 0.18, "color": "#5f80fe", "points": [[194, 112], [266, 289], [354, 451], [412, 748]]},
             {"kind": "glow", "mode": "breathe", "r": 120, "strength": 0.18, "color": "#4ed9fe", "points": [[555, 426]]},
             {"kind": "glow", "mode": "breathe", "r": 120, "strength": 0.18, "color": "#fe3d5f", "points": [[1174, 426]]},
             {"kind": "rain", "amount": 230, "wind": 0.3, "alpha": 0.26},
@@ -66,9 +66,9 @@
         "board": {"style": "paint", "tint": "#e8873e"},
         "alive": {"rain": 0.1, "sheen": 0.12, "haze": 0.06, "neon": 0.4},
         "fx": [
-            {"kind": "flame", "r": 80, "color": "#ff8a30", "strength": 0.4, "points": [[985, 760, 2], [1468, 657, 2], [1108, 147, 2]]},
-            {"kind": "glow", "mode": "breathe", "r": 120, "strength": 0.18, "color": "#feb970", "points": [[1307, 220], [1073, 76], [204, 509]]},
-            {"kind": "glow", "mode": "breathe", "r": 120, "strength": 0.18, "color": "#fe802c", "points": [[1517, 758], [1406, 687]]},
+            {"kind": "flame", "r": 80, "color": "#ff8a30", "strength": 0.4, "points": [[985, 760, 2], [1108, 147, 2]]},
+            {"kind": "glow", "mode": "breathe", "r": 120, "strength": 0.18, "color": "#fec991", "points": [[81, 44], [1307, 220], [1073, 76], [204, 509]]},
+            {"kind": "glow", "mode": "breathe", "r": 120, "strength": 0.18, "color": "#fe802c", "points": [[1517, 758]]},
             {"kind": "glow", "mode": "breathe", "r": 120, "strength": 0.18, "color": "#a1c1fe", "points": [[649, 76], [155, 756]]},
             {"kind": "embers", "rect": [60, 700, 320, 220], "color": "#ff9a3c"},
             {"kind": "embers", "rect": [1370, 230, 160, 160], "color": "#ff9a3c"},
@@ -82,7 +82,7 @@
         "board": {"style": "felt", "color": "#d9a944"},
         "alive": {"rain": 0.0, "sheen": 0.05, "haze": 0.04, "neon": 0.3},
         "fx": [
-            {"kind": "glow", "mode": "breathe", "r": 120, "strength": 0.18, "color": "#fed180", "points": [[1325, 73]]},
+            {"kind": "glow", "mode": "breathe", "r": 120, "strength": 0.18, "color": "#fed180", "points": [[1325, 73], [1424, 25], [110, 127]]},
             {"kind": "fog", "rect": [0, 0, 1536, 1024], "color": "#a8957a", "density": 0.18, "frame": 1, "drift": [0.018, -0.008], "scale": 0.9},
             {"kind": "motes", "rect": [120, 80, 1300, 860], "amount": 14, "color": "#ffe2b0", "size": 0.08, "speed": 10}
         ]},
@@ -97,9 +97,9 @@
             {"kind": "flame", "r": 80, "color": "#60b0ff", "strength": 0.4, "points": [[1513, 376, 2], [600, 77, 2], [1075, 77, 2]]},
             {"kind": "flame", "r": 80, "color": "#b040ff", "strength": 0.4, "points": [[985, 760, 2], [382, 752, 2], [183, 650, 2], [302, 424, 2]]},
             {"kind": "flame", "r": 80, "color": "#ffa040", "strength": 0.4, "points": [[1106, 222, 2], [710, 64, 2], [972, 58, 1.8]]},
-            {"kind": "glow", "mode": "breathe", "r": 120, "strength": 0.18, "color": "#a13dfe", "points": [[277, 189], [1533, 686], [1336, 64]]},
+            {"kind": "glow", "mode": "breathe", "r": 120, "strength": 0.18, "color": "#a13dfe", "points": [[277, 189], [1533, 686], [93, 748], [1336, 64]]},
             {"kind": "glow", "mode": "breathe", "r": 120, "strength": 0.18, "color": "#fea14e", "points": [[275, 888], [518, 240], [1174, 240]]},
-            {"kind": "glow", "mode": "breathe", "r": 120, "strength": 0.18, "color": "#fe5f2c", "points": [[268, 295], [1492, 533], [1444, 295]]},
+            {"kind": "glow", "mode": "breathe", "r": 120, "strength": 0.18, "color": "#fe2335", "points": [[37, 558], [1492, 533], [1444, 295]]},
             {"kind": "fog", "rect": [0, 0, 1536, 1024], "color": "#5b3d8c", "density": 0.42, "frame": 1, "drift": [0.02, 0.01]},
             {"kind": "fog", "rect": [180, 140, 1170, 740], "color": "#7d5cb0", "density": 0.05, "drift": [-0.015, 0.004], "scale": 1.4},
             {"kind": "motes", "rect": [160, 120, 1210, 760], "amount": 6, "color": "#a8ffd8", "size": 0.32, "life": 7, "speed": 16, "rise": 1},
@@ -117,9 +117,9 @@
         "alive": {"rain": 0.12, "sheen": 0.12, "haze": 0.05, "neon": 0.35},
         "fx": [
             {"kind": "flame", "r": 80, "color": "#ffa040", "strength": 0.4, "points": [[403, 213, 2]]},
-            {"kind": "glow", "mode": "breathe", "r": 120, "strength": 0.18, "color": "#fec978", "points": [[167, 589], [1482, 546], [302, 67], [1393, 74], [412, 78], [227, 804], [1366, 376]]},
+            {"kind": "glow", "mode": "breathe", "r": 120, "strength": 0.18, "color": "#fec978", "points": [[167, 589], [1482, 546], [302, 67], [1393, 74], [58, 91], [412, 78], [227, 804], [980, 752], [1366, 376]]},
             {"kind": "glow", "mode": "breathe", "r": 120, "strength": 0.18, "color": "#d1fe91", "points": [[12, 410]]},
-            {"kind": "glow", "mode": "breathe", "r": 120, "strength": 0.18, "color": "#80fe2c", "points": [[198, 437], [58, 844], [1456, 675], [1485, 783]]},
+            {"kind": "glow", "mode": "breathe", "r": 120, "strength": 0.18, "color": "#80fe2c", "points": [[198, 437], [58, 844]]},
             {"kind": "fog", "rect": [0, 0, 1536, 1024], "color": "#55604a", "density": 0.34, "frame": 1, "drift": [0.028, -0.006]},
             {"kind": "dust", "rect": [220, 160, 1100, 700], "color": "#e6f2c8"}
         ]},
@@ -132,8 +132,8 @@
         "alive": {"rain": 0.0, "sheen": 0.03, "haze": 0.06, "neon": 0.2},
         "fx": [
             {"kind": "flame", "r": 80, "color": "#90ffd8", "strength": 0.4, "points": [[34, 495, 1.3], [345, 275, 1], [1333, 231, 1], [880, 4, 0.7]]},
-            {"kind": "glow", "mode": "breathe", "r": 120, "strength": 0.18, "color": "#fe912c", "points": [[1172, 135], [705, 821], [1112, 821], [351, 400], [1359, 431], [242, 757], [353, 96], [263, 374], [1492, 397]]},
-            {"kind": "glow", "mode": "breathe", "r": 120, "strength": 0.18, "color": "#80fec1", "points": [[699, 160], [977, 121], [257, 848]]},
+            {"kind": "glow", "mode": "breathe", "r": 120, "strength": 0.18, "color": "#fe912c", "points": [[1172, 135], [705, 821], [1112, 821], [351, 400], [1359, 431], [242, 757], [353, 96], [263, 374]]},
+            {"kind": "glow", "mode": "breathe", "r": 120, "strength": 0.18, "color": "#80fec1", "points": [[699, 160], [977, 121], [257, 848], [105, 165]]},
             {"kind": "fog", "rect": [0, 0, 1536, 1024], "color": "#8b86b8", "density": 0.55, "frame": 1, "drift": [0.022, 0.008]},
             {"kind": "fog", "rect": [170, 120, 1200, 790], "color": "#9d9ac4", "density": 0.16, "drift": [-0.018, 0.005], "scale": 1.3},
             {"kind": "motes", "rect": [120, 100, 1300, 820], "amount": 7, "color": "#9dffcf", "size": 0.34, "life": 8, "speed": 18, "rise": 1.5},
@@ -167,7 +167,8 @@
         "fx": [
             {"kind": "glow", "mode": "breathe", "r": 120, "strength": 0.18, "color": "#2cfe91", "points": [[507, 63], [146, 627], [181, 431], [205, 291], [224, 187], [1503, 291], [1474, 187], [107, 748]]},
             {"kind": "glow", "mode": "breathe", "r": 120, "strength": 0.18, "color": "#c9fee8", "points": [[1428, 47], [589, 187]]},
-            {"kind": "glow", "mode": "breathe", "r": 120, "strength": 0.18, "color": "#fea12c", "points": [[315, 659], [322, 439]]},
+            {"kind": "glow", "mode": "breathe", "r": 120, "strength": 0.18, "color": "#5ffec1", "points": [[165, 66]]},
+            {"kind": "glow", "mode": "breathe", "r": 120, "strength": 0.18, "color": "#fea12c", "points": [[315, 659]]},
             {"kind": "bubbles", "amount": 8, "rects": [[30, 110, 70, 150], [100, 0, 90, 130], [1360, 10, 60, 150], [1455, 110, 60, 170], [1485, 570, 45, 220], [0, 500, 55, 120]]},
             {"kind": "fog", "rect": [0, 0, 1536, 1024], "color": "#1f6b47", "density": 0.3, "frame": 1, "drift": [0.02, 0.004]},
             {"kind": "motes", "rect": [230, 140, 1080, 720], "amount": 14, "color": "#a6ffcf", "size": 0.06, "life": 6, "speed": 8, "rise": 6}
@@ -181,7 +182,7 @@
         "alive": {"rain": 0.28, "sheen": 0.16, "haze": 0.04, "neon": 0.2},
         "fx": [
             {"kind": "flame", "r": 80, "color": "#ffa040", "strength": 0.4, "points": [[275, 289, 2]]},
-            {"kind": "glow", "mode": "breathe", "r": 120, "strength": 0.18, "color": "#fea946", "points": [[299, 67], [1407, 73], [62, 374], [159, 645], [207, 351], [235, 174], [1521, 351], [247, 529], [1487, 529], [412, 748], [980, 752], [1406, 687]]},
+            {"kind": "glow", "mode": "breathe", "r": 120, "strength": 0.18, "color": "#feb15f", "points": [[138, 149], [299, 67], [1407, 73], [62, 374], [159, 645], [207, 351], [235, 174], [1521, 351], [247, 529], [1487, 529], [412, 748], [980, 752]]},
             {"kind": "fog", "rect": [0, 0, 1536, 1024], "color": "#7d8fa3", "density": 0.42, "frame": 1, "drift": [0.03, 0.006]},
             {"kind": "rain", "amount": 140, "wind": 0.2, "alpha": 0.2}
         ]},
@@ -194,8 +195,7 @@
         "alive": {"rain": 0.0, "sheen": 0.14, "haze": 0.03, "neon": 0.15},
         "fx": [
             {"kind": "flame", "r": 80, "color": "#ffa040", "strength": 0.4, "points": [[499, 159, 2], [1124, 145, 2]]},
-            {"kind": "glow", "mode": "breathe", "r": 120, "strength": 0.18, "color": "#fea14e", "points": [[297, 781], [331, 155], [1411, 175], [274, 379], [1504, 735], [1440, 379], [247, 553], [272, 289], [1478, 553], [1429, 289], [980, 752]]},
-            {"kind": "glow", "mode": "breathe", "r": 120, "strength": 0.18, "color": "#70d1fe", "points": [[153, 598]]},
+            {"kind": "glow", "mode": "breathe", "r": 120, "strength": 0.18, "color": "#fea14e", "points": [[297, 781], [331, 155], [1411, 175], [274, 379], [1504, 735], [1440, 379], [247, 553], [272, 289], [1478, 553], [1429, 289], [99, 191], [980, 752]]},
             {"kind": "fog", "rect": [0, 0, 1536, 1024], "color": "#cfe4ff", "density": 0.3, "frame": 1, "drift": [0.04, 0.01]},
             {"kind": "fog", "rect": [170, 100, 1290, 820], "color": "#d8ecff", "density": 0.12, "drift": [0.035, 0.008], "scale": 0.8},
             {"kind": "snow", "amount": 170, "wind": 0.4},
@@ -211,7 +211,7 @@
         "alive": {"rain": 0.0, "sheen": 0.0, "haze": 0.0, "neon": 0.1},
         "fx": [
             {"kind": "flame", "r": 80, "color": "#ffa040", "strength": 0.4, "points": [[1356, 269, 2]]},
-            {"kind": "glow", "mode": "breathe", "r": 120, "strength": 0.18, "color": "#fea946", "points": [[104, 906], [224, 697], [256, 365], [277, 179], [291, 56], [1535, 697], [1464, 376], [1427, 181], [1400, 58]]},
+            {"kind": "glow", "mode": "breathe", "r": 120, "strength": 0.18, "color": "#fea946", "points": [[104, 906], [224, 697], [256, 365], [277, 179], [291, 56], [1535, 697], [1464, 376], [1427, 181], [1400, 58], [118, 191]]},
             {"kind": "heat", "rect": [200, 110, 1150, 780], "amp": 1, "feather": 80},
             {"kind": "fog", "rect": [0, 0, 1536, 1024], "color": "#3a1a08", "density": 0.2, "drift": [0.014, 0.004], "scale": 2.6},
             {"kind": "sand", "amount": 55, "color": "#f6d7a0", "alpha": 0.32},
@@ -225,7 +225,7 @@
         "board": {"style": "brass", "color": "#ffcf6b"},
         "alive": {"rain": 0.0, "sheen": 0.1, "haze": 0.04, "neon": 0.2},
         "fx": [
-            {"kind": "glow", "mode": "breathe", "r": 120, "strength": 0.18, "color": "#fea94e", "points": [[195, 183], [144, 530], [228, 97], [1524, 258], [917, 772], [1348, 188]]},
+            {"kind": "glow", "mode": "breathe", "r": 120, "strength": 0.18, "color": "#fea94e", "points": [[195, 183], [144, 530], [228, 97], [1524, 258], [917, 772], [1521, 73], [1348, 188], [295, 247]]},
             {"kind": "glow", "mode": "breathe", "r": 120, "strength": 0.18, "color": "#fed180", "points": [[392, 231]]},
             {"kind": "fog", "rect": [0, 0, 1536, 1024], "color": "#6b4a1e", "density": 0.22, "frame": 1, "drift": [0.015, -0.006]},
             {"kind": "dust", "rect": [200, 120, 1150, 760], "color": "#ffe2a8"},
@@ -271,7 +271,7 @@
         "alive": {"rain": 0.0, "sheen": 0.04, "haze": 0.08, "neon": 0.25},
         "fx": [
             {"kind": "flame", "r": 80, "color": "#ffa040", "strength": 0.4, "points": [[652, 100, 2], [1412, 353, 2]]},
-            {"kind": "glow", "mode": "breathe", "r": 120, "strength": 0.18, "color": "#fe8b2c", "points": [[532, 94], [1167, 94], [246, 588], [193, 916], [116, 709], [234, 426], [222, 328], [271, 125], [1472, 328], [1412, 77], [916, 957]]},
+            {"kind": "glow", "mode": "breathe", "r": 120, "strength": 0.18, "color": "#fe8b2c", "points": [[532, 94], [1167, 94], [246, 588], [193, 916], [116, 709], [234, 426], [222, 328], [271, 125], [1472, 328], [1457, 125], [104, 258], [916, 957]]},
             {"kind": "heat", "rect": [0, 0, 1536, 120], "amp": 1, "feather": 50},
             {"kind": "heat", "rect": [1360, 100, 176, 820], "amp": 1, "feather": 50},
             {"kind": "heat", "rect": [0, 860, 1536, 164], "amp": 1, "feather": 50},

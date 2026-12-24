@@ -14,6 +14,10 @@ var _scan_at := 0.0
 var _vs: Label
 
 
+func _low() -> bool:
+	return true
+
+
 func _ready() -> void:
 	back_to = ""
 	UI.background(self, "arena_lobby.jpg" if UI.tex("arena_lobby.jpg") else "menu_background.jpg", 0.40)   # (the crowd waiting for a fight)
@@ -22,7 +26,7 @@ func _ready() -> void:
 	UI.title(self, "RANKED BRAWL" if ranked else "CASUAL BRAWL")
 	_face_off()
 	var p := UI.glass(UI.panel(UI.GOLD if ranked else UI.BLUE, Color(0.04, 0.04, 0.12, 0.94)), Color(0.02, 0.03, 0.1, 0.62))
-	p.position = Vector2(560, 640)
+	p.position = Vector2(560, UI.low(640, 468))
 	p.custom_minimum_size = Vector2(800, 380)
 	add_child(p)
 	var col := VBoxContainer.new()
@@ -49,7 +53,7 @@ func _ready() -> void:
 	row.add_child(_cpu)
 	Net.event.connect(_on_event)
 	Net.connect_to_server()
-	UI.active_deck_plate(self, Vector2(30, 900))
+	UI.active_deck_plate(self, Vector2(30, UI.frame().y - 180))
 
 
 func _exit_tree() -> void:
@@ -86,10 +90,10 @@ func _process(delta: float) -> void:
 ## You and an unknown rival in frames either side of a pulsing VS.
 func _face_off() -> void:
 	var you := _frame(UI.avatar(Game.player.get("avatar_url")), str(Game.player.get("username", "YOU")).to_upper(), UI.BLUE)
-	you.position = Vector2(380, 140)
+	you.position = Vector2(380, UI.low(140, 96))
 	add_child(you)
 	var rival := _frame(null, "???", UI.RED)
-	rival.position = Vector2(1220, 140)
+	rival.position = Vector2(1220, UI.low(140, 96))
 	add_child(rival)
 	_scan = rival.get_meta("art")
 	for id in CardDB.all():   # (the faces it flickers through: every character's art)
@@ -100,7 +104,7 @@ func _face_off() -> void:
 				_scan_faces.append(t)
 	_vs = UI.label("VS", 120, UI.GOLD, true)
 	_vs.size = Vector2(300, 160)
-	_vs.position = Vector2(960 - 150, 240)
+	_vs.position = Vector2(960 - 150, UI.low(240, 170))
 	_vs.pivot_offset = _vs.size / 2
 	_vs.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_vs.label_settings.outline_color = Color(UI.RED, 0.8)
@@ -129,7 +133,7 @@ func _frame(picture: Texture2D, name: String, col: Color) -> Control:
 	for m in ["content_margin_left", "content_margin_right", "content_margin_top", "content_margin_bottom"]:
 		fb.set(m, 6)
 	frame.add_theme_stylebox_override("panel", UI._glow(fb, col, 1.0))
-	var art := UI.texture_rect(picture, Vector2(300, 300), true)
+	var art := UI.texture_rect(picture, Vector2.ONE * UI.low(300, 270), true)
 	frame.add_child(art)
 	box.add_child(frame)
 	box.set_meta("art", art)

@@ -1,16 +1,24 @@
 class_name Screen
 extends Control
-## Base for menu screens: a full 1920×1080 control with the shared theme.
+## Base for menu screens: a full 1920×1080 control (on a phone, lower: _low) with the shared theme.
 ## Esc returns to `back_to` (when set and no dialog is open).
 
 var back_to := ""
 var _settled := false
 
 
+## Whether it can be laid out lower than 1080 (a phone: everything on it bigger, widescreen.gd): what's at its
+## bottom has to go by UI.frame() / UI.cut().
+func _low() -> bool:
+	return false
+
+
 func _enter_tree() -> void:
+	if Game.wide and get_parent() == get_tree().root:
+		Game.wide.use(_low())
 	theme = UI.theme()
 	position = Vector2.ZERO
-	size = Vector2(1920, 1080)
+	size = UI.frame()
 	_intro.call_deferred()
 
 
@@ -60,5 +68,5 @@ func needs_server(what: String) -> bool:
 	col.add_child(t)
 	add_child(p)
 	var sz := p.get_combined_minimum_size()
-	p.position = (Vector2(1920, 1080) - sz) / 2
+	p.position = (UI.frame() - sz) / 2
 	return false

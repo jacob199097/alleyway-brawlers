@@ -7,7 +7,8 @@ extends Screen
 
 const LIST_X := 6.0     # (inside the scrolling list, which sits at x 50)
 const ENTRY := Vector2(520, 178)
-const DETAIL := Rect2(610, 150, 1254, 790)
+const DETAIL_X := 610.0
+const DETAIL_W := 1254.0
 const ART := Vector2(300, 424)
 const LEVEL_ICONS := {1: "I", 2: "II", 3: "III"}
 
@@ -26,11 +27,15 @@ var _queue_sent := {}          # {boss, level} asked for, sent once the connecti
 var _refresh_in := 10.0
 
 
+func _low() -> bool:
+	return true
+
+
 func _ready() -> void:
 	back_to = "fight_mode"
 	for i in 2:
 		var r := TextureRect.new()
-		r.size = Vector2(1920, 1080)
+		r.size = UI.frame()
 		r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		r.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 		r.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -38,7 +43,7 @@ func _ready() -> void:
 		add_child(r)
 		_bg.append(r)
 	var veil := ColorRect.new()   # (darker at the edges, so the panels read)
-	veil.size = Vector2(1920, 1080)
+	veil.size = UI.frame()
 	veil.color = Color(0.01, 0.01, 0.03, 0.35)
 	veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(veil)
@@ -46,19 +51,19 @@ func _ready() -> void:
 	UI.title(self, "TURF DEFENSE")
 	var sub := UI.label("Two players  ·  one boss  ·  defend the block together", 22, UI.MUTED)
 	sub.size = Vector2(1920, 30)
-	sub.position = Vector2(0, 94)
+	sub.position = Vector2(0, UI.low(94, 78))
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	add_child(sub)
 	UI.back_button(self, _back)
 	var how := UI.label("Each of you brings your own deck, board and Morale. The boss has far more Morale, draws and gets Authority extra, and turns nastier at each phase. Beat it together and you both win.", 17, UI.MUTED)
 	how.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	how.size = Vector2(1300, 50)
-	how.position = Vector2(300, 1000)
+	how.position = Vector2(300, UI.low(1000, 794))
 	add_child(how)
 	if not needs_server("Turf Defense"):
 		return
 	Net.connect_to_server()
-	var spin := UI.spinner(self, Vector2(960, 540), "LOADING THE BOSSES…")
+	var spin := UI.spinner(self, UI.frame() / 2, "LOADING THE BOSSES…")
 	await _load()
 	spin.queue_free()
 	if _data.is_empty():
@@ -171,8 +176,8 @@ func _build_list() -> void:
 	var bosses: Array = _data.bosses
 	# The list scrolls (mouse wheel or its bar) once there are more bosses than fit
 	var scroll := ScrollContainer.new()
-	scroll.position = Vector2(50, 150)
-	scroll.size = Vector2(ENTRY.x + 50, 840)
+	scroll.position = Vector2(50, UI.low(150, 116))
+	scroll.size = Vector2(ENTRY.x + 50, UI.low(840, 656))
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	add_child(scroll)
 	var inner := Control.new()
@@ -321,8 +326,8 @@ func _build_detail(animate: bool) -> void:
 	var col := Color(str(b.get("color", "#ffffff")))
 	var lv := _level_data()
 	var root := Panel.new()
-	root.position = DETAIL.position
-	root.size = DETAIL.size
+	root.position = Vector2(DETAIL_X, UI.low(150, 116))
+	root.size = Vector2(DETAIL_W, UI.low(790, 668))
 	root.add_theme_stylebox_override("panel", UI._glow(UI.box(Color(0.03, 0.02, 0.06, 0.62), Color(col, 0.75), 2, 14), col, 0.5))
 	add_child(root)
 	UI.glass(root, Color(0.03, 0.02, 0.06, 0.55), 10.0)
@@ -345,48 +350,49 @@ func _build_detail(animate: bool) -> void:
 	var art_card: Dictionary = CardDB.get_card(str(b.get("portrait", ""))).duplicate()
 	art_card.id = str(b.get("portrait", ""))
 	var art := CardTile.make(art_card, ART)
-	art.position = Vector2(40, 60)
+	var hang := UI.low(60, 42)
+	art.position = Vector2(40, hang)
 	art.zoomed.connect(func(t): UI.card_zoom(self, t.card))
 	art.pressed.connect(func(t): UI.card_zoom(self, t.card))
 	root.add_child(art)
 	var bob := art.create_tween().set_loops()
-	bob.tween_property(art, "position:y", 48.0, 2.0).set_trans(Tween.TRANS_SINE)
-	bob.tween_property(art, "position:y", 60.0, 2.0).set_trans(Tween.TRANS_SINE)
+	bob.tween_property(art, "position:y", hang - 12.0, 2.0).set_trans(Tween.TRANS_SINE)
+	bob.tween_property(art, "position:y", hang, 2.0).set_trans(Tween.TRANS_SINE)
 	var tag := UI.label(str(CardDB.clan(str(b.get("clan", ""))).get("name", str(b.get("clan", "")).capitalize())).to_upper() + " BOSS", 16, col.lightened(0.3), true)
-	tag.position = Vector2(40, 500)
+	tag.position = Vector2(40, hang + 440.0)
 	tag.size = Vector2(ART.x, 24)
 	tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	root.add_child(tag)
 	# Name, title, a line of theirs
 	var x := 380.0
-	var w := DETAIL.size.x - x - 36.0
+	var w := DETAIL_W - x - 36.0
 	var name_l := UI.label(str(b.get("name", "")).to_upper(), 50, Color.WHITE, true)
 	name_l.label_settings.outline_color = Color(col, 0.8)
 	name_l.label_settings.outline_size = 10
-	name_l.position = Vector2(x, 26)
+	name_l.position = Vector2(x, UI.low(26, 10))
 	name_l.size = Vector2(w, 64)
 	root.add_child(name_l)
 	var title := UI.label(str(b.get("title", "")).to_upper(), 22, col.lightened(0.25), true)
-	title.position = Vector2(x + 2, 88)
+	title.position = Vector2(x + 2, UI.low(88, 70))
 	root.add_child(title)
 	var intro: Array = b.get("lines", {}).get("intro", []) if b.get("lines") is Dictionary else []
 	if not intro.is_empty():
 		var quote := UI.label("“%s”" % str(intro[0]), 19, Color(0.88, 0.86, 0.95))
-		quote.position = Vector2(x + 2, 122)
+		quote.position = Vector2(x + 2, UI.low(122, 100))
 		quote.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		quote.size = Vector2(w, 30)
 		root.add_child(quote)
 	# The levels
 	var tabs := HBoxContainer.new()
 	tabs.add_theme_constant_override("separation", 14)
-	tabs.position = Vector2(x, 178)
+	tabs.position = Vector2(x, UI.low(178, 134))
 	root.add_child(tabs)
 	for l in b.get("levels", []):
 		tabs.add_child(_level_tab(l, col))
 	# This level: what the boss has, and its phases
 	var info := VBoxContainer.new()
-	info.add_theme_constant_override("separation", 6)
-	info.position = Vector2(x, 268)
+	info.add_theme_constant_override("separation", int(UI.low(6, 1)))
+	info.position = Vector2(x, UI.low(268, 210))
 	info.size = Vector2(w, 0)
 	root.add_child(info)
 	var stats := UI.label(_stat_line(lv), 20, Color.WHITE, true)
@@ -401,14 +407,14 @@ func _build_detail(animate: bool) -> void:
 		info.add_child(row)
 	# What beating it pays
 	var pay := _pay_box(lv, col)
-	pay.position = Vector2(x, 466)
+	pay.position = Vector2(x, UI.low(466, 350))
 	root.add_child(pay)
 	# Record, who's waiting, and the button
 	var rec := UI.label(_record(lv), 16, UI.MUTED)
-	rec.position = Vector2(x, 763)
+	rec.position = Vector2(x, UI.low(763, 640))
 	root.add_child(rec)
 	var waiting := UI.label("", 18, UI.GOLD, true)
-	waiting.position = Vector2(DETAIL.size.x - 436 - 200, 761)
+	waiting.position = Vector2(DETAIL_W - 436 - 200, UI.low(761, 638))
 	waiting.size = Vector2(600, 24)
 	waiting.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	root.add_child(waiting)
@@ -419,19 +425,19 @@ func _build_detail(animate: bool) -> void:
 	var open: bool = lv.get("unlocked", false)
 	var go := UI.button("QUICK MATCH" if open else "🔒  " + _lock_text(), _quick_match, Vector2(400, 76), UI.GREEN if open else UI.MUTED)
 	go.disabled = not open
-	go.position = Vector2(DETAIL.size.x - 436, 684)
+	go.position = Vector2(DETAIL_W - 436, UI.low(684, 556))   # (clear of what it pays, on a phone too)
 	root.add_child(go)
 	var pal := UI.button("INVITE A FRIEND", _invite_friend, Vector2(330, 76), UI.BLUE if open else UI.MUTED)
 	pal.disabled = not open
-	pal.position = Vector2(go.position.x - 346, 684)
+	pal.position = Vector2(go.position.x - 346, go.position.y)
 	root.add_child(pal)
 	_paint_waiting()
 	if animate:
 		root.modulate.a = 0.0
-		root.position.x = DETAIL.position.x + 40
+		root.position.x = DETAIL_X + 40
 		var t := root.create_tween().set_parallel()
 		t.tween_property(root, "modulate:a", 1.0, 0.25)
-		t.tween_property(root, "position:x", DETAIL.position.x, 0.3).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		t.tween_property(root, "position:x", DETAIL_X, 0.3).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 
 
 func _level_data() -> Dictionary:
@@ -500,7 +506,7 @@ func _record(lv: Dictionary) -> String:
 func _pay_box(lv: Dictionary, col: Color) -> Control:
 	var p := PanelContainer.new()
 	p.add_theme_stylebox_override("panel", UI.box(Color(0.02, 0.02, 0.05, 0.8), Color(UI.GOLD, 0.5), 2, 10))
-	p.custom_minimum_size = Vector2(DETAIL.size.x - 380 - 36, 176)
+	p.custom_minimum_size = Vector2(DETAIL_W - 380 - 36, 176)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 22)
 	p.add_child(row)
@@ -549,7 +555,7 @@ func _pay_box(lv: Dictionary, col: Color) -> Control:
 func _quick_match() -> void:
 	if _queue or not _level_data().get("unlocked", false):
 		return
-	var spin := UI.spinner(self, Vector2(1236, 980), "CHECKING YOUR DECK…")
+	var spin := UI.spinner(self, Vector2(1236, UI.frame().y - 100), "CHECKING YOUR DECK…")
 	var deck := await Game.load_duel_deck()
 	spin.queue_free()
 	if not is_inside_tree():
@@ -570,7 +576,7 @@ func _quick_match() -> void:
 func _invite_friend() -> void:
 	if _queue or not _level_data().get("unlocked", false):
 		return
-	var spin := UI.spinner(self, Vector2(1236, 980), "CHECKING YOUR DECK…")
+	var spin := UI.spinner(self, Vector2(1236, UI.frame().y - 100), "CHECKING YOUR DECK…")
 	var deck := await Game.load_duel_deck()
 	var r := await Api.request("GET", "/api/social/friends")
 	spin.queue_free()
@@ -614,7 +620,7 @@ func _show_queue(since: float) -> void:
 		return
 	var col := Color(str(_boss.get("color", "#ffffff")))
 	var root := Control.new()
-	root.size = Vector2(1920, 1080)
+	root.size = UI.frame()
 	root.mouse_filter = Control.MOUSE_FILTER_STOP
 	var dim := ColorRect.new()
 	dim.size = root.size
@@ -623,7 +629,8 @@ func _show_queue(since: float) -> void:
 	add_child(root)
 	_queue = root
 	var ring := Control.new()   # a radar sweep round the boss's face
-	ring.position = Vector2(960, 420)
+	var up := UI.low(0, 160)
+	ring.position = Vector2(960, 420 - up)
 	root.add_child(ring)
 	var ang := [0.0]
 	ring.draw.connect(func():
@@ -635,33 +642,33 @@ func _show_queue(since: float) -> void:
 		ang[0] = a
 		ring.queue_redraw(), 0.0, TAU, 2.2)
 	var face := UI.texture_rect(UI.card_crop(str(_boss.get("portrait", ""))), Vector2(300, 300), true)
-	face.position = Vector2(810, 270)
+	face.position = Vector2(810, 270 - up)
 	root.add_child(face)
 	var h := UI.label("LOOKING FOR A PARTNER", 44, Color.WHITE, true)
 	h.size = Vector2(1920, 60)
-	h.position = Vector2(0, 660)
+	h.position = Vector2(0, 660 - up)
 	h.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	root.add_child(h)
 	var lv := _level_data()
 	var what := UI.label("%s  ·  %s" % [str(_boss.get("name", "")).to_upper(), str(lv.get("name", "")).to_upper()], 24, col.lightened(0.3), true)
 	what.size = Vector2(1920, 34)
-	what.position = Vector2(0, 722)
+	what.position = Vector2(0, 722 - up)
 	what.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	root.add_child(what)
 	_queue_clock = UI.label("0:00", 40, UI.GOLD, true)
 	_queue_clock.size = Vector2(1920, 50)
-	_queue_clock.position = Vector2(0, 768)
+	_queue_clock.position = Vector2(0, 768 - up)
 	_queue_clock.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	root.add_child(_queue_clock)
 	var hint := UI.label("Everyone online gets a pop-up to join you. A friend can also pick the same boss and level here.", 18, UI.MUTED)
 	hint.size = Vector2(1920, 26)
-	hint.position = Vector2(0, 830)
+	hint.position = Vector2(0, 830 - up)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	root.add_child(hint)
 	var cancel := UI.button("STOP LOOKING", func():
 		Net.send("coop:leave")
 		_hide_queue(), Vector2(300, 64), UI.RED)
-	cancel.position = Vector2(810, 890)
+	cancel.position = Vector2(810, 890 - up)
 	root.add_child(cancel)
 	UI.pop_open(face, root)   # (the same open and close as every panel: the boss's face grows in)
 

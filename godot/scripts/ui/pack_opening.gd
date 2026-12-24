@@ -37,6 +37,7 @@ enum Phase { ENTER, READY, TEARING, OPENING, PICK, MOMENT, DONE }
 var pack: Dictionary = {}
 var currency := "karat"
 var from_rect := Rect2()
+var _stand: Control
 
 var _phase := Phase.ENTER
 var _result: Dictionary = {}
@@ -107,7 +108,12 @@ static func open(parent: Control, pack_: Dictionary, data: Dictionary, currency_
 
 
 func _ready() -> void:
-	size = Vector2(1920, 1080)
+	size = UI.frame()
+	_stand = Control.new()   # (all of it is laid out on 1920×1080: a phone's lower frame shows it smaller, in the middle)
+	_stand.size = Vector2(1920, 1080)
+	_stand.scale = Vector2.ONE * size.y / 1080.0
+	_stand.position.x = 960.0 * (1.0 - _stand.scale.x)
+	_stand.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_add = CanvasItemMaterial.new()
 	_add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
@@ -130,9 +136,10 @@ func _ready() -> void:
 	add_child(_bg)
 	create_tween().tween_property(_bg, "modulate:a", 1.0, 0.35)
 	_ambient()
-	_layer = _full_layer()
-	_ui = _full_layer()
-	_zoom_host = _full_layer()
+	add_child(_stand)
+	_layer = _full_layer(_stand)
+	_ui = _full_layer(_stand)
+	_zoom_host = _full_layer(self)
 	var title := UI.label("%s  PACK" % str(pack.get("label", "")).to_upper(), 40, _clan_col.lightened(0.25), true)
 	title.size = Vector2(1920, 56)
 	title.position = Vector2(0, 26)
@@ -166,11 +173,11 @@ func _exit_tree() -> void:
 		AudioServer.set_bus_volume_db(_music_bus, _music_db)
 
 
-func _full_layer() -> Control:
+func _full_layer(on: Control) -> Control:
 	var c := Control.new()
-	c.size = size
+	c.size = on.size
 	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(c)
+	on.add_child(c)
 	return c
 
 
@@ -313,8 +320,8 @@ func _pack_entrance() -> void:
 	var home := STAGE - PACK / 2
 	if from_rect.size.x > 0:
 		# The first pack lifts off the shop's shelf
-		_pack_root.position = from_rect.get_center() - PACK / 2
-		_pack_root.scale = Vector2.ONE * (from_rect.size.x / PACK.x)
+		_pack_root.position = _stand.get_global_transform().affine_inverse() * from_rect.get_center() - PACK / 2
+		_pack_root.scale = Vector2.ONE * (from_rect.size.x / PACK.x / _stand.scale.x)
 		from_rect = Rect2()
 	else:
 		_pack_root.position = Vector2(home.x, 1200)
@@ -363,7 +370,7 @@ func _idle_pack(delta: float) -> void:
 	var pulse := 0.5 + 0.5 * sin(_time * (2.5 + _best))
 	if _phase == Phase.READY:
 		_pack_root.position.y = STAGE.y - PACK.y / 2 + sin(_time * 1.8) * 7.0
-		var m := ((get_local_mouse_position() - STAGE) / (PACK * 0.6)).clamp(-Vector2.ONE, Vector2.ONE)
+		var m := ((_stand.get_local_mouse_position() - STAGE) / (PACK * 0.6)).clamp(-Vector2.ONE, Vector2.ONE)
 		_tilt = _tilt.lerp(Vector2(-m.x, m.y) * 16.0, 1.0 - exp(-8.0 * delta))
 		if _foil:
 			_foil.lean(_tilt + Vector2(sin(_time * 0.9), cos(_time * 1.3) * 0.5) * 5.0)   # (never quite still: the light slides over it)
@@ -387,7 +394,7 @@ func _idle_pack(delta: float) -> void:
 func _gui_input(e: InputEvent) -> void:
 	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
 		if _phase == Phase.READY or _phase == Phase.TEARING:
-			if e.pressed and Rect2(_pack_root.position, PACK).grow(40).has_point(e.position):
+			if e.pressed and Rect2(_pack_root.position, PACK).grow(40).has_point(_stand.get_transform().affine_inverse() * e.position):
 				_dragging = true
 				_drag_last = e.position
 				_moved = 0.0
@@ -723,7 +730,7 @@ func _on_card_input(e: InputEvent, k: Dictionary) -> void:
 
 ## Hover lift and tilt, auras breathing, card backs turning.
 func _idle_cards(delta: float) -> void:
-	var mouse := get_local_mouse_position()
+	var mouse := _stand.get_local_mouse_position()
 	for k in _cards:
 		if k.busy or not is_instance_valid(k.root):
 			continue
@@ -1294,7 +1301,7 @@ func _pulse(param: String, peak: float, secs: float) -> void:
 ## A ripple of distortion racing out from a point.
 func _shockwave(at: Vector2, strength: float) -> void:
 	var vp := get_viewport()   # (global_canvas_transform: a phone's frame in the middle, widescreen.gd)
-	var uv := (vp.global_canvas_transform * vp.get_canvas_transform() * (global_position + at)) / vp.get_visible_rect().size
+	var uv := (vp.global_canvas_transform * vp.get_canvas_transform() * (_stand.get_global_transform() * at)) / vp.get_visible_rect().size
 	_post_mat.set_shader_parameter("wave_center", uv)
 	_fx.wave_strength = strength
 	var t := create_tween().set_parallel()
@@ -1308,7 +1315,8 @@ func _flash(col: Color, alpha: float, secs: float) -> void:
 		return
 	var r := ColorRect.new()
 	r.color = Color(col, alpha * fx)
-	r.size = size
+	r.size = size / _stand.scale
+	r.position.x = -_stand.position.x / _stand.scale.x
 	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_ui.add_child(r)
 	_ui.move_child(r, 0)

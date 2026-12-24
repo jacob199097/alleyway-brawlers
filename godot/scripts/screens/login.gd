@@ -13,24 +13,29 @@ var _agree: Label   # "By registering you agree to …" (shown while registering
 const STEAM_BLUE := Color("66c0f4")
 
 
+func _low() -> bool:
+	return true
+
+
 func _ready() -> void:
 	UI.background(self, "menu_background.jpg", 0.28)
 	Game.play_menu_music()
 	_card_fan()
 	var logo := UI.texture_rect(UI.tex("title_alleyway.png"), Vector2(840, 458))
-	logo.position = Vector2(60, 300)
+	var hang := UI.low(300, 214)
+	logo.position = Vector2(60, hang)
 	logo.pivot_offset = logo.size / 2
 	add_child(logo)
 	var bob := logo.create_tween().set_loops()   # (it floats)
-	bob.tween_property(logo, "position:y", 286.0, 2.4).set_trans(Tween.TRANS_SINE)
-	bob.tween_property(logo, "position:y", 300.0, 2.4).set_trans(Tween.TRANS_SINE)
+	bob.tween_property(logo, "position:y", hang - 14.0, 2.4).set_trans(Tween.TRANS_SINE)
+	bob.tween_property(logo, "position:y", hang, 2.4).set_trans(Tween.TRANS_SINE)
 
 	var p := UI.glass(UI.panel(UI.BLUE, Color(0.04, 0.04, 0.1, 0.9)), Color(0.03, 0.03, 0.09, 0.62))
-	p.position = Vector2(1080, 150)
-	p.custom_minimum_size = Vector2(700, 780)
+	p.position = Vector2(1080, UI.low(150, 40))
+	p.custom_minimum_size = Vector2(700, UI.low(780, 0))
 	add_child(p)
 	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 18)
+	col.add_theme_constant_override("separation", int(UI.low(18, 9)))
 	p.add_child(col)
 	var h := UI.panel_title("WELCOME BACK", 44, UI.BLUE)
 	col.add_child(h)
@@ -112,7 +117,7 @@ func _card_fan() -> void:
 		var holder := Control.new()
 		holder.size = Vector2(230, 325)
 		holder.pivot_offset = Vector2(115, 760)   # (a point far below: the cards fan out from it)
-		holder.position = Vector2(480 - 115, 210)
+		holder.position = Vector2(480 - 115, UI.low(210, 124))
 		var k := (i - (n - 1) / 2.0)
 		holder.rotation_degrees = k * 11.0
 		holder.modulate = Color(0.75, 0.75, 0.85, 0.0)

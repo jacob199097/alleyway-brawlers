@@ -630,16 +630,103 @@ func _craft_shots() -> void:
 		await _shot("c4%d_shop" % i, 0.5)
 
 
+## A phone's lower frame (widescreen.gd): every menu screen's pages, tabs and pop-ups, in four parts.
+func _phone_shots() -> void:
+	var part := 0
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--part="):
+			part = int(a.trim_prefix("--part="))
+	if part in [0, 1]:   # (cards: the Deck Builder and the Card Library, once they've loaded)
+		Game.go("deck_builder")
+		await _until(func(): return _screen() and _screen().get("_grid") and _screen()._grid.get_child_count() > 20)
+		await _shot("pa_deck", 2.0)
+		_screen()._pick_leader()
+		await _shot("pa_deck_leader", 1.0)
+		Game.go("card_library")
+		await get_tree().create_timer(3.0).timeout
+		await _shot("pa_library", 1.0)
+		_screen()._select(CardDB.get_card("card_pira_034"))
+		_screen()._show_detail(CardDB.get_card("card_pira_034"))
+		await _shot("pa_library_card", 1.0)
+		UI.card_zoom(_screen(), CardDB.get_card("card_pira_034"))
+		await _shot("pa_zoom", 1.0)
+	if part in [0, 2]:   # (the shop's shelves, a pack opened)
+		Game.go("shop")
+		await _shot("pa_shop", 3.0)
+		for tab in ["starters", "contracts", "animated"]:
+			_screen()._show(tab)
+			await _shot("pa_shop_" + tab, 2.0)
+		_screen()._show("packs")
+		await get_tree().create_timer(1.5).timeout
+		_screen()._buy(_screen()._pack_list[0], "karat")
+		await _shot("pa_pack", 2.6)
+		_screen()._opening._auto_tear()
+		await _shot("pa_pack_open", 5.0)
+	if part in [0, 3]:   # (the big maps: Story Mode, the turf map, Turf Defense)
+		Game.go("story")
+		await _shot("pa_story", 4.0)
+		var clan := str(_screen()._data.campaigns[0].clan)
+		_screen()._select(clan, 1)
+		await _shot("pa_story_mission", 2.0)
+		_screen()._show_queue(Time.get_unix_time_from_system())
+		await _shot("pa_story_queue", 1.2)
+		Game.go("territory")
+		await _shot("pa_turf", 4.0)
+		_screen()._open(_screen()._data.districts[2])
+		await _shot("pa_turf_district", 1.2)
+		Game.go("turf_defense")
+		await _shot("pa_boss", 3.5)
+		_screen()._show_queue(Time.get_unix_time_from_system())
+		await _shot("pa_boss_queue", 1.2)
+	if part in [0, 4]:   # (the auction house, a profile's pages, the panels over the main menu)
+		Game.go("auction_house")
+		await _shot("pa_auction", 3.0)
+		for a in _screen()._auctions:
+			if a.get("canBuyNow", false) and not a.get("mine", false):
+				_screen()._pick(a)
+				await _shot("pa_auction_lot", 1.2)
+				break
+		_screen()._show("sell")
+		await get_tree().create_timer(2.0).timeout
+		if not _screen()._owned.is_empty():
+			_screen()._pick(CardDB.get_card(str(_screen()._owned[0].get("art_url", ""))))
+			await _shot("pa_auction_sell", 1.2)
+		Game.go("profile")
+		await get_tree().create_timer(2.5).timeout
+		_screen()._tab("mastery")
+		await _shot("pa_profile_mastery", 1.5)
+		_screen()._tab("stats")
+		_screen()._pick_showcase(null)
+		await _shot("pa_profile_showcase", 2.0)
+		Game.go("main_menu")
+		await get_tree().create_timer(1.5).timeout
+		_screen()._daily_popup({"day": 3, "rewards": [{"karat": 100}, {"dust": 50}, {"karat": 150}, {"dust": 100}, {"karat": 200}, {"dust": 150}, {"karat": 300, "free_packs": 1}]})
+		await _shot("pa_daily", 1.0)
+		Game.go("main_menu")
+		await get_tree().create_timer(1.5).timeout
+		var sp: SettingsPanel = SettingsPanel.open(_screen())
+		await get_tree().process_frame
+		for tab in ["audio", "gameplay", "access", "account"]:
+			sp._show(tab)
+			await _shot("pa_settings_" + tab, 0.6)
+		sp.close()
+		await get_tree().create_timer(0.5).timeout
+		var how: Control = load("res://scripts/ui/how_to_play.gd").open(_screen())
+		await _shot("pa_how", 1.0)
+		load("res://scripts/ui/card_school.gd").open(how)
+		await _shot("pa_school", 1.5)
+
+
 func _screen() -> Node:
 	return get_tree().current_scene
 
 
 ## --overlaps: every menu screen (the shop's tabs, every Settings tab too) checked for text and buttons that overlap
-## each other or run off the 1920 × 1080 frame. Prints each one found; runs headless (no pictures).
+## each other or run off the frame (a phone's lower one, with --phone --mobile). Prints each one found; runs headless (no pictures).
 func _overlap_tour() -> void:
 	var found := 0
 	for s in ["main_menu", "shop", "card_library", "deck_builder", "profile", "achievements", "auction_house", "territory",
-			"turf_defense", "fight_mode", "ffa_lobby", "matchmaking", "mailbox", "social", "leaderboard", "contraband", "clan_select", "nearby"]:
+			"turf_defense", "fight_mode", "ffa_lobby", "matchmaking", "mailbox", "social", "leaderboard", "contraband", "clan_select", "nearby", "crew", "story"]:
 		Game.go(s)
 		await get_tree().create_timer(3.0).timeout
 		found += _overlaps(_screen(), s)
@@ -716,7 +803,7 @@ func _overlaps(root: Node, where: String) -> int:
 	var n := 0
 	for i in items.size():
 		var a: Array = items[i]
-		var frame := Rect2(Vector2.ZERO, Vector2(1920, 1080)).grow(2)
+		var frame := Rect2(Vector2.ZERO, UI.frame()).grow(2)
 		if not frame.encloses(a[1]) and frame.intersects(a[1]):
 			print("  [%s] off the frame: %s at %s" % [where, a[2], a[1]])
 			n += 1
@@ -1339,6 +1426,10 @@ func _run() -> void:
 					"effects": [{"when": "passive", "do": "reveal"}], "face_down": false}
 			await _shot("ar_%s" % arena.id, 1.5)
 			await _shot("ar_%s_b" % arena.id, 0.9)
+		get_tree().quit()
+		return
+	if "--phone-all" in OS.get_cmdline_user_args():   # (with --mobile, in a phone-shaped window: what the menus open, too; --part=1..4: some of it)
+		await _phone_shots()
 		get_tree().quit()
 		return
 	if "--phone" in OS.get_cmdline_user_args():   # (with --mobile, in a phone-shaped window, e.g. --resolution 1200x540)

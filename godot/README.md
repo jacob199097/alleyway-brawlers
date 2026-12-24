@@ -124,7 +124,9 @@ Everything 3D is built by scripts in `tools/blender` (Blender 5.3; each file's t
 | `make_totems.py`, `make_finishers.py`, `make_props.py` | The clans' totems, each clan's finisher, the arenas' props. `detail.py` bakes their wear, dirt and shine into pictures (Cycles, on the graphics card). |
 | `set_places.py`, `set_dress.py` | The arenas' places: buildings, trees, what they're built of (`make_sets.py`: how a set is made). |
 | `set_table.py`, `set_rim.py` | What's round the board: rails and what's piled along them, what moves, what can be touched (`s.touch`); each place's own big shapes and small clutter. |
-| `render_arena.py` | Films an arena: its set through the game's camera, with Cycles (`film.py`: the surfaces, `develop.py`: ink and paint). Each arena's light and floor is its line in `LOOKS`. |
+| `set_fine.py` | The last layer: hundreds of small things lying about, by what the camera can see of a finished set (it looks from the camera and puts each on a surface of the right kind, never under the cards): pipes, posters, bottles, tools, animals... An arena's list is the function with its name, a menu room's `room_<name>` (both marked `@own`). |
+| `render_arena.py` | Films an arena: its set through the game's camera, with Cycles (`film.py`: the surfaces, `develop.py`: ink and paint). Each arena's light and floor is its line in `LOOKS` (`nook`: how near a thing has to be to darken a corner; `rust`, `waves`, `coarse`: how worn, how rough the water, how big the grain and cracks). |
+| `set_life.py` | What makes a city lived in, life size: people of several sorts, cars, buses, boats, market stalls, benches, trees, roof gardens, billboards with the game's own faces (`Town`: finds room for each). For the turf map (`set_turf.py`, `OWN`: what each district has) and Story Mode's city (`make_city.py`, `LIFE`). |
 | `set_turf.py` | The turf map's city, every district the arena it is. |
 | `render_turf.py` | Films it (as `render_arena.py` does an arena), and says where its districts and streets are in the still picture. |
 | `render_rooms.py` | Films the rooms behind the menus (the vault, the locker room, the bar...), each a function in it, and what's out of doors: the main menu's alley, the battle modes' rooftop, the waiting rooms' yard. |
@@ -151,7 +153,7 @@ picture (8K) does for every zoom. `tests/arena_preview.tscn` takes pictures of a
 
 To film an arena again (after changing its set, or for a new one):
 1. `blender --background --factory-startup --python tools/blender/render_arena.py -- <folder> 0.45 look <id>`: one small picture
-   to judge it by. Then the same with `1 full` (some minutes each) for all its files.
+   to judge it by. Then the same with `1.2 full` (some minutes each; 1.2 is what the arenas in the game are filmed at) for all its files.
 2. Copy `<id>*.webp`, `<id>_z.png` to `assets/film`, `set_<id>.glb` to `assets/models`, `<id>_flat.jpg` to `assets/arena_1v1_<id>.jpg`
    (the alley's is `arena_1v1.jpg`, the crossroads' `arena_ffa.jpg`).
 3. `node tools/arena_spots.mjs <folder> <id>` (the still one's flickering lights), `godot/tools/make_arena_thumbs.gd`, `tools/sync_assets`.

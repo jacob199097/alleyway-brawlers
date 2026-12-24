@@ -38,6 +38,15 @@ var _query := ""                # the search box's words (CardDB.search_hit)
 var _search_timer: SceneTreeTimer
 
 
+## How tall the grid's and the card's panels are.
+static func _tall() -> float:
+	return UI.low(790, 618)
+
+
+func _low() -> bool:
+	return true
+
+
 func _ready() -> void:
 	back_to = "main_menu"
 	UI.background(self, "menu_background.jpg", 0.78)
@@ -45,13 +54,13 @@ func _ready() -> void:
 	UI.title(self, "CARD LIBRARY")
 	UI.back_button(self, func(): Game.go("main_menu"))
 	_total = UI.label("", 22, UI.MUTED)
-	_total.position = Vector2(1500, 46)
+	_total.position = Vector2(1500, UI.low(46, 28))
 	add_child(_total)
 	# Search: names, effect text (keywords), clan, kind, card number; the grid follows as you type
 	var search := LineEdit.new()
 	search.placeholder_text = "Search names, effects, keywords…"
 	search.clear_button_enabled = true
-	search.position = Vector2(24, 34)
+	search.position = Vector2(24, UI.low(34, 14))
 	search.size = Vector2(480, 56)
 	search.add_theme_font_size_override("font_size", 22)
 	search.text_changed.connect(func(t: String):
@@ -64,8 +73,8 @@ func _ready() -> void:
 	add_child(search)
 	_build_filters()
 	var p := UI.glass(UI.panel(Color(1, 1, 1, 0.12), Color(0, 0, 0, 0.45)), Color(0.02, 0.02, 0.06, 0.38), 6.0)
-	p.position = Vector2(20, 190)
-	p.size = Vector2(1340, 790)
+	p.position = Vector2(20, UI.low(190, 148))
+	p.size = Vector2(1340, _tall())
 	add_child(p)
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -76,8 +85,8 @@ func _ready() -> void:
 	_grid.add_theme_constant_override("v_separation", 12)
 	scroll.add_child(UI.headroom(_grid))   # (room above the top row for a Striver's stars)
 	var dp := UI.glass(UI.panel(UI.BLUE))
-	dp.position = Vector2(1380, 190)
-	dp.size = Vector2(520, 790)
+	dp.position = Vector2(1380, UI.low(190, 148))
+	dp.size = Vector2(520, _tall())
 	add_child(dp)
 	_detail_panel = dp
 	_detail = VBoxContainer.new()
@@ -106,7 +115,7 @@ func _ready() -> void:
 
 func _build_filters() -> void:
 	var bar := HBoxContainer.new()
-	bar.position = Vector2(20, 116)
+	bar.position = Vector2(20, UI.low(116, 84))
 	bar.add_theme_constant_override("separation", 6)   # (snug: every filter fits across 1920)
 	add_child(bar)
 	if not Game.offline:
@@ -143,7 +152,7 @@ func _build_filters() -> void:
 		sub.add_item(SUBS[i][1], i)
 	sub.custom_minimum_size = Vector2(300, 54)
 	sub.fit_to_longest_item = false   # (it stays 300 wide, clear of the card count beside it)
-	sub.position = Vector2(1180, 34)
+	sub.position = Vector2(1180, UI.low(34, 14))
 	sub.add_theme_font_size_override("font_size", 20)
 	sub.item_selected.connect(func(i):
 		Sfx.play("click")
@@ -348,16 +357,17 @@ func _show_detail(c: Dictionary) -> void:
 	_hero = null
 	_hero_mat = null
 	_detail.scale = Vector2.ONE
-	_detail_panel.size = Vector2(520, 790)
+	_detail_panel.size = Vector2(520, _tall())
 	_detail.add_theme_constant_override("separation", 10)
 	if c.is_empty():
 		_show_collection()
 		return
 	# The card, big, in 3D: it tilts toward the mouse over the panel, and sways gently otherwise
 	var holder := CenterContainer.new()
-	holder.custom_minimum_size = Vector2(480, 470)
+	var big := UI.low(467, 330)
+	holder.custom_minimum_size = Vector2(480, big + 3.0)
 	_detail.add_child(holder)
-	_hero = UI.texture_rect(UI.card_art(c), Vector2(330, 467))
+	_hero = UI.texture_rect(UI.card_art(c), Vector2(roundf(big * 330.0 / 467.0), big))
 	_hero.pivot_offset = _hero.size / 2
 	if _hero.texture:
 		_hero_mat = UI.card_material(_hero.size, int(c.get("rarity", 1)), c if _show_anim else {}, true)
@@ -441,9 +451,9 @@ func _fit_detail(below: Control) -> void:
 	await get_tree().process_frame   # (laid out: where the column starts in the panel is known)
 	if id != _detail_id or not is_instance_valid(below):
 		return
-	var room := 790.0 - 2.0 * _detail.position.y
-	below.custom_minimum_size.y = maxf(120.0, room - 470.0 - 10.0)
-	_detail_panel.size = Vector2(520, 790)   # (the panel had grown with the text)
+	var room := _tall() - 2.0 * _detail.position.y
+	below.custom_minimum_size.y = maxf(120.0, room - UI.low(467, 330) - 3.0 - 10.0)
+	_detail_panel.size = Vector2(520, _tall())   # (the panel had grown with the text)
 
 
 ## "HOW TO GET IT": a prize card's one way (its boss, or its ranked season's prize ranks), or the packs it
@@ -596,7 +606,7 @@ static func _prize_of(id: String) -> String:
 
 func _build_craft_bar() -> void:
 	var p := UI.panel(UI.PURPLE, Color(0.06, 0.03, 0.09, 0.94))
-	p.position = Vector2(250, 992)
+	p.position = Vector2(250, UI.low(992, 778))
 	p.size = Vector2(1650, 76)
 	add_child(p)
 	_bar = HBoxContainer.new()
@@ -813,10 +823,10 @@ func _refresh_extras() -> void:
 func _reveal(c: Dictionary, tile) -> void:
 	var col := UI.rarity_color(c.get("rarity"))
 	var rarity := int(c.get("rarity", 1))
-	var centre := Vector2(960, 520)
+	var centre := Vector2(960, UI.low(520, 400))
 	var veil := ColorRect.new()
 	veil.color = Color(0, 0, 0, 0)
-	veil.size = Vector2(1920, 1080)
+	veil.size = UI.frame()
 	veil.z_index = 60
 	add_child(veil)
 	veil.create_tween().tween_property(veil, "color:a", 0.86, 0.25)

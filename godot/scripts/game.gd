@@ -213,6 +213,7 @@ func go(screen: String) -> void:
 	t.tween_method(func(p: float): wipe.set_shader_parameter("progress", p), 0.0, 1.0, 0.2).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
 	await t.finished
 	Engine.time_scale = 1.0
+	wide.use(false)   # (a menu that can be lower says so itself: Screen._low)
 	var err := get_tree().change_scene_to_file(SCREENS[screen])
 	await get_tree().process_frame
 	_going = false

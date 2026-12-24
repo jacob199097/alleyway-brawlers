@@ -127,7 +127,7 @@ static func rewards(parent: Control, s: Dictionary) -> void:
 	await parent.get_tree().process_frame
 	var p: Control = dlg.get_child(0)
 	p.reset_size()
-	p.position = (Vector2(1920, 1080) - p.size) / 2
+	p.position = (UI.frame() - p.size) / 2
 
 
 ## Each finished season's reward the player hasn't taken: shown one after another, taken with CLAIM.
@@ -162,7 +162,7 @@ static func claim_waiting(parent: Control, s: Dictionary = {}) -> void:
 		parent.get_tree().process_frame.connect(func():   # (centred again once it has grown)
 			if is_instance_valid(p):
 				p.reset_size()
-				p.position = (Vector2(1920, 1080) - p.size) / 2
+				p.position = (UI.frame() - p.size) / 2
 				p.pivot_offset = p.size / 2, CONNECT_ONE_SHOT)
 		await dlg.tree_exited
 		if not done[0] or not parent.is_inside_tree():

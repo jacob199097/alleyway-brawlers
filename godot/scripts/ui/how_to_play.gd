@@ -69,7 +69,7 @@ var _panel: Control
 
 func _ready() -> void:
 	theme = UI.theme()
-	size = Vector2(1920, 1080)
+	size = UI.frame()
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var veil := ColorRect.new()
 	veil.color = Color(0, 0, 0, 0.72)

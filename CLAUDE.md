@@ -58,7 +58,7 @@
 - 3D arenas: matches play in the arena's set, filmed: Blender (Cycles) renders it once from the game's camera and the game lays that picture on the
   arena's simplified shapes (`godot/scripts/duel/arena_3d.gd`, `film3d.gdshader`, `assets/film/`); what moves, the props that break and the flames
   are live, and it's clickable (`arena_touch.gd`). The set: `tools/blender/set_places.py`, `set_table.py`, `set_rim.py`; the filming: `render_arena.py`
-  (each arena's light and floor: its line in `LOOKS`), `film.py`, `develop.py`. Nothing loud or written goes under the cards. The same film seen flat is
+  (each arena's light and floor: its line in `LOOKS`), `film.py`, `develop.py`; the small things lying about everywhere, menu rooms' too, `set_fine.py` (a list per place), and the cities' people, cars, boats and stalls `set_life.py`. Nothing loud or written goes under the cards. The same film seen flat is
   `assets/arena_1v1_<id>.jpg`, for phones and "3D Arenas" off (its lights: `tools/arena_spots.mjs` → `arenas.json` `fx`). Steps to film one again:
   `godot/README.md`, "3D models". The turf map is a 3D city, filmed too (`ui/turf_3d.gd`, `set_turf.py`, `render_turf.py`, `tools/turf_places.mjs`). A new arena: its set, its `LOOKS` line,
   filmed, and a district in `set_turf.py` + `stage.json` `turf.districts` (until then the turf map falls back to its painting).
@@ -124,7 +124,9 @@
   export, feature `steam`, or with `--steam`); server `backend/routes/steam.js`; `tools/steam_build.mjs` builds and uploads.
 - Android (`docs/ANDROID.md`): `node tools/build_android.mjs <godot>` (lighter pictures, from a copy in `builds/android_project/`),
   `node tools/deploy.mjs --build-android`; touch controls in `godot/scripts/touch.gd`, `Game.mobile()` for phone-only behaviour,
-  no black bars via `godot/scripts/widescreen.gd` (the 1920×1080 frame centred, `Game.wide.margin`). Android gets its own
+  no black bars via `godot/scripts/widescreen.gd` (the 1920×1080 frame centred, `Game.wide.margin`). The menus are laid out
+  lower on a phone (1920 × 1080 down to 864, so all of it is up to 25% bigger): a screen's `_low()`, then `UI.frame()`, `UI.cut()` and
+  `UI.low(full, lowest)` in place of 1080 and fixed places ("The screen" in docs/ANDROID.md); a PC never changes. Android gets its own
   patch each update too: `make_patch.mjs <godot> --android`. Phone notifications (Firebase Cloud Messaging): server
   `backend/utils/push.js` (`FCM_SERVICE_ACCOUNT` in .env), game `godot/scripts/push.gd`, the APK's plugin `android/alleyway_push`
   (built in by build_android.mjs when its `google-services.json` is there); see "Phone notifications" in docs/ANDROID.md.

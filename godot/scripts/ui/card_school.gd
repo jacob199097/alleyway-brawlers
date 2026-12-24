@@ -56,6 +56,7 @@ func _ready() -> void:
 	veil.size = size
 	veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(veil)
+	UI.shrink(self, veil)
 	_chapter = UI.label("", 20, UI.MUTED, true)
 	_chapter.position = Vector2(40, 30)
 	add_child(_chapter)

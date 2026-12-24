@@ -19,6 +19,10 @@ var _count := 0                 # players in the lobby (for the join sound)
 var _last_tick := -1
 
 
+func _low() -> bool:
+	return true
+
+
 func _ready() -> void:
 	back_to = ""
 	UI.background(self, "arena_lobby.jpg" if UI.tex("arena_lobby.jpg") else "menu_background.jpg", 0.42)   # (the crowd waiting for a fight)
@@ -26,35 +30,35 @@ func _ready() -> void:
 	UI.title(self, "FREE-FOR-ALL", ACCENT)
 	var sub := UI.label("4 players · every one for themselves · last one standing wins", 24, UI.MUTED)
 	sub.size = Vector2(1920, 32)
-	sub.position = Vector2(0, 96)
+	sub.position = Vector2(0, UI.low(96, 78))
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	add_child(sub)
 	for i in 4:
-		_seats.append(_seat(Vector2(960 - 2 * SEAT.x - 45 + i * (SEAT.x + 30), 170)))
+		_seats.append(_seat(Vector2(960 - 2 * SEAT.x - 45 + i * (SEAT.x + 30), UI.low(170, 118))))
 	# The countdown: a ring that empties, and the seconds left
 	_ring = Control.new()
-	_ring.position = Vector2(960, 700)
+	_ring.position = Vector2(960, UI.low(700, 598))
 	_ring.draw.connect(_draw_ring)
 	add_child(_ring)
 	_clock = UI.label("", 52, Color.WHITE, true)
 	_clock.size = Vector2(200, 64)
-	_clock.position = Vector2(860, 668)
+	_clock.position = Vector2(860, UI.low(668, 566))
 	_clock.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	add_child(_clock)
 	var plate := Panel.new()   # (the yard's lamp shines on the ground right behind these two lines)
 	plate.add_theme_stylebox_override("panel", UI.box(Color(0.03, 0.03, 0.08, 0.72), Color(1, 1, 1, 0.08), 1, 12))
-	plate.position = Vector2(960 - 520, 780)
+	plate.position = Vector2(960 - 520, UI.low(780, 678))
 	plate.size = Vector2(1040, 88)
 	plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(plate)
 	_status = UI.label("CONNECTING…", 24, UI.MUTED, true)
 	_status.size = Vector2(1920, 34)
-	_status.position = Vector2(0, 790)
+	_status.position = Vector2(0, UI.low(790, 686))
 	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	add_child(_status)
 	var rules := UI.label("Starts when all 4 are ready, or when the timer runs out. Anyone not ready drops out; CPUs take any empty seats.", 18, UI.MUTED)
 	rules.size = Vector2(1920, 26)
-	rules.position = Vector2(0, 830)
+	rules.position = Vector2(0, UI.low(830, 726))
 	rules.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	add_child(rules)
 	var row := HBoxContainer.new()
@@ -65,7 +69,7 @@ func _ready() -> void:
 	row.add_child(_ready_btn)
 	row.add_child(UI.button("LEAVE", _leave, Vector2(240, 76), UI.RED))
 	row.reset_size()
-	row.position = Vector2(960 - row.size.x / 2, 900)
+	row.position = Vector2(960 - row.size.x / 2, UI.low(900, 776))
 	Net.connect_to_server()
 
 
@@ -81,7 +85,7 @@ func on_online_start(data) -> void:
 	if arena is String and arena != "" and not data.get("resync", false):
 		_ready_btn.disabled = true
 		_status.text = "THE FIGHT IS ON"
-		var r := preload("res://scripts/ui/arena_roulette.gd").spin(self, arena, Vector2(1440, 640), false, true, true)
+		var r := preload("res://scripts/ui/arena_roulette.gd").spin(self, arena, Vector2(1440, UI.low(640, 560)), false, true, true)
 		await r.landed
 		await get_tree().create_timer(0.6).timeout
 		if not is_inside_tree():

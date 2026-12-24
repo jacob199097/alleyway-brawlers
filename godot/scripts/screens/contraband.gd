@@ -15,13 +15,17 @@ var _balance: Label
 var _closed := ""   # why nothing can be bought (the server's words), "" while Contraband is on sale
 
 
+func _low() -> bool:
+	return true
+
+
 func _ready() -> void:
 	back_to = "shop"
 	UI.background(self, "menu_background.jpg", 0.0)
 	UI.title(self, "PURCHASE CONTRABAND", UI.PURPLE)
 	_balance = UI.label("", 26, UI.PURPLE, true)
 	_balance.size = Vector2(1920, 34)
-	_balance.position = Vector2(0, 100)
+	_balance.position = Vector2(0, UI.low(100, 82))
 	_balance.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	add_child(_balance)
 	_refresh()
@@ -29,7 +33,7 @@ func _ready() -> void:
 	if not needs_server("Purchasing"):
 		return
 	var slab := UI.glass(UI.panel(UI.PURPLE, Color(0, 0, 0, 0.9)), Color(0.04, 0.01, 0.06, 0.62))
-	slab.position = Vector2(60, 300)
+	slab.position = Vector2(60, UI.low(300, 220))
 	slab.custom_minimum_size = Vector2(1800, 0)
 	add_child(slab)
 	var row := HBoxContainer.new()
@@ -65,12 +69,12 @@ func _close(row: Control, why: String) -> void:
 			UI.strike(b, _closed)
 	var banner := UI.label("ON SALE WHEN THE GAME IS RELEASED", 36, UI.GOLD, true)
 	banner.size = Vector2(1920, 48)
-	banner.position = Vector2(0, 176)
+	banner.position = Vector2(0, UI.low(176, 122))
 	banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	add_child(banner)
 	var note := UI.label("Nothing can be bought yet. The Contraband you have still spends in the Shop.", 22, Color(0.86, 0.88, 0.96))
 	note.size = Vector2(1920, 30)
-	note.position = Vector2(0, 230)
+	note.position = Vector2(0, UI.low(230, 172))
 	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	add_child(note)
 
@@ -140,7 +144,7 @@ func _steam_purchase(b: Dictionary) -> void:
 		if why != "":
 			UI.toast(self, why, UI.RED)
 			return
-	var spin := UI.spinner(self, Vector2(960, 960), "OPENING STEAM…")
+	var spin := UI.spinner(self, Vector2(960, UI.frame().y - 120), "OPENING STEAM…")
 	var r := await Api.request("POST", "/api/steam/purchase/init", {"bundleId": b.id, "language": Game.steam.language()})
 	if not r.ok:
 		spin.queue_free()

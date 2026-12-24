@@ -18,7 +18,7 @@ var _lean := Vector2.ZERO
 
 
 func setup(texture: Texture2D, dim: float, rain := true) -> Control:
-	size = Vector2(1920, 1080)
+	size = UI.frame()
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	clip_contents = true
 	_art = TextureRect.new()
@@ -51,11 +51,11 @@ func setup(texture: Texture2D, dim: float, rain := true) -> Control:
 	return self
 
 
-## A screen wider or taller than 1920×1080 (a phone, scripts/widescreen.gd): the backdrop reaches
+## A screen wider or taller than the frame (a phone, scripts/widescreen.gd): the backdrop reaches
 ## its edges, m beyond the frame on each side.
 func fill_frame(m: Vector2) -> void:
 	position = -m
-	size = Vector2(1920, 1080) + m * 2
+	size = UI.frame() + m * 2
 	_art.size = size * OVERSCAN
 	_art.pivot_offset = _art.size / 2
 	if _rain_p:

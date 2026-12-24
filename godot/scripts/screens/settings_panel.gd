@@ -37,14 +37,14 @@ static func open(parent: Node, logout := true) -> SettingsPanel:
 
 func _ready() -> void:
 	theme = UI.theme()
-	size = Vector2(1920, 1080)
+	size = UI.frame()
 	var veil := ColorRect.new()
 	veil.color = Color(0, 0, 0, 0.72)
 	veil.size = size
 	add_child(veil)
 	var p := UI.panel(UI.BLUE, Color(0.05, 0.05, 0.12, 0.98))
-	p.position = Vector2(360, 115)
-	p.custom_minimum_size = Vector2(1200, 850)
+	p.position = Vector2(360, UI.low(115, 8))
+	p.custom_minimum_size = Vector2(1200, UI.low(850, 846))
 	add_child(p)
 	_panel = p
 	var pad := MarginContainer.new()   # (the rows keep clear of the panel's edge)
@@ -54,7 +54,7 @@ func _ready() -> void:
 		pad.add_theme_constant_override("margin_" + side, 8)
 	p.add_child(pad)
 	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 20)
+	col.add_theme_constant_override("separation", int(UI.low(20, 16)))
 	pad.add_child(col)
 	var h := UI.panel_title("SETTINGS", 48, UI.BLUE)
 	col.add_child(h)

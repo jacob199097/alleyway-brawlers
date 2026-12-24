@@ -12,6 +12,10 @@ var _look: VBoxContainer
 var _chips := {}
 
 
+func _low() -> bool:
+	return true
+
+
 func _ready() -> void:
 	back_to = "main_menu"
 	UI.background(self, "menu_background.jpg", 0.75)
@@ -19,10 +23,10 @@ func _ready() -> void:
 	UI.title(self, "ACHIEVEMENTS")
 	UI.back_button(self, func(): Game.go(back_to))
 	_count = UI.label("", 24, UI.GOLD, true)
-	_count.position = Vector2(1540, 46)
+	_count.position = Vector2(1540, UI.low(46, 30))
 	add_child(_count)
 	var bar := HBoxContainer.new()
-	bar.position = Vector2(40, 112)
+	bar.position = Vector2(40, UI.low(112, 82))
 	bar.add_theme_constant_override("separation", 8)
 	add_child(bar)
 	for f in [["all", "ALL"], ["todo", "TO DO"], ["done", "UNLOCKED"]]:
@@ -39,8 +43,8 @@ func _ready() -> void:
 		_chips[key] = b
 		bar.add_child(b)
 	var p := UI.glass(UI.panel(Color(1, 1, 1, 0.12), Color(0, 0, 0, 0.45)), Color(0.02, 0.02, 0.06, 0.42))
-	p.position = Vector2(30, 180)
-	p.size = Vector2(1220, 800)
+	p.position = Vector2(30, UI.low(180, 144))
+	p.size = Vector2(1220, UI.low(800, 622))
 	add_child(p)
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -49,8 +53,8 @@ func _ready() -> void:
 	_list.add_theme_constant_override("separation", 10)
 	scroll.add_child(_list)
 	var lp := UI.glass(UI.panel(), Color(0.03, 0.03, 0.08, 0.6))
-	lp.position = Vector2(1270, 112)
-	lp.size = Vector2(620, 938)
+	lp.position = Vector2(1270, UI.low(112, 82))
+	lp.size = Vector2(620, UI.low(938, 766))
 	add_child(lp)
 	var look_scroll := ScrollContainer.new()   # (it scrolls once there are more pictures and backs than fit)
 	look_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -63,7 +67,7 @@ func _ready() -> void:
 
 
 func _load() -> void:
-	var spin := UI.spinner(self, Vector2(640, 560))
+	var spin := UI.spinner(self, Vector2(640, UI.low(560, 450)))
 	var r := await Api.request("GET", "/api/achievements")
 	spin.queue_free()
 	if not r.ok or not (r.data is Dictionary):

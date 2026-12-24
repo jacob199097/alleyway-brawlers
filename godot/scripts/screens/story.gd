@@ -13,11 +13,10 @@ const Cutscene := preload("res://scripts/ui/cutscene.gd")
 const ArenaRoulette := preload("res://scripts/ui/arena_roulette.gd")
 const PREFIX := "story-"
 const TILE := Vector2(286, 316)
-const PANEL := Rect2(790, 104, 1082, 926)
+const PANEL_X := 790.0
+const PANEL_W := 1082.0
 const NODE := Vector2(156, 96)         # a mission on the map
 const MAP_X := 176.0                   # from one step to the next
-const MAP_Y := 112.0                   # from the upper road to the lower
-const DOWN := 74.0                     # the panel's lower half, under the map
 
 static var _own_deck := false  # play with your own deck, not the lent one (kept while the game is open)
 
@@ -38,12 +37,16 @@ var _busy := false             # a match is on its way, or a cutscene is playing
 var _spin: Label
 
 
+func _low() -> bool:
+	return true
+
+
 func _ready() -> void:
 	back_to = ""               # (Esc: _unhandled_input below)
 	var dark := ColorRect.new()
 	dark.color = Color(0.012, 0.01, 0.03)
 	dark.position = -Game.wide.margin
-	dark.size = Vector2(1920, 1080) + Game.wide.margin * 2.0
+	dark.size = UI.frame() + Game.wide.margin * 2.0
 	dark.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(dark)
 	_city = City.make()
@@ -51,7 +54,7 @@ func _ready() -> void:
 		add_child(_city)
 	else:
 		_picture = TextureRect.new()
-		_picture.size = Vector2(1920, 1080)
+		_picture.size = UI.frame()
 		_picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		_picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 		_picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -65,7 +68,7 @@ func _ready() -> void:
 	g.gradient.colors = PackedColorArray([Color(0, 0, 0, 0.75), Color(0, 0, 0, 0.0), Color(0, 0, 0, 0.0), Color(0, 0, 0, 0.8)])
 	g.fill_to = Vector2(0, 1)
 	veil.texture = g
-	veil.size = Vector2(1920, 1080)
+	veil.size = UI.frame()
 	veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(veil)
 	Game.sound.ambience("city_rain")
@@ -74,7 +77,7 @@ func _ready() -> void:
 	if not needs_server("Story Mode"):
 		return
 	Net.connect_to_server()
-	var spin := UI.spinner(self, Vector2(960, 540))
+	var spin := UI.spinner(self, UI.frame() / 2)
 	await _load()
 	spin.queue_free()
 	if _data.is_empty():
@@ -218,28 +221,28 @@ func _light_city() -> void:
 
 func _build_tiles() -> void:
 	_tiles = Control.new()
-	_tiles.size = Vector2(1920, 1080)
+	_tiles.size = UI.frame()
 	_tiles.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_tiles)
 	var tag := UI.label(str(Cutscene.story().get("tagline", "")), 24, Color(0.82, 0.84, 0.95))
 	tag.size = Vector2(1920, 32)
-	tag.position = Vector2(0, 100)
+	tag.position = Vector2(0, UI.low(100, 80))
 	tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_tiles.add_child(tag)
 	var whole := int(_data.get("percent", 0))
 	var sum := _bar(Vector2(560, 14), whole, UI.GOLD)
-	sum.position = Vector2(680, 572)
+	sum.position = Vector2(680, UI.low(572, 426))
 	_tiles.add_child(sum)
 	var say := UI.label("THE WHOLE STORY  ·  %d%%" % whole, 24, UI.GOLD if whole >= 100 else Color.WHITE, true)
 	say.size = Vector2(1920, 32)
-	say.position = Vector2(0, 534)
+	say.position = Vector2(0, UI.low(534, 388))
 	say.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_tiles.add_child(say)
 	var all: Array = _data.campaigns
 	var gap := 18.0
 	var x := 960.0 - (all.size() * (TILE.x + gap) - gap) / 2.0
 	for i in all.size():
-		_tiles.add_child(_tile(all[i], Vector2(x + i * (TILE.x + gap), 640)))
+		_tiles.add_child(_tile(all[i], Vector2(x + i * (TILE.x + gap), UI.low(640, 456))))
 	_paint_waiting()
 
 
@@ -397,7 +400,7 @@ func _build(fresh: bool) -> void:
 	if _open:
 		_open.queue_free()
 	var root := Control.new()
-	root.size = Vector2(1920, 1080)
+	root.size = UI.frame()
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root)
 	_open = root
@@ -410,7 +413,7 @@ func _build(fresh: bool) -> void:
 	var ch := Cutscene.chapter(_clan, _n)
 	# Whose story it is, over their district
 	var left := VBoxContainer.new()
-	left.position = Vector2(64, 150)
+	left.position = Vector2(64, UI.low(150, 96))
 	left.size = Vector2(660, 0)
 	left.add_theme_constant_override("separation", 6)
 	left.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -424,7 +427,7 @@ func _build(fresh: bool) -> void:
 	g.fill_from = Vector2(0.4, 0.45)
 	g.fill_to = Vector2(1.0, 0.45)
 	shade.texture = g
-	shade.position = Vector2(-160, 40)
+	shade.position = Vector2(-160, UI.low(40, -10))
 	shade.size = Vector2(1040, 640)
 	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_open.add_child(shade)
@@ -462,8 +465,8 @@ func _build(fresh: bool) -> void:
 		left.add_child(again)
 	# Its missions
 	var p := Panel.new()
-	p.position = PANEL.position
-	p.size = PANEL.size
+	p.position = Vector2(PANEL_X, UI.low(104, 86))
+	p.size = Vector2(PANEL_W, UI.low(926, 768))
 	p.add_theme_stylebox_override("panel", UI._glow(UI.box(Color(0.03, 0.02, 0.06, 0.7), Color(col, 0.7), 2, 14), col, 0.4))
 	root.add_child(p)
 	UI.glass(p, Color(0.03, 0.02, 0.06, 0.62), 10.0)
@@ -475,17 +478,17 @@ func _build(fresh: bool) -> void:
 	var foe_col := Cutscene.color_of(str(info.get("clan", foe.get("clan", ""))))
 	var c2: Dictionary = info.duplicate()
 	c2.id = card
-	var art := CardTile.make(c2, Vector2(262, 370))
-	art.position = Vector2(34, 186 + DOWN)
+	var art := CardTile.make(c2, (Vector2(262, 370) * UI.low(1.0, 0.87)).round())
+	art.position = Vector2(34, UI.low(260, 224))
 	art.pressed.connect(func(t): UI.card_zoom(self, t.card))
 	art.zoomed.connect(func(t): UI.card_zoom(self, t.card))
 	p.add_child(art)
 	var x := 330.0
-	var w := PANEL.size.x - x - 32.0
+	var w := PANEL_W - x - 32.0
 	var v := VBoxContainer.new()
-	v.position = Vector2(x, 176 + DOWN)
+	v.position = Vector2(x, UI.low(250, 216))
 	v.size = Vector2(w, 0)
-	v.add_theme_constant_override("separation", 5)
+	v.add_theme_constant_override("separation", int(UI.low(5, 3)))
 	p.add_child(v)
 	v.add_child(_line("MISSION %s  ·  %s" % [_code(state, _n), str(ArenaRoulette.find(str(ch.get("arena", ""))).get("name", "")).to_upper()], 20, col))
 	var h := _line(str(ch.get("title", "")).to_upper(), 48, Color.WHITE)
@@ -519,7 +522,7 @@ func _build(fresh: bool) -> void:
 	var open: bool = now.get("unlocked", false)
 	var decks := HBoxContainer.new()
 	decks.add_theme_constant_override("separation", 12)
-	decks.position = Vector2(34, 584 + DOWN)
+	decks.position = Vector2(34, UI.low(658, 562))
 	p.add_child(decks)
 	var dl := UI.label("PLAY WITH", 18, UI.MUTED, true)
 	dl.custom_minimum_size = Vector2(110, 52)
@@ -540,22 +543,22 @@ func _build(fresh: bool) -> void:
 	for way in ways:
 		var b := UI.button(way[0], way[1], Vector2(way[2], 78), way[3] if open else UI.MUTED)
 		b.disabled = not open
-		b.position = Vector2(bx, 660 + DOWN)
+		b.position = Vector2(bx, UI.low(734, 624))
 		p.add_child(b)
 		bx += way[2] + 11.0
 	_waiting = UI.label("", 18, UI.GOLD, true)
-	_waiting.position = Vector2(PANEL.size.x - 632, 596 + DOWN)
+	_waiting.position = Vector2(PANEL_W - 632, UI.low(670, 574))
 	_waiting.size = Vector2(600, 24)
 	_waiting.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	p.add_child(_waiting)
 	var tries := int(now.get("attempts", 0))
 	var rec := UI.label("Not fought yet" if tries == 0 else "%d win%s in %d fight%s" % [int(now.get("clears", 0)), "" if int(now.get("clears", 0)) == 1 else "s", tries, "" if tries == 1 else "s"], 16, UI.MUTED)
-	rec.position = Vector2(36, 774 + DOWN)
+	rec.position = Vector2(36, UI.low(848, 720))
 	p.add_child(rec)
 	if cleared:
 		var again := HBoxContainer.new()
 		again.add_theme_constant_override("separation", 10)
-		again.position = Vector2(PANEL.size.x - 34 - 510, 764 + DOWN)
+		again.position = Vector2(PANEL_W - 34 - 510, UI.low(838, 710))
 		p.add_child(again)
 		for part in [["WATCH THE OPENING", "before"], ["WATCH THE ENDING", "after"]]:
 			var b := UI.button("▶  " + part[0], _watch.bind(part[1]), Vector2(250, 48), Color(1, 1, 1, 0.4))
@@ -610,14 +613,15 @@ func _code(state: Dictionary, n: int) -> String:
 
 ## The campaign's roads: the missions a step apart, a line for each way on, the way you've come lit up, and the endings.
 func _map(state: Dictionary, col: Color) -> Control:
+	var down := UI.low(112, 102)   # (from the upper road to the lower)
 	var m := Control.new()
-	m.position = Vector2(24, 20)
-	m.size = Vector2(PANEL.size.x - 48, MAP_Y + NODE.y)
+	m.position = Vector2(24, UI.low(20, 14))
+	m.size = Vector2(PANEL_W - 48, down + NODE.y)
 	m.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var run: Dictionary = state.get("run", {}) if state.get("run") is Dictionary else {}
 	var path: Array = (run.get("path", []) as Array).map(func(n): return int(n))
 	var next := int(run.next) if run.get("next") != null else 0
-	var at := func(n: int) -> Vector2: return _spot(state, n) * Vector2(MAP_X, MAP_Y)
+	var at := func(n: int) -> Vector2: return _spot(state, n) * Vector2(MAP_X, down)
 	var ends: Array = state.get("endings", [])
 	var steps := (Cutscene.story().get("rewards", []) as Array).size()
 	var lines := Control.new()
@@ -639,14 +643,14 @@ func _map(state: Dictionary, col: Color) -> Control:
 				var lit: bool = i >= 0 and (path[i + 1] == n if i < path.size() - 1 else next == n)
 				way.call(at.call(int(f)) + Vector2(NODE.x - 4, NODE.y / 2.0), at.call(n) + Vector2(4, NODE.y / 2.0), lit, int(state.chapters[int(f) - 1].get("clears", 0)) > 0)
 		for i in ends.size():
-			way.call(Vector2(MAP_X * (steps - 1) + NODE.x - 4, MAP_Y / 2.0 + NODE.y / 2.0), Vector2(MAP_X * steps + 4, MAP_Y * i + NODE.y / 2.0),
+			way.call(Vector2(MAP_X * (steps - 1) + NODE.x - 4, down / 2.0 + NODE.y / 2.0), Vector2(MAP_X * steps + 4, down * i + NODE.y / 2.0),
 				str(run.get("ending", "")) == str(ends[i].id), ends[i].get("seen", false)))
 	for c in state.chapters:
 		var b := _mission(c, col, _code(state, int(c.chapter)), int(c.chapter) == next, int(c.chapter) in path)
 		b.position = at.call(int(c.chapter))
 		m.add_child(b)
 	for i in ends.size():
-		m.add_child(_ending(ends[i], Vector2(MAP_X * steps, MAP_Y * i)))
+		m.add_child(_ending(ends[i], Vector2(MAP_X * steps, down * i)))
 	return m
 
 
@@ -655,7 +659,7 @@ func _ending(e: Dictionary, at: Vector2) -> Control:
 	var seen: bool = e.get("seen", false)
 	var p := Panel.new()
 	p.position = at
-	p.size = Vector2(PANEL.size.x - 48 - at.x, NODE.y)
+	p.size = Vector2(PANEL_W - 48 - at.x, NODE.y)
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	p.add_theme_stylebox_override("panel", UI.box(Color(0.12, 0.09, 0.02, 0.92) if seen else Color(0.04, 0.04, 0.08, 0.85), Color(UI.GOLD, 0.9) if seen else Color(1, 1, 1, 0.18), 2, 10))
 	for r in [["ENDING  ✓" if seen else "ENDING", 16, UI.GOLD if seen else UI.MUTED, 6, 22], [str(e.title) if seen else "?", 20 if seen else 38, Color.WHITE if seen else Color(1, 1, 1, 0.35), 28, 62]]:
@@ -755,7 +759,7 @@ func _play_cutscene(part: String):
 func _deck_ready() -> bool:
 	if not _own_deck:
 		return true
-	_spin = UI.spinner(self, Vector2(1330, 1010), "CHECKING YOUR DECK…")
+	_spin = UI.spinner(self, Vector2(1330, UI.frame().y - 70), "CHECKING YOUR DECK…")
 	var deck := await Game.load_duel_deck()
 	_no_spin()
 	if not is_inside_tree():
@@ -785,7 +789,7 @@ func _solo() -> void:
 	await _play_cutscene("before")
 	if not is_inside_tree():
 		return
-	_spin = UI.spinner(self, Vector2(1330, 1010), "STARTING…")
+	_spin = UI.spinner(self, Vector2(1330, UI.frame().y - 70), "STARTING…")
 	var why := await Game.request_cpu_match(false, "normal", false, "", false, {"campaign": _clan, "chapter": _n, "deck": "mine" if _own_deck else "story"})
 	if why != "":
 		on_online_error(why)
@@ -811,7 +815,7 @@ func _quick_match() -> void:
 func _invite() -> void:
 	if _busy or _queue or not await _deck_ready():
 		return
-	_spin = UI.spinner(self, Vector2(1330, 1010), "LOOKING FOR FRIENDS…")
+	_spin = UI.spinner(self, Vector2(1330, UI.frame().y - 70), "LOOKING FOR FRIENDS…")
 	var r := await Api.request("GET", "/api/social/friends")
 	_no_spin()
 	if not is_inside_tree():
@@ -845,12 +849,13 @@ func _show_queue(since: float) -> void:
 		return
 	var col := Cutscene.color_of(_clan) if _clan != "" else UI.GOLD
 	var root := ColorRect.new()
-	root.size = Vector2(1920, 1080)
+	root.size = UI.frame()
 	root.color = Color(0, 0, 0, 0.8)
 	add_child(root)
 	_queue = root
 	var ring := Control.new()
-	ring.position = Vector2(960, 400)
+	var up := UI.low(0, 160)
+	ring.position = Vector2(960, 400 - up)
 	root.add_child(ring)
 	var ang := [0.0]
 	ring.draw.connect(func():
@@ -861,19 +866,19 @@ func _show_queue(since: float) -> void:
 		ang[0] = a
 		ring.queue_redraw(), 0.0, TAU, 2.2)
 	var em := UI.texture_rect(UI.clan_emblem(_clan), Vector2(190, 190))
-	em.position = Vector2(865, 305)
+	em.position = Vector2(865, 305 - up)
 	root.add_child(em)
 	for r in [["LOOKING FOR A PARTNER", 44, Color.WHITE, 630], ["%s  ·  %s" % [str(Cutscene.campaign(_clan).get("title", "")).to_upper(), str(Cutscene.chapter(_clan, _n).get("title", "")).to_upper()], 24, col, 692],
 			["0:00", 40, UI.GOLD, 738], ["Everyone online gets a pop-up to join you. It counts in both your campaigns, whether or not they've got this far.", 18, UI.MUTED, 800]]:
 		var l := UI.label(r[0], r[1], r[2], r[1] > 18)
 		l.size = Vector2(1920, 50)
-		l.position = Vector2(0, r[3])
+		l.position = Vector2(0, r[3] - up)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		root.add_child(l)
 		if r[0] == "0:00":
 			_queue_clock = l
 	var stop := UI.button("STOP LOOKING", _stop_looking, Vector2(300, 64), UI.RED)
-	stop.position = Vector2(810, 870)
+	stop.position = Vector2(810, 870 - up)
 	root.add_child(stop)
 	UI.pop_open(em, root)
 

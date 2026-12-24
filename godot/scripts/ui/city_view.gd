@@ -38,7 +38,7 @@ static func make(frame := Rect2()) -> Control:
 		return null
 	if not frame.has_area():
 		var m: Vector2 = Game.wide.margin if Game.wide else Vector2.ZERO
-		frame = Rect2(-m, Vector2(1920, 1080) + m * 2.0)
+		frame = Rect2(-m, UI.frame() + m * 2.0)
 	var c := Self.new()
 	c._build(frame)
 	return c

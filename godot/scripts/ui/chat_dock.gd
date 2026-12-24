@@ -10,7 +10,7 @@ extends CanvasLayer
 const W := 460.0
 const H := 600.0
 const TAB := Vector2(118, 48)
-const TAB_Y := 1080.0 - 48.0 - 22.0   # (the bottom-right corner)
+const TAB_UP := 48.0 + 22.0   # (the bottom-right corner)
 const PEEK := 14.0       # how much of the tab shows while it's tucked away
 const NEAR := Vector2(190, 150)   # the mouse this close to the corner brings it out
 const HIDDEN_ON := ["boot", "login", "clan_select"]   # (not signed in yet)
@@ -55,9 +55,12 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
+	if _tab.position.y != _tab_y():   # (a phone's menus are lower than its matches: widescreen.gd)
+		_tab.position.y = _tab_y()
+		_panel.position.y = _tab_y() - H - 14
 	# The tab hides in the corner and slides out when the mouse comes near it (or the chat is open)
 	var m := _root.get_local_mouse_position()
-	var near := _open or (m.x > _edge() - NEAR.x and m.y > 1080.0 - NEAR.y)
+	var near := _open or (m.x > _edge() - NEAR.x and m.y > UI.frame().y - NEAR.y)
 	var want := _edge() - TAB.x if near else _edge() - PEEK
 	if want != _tab_x:
 		_tab_x = want
@@ -84,12 +87,16 @@ func _edge() -> float:
 	return 1920.0 + Game.wide.margin.x
 
 
+func _tab_y() -> float:
+	return UI.frame().y - TAB_UP
+
+
 func _build_tab() -> void:
 	_tab = Button.new()
 	_tab.text = "CHAT"
 	_tab.focus_mode = Control.FOCUS_NONE
 	_tab.size = TAB
-	_tab.position = Vector2(_edge() - PEEK, TAB_Y)
+	_tab.position = Vector2(_edge() - PEEK, _tab_y())
 	_tab.add_theme_font_override("font", font())
 	_tab.add_theme_font_size_override("font_size", 20)
 	for state in ["normal", "hover", "pressed"]:
@@ -123,7 +130,7 @@ func _build_panel() -> void:
 	_panel = UI.panel(UI.BLUE, Color(0.04, 0.04, 0.12, 0.97))
 	_panel.custom_minimum_size = Vector2(W, H)
 	_panel.size = Vector2(W, H)
-	_panel.position = Vector2(_edge() + 20, TAB_Y - H - 14)
+	_panel.position = Vector2(_edge() + 20, _tab_y() - H - 14)
 	_panel.visible = false
 	_root.add_child(_panel)
 	var col := VBoxContainer.new()

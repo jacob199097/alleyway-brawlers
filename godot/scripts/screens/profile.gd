@@ -14,6 +14,10 @@ var _views := {}       # tab -> its Control (built when first opened)
 var _tabs := {}
 
 
+func _low() -> bool:
+	return true
+
+
 func _ready() -> void:
 	var id := Game.view_player_id
 	Game.view_player_id = ""
@@ -27,7 +31,7 @@ func _ready() -> void:
 		await Game.refresh_player()
 		_render(Game.player)
 		return
-	var spin := UI.spinner(self, Vector2(960, 540), "LOADING PROFILE…")
+	var spin := UI.spinner(self, UI.frame() / 2, "LOADING PROFILE…")
 	var r := await Api.request("GET", "/api/profile/player/" + id)
 	spin.queue_free()
 	if not r.ok or not (r.data is Dictionary):
@@ -41,15 +45,16 @@ func _render(p: Dictionary) -> void:
 	# The player card: a glass card edged in their clan's colour, the picture framed at the top
 	var clan_col: Color = CardDB.clan(str(p.get("chosen_clan", ""))).get("color", UI.GOLD)
 	var card := UI.glass(UI.panel(Color(clan_col, 0.9), Color(0.05, 0.05, 0.1, 0.9)), Color(0.04, 0.03, 0.08, 0.6))
-	card.position = Vector2(110, 50)
+	card.position = Vector2(110, UI.low(50, 20))
 	card.custom_minimum_size = Vector2(680, 0)
 	add_child(card)
 	var left := VBoxContainer.new()
 	left.custom_minimum_size = Vector2(620, 0)
-	left.add_theme_constant_override("separation", 12)
+	left.add_theme_constant_override("separation", int(UI.low(12, 8)))
 	card.add_child(left)
-	var av := UI.texture_rect(UI.avatar(p.get("avatar_url")), Vector2(240, 240), true)
-	UI.season_border(av, p.get("border_tier"), 240.0)   # (a season border: economy/seasons.js)
+	var face := UI.low(240, 170)
+	var av := UI.texture_rect(UI.avatar(p.get("avatar_url")), Vector2(face, face), true)
+	UI.season_border(av, p.get("border_tier"), face)   # (a season border: economy/seasons.js)
 	var frame := PanelContainer.new()
 	var fb := UI.box(Color(0, 0, 0, 0.5), clan_col, 4, 12)
 	for m in ["content_margin_left", "content_margin_right", "content_margin_top", "content_margin_bottom"]:
@@ -97,7 +102,7 @@ func _render(p: Dictionary) -> void:
 			crew_row.add_child(UI.button(str(p.crew.name).to_upper(), func(): Game.go("crew"), Vector2(260, 44), UI.GOLD))
 		left.add_child(crew_row)
 	var lv_box := CenterContainer.new()
-	lv_box.add_child(UI.texture_rect(UI.level_icon(int(p.get("level", 1))), Vector2(120, 120)))
+	lv_box.add_child(UI.texture_rect(UI.level_icon(int(p.get("level", 1))), Vector2.ONE * UI.low(120, 84)))
 	left.add_child(lv_box)
 	var xp := UI.xp_progress(p)
 	var lvl := UI.label("Level %d  —  %d / %d XP" % [int(p.get("level", 1)), xp.current, xp.needed], 24)
@@ -127,6 +132,7 @@ func _render(p: Dictionary) -> void:
 		b.autowrap_mode = TextServer.AUTOWRAP_WORD
 		b.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		left.add_child(b)
+	UI.fit(card, UI.frame().y - card.position.y - 92.0)   # (above BACK)
 
 	var wins := int(p.get("wins", 0))
 	var losses := int(p.get("losses", 0))
@@ -149,7 +155,7 @@ func _render(p: Dictionary) -> void:
 	_views["stats"] = stats_view
 	if not Game.offline:
 		var bar := HBoxContainer.new()
-		bar.position = Vector2(900, 170)
+		bar.position = Vector2(900, UI.low(170, 22))
 		bar.add_theme_constant_override("separation", 12)
 		add_child(bar)
 		var tabs := [["stats", "STATS"], ["mastery", "CLAN MASTERY"]] + ([] if _friend else [["decks", "DECKS"]])
@@ -161,13 +167,13 @@ func _render(p: Dictionary) -> void:
 			_tabs[t[0]] = b
 	var grid := GridContainer.new()
 	grid.columns = 3
-	grid.position = Vector2(900, 250)
+	grid.position = Vector2(900, UI.low(250, 92))
 	grid.add_theme_constant_override("h_separation", 24)
-	grid.add_theme_constant_override("v_separation", 24)
+	grid.add_theme_constant_override("v_separation", int(UI.low(24, 14)))
 	stats_view.add_child(grid)
 	for s in stats:
 		var cell := UI.glass(UI.panel(UI.BLUE))
-		cell.custom_minimum_size = Vector2(280, 130)
+		cell.custom_minimum_size = Vector2(280, UI.low(130, 108))
 		var v := VBoxContainer.new()
 		v.alignment = BoxContainer.ALIGNMENT_CENTER
 		cell.add_child(v)
@@ -234,8 +240,8 @@ func _tab(which: String) -> void:
 ## Clan mastery (economy/mastery.js): each clan's level, progress and what the next levels pay.
 func _mastery(view: Control) -> void:
 	var scroll := ScrollContainer.new()   # (one panel per clan: with many clans it scrolls)
-	scroll.position = Vector2(900, 250)
-	scroll.size = Vector2(920, 780)
+	scroll.position = Vector2(900, UI.low(250, 92))
+	scroll.size = Vector2(920, UI.frame().y - scroll.position.y - UI.low(50, 20))
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	view.add_child(scroll)
 	var col := VBoxContainer.new()
@@ -302,7 +308,7 @@ static func _mastery_reward(r: Dictionary) -> String:
 ## Each deck's record (games and wins since this was added).
 func _decks(view: Control) -> void:
 	var col := VBoxContainer.new()
-	col.position = Vector2(900, 250)
+	col.position = Vector2(900, UI.low(250, 92))
 	col.custom_minimum_size = Vector2(888, 0)
 	col.add_theme_constant_override("separation", 10)
 	view.add_child(col)
@@ -339,13 +345,16 @@ func _showcase(parent: Control) -> void:
 	_showcase_row(parent, Game.player.get("showcase", []) if Game.player.get("showcase") is Array else [], "YOUR SHOWCASE", true)
 
 
-const SHOWCASE_AT := Vector2(1214, 548)
+## Where the showcase goes: beside the last row of stats.
+static func _showcase_at() -> Vector2:
+	return Vector2(1214, UI.low(548, 334))
+
 
 ## A showcase: up to three cards (game ids) under a heading; your own has EDIT, and empty slots to fill.
 func _showcase_row(parent: Control, ids: Array, heading: String, mine: bool) -> void:
 	var box := Control.new()
 	box.name = "Showcase"
-	box.position = SHOWCASE_AT
+	box.position = _showcase_at()
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(box)
 	box.add_child(UI.label(heading, 18, UI.GOLD, true))
@@ -391,11 +400,11 @@ func _pick_showcase(old_box: Control) -> void:
 	var picked: Array = (Game.player.get("showcase", []) as Array).duplicate() if Game.player.get("showcase") is Array else []
 	var veil := ColorRect.new()
 	veil.color = Color(0, 0, 0, 0.8)
-	veil.size = Vector2(1920, 1080)
+	veil.size = UI.frame()
 	veil.z_index = 60
 	add_child(veil)
 	var p := UI.panel(UI.GOLD, Color(0.04, 0.04, 0.1, 0.98))
-	p.position = Vector2(210, 70)
+	p.position = Vector2(210, UI.low(70, 20))
 	p.custom_minimum_size = Vector2(1500, 0)
 	veil.add_child(p)
 	var col := VBoxContainer.new()
@@ -413,7 +422,7 @@ func _pick_showcase(old_box: Control) -> void:
 	search.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	col.add_child(search)
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(1440, 600)
+	scroll.custom_minimum_size = Vector2(1440, UI.low(600, 450))
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	col.add_child(scroll)
 	var grid := GridContainer.new()
@@ -479,12 +488,12 @@ func _friend_cards(parent: Control, best: Array) -> void:
 	if cards.is_empty():
 		return
 	var head := UI.label("THEIR BEST CARDS", 18, UI.GOLD, true)
-	head.position = Vector2(1214, 548)
+	head.position = _showcase_at()
 	parent.add_child(head)
 	var row: Array = []
 	for i in cards.size():
 		var t := CardTile.make(cards[i][0], Vector2(100, 141))
-		t.position = Vector2(1214 + i * 114, 574)
+		t.position = _showcase_at() + Vector2(i * 114, 26)
 		t.zoomed.connect(func(tt): UI.card_zoom(self, tt.card))
 		t.tooltip_text = "%d games · %d wins" % [int(cards[i][1].get("plays", 0)), int(cards[i][1].get("wins", 0))]
 		parent.add_child(t)
@@ -495,19 +504,19 @@ func _friend_cards(parent: Control, best: Array) -> void:
 ## who: a friend's matches (their profile), else your own
 func _recent_matches(parent: Control, who := "") -> void:
 	var head := UI.label("RECENT MATCHES", 26, UI.GOLD, true)
-	head.position = Vector2(900, 700)
+	head.position = Vector2(900, UI.low(700, 506))
 	parent.add_child(head)
 	var back := UI.glass(UI.panel(Color(UI.BLUE, 0.35)))
-	back.position = Vector2(884, 738)
-	back.size = Vector2(916, 260)
+	back.position = Vector2(884, UI.low(738, 542))
+	back.size = Vector2(916, UI.low(260, 236))
 	parent.add_child(back)
 	# The server keeps your last 3: SAVE one to keep it, OPEN to watch a saved one
 	var open := UI.button("OPEN SAVED REPLAY", _open_saved, Vector2(250, 40), UI.GOLD)
-	open.position = Vector2(1538, 1004)   # (under the list: the best cards sit beside the heading)
+	open.position = Vector2(1538, UI.low(1004, 790))   # (under the list: the best cards sit beside the heading)
 	parent.add_child(open)
 	var scroll := ScrollContainer.new()
-	scroll.position = Vector2(900, 744)
-	scroll.size = Vector2(888, 250)
+	scroll.position = Vector2(900, UI.low(744, 548))
+	scroll.size = Vector2(888, UI.low(250, 226))
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	parent.add_child(scroll)
 	var list := VBoxContainer.new()
@@ -558,7 +567,7 @@ static func replay_dir() -> String:
 
 ## Saves a replay as a file (the playback the server built, so it plays without the server).
 func _save(id: String, what: String) -> void:
-	var spin := UI.spinner(self, Vector2(960, 1040), "SAVING REPLAY…")
+	var spin := UI.spinner(self, Vector2(960, UI.frame().y - 40), "SAVING REPLAY…")
 	var r := await Api.request("GET", "/api/replays/" + id)
 	spin.queue_free()
 	if not r.ok or not (r.data is Dictionary):
@@ -598,7 +607,7 @@ func _open_saved() -> void:
 
 
 func _watch(id: String) -> void:
-	var spin := UI.spinner(self, Vector2(960, 1040), "LOADING REPLAY…")
+	var spin := UI.spinner(self, Vector2(960, UI.frame().y - 40), "LOADING REPLAY…")
 	var r := await Api.request("GET", "/api/replays/" + id)
 	spin.queue_free()
 	if not r.ok or not (r.data is Dictionary):

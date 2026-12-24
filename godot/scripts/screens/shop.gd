@@ -38,22 +38,26 @@ var _contract_info: Label
 const PACK_SOUNDS := ["tear", "charge", "burst", "shimmer", "reveal_rare", "reveal_epic", "new_card"]
 
 
+func _low() -> bool:
+	return true
+
+
 func _ready() -> void:
 	back_to = "main_menu"
 	UI.background(self, "menu_background.jpg", 0.6)
 	Game.play_menu_music()
 	_title = UI.title(self, "CARD PACKS")
-	_balance = UI.purse(96)
+	_balance = UI.purse(UI.low(96, 80))
 	add_child(_balance)
 	_refresh_balance()
 	UI.back_button(self, func(): Game.go("main_menu"))
 	if not needs_server("The shop"):
 		return
 	var cb := UI.button("PURCHASE CONTRABAND", func(): Game.go("contraband"), Vector2(380, 64), UI.PURPLE)
-	cb.position = Vector2(1500, 990)
+	cb.position = Vector2(1500, UI.low(990, 784))
 	add_child(cb)
 	var ah := UI.button("AUCTION HOUSE", func(): Game.go("auction_house"), Vector2(300, 60), UI.GOLD)   # (screens/auction_house.gd)
-	ah.position = Vector2(1580, 26)
+	ah.position = Vector2(1580, UI.low(26, 16))
 	add_child(ah)
 	var packs: Array = PACKS.duplicate()
 	var r := await Api.request("GET", "/api/shop/packs")
@@ -61,7 +65,7 @@ func _ready() -> void:
 		UI.strike(cb, "Contraband goes on sale when the game is released")
 		var soon := UI.label("ON SALE AT RELEASE", 16, UI.MUTED, true)
 		soon.size = Vector2(380, 22)
-		soon.position = Vector2(1500, 1055)
+		soon.position = Vector2(1500, UI.low(1055, 845))
 		soon.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		add_child(soon)
 	if r.ok and r.data is Dictionary:
@@ -83,7 +87,7 @@ func _ready() -> void:
 	_pack_list = packs
 	var tabs := HBoxContainer.new()
 	tabs.add_theme_constant_override("separation", 16)
-	tabs.position = Vector2(336, 990)   # (between the back button, bottom left, and PURCHASE CONTRABAND, bottom right: 4 × 260 + gaps ends at 1424)
+	tabs.position = Vector2(336, UI.low(990, 784))   # (between the back button, bottom left, and PURCHASE CONTRABAND, bottom right: 4 × 260 + gaps ends at 1424)
 	add_child(tabs)
 	for t in [["packs", "CARD PACKS"], ["starters", "STARTER DECKS"], ["contracts", "CONTRACTS"], ["animated", "ANIMATED"]]:
 		var tb := UI.button(t[1], _show.bind(t[0]), Vector2(260, 64), UI.GOLD)
@@ -160,8 +164,8 @@ func _fill(entries: Array, maker: Callable) -> void:
 	var clip := Control.new()
 	_clip = clip   # (packs scrolled out of view are cut off at its edges)
 	clip.clip_contents = _count > SHOWN
-	clip.size = Vector2(STEP * shown, 830)
-	clip.position = Vector2(960 - clip.size.x / 2, 150)
+	clip.size = Vector2(STEP * shown, UI.low(830, 650))
+	clip.position = Vector2(960 - clip.size.x / 2, UI.low(150, 112))
 	clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(clip)
 	_row = Control.new()
@@ -169,17 +173,17 @@ func _fill(entries: Array, maker: Callable) -> void:
 	clip.add_child(_row)
 	for i in _count:
 		var holder: Control = maker.call(entries[i])
-		holder.position = Vector2(i * STEP + 40, 20)
+		holder.position = Vector2(i * STEP + 40, UI.low(20, 12))
 		_row.add_child(holder)
 	if _count > SHOWN:
 		for dir in [-1, 1]:
 			var b := UI.button("◀" if dir < 0 else "▶", _scroll.bind(dir), Vector2(90, 130), UI.GOLD)
-			b.position = Vector2(clip.position.x - 120 if dir < 0 else clip.position.x + clip.size.x + 30, 330)
+			b.position = Vector2(clip.position.x - 120 if dir < 0 else clip.position.x + clip.size.x + 30, UI.low(330, 270))
 			add_child(b)
 			_arrows.append(b)
 		_dots = HBoxContainer.new()
 		_dots.add_theme_constant_override("separation", 10)
-		_dots.position = Vector2(960 - _count * 13, 960)
+		_dots.position = Vector2(960 - _count * 13, UI.low(960, 763))
 		add_child(_dots)
 		for i in _count:
 			var d := ColorRect.new()
@@ -230,9 +234,10 @@ func _pack(p: Dictionary) -> Control:
 	var holder := Control.new()
 	holder.size = Vector2(400, 790)
 	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var at := Vector2.ZERO
-	var art := UI.texture_rect(UI.tex(p.image) if UI.tex(p.image) else CardDB.back(), Vector2(400, 543))
-	art.position = at
+	var tall := UI.low(543, 412)
+	var at := Vector2(0, tall - 543.0)   # (what's under the pack, from there)
+	var art := UI.texture_rect(UI.tex(p.image) if UI.tex(p.image) else CardDB.back(), Vector2(roundf(tall * 400.0 / 543.0), tall))
+	art.position = Vector2(200.0 - art.size.x / 2, 0)
 	art.pivot_offset = art.size / 2
 	_arts[p.id] = art
 	art.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -249,8 +254,8 @@ func _pack(p: Dictionary) -> Control:
 	# Packs float, each on its own beat
 	var bob := art.create_tween().set_loops()
 	var phase := randf_range(1.6, 2.2)
-	bob.tween_property(art, "position:y", at.y - 8.0, phase).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	bob.tween_property(art, "position:y", at.y + 4.0, phase).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	bob.tween_property(art, "position:y", -8.0, phase).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	bob.tween_property(art, "position:y", 4.0, phase).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	var sway := art.create_tween().set_loops()
 	sway.tween_property(art, "rotation", 0.015, phase * 1.4).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	sway.tween_property(art, "rotation", -0.015, phase * 1.4).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
@@ -273,13 +278,13 @@ func _pack(p: Dictionary) -> Control:
 	holder.add_child(sub)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 16)
-	row.position = at + Vector2(8, 646)
+	row.position = at + Vector2(8, UI.low(646, 641))
 	row.add_child(UI.button("🪙 200 KARAT", _buy.bind(p, "karat"), Vector2(184, 60), UI.GOLD))
 	row.add_child(UI.button("💼 100 CB", _buy.bind(p, "contraband"), Vector2(184, 60), UI.PURPLE))
 	holder.add_child(row)
 	# A free pack from levelling up: any pack the player picks
 	var free := UI.button("", _buy.bind(p, "free"), Vector2(384, 60), UI.GREEN)
-	free.position = at + Vector2(8, 716)
+	free.position = at + Vector2(8, UI.low(716, 707))
 	holder.add_child(free)
 	_free_buttons.append(free)
 	_refresh_balance()
@@ -304,8 +309,11 @@ func _starter(d: Dictionary) -> Control:
 	var holder := Control.new()
 	holder.size = Vector2(400, 790)
 	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var box := UI.texture_rect(UI.tex("%s_deckbox.png" % id) if UI.tex("%s_deckbox.png" % id) else CardDB.back(id), Vector2(400, 400))
-	box.position = Vector2(0, 90)
+	var big := UI.low(400, 340)   # (a phone's shelf is lower: a smaller box, everything further up)
+	var box := UI.texture_rect(UI.tex("%s_deckbox.png" % id) if UI.tex("%s_deckbox.png" % id) else CardDB.back(id), Vector2(big, big))
+	var up := UI.low(0, -160)
+	var box_y := UI.low(90, 6)
+	box.position = Vector2(200 - big / 2, box_y)
 	box.pivot_offset = box.size / 2
 	holder.add_child(box)
 	box.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -315,30 +323,30 @@ func _starter(d: Dictionary) -> Control:
 	box.mouse_exited.connect(func(): box.create_tween().tween_property(box, "scale", Vector2.ONE, 0.14))
 	var bob := box.create_tween().set_loops()
 	var phase := randf_range(1.6, 2.2)
-	bob.tween_property(box, "position:y", 82.0, phase).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	bob.tween_property(box, "position:y", 94.0, phase).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	bob.tween_property(box, "position:y", box_y - 8.0, phase).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	bob.tween_property(box, "position:y", box_y + 4.0, phase).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	_arts[id] = box
-	holder.add_child(_text_band(Vector2(-6, 514), Vector2(412, 150 if str(d.get("blurb", "")) != "" else 98), col))
+	holder.add_child(_text_band(Vector2(-6, 514 + up), Vector2(412, UI.low(164, 178) if str(d.get("blurb", "")) != "" else 98.0), col))
 	var name := UI.label("%s STARTER" % str(d.get("name", info.get("name", id))).to_upper(), 30, col, true)
 	name.size = Vector2(400, 40)
-	name.position = Vector2(0, 520)
+	name.position = Vector2(0, 520 + up)
 	name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	holder.add_child(name)
 	var leader := CardDB.get_card(str(d.get("leader", "")))
 	var sub := UI.label("A ready-to-play 40-card deck, its Hideout\nand %s" % ("its leader, %s" % leader.name if not leader.is_empty() else "its leader"), 16, UI.MUTED)
 	sub.size = Vector2(400, 44)
-	sub.position = Vector2(0, 562)
+	sub.position = Vector2(0, 562 + up)
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	holder.add_child(sub)
 	var blurb := UI.label(str(d.get("blurb", "")), 15, Color(1, 1, 1, 0.75))
 	blurb.autowrap_mode = TextServer.AUTOWRAP_WORD
 	blurb.size = Vector2(380, 40)
-	blurb.position = Vector2(10, 618)
+	blurb.position = Vector2(10, 618 + up)
 	blurb.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	holder.add_child(blurb)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 16)
-	row.position = Vector2(8, 690)
+	row.position = Vector2(8, UI.low(690, 540))
 	row.add_child(UI.button("🪙 %d KARAT" % int(_starter_cost.get("karat", 800)), _buy_starter.bind(d, "karat"), Vector2(184, 60), UI.GOLD))
 	row.add_child(UI.button("💼 %d CB" % int(_starter_cost.get("contraband", 400)), _buy_starter.bind(d, "contraband"), Vector2(184, 60), UI.PURPLE))
 	holder.add_child(row)
@@ -354,8 +362,10 @@ func _animated_offer(o: Dictionary) -> Control:
 	var id := str(o.get("id", ""))
 	var c := CardDB.get_card(id)
 	var owned: bool = o.get("owned", false)
-	var art := UI.texture_rect(CardDB.art(id), Vector2(340, 482))
-	art.position = Vector2(30, 30)
+	var k := UI.low(1.0, 0.84)
+	var art := UI.texture_rect(CardDB.art(id), Vector2(roundf(340 * k), roundf(482 * k)))
+	art.position = Vector2(200.0 - art.size.x / 2, UI.low(30, 4))
+	var up := UI.low(0, -112)
 	art.pivot_offset = art.size / 2
 	art.material = UI.card_material(art.size, int(o.get("rarity", 1)), c, true)   # (always moving here: it's what's for sale)
 	art.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -375,20 +385,20 @@ func _animated_offer(o: Dictionary) -> Control:
 	name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	name.custom_minimum_size = Vector2(400, 0)
 	name.size = Vector2(400, 36)
-	name.position = Vector2(0, 530)
+	name.position = Vector2(0, 530 + up)
 	holder.add_child(name)
 	var sub := UI.label("✦ ANIMATED  ·  %s" % str(UI.RARITY_LABEL.get(int(o.get("rarity", 1)), "")).to_upper(), 16, UI.MUTED, true)
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	sub.size = Vector2(400, 24)
-	sub.position = Vector2(0, 574)
+	sub.position = Vector2(0, 574 + up)
 	holder.add_child(sub)
 	var note := UI.label("or craft it in the Card Library for %d Dust" % int(o.get("dust", 0)), 15, Color(1, 1, 1, 0.6))
 	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	note.size = Vector2(400, 22)
-	note.position = Vector2(0, 604)
+	note.position = Vector2(0, 604 + up)
 	holder.add_child(note)
 	var b := UI.button("OWNED  ✓" if owned else "💼 BUY  ·  %d CB" % int(o.get("contraband", 0)), _buy_animated.bind(o), Vector2(340, 64), UI.GREEN if owned else UI.PURPLE)
-	b.position = Vector2(30, 650)
+	b.position = Vector2(30, UI.low(650, 522))
 	b.disabled = owned
 	holder.add_child(b)
 	return holder
@@ -430,8 +440,8 @@ func _contract(o: Dictionary) -> Control:
 	var bought := str(o.get("bought", "")) if o.get("bought") is String else ""
 	var col: Color = UI.GREEN if bought == "done" else UI.RED if bought == "failed" else UI.GOLD
 	var paper := Panel.new()
-	paper.size = Vector2(400, 640)
-	paper.position = Vector2(0, 30)
+	paper.size = Vector2(400, UI.low(640, 566))
+	paper.position = Vector2(0, UI.low(30, 2))
 	paper.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	paper.add_theme_stylebox_override("panel", UI.box(Color(0.05, 0.045, 0.07, 0.9), Color(col, 0.8 if bought == "active" else 0.4), 2, 12))
 	holder.add_child(paper)
@@ -466,7 +476,7 @@ func _contract(o: Dictionary) -> Control:
 	elif active is Dictionary:
 		text = "FINISH YOUR CONTRACT FIRST"
 	var b := UI.button(text, _buy_contract.bind(o), Vector2(360, 64), col)
-	b.position = Vector2(20, 548)
+	b.position = Vector2(20, UI.low(548, 482))
 	b.disabled = bought != "" or active is Dictionary
 	paper.add_child(b)
 	return holder
@@ -503,7 +513,7 @@ func _contract_note(on: bool) -> void:
 		_contract_info = UI.label("", 18, UI.MUTED)
 		_contract_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_contract_info.size = Vector2(1500, 64)
-		_contract_info.position = Vector2(210, 910)
+		_contract_info.position = Vector2(210, UI.low(910, 712))
 		_contract_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		add_child(_contract_info)
 	_contract_info.visible = on or _tab == "animated"
@@ -552,7 +562,7 @@ func _buy(p: Dictionary, currency: String) -> void:
 	if data.is_empty() or not is_inside_tree():
 		return
 	var art: Control = _arts.get(p.id)
-	var from := Rect2(art.global_position + Vector2(0, 5), Vector2(400, 533)) if art else Rect2()
+	var from := Rect2(art.global_position + Vector2(0, 5), art.size - Vector2(0, 10)) if art else Rect2()
 	_opening = load("res://scripts/ui/pack_opening.gd").open(self, p, data, currency, from)
 	_opening.another.connect(func(cur: String):
 		var next := await _purchase(p, cur, _opening)

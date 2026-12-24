@@ -12,12 +12,16 @@ var _tiles := {}
 var _confirm: Button
 
 
+func _low() -> bool:
+	return true
+
+
 func _ready() -> void:
 	UI.background(self, "menu_background.jpg", 0.1)
 	UI.title(self, "CHOOSE YOUR CLAN")
 	var sub := UI.label("Your starter inventory and deck depend on this choice.", 24, UI.MUTED)
 	sub.size = Vector2(1920, 30)
-	sub.position = Vector2(0, 100)
+	sub.position = Vector2(0, UI.low(100, 80))
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	add_child(sub)
 	var r := await Api.request("GET", "/api/onboarding/clans")
@@ -25,7 +29,7 @@ func _ready() -> void:
 	if clans.is_empty():
 		var msg := UI.label(r.error if not r.ok else "No clans are ready yet. Try again later.", 26, UI.RED, true)
 		msg.size = Vector2(1920, 40)
-		msg.position = Vector2(0, 480)
+		msg.position = Vector2(0, UI.low(480, 380))
 		msg.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		add_child(msg)
 	# Centred rows (two once there are more than 4 clans); tiles get narrower the more there are
@@ -33,8 +37,8 @@ func _ready() -> void:
 	var two := clans.size() > 4
 	var w := minf(600.0, 1820.0 / maxi(1, per_row) - 40.0)
 	var gap := w + 40.0
-	var h := 380.0 if two else 780.0   # (the rows end at 950, above CONFIRM)
-	var art_h := 160.0 if two else 400.0
+	var h := UI.low(380, 314) if two else UI.low(780, 640)   # (the rows end at 950, above CONFIRM)
+	var art_h := UI.low(160, 124) if two else UI.low(400, 300)
 	for i in clans.size():
 		var c := _clan_info(clans[i])
 		var row := i / per_row
@@ -42,7 +46,7 @@ func _ready() -> void:
 		var tile := Button.new()
 		tile.toggle_mode = true
 		tile.custom_minimum_size = Vector2(w, h)
-		tile.position = Vector2(960 - in_row * gap / 2 + 20 + (i % per_row) * gap, 170 + row * (h + 20))
+		tile.position = Vector2(960 - in_row * gap / 2 + 20 + (i % per_row) * gap, UI.low(170, 118) + row * (h + UI.low(20, 12)))
 		add_child(tile)
 		var art := UI.texture_rect(c.image, Vector2(w - 40, art_h))
 		art.position = Vector2(20, 20)
@@ -96,7 +100,7 @@ func _ready() -> void:
 		deal.tween_property(t, "modulate:a", 1.0, 0.25).set_delay(at)
 		deal.tween_callback(Sfx.play.bind("set", 1.0 + i * 0.06, -12.0)).set_delay(at)
 	_confirm = UI.button("CONFIRM", _do_confirm, Vector2(360, 70), UI.GREEN)
-	_confirm.position = Vector2(780, 975)
+	_confirm.position = Vector2(780, UI.low(975, 780))
 	_confirm.disabled = true
 	add_child(_confirm)
 
@@ -180,10 +184,10 @@ func _pick_avatar() -> void:
 		(mine if str(c.get("clan", "")) == _selected or str(c.get("clanTag", "")) == _selected else rest).append(k)
 	var veil := ColorRect.new()
 	veil.color = Color(0, 0, 0, 0.8)
-	veil.size = Vector2(1920, 1080)
+	veil.size = UI.frame()
 	add_child(veil)
 	var p := UI.glass(UI.panel(UI.STEEL, Color(0.04, 0.04, 0.1, 0.96)), Color(0.02, 0.02, 0.06, 0.6))
-	p.position = Vector2(230, 90)
+	p.position = Vector2(230, UI.low(90, 14))
 	p.custom_minimum_size = Vector2(1460, 0)
 	add_child(p)
 	var col := VBoxContainer.new()
@@ -197,7 +201,7 @@ func _pick_avatar() -> void:
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(sub)
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(1420, 640)
+	scroll.custom_minimum_size = Vector2(1420, UI.low(640, 500))
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	col.add_child(scroll)
 	var grid := HFlowContainer.new()

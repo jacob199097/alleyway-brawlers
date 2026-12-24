@@ -21,7 +21,7 @@ FAR, TILT, MIDDLE = 122.0, 0.81, 2.5        # (turf_3d.gd's)
 TABLE = {"eye": [0.0, math.sin(TILT) * FAR, MIDDLE + math.cos(TILT) * FAR], "look": [0.0, 0.0, MIDDLE], "fov": 38.0}
 OVERHEAD = {"casino": "ffd0a0", "caldera": "ffa070", "frozen": "c0e0ff", "lab": "c0ffd8", "grove": "c8b8ff", "mirror": "c0a0ff", "koi": "ffe0d0", "canyon": "ffd0a0", "docks": "ffd8b0",
             "clocktower": "ffd8a0", "crypt": "d8b8ff", "graveyard": "b8ccff", "observatory": "c8d0ff", "alley": "ffc0e8"}        # (a soft light over each district: what colour)
-LOOK = {"town": True, "water": "0e2438", "window": (0.42, 0.62), "front": 0.42, "lit": 2.4, "glow": 1.7, "hot": 4.5, "sky": 2.2, "key": 9.0, "lamps": 0.85, "exposure": 1.15, "wet": 0.35, "rich": 1.18,
+LOOK = {"town": True, "soft": "skin", "nook": 3.0, "coarse": 3.2, "rust": 0.35, "waves": (2.3, 0.75), "shine": 0.35, "water": "0e2438", "window": (0.42, 0.62), "front": 0.42, "lit": 2.4, "glow": 1.7, "hot": 4.5, "sky": 2.2, "key": 9.0, "lamps": 0.85, "exposure": 1.15, "wet": 0.35, "rich": 1.18,
         "white": (0.96, 0.98, 1.10), "clear_to": 118.0, "thick": 0.010, "haze": (0.030, 0.022, 0.075), "pen": 105.0, "fold": 0.20, "edge": 0.18,
         "ground": {"stains": [(0.5, 0.56, None, 0.35)]}}
 
@@ -39,9 +39,10 @@ def town(out, k, only):
     look = dict(LOOK)
     got = ra.build(s, look, [], TABLE)
     for m in bpy.data.materials:
-        if m.name.split("|")[0] in ("S", "Glow", "City", "Water", "Glass", "Sky", "Pane", "Turned"):
+        if m.name.split("|")[0] in film.KINDS:
             film.make(m, look)
     ra.light(about, look)
+    bpy.context.scene.world.light_settings.distance = look["nook"]            # (how far the shade in the corners reaches)
     for n, (x, y) in s.names.items():
         d = bpy.data.lights.new("over", "AREA")
         d.shape, d.size, d.color, d.energy, d.spread = "DISK", 9.0, film.lin(OVERHEAD.get(n, "fff0dc")), 2600, 1.7

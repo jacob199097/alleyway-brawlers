@@ -189,14 +189,25 @@ class Set:
         self.pour(b, m, smooth=bool(rough or fn))
 
     def rock(self, m, x, y, z, w, d, h, seed=0, rough=0.35, cuts=4, turn=0.0, smooth=False, strata=0.0):
-        """A boulder or, tall, a cliff. strata: laid down in beds, the hard ones standing out of it."""
+        """A boulder or, tall, a cliff. strata: laid down in beds, the hard ones standing out of it. Stone breaks along planes;
+        snow, moss and cloth (the same shape, softer) don't."""
         b = bmesh.new()
-        bmesh.ops.create_icosphere(b, subdivisions=cuts, radius=1.0)
+        stone = m.name.startswith("S|") and m.name.split("|")[1] in ("rock", "blocks", "concrete", "marble", "ice", "lava", "brick", "asphalt")
+        near = stone and max(w, d, h) > 1.0 and abs(x) < 10 and -7 < y < 10
+        bmesh.ops.create_icosphere(b, subdivisions=cuts + 1 if near and cuts == 4 else cuts, radius=1.0)
+        r = random.Random(seed * 91.7 + 3)
+        cut = [(Vector((r.gauss(0, 1), r.gauss(0, 1), r.gauss(0, 0.8))).normalized(), r.uniform(0.70, 1.12)) for _ in range(15 if stone else 0)]
         for v in b.verts:
             p = v.co.copy()
             # squarer than a ball, then broken up
             q = Vector([math.copysign(abs(c) ** 0.62, c) for c in p])
-            k = 1.0 + rough * noise.fractal(p * 1.3 + Vector((seed * 7.7, seed, 0)), 0.9, 2.1, 6) - rough * 0.35 * abs(noise.noise(p * 3.1 + Vector((seed, 0, 5))))
+            for n, far in cut:
+                over = q.dot(n) - far - 0.035 * noise.noise(q * 2.7 + n * 9)
+                if over > 0:
+                    q = q - n * over * 0.95
+            if stone:                                        # (a ledge here and there, and the grain of the break)
+                q *= 1 - 0.045 * max(0.0, noise.noise(q * 4.3 + Vector((seed, 9, 1)))) - 0.022 * abs(noise.noise(q * 11.0 + Vector((2, seed, 4))))
+            k = 1.0 + rough * (0.62 if stone else 1.0) * noise.fractal(p * 1.3 + Vector((seed * 7.7, seed, 0)), 0.9, 2.1, 6) - rough * 0.35 * abs(noise.noise(p * 3.1 + Vector((seed, 0, 5))))
             if strata:
                 zz = (z + q.z * h / 2) * 0.9 + 0.35 * noise.noise(Vector((q.x * 2 + seed, q.y * 2, 0)))
                 bed = noise.noise(Vector((3.3, 0, math.floor(zz * 1.6) * 0.77))) + 0.5 * noise.noise(Vector((9.1, 0, math.floor(zz * 4.0) * 0.61)))

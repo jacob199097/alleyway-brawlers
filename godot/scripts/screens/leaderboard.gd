@@ -11,6 +11,10 @@ const RANK_COLORS := {
 var _me_id := ""
 
 
+func _low() -> bool:
+	return true
+
+
 func _ready() -> void:
 	back_to = "fight_mode"
 	UI.background(self, "menu_background.jpg", 0.62)
@@ -20,7 +24,7 @@ func _ready() -> void:
 	if not needs_server("The leaderboard"):
 		return
 	_me_id = str(Game.player.get("id", ""))
-	var spin := UI.spinner(self, Vector2(960, 540), "LOADING…")
+	var spin := UI.spinner(self, UI.frame() / 2, "LOADING…")
 	var r := await Api.request("GET", "/api/profile/leaderboard")
 	spin.queue_free()
 	if not r.ok or not (r.data is Dictionary):
@@ -30,7 +34,7 @@ func _ready() -> void:
 	var me = r.data.get("me")
 	var sub := UI.label("Ranked by Rank Points  ·  %d players" % int(r.data.get("total", top.size())), 22, UI.MUTED)
 	sub.size = Vector2(1920, 30)
-	sub.position = Vector2(0, 102)
+	sub.position = Vector2(0, UI.low(102, 80))
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	add_child(sub)
 	_podium(top.slice(0, 3))
@@ -38,15 +42,22 @@ func _ready() -> void:
 	_intro()
 
 
+## Whether the podium stands beside the list, not over it (a phone's low, wide screen).
+static func _beside() -> bool:
+	return UI.cut() > 90.0
+
+
 ## The top three: gold in the middle and highest, silver left, bronze right. They rise in one by one.
 func _podium(three: Array) -> void:
 	var spots := [[960, 0], [640, 60], [1280, 90]]   # [centre x, how much lower] for 1st, 2nd, 3rd
+	if _beside():
+		spots = [[466, 60], [174, 120], [758, 150]]
 	for i in three.size():
 		var p: Dictionary = three[i]
 		var col: Color = MEDALS[i]
 		var card := UI.glass(UI.panel(col, Color(0.05, 0.05, 0.1, 0.9)), Color(0.04, 0.03, 0.08, 0.6))
 		card.custom_minimum_size = Vector2(280, 0)
-		card.position = Vector2(spots[i][0] - 140, 150 + spots[i][1])
+		card.position = Vector2(spots[i][0] - 140, UI.low(150, 120) + spots[i][1])
 		add_child(card)
 		var v := VBoxContainer.new()
 		v.add_theme_constant_override("separation", 6)
@@ -105,6 +116,9 @@ func _list(rest: Array, me: Dictionary, top: Array) -> void:
 	var p := UI.glass(UI.panel(Color(1, 1, 1, 0.14), Color(0, 0, 0, 0.45)), Color(0.02, 0.02, 0.06, 0.5))
 	p.position = Vector2(360, 590)
 	p.size = Vector2(1200, 366 if pinned else 452)
+	if _beside():
+		p.position = Vector2(920, 124)
+		p.size = Vector2(970, 610 if pinned else 700)
 	add_child(p)
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -122,8 +136,8 @@ func _list(rest: Array, me: Dictionary, top: Array) -> void:
 	UI.stagger(list.get_children(), 0.6, 0.035)
 	if pinned:
 		var mine := _row(me)
-		mine.position = Vector2(360, 970)
-		mine.custom_minimum_size = Vector2(1200, 0)
+		mine.position = Vector2(p.position.x, p.position.y + p.size.y + 14)
+		mine.custom_minimum_size = Vector2(p.size.x, 0)
 		add_child(mine)
 
 
@@ -150,12 +164,12 @@ func _row(p: Dictionary) -> Control:
 	var title = p.get("title")
 	who.add_child(UI.label("Lv %d%s" % [int(p.get("level", 1)), "  ·  " + str(title) if title is String and title != "" else ""], 16, UI.MUTED))
 	var rank := _rank_line(p, 20, false)
-	rank.custom_minimum_size = Vector2(330, 0)
+	rank.custom_minimum_size = Vector2(290 if _beside() else 330, 0)
 	h.add_child(rank)
 	var wins := int(p.get("wins", 0))
 	var games := wins + int(p.get("losses", 0))
 	var rec := UI.label("%d W  /  %d L%s" % [wins, games - wins, "  ·  %d%%" % roundi(100.0 * wins / games) if games > 0 else ""], 18, UI.MUTED)
-	rec.custom_minimum_size = Vector2(230, 0)
+	rec.custom_minimum_size = Vector2(200 if _beside() else 230, 0)
 	rec.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	h.add_child(rec)
 	return row

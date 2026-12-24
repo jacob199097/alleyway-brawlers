@@ -22,6 +22,10 @@ const Seasons := preload("res://scripts/ui/seasons.gd")
 const NearDecks := preload("res://scripts/near/near_decks.gd")   # (the decks this device keeps for when there's no server)
 
 
+func _low() -> bool:
+	return true
+
+
 func _ready() -> void:
 	back_to = "main_menu"
 	UI.background(self, "arena_rooftop.jpg" if UI.tex("arena_rooftop.jpg") else "menu_background.jpg", 0.4 if UI.tex("arena_rooftop.jpg") else 0.62)
@@ -31,7 +35,7 @@ func _ready() -> void:
 	if Game.player.get("first_win_ready", false) and not Game.offline:
 		var chip := UI.sign_line("★  FIRST WIN OF THE DAY: +%d XP BONUS WAITING  ★" % int(Game.player.get("first_win_xp", 75)), 22, UI.GOLD)
 		chip.size = Vector2(1920, 34)
-		chip.position = Vector2(0, 100)
+		chip.position = Vector2(0, UI.low(100, 82))
 		add_child(chip)
 		var glow := chip.create_tween().set_loops()
 		glow.tween_property(chip, "modulate", Color(1.3, 1.25, 1.0), 0.9).set_trans(Tween.TRANS_SINE)
@@ -55,7 +59,7 @@ func _ready() -> void:
 			"locked": Game.offline, "lock_text": "Needs the server"},
 	]
 	for i in modes.size():
-		_card(modes[i], Vector2(960 - (modes.size() * (TILE_W + 22.0) - 22.0) / 2.0 + i * (TILE_W + 22.0), TILE_Y))
+		_card(modes[i], Vector2(960 - (modes.size() * (TILE_W + 22.0) - 22.0) / 2.0 + i * (TILE_W + 22.0), UI.low(TILE_Y, 240)))
 	_story_strip()
 	UI.back_button(self, func(): Game.go("main_menu"))
 	var row: Array[Button] = [UI.button("NEARBY  ·  NO INTERNET", func(): Game.go("nearby"), Vector2(300, 60), UI.BLUE)]   # (screens/nearby.gd)
@@ -64,7 +68,7 @@ func _ready() -> void:
 	row.append(UI.button("HOW TO PLAY  ·  TUTORIAL", Game.start_tutorial, Vector2(340, 60), UI.GREEN))
 	var x := 256.0   # (between BACK and the weekly challenge)
 	for b in row:
-		b.position = Vector2(x, 994)
+		b.position = Vector2(x, UI.frame().y - 86)
 		add_child(b)
 		x += b.custom_minimum_size.x + 16.0
 	if not Game.offline:
@@ -73,11 +77,11 @@ func _ready() -> void:
 
 ## Story Mode, across the top: the city itself behind its name.
 func _story_strip() -> void:
-	var tall := 162.0
+	var tall := UI.low(162, 116)
 	var wide := 5 * (TILE_W + 22.0) - 22.0
 	var col := Color("7ad7ff")
 	var p := Panel.new()
-	p.position = Vector2(960 - wide / 2.0, 142)
+	p.position = Vector2(960 - wide / 2.0, UI.low(142, 114))
 	p.size = Vector2(wide, tall)
 	p.pivot_offset = p.size / 2.0
 	p.add_theme_stylebox_override("panel", UI._glow(UI.box(Color(0.02, 0.02, 0.06, 0.95), col, 3, 12), col, 0.7))
@@ -109,12 +113,12 @@ func _story_strip() -> void:
 	t.label_settings.font = UI.font_of("title")
 	t.label_settings.outline_color = Color(col.darkened(0.6), 0.9)
 	t.label_settings.outline_size = 12
-	t.position = Vector2(40, 16)
+	t.position = Vector2(40, UI.low(16, 0))
 	p.add_child(t)
 	var s := UI.label("THE BLACKOUT  ·  Six clans, six campaigns, one city with its lights out. Alone or with a friend.", 22, Color(0.86, 0.9, 1.0))
 	s.label_settings.outline_color = Color(0, 0, 0, 0.8)
 	s.label_settings.outline_size = 6
-	s.position = Vector2(42, 104)
+	s.position = Vector2(42, UI.low(104, 74))
 	p.add_child(s)
 	var b := UI.button("PLAY" if not Game.offline else "🔒  NEEDS THE SERVER", func(): Game.go("story"), Vector2(260, 84), col if not Game.offline else UI.MUTED)
 	b.disabled = Game.offline
@@ -129,7 +133,7 @@ func _weekly() -> void:
 		return
 	var c: Dictionary = r.data
 	var p := UI.panel(UI.RED, Color(0.08, 0.03, 0.05, 0.94))
-	p.position = Vector2(1210, 940)
+	p.position = Vector2(1210, UI.low(940, 746))
 	p.custom_minimum_size = Vector2(680, 110)
 	add_child(p)
 	var row := HBoxContainer.new()
@@ -156,7 +160,7 @@ func _card(m: Dictionary, at: Vector2) -> void:
 	var locked: bool = m.locked
 	var p := UI.panel(Color(col, 0.4 if locked else 0.95), Color(0.05, 0.05, 0.12, 0.92))
 	p.position = at
-	p.custom_minimum_size = Vector2(TILE_W, 600)
+	p.custom_minimum_size = Vector2(TILE_W, UI.low(600, 496))
 	p.modulate = Color(1, 1, 1, 0.55) if locked else Color.WHITE
 	add_child(p)
 	var v := VBoxContainer.new()
@@ -174,9 +178,15 @@ func _card(m: Dictionary, at: Vector2) -> void:
 	s.custom_minimum_size = Vector2(ART_W, 64)
 	s.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART   # (five tiles: long lines wrap)
 	v.add_child(s)
+	var room := Control.new()
+	var k := UI.low(1.0, 0.7)   # (a phone's lower tile: its picture smaller)
+	room.custom_minimum_size = Vector2(ART_W, ART_H * k)
+	v.add_child(room)
 	var art := Control.new()
-	art.custom_minimum_size = Vector2(ART_W, ART_H)
-	v.add_child(art)
+	art.size = Vector2(ART_W, ART_H)
+	art.scale = Vector2.ONE * k
+	art.position.x = ART_W * (1.0 - k) / 2.0
+	room.add_child(art)
 	var fan: Array = []
 	if m.id == "ranked" and not locked:
 		_rank_art(art)
@@ -207,7 +217,7 @@ func _card(m: Dictionary, at: Vector2) -> void:
 	else:
 		v.add_child(UI.button("SELECT", _start.bind(m.id), Vector2(ART_W, 70), col))
 		# The whole tile lifts toward you on hover
-		p.pivot_offset = Vector2(TILE_W / 2.0, 300)
+		p.pivot_offset = Vector2(TILE_W / 2.0, UI.low(300, 248))
 		p.mouse_entered.connect(func():
 			p.create_tween().tween_property(p, "scale", Vector2.ONE * 1.03, 0.15).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 			_spread(fan, 1.0))
@@ -399,7 +409,7 @@ func _start(mode: String) -> void:
 		Game.go("matchmaking")
 		return
 	_starting = true
-	var spin := UI.spinner(self, Vector2(960, 980), "LOADING YOUR DECK…")
+	var spin := UI.spinner(self, Vector2(960, UI.frame().y - 100), "LOADING YOUR DECK…")
 	var deck := await Game.load_duel_deck()
 	spin.queue_free()
 	_starting = false
@@ -417,9 +427,9 @@ func _start(mode: String) -> void:
 		return
 	# The server runs the match (and decides who goes first)
 	_starting = true
-	_spin = UI.spinner(self, Vector2(960, 980), "STARTING MATCH…")
+	_spin = UI.spinner(self, Vector2(960, UI.frame().y - 100), "STARTING MATCH…")
 	var arena := ArenaRoulette.random_id()
-	_arena = ArenaRoulette.spin(self, arena, Vector2(1460, 784), false, false, mode != "challenge")   # (the weekly challenge keeps its own rules)
+	_arena = ArenaRoulette.spin(self, arena, Vector2(1460, UI.low(784, 568)), false, false, mode != "challenge")   # (the weekly challenge keeps its own rules)
 	var why := await Game.request_cpu_match(false, difficulty, mode == "challenge", arena)
 	if why != "":
 		on_online_error(why)
@@ -489,7 +499,7 @@ func _pick_deck() -> Dictionary:
 			b.add_child(l)
 		grid.add_child(b)
 	p.reset_size()
-	p.position = (Vector2(1920, 1080) - p.get_combined_minimum_size()) / 2
+	p.position = (UI.frame() - p.get_combined_minimum_size()) / 2
 	p.pivot_offset = p.get_combined_minimum_size() / 2
 	var tree := get_tree()
 	while choice[0] == -1:

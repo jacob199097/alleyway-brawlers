@@ -86,15 +86,27 @@ layout below). Test both: `touch_smoke.tscn -- --touch --mobile` (headless) is t
 ## The screen
 
 The game is landscape only (`window/handheld/orientation` in `project.godot`, and set again at start-up).
-Every screen is laid out on a 1920×1080 frame; a phone is wider (20:9) and a tablet taller (4:3). So
+Every screen is laid out on a 1920×1080 frame (the menus on a lower one on a phone: see below); a phone is wider (20:9) and a tablet taller (4:3). So
 on mobile there are no black bars: `scripts/widescreen.gd` lets the view grow to fill the screen, keeps
 the frame in its middle (`Game.wide.margin`), and stretches full-screen backgrounds, dimmers and fades
 to the edges. Things that sit at the frame's edge use the screen's instead (the chat tab, message
 pop-ups). In a duel the side columns move out into the extra room on a wide phone: the card panel
 (wider, with a smaller picture and bigger text) and the player plate to the left, the rival, phases
 and turn to the right. Small print (under 20 points) is 3 points bigger on a phone.
+
+**The menus are bigger on a phone.** A menu screen with `func _low() -> bool: return true` (all of them) gets a lower frame,
+1920 × 1080 down to 864, whatever makes it as wide as the glass (`Game.wide.use`): everything on it is up to 25% bigger, and
+nothing's wasted at the sides. A tablet and a PC keep the full 1080. So in a menu:
+
+- the frame is `UI.frame()`, never `Vector2(1920, 1080)`; `UI.cut()` is how much lower it is (0 on a PC), and
+  `UI.low(full, lowest)` a place, size or scale that is `full` at 1080 and `lowest` at 864, in between for phones in between;
+- panels opened with `UI.pop_open` are centred and, when too tall, made smaller by themselves; `UI.fit(panel, room)` does that
+  for one that opens another way, and `UI.shrink(whole, veil)` for something full-screen made for 1920 × 1080 (Street School);
+- a new screen that doesn't say `_low` stays on 1080, as the duel, the results and the match-only overlays do.
+
 To look at it on a PC: `godot --path godot --resolution 1200x540 res://tests/screens_tour.tscn -- <out dir> --phone --mobile`
-(against the mock server, `node godot/tests/mock_server.mjs`).
+(against the mock server, `node godot/tests/mock_server.mjs`); add `--phone-all --part=1` to `4` for what the menus open too (tabs, pop-ups, the
+zoom, a pack), and `--overlaps` for a list of anything that overlaps or runs off the frame (no pictures; without `--phone`, the PC's).
 
 ## Phone notifications
 

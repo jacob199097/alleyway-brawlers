@@ -11,6 +11,7 @@ from mathutils import Matrix, Vector, noise
 
 from make_sets import Glow, RX, RY, RZ, S, T, TAU, paint
 from set_dress import HALF, angel, grid, leaves, slab, text, wreck
+import set_life as sl
 from set_places import place
 from set_table import bike, candles, carp, fern, shroom, star
 
@@ -1079,23 +1080,391 @@ def caldera(s):
     s.touch("lava", 0, 0, 4.4, 3.4)
 
 
+def shores(level=-0.72, step=0.6, x0=-73.0, y0=-28.0, x1=42.0, y1=92.0):
+    """Along the water's edge, both banks: lines of points."""
+    nx, ny = int((x1 - x0) / step), int((y1 - y0) / step)
+    g = [[wet(x0 + i * step, y0 + j * step) - level for j in range(ny + 1)] for i in range(nx + 1)]
+    at_, link = {}, {}
+
+    def cross(i, j, a, b):
+        u, v = g[i][j], g[i + a][j + b]
+        if (u > 0) == (v > 0):
+            return None
+        key, t = (i, j, a), u / (u - v)
+        at_[key] = Vector((x0 + (i + a * t) * step, y0 + (j + b * t) * step))
+        return key
+    for i in range(nx):
+        for j in range(ny):
+            k = [e for e in (cross(i, j, 1, 0), cross(i, j + 1, 1, 0), cross(i, j, 0, 1), cross(i + 1, j, 0, 1)) if e]
+            for a, b in zip(k[::2], k[1::2]):
+                link.setdefault(a, []).append(b)
+                link.setdefault(b, []).append(a)
+    out, seen = [], set()
+    for start in sorted(link, key=lambda e: len(link[e])):                   # (from their ends first)
+        if start in seen:
+            continue
+        run, here = [], start
+        while here is not None:
+            seen.add(here)
+            run.append(at_[here])
+            here = next((e for e in link[here] if e not in seen), None)
+        out.append(run)
+    return out
+
+
+def quays(s):
+    """The river's walls: a promenade, a kerb of big stones, a railing on it. -> where they go, and which way's the water"""
+    runs = []
+    for line in shores():
+        for _ in range(3):
+            line = [line[0]] + [(a + b * 2 + c) / 4 for a, b, c in zip(line, line[1:], line[2:])] + [line[-1]]
+        run = []
+        for p in line + [None]:
+            if p is not None and on_road(*p) > 1.45:
+                run.append(p)
+            elif len(run) > 4:
+                runs.append(run)
+                run = []
+            else:
+                run = []
+    pave, stone, steel, out = S("tiles", "8c8894"), S("blocks", "9c94a0"), S("plates", "3c3a48"), []
+    with at(s, 0, 0):
+        for run in runs:
+            rows, rail = [], []
+            for i, p in enumerate(run):
+                t = (run[min(i + 1, len(run) - 1)] - run[max(i - 1, 0)]).normalized()
+                n = Vector((-t.y, t.x))
+                if wet(*(p + n * 0.4)) < wet(*(p - n * 0.4)):
+                    n = -n
+                rows.append([Vector((*(p + n * d), z)) for d, z in ((-1.35, -0.06), (-1.30, 0.035), (-0.36, 0.035), (-0.36, 0.15), (0.04, 0.15), (0.06, 0.05), (0.06, -1.3))])
+                rail.append(p - n * 0.05)
+                out.append((p.copy(), n.copy(), math.atan2(t.y, t.x)))
+            grid(s, pave, [r[:3] for r in rows])
+            grid(s, stone, [r[2:] for r in rows])
+            for i, p in enumerate(rail):
+                s.tube(steel, [(p.x, p.y, 0.14), (p.x, p.y, 0.37)], 0.016, 4)
+            for z in (0.25, 0.365):
+                s.tube(steel, [(p.x, p.y, z) for p in rail], 0.014, 4)
+    return out
+
+
+def streets(s, banks):
+    """Everybody out for the night, and all their things (set_life.py: life size, so a fifth of it here)."""
+    g, r = sl.Town(s, 0.2), s.r
+    # The roads: who's parked, what's been mended
+    for n, (cx, cy) in enumerate(DISTRICTS.values()):
+        for e, way in ((-0.70, 0.0), (0.70, math.pi)):
+            a, spots = r.uniform(0, 1), []
+            while a < TAU:
+                p = Vector((cx + (RING + e) * math.cos(a), cy + (RING + e) * math.sin(a)))
+                if min(min((p - x).length, (p - y).length) for x, y in LINKS) > 2.0 and wet(*p) < -1.2:
+                    spots.append((*p, a + way))
+                a += r.choice((0.105, 0.105, 0.11, 0.4))
+            g.put(26, 1.0, sl.car, spots, on=("asphalt",), kits=22)
+            r.shuffle(spots)
+            g.put(1, 1.05, sl.bus, spots, on=("asphalt",))
+        ring = [(cx + (RING + r.uniform(-0.45, 0.45)) * math.cos(a), cy + (RING + r.uniform(-0.45, 0.45)) * math.sin(a), r.uniform(0, 3)) for a in (r.uniform(0, TAU) for _ in range(26))]
+        g.put(16, 0.5, [sl.manhole, sl.patch, sl.patch], ring, on=("asphalt",), tol=0.02)
+        for d in (RING - 1.16, RING + 1.16):                                 # the pavements
+            walk = [(cx + d * math.cos(a), cy + d * math.sin(a), a + r.choice((0, math.pi))) for a in (r.uniform(0, TAU) for _ in range(60))]
+            g.put(6 if d < RING else 10, 0.8, [sl.tree, sl.bench, sl.litter_bin, sl.flowerbed, sl.phonebox, sl.postbox, sl.hydrant], walk, on=("concrete",), kits=5)
+            g.put(24, 0.34, sl.person, [(x + r.uniform(-0.12, 0.12), y + r.uniform(-0.12, 0.12), t) for x, y, t in walk] * 2, on=("concrete",), k=1.15, kits=22, sort="folk")
+        stops = [(cx + (RING + 1.18) * math.cos(a), cy + (RING + 1.18) * math.sin(a), a - HALF) for a in (r.uniform(0, TAU) for _ in range(12))]
+        g.put(1, 0.9, sl.bus_stop, stops, on=("concrete",), k=0.9, lamp=("c0e0ff", 900, 1.6))
+    for x, y in LINKS:
+        for t in (0.0, 1.0):
+            d = (y - x).normalized()
+            p = x.lerp(y, t) + Vector((-d.y, d.x)) * (1.22 if t else -1.22) + d * (0.5 if t < 0.5 else -0.5)
+            g.put(1, 0.3, sl.signal, [(p.x, p.y, math.atan2(d.y, d.x) + (HALF if t else -HALF))], on=("concrete", "cobble"))
+    # Along the river: lamps, people, benches looking out over it; what's tied up there
+    for i, (p, n, t) in enumerate(banks):
+        q, face = p - n * 0.75, math.atan2(n.y, n.x) + HALF
+        if i % 9 == 4:
+            g.put(1, 0.3, sl.lamp_post, [(*(p - n * 0.48), face)], lamp=("ffa850", 1600, 3.0), tol=0.2)
+        elif i % 9 == 0:
+            g.put(1, 0.8, r.choice([sl.bench, sl.bench, sl.tree, sl.flowerbed, sl.cart, sl.bicycles]), [(*(p - n * 0.95), face)], on=("tiles",))
+        elif r.random() < 0.55:
+            g.put(1, 0.34, sl.person, [(*(q + n * r.uniform(-0.4, 0.3)), r.uniform(0, TAU))], on=("tiles",), k=1.15, kits=22, sort="folk")
+        if i % 7 == 2 and r.random() < 0.72:
+            make, off = r.choice([(sl.rowing, 0.20), (sl.rowing, 0.20), (sl.cruiser, 0.42), (sl.cruiser, 0.42), (sl.barge, 0.52)])
+            o = p + n * off
+            if on_road(*o) > (2.6 if make is sl.barge else 1.9) and g.free(o.x, o.y, 0.55 if make is sl.rowing else 1.2):
+                g.take(o.x, o.y, 0.55 if make is sl.rowing else 1.2)
+                g.stand(g.kit(make, 5), o.x, o.y, -0.75, t + HALF + r.choice((0, math.pi)))
+    for x, y, t, make in ((-46, -17.0, 1.2, sl.party), (3.2, 26.2, -0.9, sl.party), (24.4, 47.5, 0.05, sl.barge), (-3.2, 8.6, 0.0, sl.cruiser), (-20.5, -7.4, 1.4, sl.barge), (28.2, 84.0, 0.1, sl.barge), (-62.5, -7.2, 0.8, sl.cruiser),
+                          (-57.0, -15.0, 2.0, sl.cruiser), (16.4, 32.9, 1.5, sl.rowing), (-31.5, -8.4, 1.9, sl.cruiser)):
+        if g.free(x, y, 0.8):
+            g.take(x, y, 1.3)
+            g.stand(g.kit(make, 3), x, y, -0.75, t)
+    g.put(20, 1.0, sl.buoy, (-64, -20, 34, 90), on=("Water|2c5aa8",))
+    # Between the blocks: big things first, then whatever still fits
+    town, co = (-68, -47, 68, 58), ("cobble",)
+    g.put(9, 8.6, sl.market, town, on=co, kits=4, lamp=("ffb060", 9000, 4.0), tries=900)
+    g.put(8, 8.8, sl.court, town, on=co, kits=3, lamp=("ffe8c0", 9000, 8.0), tries=900, turn=lambda x, y: r.choice((0, HALF)))
+    g.put(10, 6.2, sl.bays, town, on=co, kits=6, tries=500, turn=lambda x, y: r.choice((0, HALF, 0.25)))
+    g.put(8, 4.6, sl.playground, town, on=co, kits=2, tries=400)
+    g.put(14, 3.2, [sl.fountain, sl.statue, sl.digger], town, on=co, kits=2, tries=300)
+    g.put(60, 2.6, [sl.stall, sl.stall, sl.newsstand, sl.cones, sl.skip], town, on=co, kits=5, lamp=("ffb868", 1200, 2.4))
+    g.put(230, 2.4, sl.car, town, on=co, kits=22)
+    g.put(26, 3.6, sl.lorry, town, on=co, kits=5)
+    g.put(320, 1.5, [sl.tree, sl.tree, sl.tree, sl.tree, sl.fir], town, on=co, kits=6)
+    g.put(170, 1.3, [sl.cafe, sl.cart, sl.crates, sl.dumpster, sl.dumpster, sl.bicycles, sl.motorbike, sl.flowerbed], town, on=co, kits=5)
+    g.put(420, 0.9, [sl.rubbish, sl.bench, sl.bush, sl.vending, sl.phonebox, sl.barrels], town, on=co, kits=5)
+    g.put(260, 0.8, [sl.manhole, sl.patch, sl.litter_bin, sl.hydrant], town, on=co, kits=4)
+    g.crowd(2300, town, on=co)
+    # On the roofs, the biggest first
+    top, high = ("roofing",), (0.8, 40.0)
+    g.put(26, 4.2, [sl.terrace, sl.terrace, sl.pool, sl.helipad], town, top, high, kits=3, tries=400, lamp=("ffb868", 4200, 3.2), turn=lambda x, y: r.choice((0, 0, HALF)))
+    g.put(230, 1.9, [sl.tank, sl.stairhead, sl.stairhead, sl.ducts, sl.washing, sl.solar, sl.allotment, sl.skylight, sl.tar], town, top, high, kits=5, turn=lambda x, y: r.choice((0, 0, 0, HALF, math.pi)))
+    g.put(900, 1.15, [sl.cooler, sl.cooler, sl.chimneys, sl.dishes, sl.pigeons, sl.skylight, sl.mast, sl.tar], town, top, high, kits=5, tries=14, turn=lambda x, y: r.choice((0, 0, HALF, math.pi)))
+    g.crowd(170, town, on=top, z=high)
+    for i in range(6000):                                                    # hoardings: who's fighting tonight
+        x, y = r.uniform(-58, 58), r.uniform(-48, 58)
+        h = g.flat(x, y, 0.34, top, (1.4, 12.0)) if g.free(x, y, 0.34) else None
+        if h is None or r.random() < 0.6:
+            continue
+        g.take(x, y, 0.8)
+        w, up = r.uniform(1.5, 2.1), 0.42
+        q = T(x, y, h) @ RZ(r.uniform(-0.25, 0.25))
+        tall = w * r.choice((0.55, 0.62, 0.75))
+        g.bag.box(sl.DARK, 0, 0.05, up - 0.06, w + 0.12, 0.08, tall + 0.12, q=q)
+        for e in (-0.4, 0.0, 0.4):
+            g.bag.rod(sl.STEEL, q @ Vector((e * w, 0.08, 0)), q @ Vector((e * w, 0.08, up)), 0.03, 4)
+            g.bag.rod(sl.STEEL, q @ Vector((e * w, 0.45, 0)), q @ Vector((e * w, 0.10, up + tall * 0.7)), 0.022, 4)
+            g.bag.box(sl.Glow("ffe8c0", 3.0), e * w, -0.24, up - 0.10, 0.14, 0.06, 0.05, q=q)
+        g.poster(q @ T(0, 0.0, up + tall / 2), w, tall, 0.55)
+        s.lamp(x, y - 0.6, h + up + 0.2, r.choice(["ffd0a0", "ff70c0", "80c0ff"]), 60, 0.1, 0)
+        s.boards = getattr(s, "boards", 0) + 1
+        if s.boards >= 34:
+            break
+    # And each district's own
+    for name, (x, y) in DISTRICTS.items():
+        if name in OWN:
+            OWN[name](g, x, y, (x, y, 7.7))
+    print("  streets: %d things, %d hoardings" % (g.done(), getattr(s, "boards", 0)), flush=True)
+
+
+OWN = {}
+
+
+def own(fn):
+    OWN[fn.__name__[4:]] = fn
+    return fn
+
+
+HILLY = {"tol": 0.16, "steep": 0.72}                                         # (ground that isn't level)
+
+
+@own
+def own_junkyard(g, x, y, a):
+    so = ("soil",)
+    g.put(1, 3.0, sl.digger, a, so, **HILLY)
+    g.put(3, 3.0, sl.lorry, a, so, **HILLY)
+    g.put(3, 1.5, sl.forklift, a, so, kits=2, **HILLY)
+    g.put(30, 1.3, [sl.scrap, sl.scrap, sl.tyres, sl.barrels], a, so, **HILLY)
+    g.put(1, 2.4, sl.campfire, a, so, lamp=("ff8030", 1800, 1.4), **HILLY)
+    g.crowd(18, a, "worker", so, **HILLY)
+
+
+@own
+def own_rooftop(g, x, y, a):
+    co = ("cobble", "asphalt", "concrete")
+    g.put(2, 6.2, sl.bays, a, co, tries=300, turn=0.0)
+    g.put(16, 1.5, [sl.tree, sl.bench, sl.flowerbed, sl.motorbike], a, co)
+    g.crowd(50, a, on=co)
+
+
+@own
+def own_pit(g, x, y, a):
+    co = ("concrete",)
+    gate = lambda u, v: v < y - 2.5                                          # noqa: E731
+    g.put(5, 1.6, sl.cart, a, co, where=gate, lamp=("ffb868", 1200, 2.2))
+    g.put(6, 1.0, sl.flags, a, co, turn=0.0)
+    g.put(10, 1.2, [sl.barrels, sl.crates, sl.litter_bin, sl.motorbike], a, co)
+    g.crowd(110, a, on=co, where=gate)
+    g.crowd(26, a, on=("sand",), z=(0.2, 0.8))
+
+
+@own
+def own_observatory(g, x, y, a):
+    g.put(18, 0.9, [sl.lantern, sl.bush, sl.boulders], a, ("rock", "marble"), **HILLY)
+    g.crowd(30, (x, y, 5.6), "smart", ("marble",))
+    g.put(6, 0.9, sl.bench, (x, y, 5.6), ("marble",))
+
+
+@own
+def own_casino(g, x, y, a):
+    ti, front = ("tiles",), lambda u, v: v < y - 4.0                         # noqa: E731
+    g.path(sl.S("carpet", "b02030"), [(x, y - 4.6), (x, y - 8.2)], 1.1)
+    g.put(2, 2.9, sl.fountain, a, ti, where=front, water="30a0c8", lamp=("80d0ff", 2600, 1.4))
+    g.put(4, 2.4, sl.car, a, ti, where=front, kits=2, sort="taxi", lit=True)
+    g.put(6, 2.4, sl.car, a, ti, kits=4, tint="1c1c22", lit=True)
+    g.put(16, 1.0, sl.palm, a, ti)
+    g.put(16, 1.0, [sl.flowerbed, sl.lamp_post, sl.bush], a, ti)
+    g.crowd(100, a, "smart", ti + ("carpet",))
+
+
+@own
+def own_crypt(g, x, y, a):
+    so = ("soil",)
+    g.path(sl.S("blocks", "8c80a0"), [(x, y - 5.8), (x + 0.2, y - 8.2)], 1.5)
+    g.put(34, 0.9, sl.grave, a, so, turn=lambda u, v: g.r.uniform(-0.3, 0.3), kits=10, **HILLY)
+    g.put(8, 1.0, sl.snag, a, so, **HILLY)
+    g.put(9, 0.8, sl.lantern, a, so, lamp=("ffa050", 700, 1.4), **HILLY)
+    g.put(24, 0.7, sl.candles, a, so + ("blocks",), **HILLY)
+    g.crowd(34, a, "hood", so + ("blocks",), z=(-0.2, 1.7), **HILLY)
+
+
+@own
+def own_base(g, x, y, a):
+    co, r = ("concrete", "plaster"), g.r
+    for i in range(6):                                                       # on parade
+        for j in range(4):
+            g.put(1, 0.3, sl.person, [(x + 3.2 + 0.26 * i, y - 3.3 + 0.30 * j, 0.0)], co, k=1.15, kits=10, sort="guard")
+    g.put(1, 4.6, sl.copter, (x - 1.0, y + 0.5, 3.4), co, tries=200)
+    g.put(7, 2.4, sl.car, a, co, kits=3, sort="jeep")
+    g.put(3, 3.4, sl.lorry, a, co, kits=2, tint="5c6840")
+    g.put(6, 2.0, sl.tent, a, co, c="6c7850")
+    g.put(2, 3.2, sl.container, a, co, kits=2, tint="6c7850")
+    g.put(18, 1.2, [sl.crates, sl.barrels, sl.flags], a, co)
+    g.crowd(40, a, "guard", co)
+
+
+@own
+def own_graveyard(g, x, y, a):
+    gr = ("grass",)
+    g.path(sl.S("cobble", "8c8a9c"), [(x, y - 7.9), (x + 0.1, y - 4.4), (x + 0.7, y - 1.6)], 0.95)
+    g.path(sl.S("cobble", "8c8a9c"), [(x + 0.1, y - 4.4), (x - 2.6, y - 2.4), (x - 5.6, y - 0.4)], 0.6)
+    g.path(sl.S("cobble", "8c8a9c"), [(x + 0.3, y - 3.4), (x + 3.4, y - 1.6), (x + 5.4, y + 1.6)], 0.6)
+    g.put(26, 0.85, sl.grave, a, gr, turn=lambda u, v: g.r.uniform(-0.3, 0.3), kits=10, **HILLY)
+    g.put(7, 1.0, sl.snag, a, gr, **HILLY)
+    g.put(26, 0.6, sl.candles, a, gr + ("blocks",), z=(-0.2, 1.2), **HILLY)
+    g.put(12, 0.9, [sl.boulders, sl.bush, sl.lantern], a, gr, **HILLY)
+    g.crowd(20, a, "robe", gr + ("cobble",), **HILLY)
+
+
+@own
+def own_alley(g, x, y, a):
+    co = ("asphalt",)
+    g.put(1, 8.8, sl.court, a, co, tries=300, turn=0.0, lamp=("ffe8c0", 7000, 8.0))
+    g.put(5, 2.0, [sl.stall, sl.cart], a, co, lamp=("ffb060", 1500, 2.2))
+    g.put(4, 2.4, sl.car, a, co, kits=22)
+    g.put(7, 1.2, sl.motorbike, a, co)
+    g.put(26, 1.0, [sl.dumpster, sl.rubbish, sl.rubbish, sl.vending, sl.crates, sl.tyres], a, co)
+    g.crowd(80, a, on=co)
+
+
+@own
+def own_docks(g, x, y, a):
+    co = ("concrete", "planks")
+    g.put(4, 1.7, sl.forklift, a, co, kits=3)
+    g.put(3, 3.2, sl.lorry, a, co)
+    g.put(24, 1.3, [sl.crates, sl.crates, sl.barrels, sl.tyres], a, co)
+    g.crowd(40, a, "worker", co)
+
+
+@own
+def own_frozen(g, x, y, a):
+    sn = ("snow",)
+    g.path(sl.S("snow", "94a4c4"), [(x - 0.6, y - 7.9), (x - 0.9, y - 5.6), (x - 1.0, y - 4.4)], 0.8)
+    g.put(2, 2.7, sl.igloo, a, sn, turn=0.0, kits=2, lamp=("ffb060", 900, 1.0), **HILLY)
+    g.put(5, 0.9, sl.snowman, a, sn, turn=lambda u, v: g.r.uniform(-0.6, 0.6), **HILLY)
+    g.put(3, 1.6, sl.cart, a, sn, lamp=("ffb868", 1500, 2.2), **HILLY)
+    g.put(2, 2.4, sl.campfire, a, sn, lamp=("ff9040", 2200, 1.4), **HILLY)
+    g.put(12, 1.2, sl.fir, a, sn, snow=True, **HILLY)
+    g.put(9, 0.9, [sl.bench, sl.lamp_post, sl.boulders], a, sn, **HILLY)
+    g.crowd(34, a, "warm", ("ice",))
+    g.crowd(44, a, "warm", sn, **HILLY)
+
+
+@own
+def own_lab(g, x, y, a):
+    co = ("concrete",)
+    for k in (-1, 1):
+        g.path(sl.S("plaster", "d8c040"), [(x + k * 6.4, y - 5.4), (x + k * 7.2, y), (x + k * 6.2, y + 4.4)], 0.09, step=0.3)
+    g.put(3, 3.4, sl.lorry, a, co, kits=2, tint="d8dce0")
+    g.put(5, 2.6, sl.car, a, co, kits=3, sort="van")
+    g.put(18, 1.0, sl.barrels, a, co, tint="d8b828", glow=sl.Glow("60ff50", 1.6), lamp=("50ff60", 500, 1.4))
+    g.put(14, 1.3, [sl.crates, sl.cooler, sl.ducts], a, co)
+    g.crowd(36, a, "coat", co)
+    g.crowd(14, a, "guard", co)
+
+
+@own
+def own_grove(g, x, y, a):
+    gr = ("grass",)
+    g.path(sl.S("soil", "8c7c74"), [(x + 1.4, y - 8.0), (x + 2.4, y - 5.0), (x + 3.0, y - 1.4), (x + 0.6, y + 1.6), (x - 2.8, y + 2.4), (x - 4.8, y + 5.4)], 0.7)
+    g.put(46, 0.95, sl.toadstools, a, gr, kits=8, lamp=("50d0ff", 260, 1.2), **HILLY)
+    g.put(30, 0.9, sl.bush, a, gr, kits=6, flowers=sl.Glow("ff80d0", 1.2), **HILLY)
+    g.put(8, 0.8, sl.lantern, a, gr + ("soil",), lamp=("ffb060", 600, 1.4), **HILLY)
+    g.put(18, 1.0, sl.fireflies, a, gr, **HILLY)
+    g.put(14, 1.0, sl.boulders, a, gr, **HILLY)
+    g.crowd(16, a, "robe", gr + ("soil",), **HILLY)
+
+
+@own
+def own_canyon(g, x, y, a):
+    sa = ("sand", "rock")
+    g.put(5, 2.0, sl.wagon, a, sa, **HILLY)
+    g.put(5, 2.0, sl.tent, a, sa, c="d8c8a8", **HILLY)
+    g.put(2, 2.3, sl.campfire, a, sa, lamp=("ff8030", 1800, 1.4), **HILLY)
+    g.put(14, 1.2, sl.horse, a, sa, **HILLY)
+    g.put(34, 0.8, sl.cactus, a, sa, **HILLY)
+    g.put(22, 1.0, [sl.boulders, sl.crates, sl.barrels], a, sa, **HILLY)
+    g.crowd(34, a, "folk", sa, **HILLY)
+
+
+@own
+def own_clocktower(g, x, y, a):
+    co = ("cobble",)
+    g.put(2, 8.6, sl.market, a, co, tries=500, turn=lambda u, v: g.r.choice((0, HALF)), lamp=("ffb060", 9000, 4.0))
+    g.put(1, 3.0, sl.fountain, a, co, tries=200, lamp=("80c0ff", 1800, 1.4))
+    g.put(2, 2.0, sl.statue, a, co, turn=0.0)
+    g.put(8, 2.0, [sl.stall, sl.cart, sl.newsstand], a, co, lamp=("ffb868", 1200, 2.3))
+    g.put(10, 1.5, sl.cafe, a, co)
+    g.put(22, 1.1, [sl.tree, sl.bench, sl.flowerbed, sl.lamp_post, sl.bicycles], a, co)
+    g.crowd(130, a, on=co)
+
+
+@own
+def own_mirror(g, x, y, a):
+    ro = ("rock",)
+    g.put(54, 0.9, sl.crystal, a, ro, kits=10, **HILLY)
+    g.put(26, 1.0, sl.boulders, a, ro, m=sl.S("rock", "6c5c98"), **HILLY)
+    g.put(10, 0.8, sl.lantern, a, ro, lamp=("c090ff", 600, 1.4), **HILLY)
+    g.put(12, 1.0, sl.fireflies, a, ro, c="d0a0ff", **HILLY)
+    g.crowd(22, a, "robe", ro, **HILLY)
+
+
+@own
+def own_koi(g, x, y, a):
+    gr = ("grass",)
+    g.path(sl.S("sand", "c0b498"), [(x + 1.0, y - 8.0), (x + 4.2, y - 6.4), (x + 6.0, y - 3.0), (x + 5.2, y + 0.8), (x + 3.4, y + 2.0)], 0.75)
+    g.path(sl.S("sand", "c0b498"), [(x - 1.6, y - 7.9), (x - 4.8, y - 5.8), (x - 6.2, y - 2.0), (x - 5.0, y + 1.6), (x - 1.2, y + 2.2)], 0.75)
+    g.put(12, 1.2, sl.lilies, a, ("Water|1c6068",))
+    g.put(10, 0.8, sl.lantern, a, gr, lamp=("ffb060", 700, 1.4), **HILLY)
+    g.put(26, 0.95, sl.bush, a, gr, kits=6, flowers=sl.S("plaster", "f0a0c0"), **HILLY)
+    g.put(16, 1.0, [sl.boulders, sl.bench, sl.flowerbed], a, gr + ("sand",), **HILLY)
+    g.put(8, 1.4, sl.tree, a, gr, leaf="e890b0", pit=False, **HILLY)
+    g.crowd(44, a, "folk", gr + ("sand",), **HILLY)
+
+
+@own
+def own_caldera(g, x, y, a):
+    ro = ("lava", "rock", "soil")
+    g.put(18, 0.9, sl.snag, a, ro, **HILLY)
+    g.put(34, 0.9, sl.boulders, a, ro, m=sl.S("rock", "5c4c4c"), **HILLY)
+    g.put(3, 1.9, sl.tent, a, ro, c="a86848", **HILLY)
+    g.crowd(16, a, "worker", ro, **HILLY)
+
+
 @place
 def turf(s):
     s.wide, s.nook = True, 4.0
     s.roads, s.names = [], DISTRICTS
     s.ground(S("cobble", "5a5a68"), -150, -58, 150, 112, 0.0, 0, step=1.3, fn=lambda x, y: -2.6 * max(0.0, min(1.0, (wet(x, y) + 0.9) / 1.4)) - 0.02)
     s.ground(paint("Water|2c5aa8"), -100, -30, 80, 112, -0.75, step=6)
-    edge = S("blocks", "7c7490")
-    x = -70.0
-    while x < 66:                                                            # the embankments
-        with at(s, 0, 0):
-            y = -24.0
-            while y < 78:
-                w = wet(x, y)
-                if -0.75 < w < -0.3 and on_road(x, y) > 1.6:
-                    s.box(edge, x, y, -0.4, 0.62, 0.62, 0.72, math.atan2(wet(x, y + 0.5) - w, wet(x + 0.5, y) - w), 0.04)
-                y += 0.55
-        x += 0.55
+    banks = quays(s)
     n = 0
     for c in DISTRICTS.values():
         k = 60
@@ -1122,7 +1491,7 @@ def turf(s):
             continue
         w, d = (s.r.uniform(1.3, 2.5), s.r.uniform(1.3, 2.3)) if small else (s.r.uniform(2.6, 4.4) * (1 + 0.5 * back), s.r.uniform(2.4, 4.0) * (1 + 0.5 * back))
         r = 0.5 * math.hypot(w, d)
-        if any(math.hypot(x - a, y - b) < r * 0.86 + c for a, b, c in done) or on_road(x, y) < r * 0.9 + 1.35 or wet(x, y) > -r - 0.7:
+        if any(math.hypot(x - a, y - b) < r * 0.86 + c for a, b, c in done) or on_road(x, y) < r * 0.9 + 1.35 or wet(x, y) > -r - 1.55:
             continue
         near = 0.75 if y < -30 else 1.0
         h = s.r.uniform(1.0, 3.4) if small else s.r.uniform(2.2, 5.5) * near + back * s.r.uniform(4, 22) + (s.r.uniform(2, 6) if s.r.random() < 0.18 else 0) * near
@@ -1133,9 +1502,9 @@ def turf(s):
             s.lamp(x, y - d / 2 - 0.7, 1.2, s.r.choice(["ff8828", "ff9038", "ff9838", "b048ff"]), 340, 0.25, 0)
     # What stands about between them: parked cars, bins, crates, lamps over back doors
     free = lambda x, y, r: wet(x, y) < -1.3 and on_road(x, y) > 1.5 + r and all(math.hypot(x - a, y - b) > c + r for a, b, c in done)      # noqa: E731
-    for i in range(5200):
+    for i in range(2600):
         x, y, k = s.r.uniform(-66, 66), s.r.uniform(-46, 58), s.r.random()
-        if k < 0.35 and on_road(x, y) < 2.6 and free(x, y, 0.30):
+        if k < 0.0 and on_road(x, y) < 2.6 and free(x, y, 0.30):
             car(s, x, y, s.r.uniform(0, TAU), s.r.choice(["7a2028", "24406c", "8c8c94", "a87828", "2c2c34", "3c6a58", "a8a8b0"]))
             done.append((x, y, 0.4))
         elif k < 0.70 and free(x, y, 0.12):
@@ -1162,10 +1531,7 @@ def turf(s):
                     grid(s, S("plaster", "d8d0c0"), [[q @ Vector((a, b, 0)) for a in (-0.31, 0.31)] for b in (-0.065, 0.065)])
     for x, y, turn, k in ((24.6, 42, 0.05, 1.0), (22.2, 56, 0.2, 0.8), (3.5, 28.6, 1.2, 0.9), (-1.6, 19, 0.2, 0.8), (-9, -6.0, 1.5, 0.9), (-31, -9.6, 1.45, 1.1), (-56, -9, 0.6, 1.4), (-61, -13.5, 1.1, 1.2), (-50, -14.6, 1.7, 0.9), (26.5, 70, 0.0, 1.0)):
         boat(s, x, y, turn, k, s.r.choice(["7c3c34", "3c5c7c", "8c7850", "4c6c58"]))
-    for i in range(420):                                                     # street trees in what's left
-        x, y = s.r.uniform(-60, 60), s.r.uniform(-40, 56)
-        if wet(x, y) < -1.4 and on_road(x, y) > 1.8 and all(math.hypot(x - a, y - b) > c + 0.3 for a, b, c in done):
-            pine(s, x, y, 0, s.r.uniform(0.8, 1.6))
+    streets(s, banks)
     for x, y, z, k in ((-14, 74, 27, 1.0), (20, 78, 30, 1.2), (48, 72, 26, 0.9)):      # somebody's watching
         with s.moving("float", 0.35, x, y, z):
             s.turned(S("plates", "8c88a8"), 0, 0, 0, [(0, -0.5 * k), (1.6 * k, -0.35 * k), (4.2 * k, 0), (1.9 * k, 0.55 * k), (1.3 * k, 1.3 * k), (0, 1.7 * k)], 34)

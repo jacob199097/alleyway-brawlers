@@ -2,6 +2,7 @@
 # dress(set, name) adds each place's own. Nothing tall goes where people stand (clear()).
 import math
 import os
+import random
 
 import bmesh
 import bpy
@@ -135,9 +136,20 @@ def bottle(s, x, y, z=0.0, tint="2c5030", lying=False, k=1.0):
 def bags(s, places, k=1.0, tint="1c1c22"):
     """Rubbish, tied up."""
     for x, y in places:
-        w = k * s.r.uniform(0.42, 0.62)
-        s.rock(S("canvas", tint), x, y, -0.03, w, w * 0.9, w * 0.95, s.r.random() * 99, 0.28, 3, s.r.random() * 6, True)
-        s.tube(S("canvas", tint), [(x, y, w * 0.78), (x + 0.02, y, w * 0.92), (x + 0.07 * k, y + 0.02, w * 1.02)], [0.05 * k, 0.018 * k, 0.05 * k], 7)
+        w, sd, turn = k * s.r.uniform(0.42, 0.62), s.r.random() * 99, s.r.random() * 6
+        rows, m = [], S("canvas", tint)
+        for j in range(17):                                                   # (sat down, gathered at the neck: every crease runs up to the knot)
+            v = j / 16
+            rad = ramp(v, [(0, 0.30), (0.05, 0.42), (0.22, 0.53), (0.45, 0.50), (0.66, 0.36), (0.80, 0.16), (0.86, 0.065), (0.90, 0.055), (1.0, 0.17)]) * w
+            z = ramp(v, [(0, 0.0), (0.05, 0.01), (0.22, 0.20), (0.45, 0.46), (0.66, 0.68), (0.80, 0.80), (0.86, 0.86), (0.90, 0.89), (1.0, 1.02)]) * w
+            row = []
+            for i in range(30):
+                a = TAU * i / 30
+                c = 0.15 * v * (1 if v < 0.88 else 1.6) * math.sin(a * 6 + sd + 1.5 * noise.noise(Vector((a, v * 3, sd)))) + 0.17 * noise.noise(Vector((math.cos(a) * 1.4 + sd, math.sin(a) * 1.4, v * 2.6)))
+                row.append(Vector((x + math.cos(a + turn) * rad * (1 + c) + 0.10 * w * v * v, y + math.sin(a + turn) * rad * (1 + c) * 0.92, max(0.0, z * (1 + 0.10 * noise.noise(Vector((a, v * 4, sd))))))))
+            rows.append(row + row[:1])
+        grid(s, m, rows)
+        s.tube(S("canvas", "a02828" if s.r.random() < 0.5 else "c8b040"), [p.lerp(sum(rows[14][:-1], Vector()) / 30, -0.06) for p in rows[14]], 0.010 * k, 5)
 
 
 def cartons(s, places, tint="a88454"):
@@ -321,9 +333,14 @@ def screen(s, q, w, h, colour, kind=None):
 # ── Big things ───────────────────────────────────────────────────────────────
 
 def wreck(s, x, y, z, turn, tint, crush=0.8, seed=0):
-    """A car that's been in the press."""
-    r = s.r
-    body, dark, st = S("plates", tint), S("canvas", "101012"), S("plates", "8c8c90")
+    """A car that's been in the press (crush 0: one that hasn't): panels off other cars, rust, crazed glass, somebody's mark on the roof."""
+    r = random.Random(seed * 31 + 7)
+    body, dark, st = paint("Paint|%.1f|%s" % (0.15 if crush < 0.2 else r.choice([0.5, 0.8, 1.0]), tint)), paint("Paint|0.0|0a0b0e"), S("plates", "8c8c90")
+    other = paint("Paint|0.9|%s" % r.choice(["8c8a84", "7c4030", "46566a", "a08a50", "4c5c48", "c0b8a8"]))
+    glass = paint("Shatter|40545a") if crush > 0.2 else paint("Paint|0.0|0c1016")
+    swaps = {n: crush > 0.2 and r.random() < 0.34 for n in ("hood", "boot", "doorL", "doorR", "wing")}
+    bare = crush > 0.2 and r.random() < 0.35                               # (no bonnet: the engine's there to be seen)
+    panes = [glass if crush < 0.2 or r.random() < 0.6 else dark for _ in range(4)]
     q = T(x, y, z) @ RZ(turn)
     TOP = [(-1, 0.60), (-0.97, 0.74), (-0.5, 0.86), (-0.26, 1.32), (-0.08, 1.42), (0.34, 1.41), (0.60, 0.98), (0.96, 0.92), (1, 0.64)]
 
@@ -332,32 +349,41 @@ def wreck(s, x, y, z, turn, tint, crush=0.8, seed=0):
         zz = p.z if p.z < 0.85 else 0.85 + (p.z - 0.85) * (1 - crush * 0.92)
         zz *= 1 - 0.34 * crush
         n = Vector((noise.noise(p * 1.3 + Vector((seed, 0, 0))), noise.noise(p * 1.3 + Vector((0, seed, 7))), noise.noise(p * 1.6 + Vector((3, 0, seed)))))
-        n2 = noise.noise(p * 5.0 + Vector((seed, 2, 2)))
-        return q @ Vector((p.x + 0.16 * crush * n.x, p.y + (0.15 * n.y + 0.03 * n2) * crush, max(0.02, zz + (0.12 * n.z + 0.035 * n2) * crush)))
-    n = 34
+        n2, n3 = noise.noise(p * 5.0 + Vector((seed, 2, 2))), abs(noise.noise(p * 8.5 + Vector((1, seed, 4))))      # (the metal folds sharp, not round)
+        return q @ Vector((p.x + 0.16 * crush * n.x, p.y + (0.15 * n.y + 0.03 * n2) * crush, max(0.02, zz + (0.12 * n.z + 0.035 * n2 - 0.05 * n3) * crush)))
+    n = 68
     rows, cab = [], []
     for i in range(n + 1):
         u = -1 + 2 * i / n
         top = ramp(u, TOP)
         c = max(0.0, min(1.0, (top - 0.88) / 0.5))
         end = 1 - 0.10 * max(0, abs(u) - 0.8) / 0.2
-        half = [(0.72, 0.24), (0.84, 0.32), (0.87, 0.55), (0.85, min(top - 0.03, 0.84)), (0.83 - 0.22 * c, top - 0.035), (0.42, top + 0.005)]
-        ring = [Vector((u * 2.1, -a * end, b)) for a, b in half] + [Vector((u * 2.1, 0, top + 0.02))] + [Vector((u * 2.1, a * end, b)) for a, b in half[::-1]]
+        sunk = 0.20 if bare and -0.93 < u < -0.53 else 0.0
+        half = [(0.72, 0.24), (0.84, 0.31), (0.872, 0.44), (0.888, 0.60), (0.868, min(top - 0.05, 0.75)), (0.85, min(top - 0.03, 0.84)), (0.83 - 0.22 * c, top - 0.035), (0.70 - 0.16 * c, top - 0.008 - sunk), (0.36, top + 0.012 - sunk)]
+        ring = [Vector((u * 2.1, -a * end, b)) for a, b in half] + [Vector((u * 2.1, 0, top + 0.02 - sunk))] + [Vector((u * 2.1, a * end, b)) for a, b in half[::-1]]
         rows.append([f(p) for p in ring])
         cab.append(c)
-    parts = {}
+    parts, wide = {}, len(rows[0]) - 1
     for i in range(n):
         u = -1 + 2 * (i + 0.5) / n
         c = (cab[i] + cab[i + 1]) / 2
-        for j in range(12):
-            k = min(j, 11 - j)
+        for j in range(wide):
+            k, left = min(j, wide - 1 - j), j < wide / 2
             m = body
-            if k == 3 and c > 0.30 and abs(u - 0.13) > 0.035 and u < 0.44:
-                m = dark                                                 # side windows, long gone
-            if k >= 4 and (-0.47 < u < -0.28 or 0.37 < u < 0.58):
-                m = dark                                                 # the screens
-            if k <= 1 and abs(abs(u) - 0.62) < 0.165:
+            if k == 5 and c > 0.30 and abs(u - 0.13) > 0.030 and u < 0.44:
+                m = panes[0 if left else 1]                              # side windows
+            elif k >= 6 and (-0.47 < u < -0.28 or 0.37 < u < 0.58):
+                m = panes[2 if u < 0 else 3]                             # the screens
+            elif k <= 2 and abs(abs(u) - 0.62) < 0.15 - 0.022 * k * k:
                 m = dark                                                 # wheel arches
+            elif k >= 6 and u < -0.53:
+                m = dark if bare and u > -0.93 else other if swaps["hood"] else body
+            elif k >= 6 and u > 0.62:
+                m = other if swaps["boot"] else body
+            elif 1 <= k <= 4 and -0.29 < u < 0.13:
+                m = other if swaps["doorL" if left else "doorR"] else body
+            elif 1 <= k <= 5 and u < -0.45 and left and swaps["wing"]:
+                m = other
             parts.setdefault(m, []).append((rows[i][j], rows[i][j + 1], rows[i + 1][j + 1], rows[i + 1][j]))
     for m, faces in parts.items():
         b = bmesh.new()
@@ -370,24 +396,70 @@ def wreck(s, x, y, z, turn, tint, crush=0.8, seed=0):
         b.faces.new([b.verts.new(p) for p in e])
     b = s.mesh(dark)
     for a, c in zip(rows, rows[1:]):
-        b.faces.new([b.verts.new(p) for p in (a[0], c[0], c[12], a[12])])
+        b.faces.new([b.verts.new(p) for p in (a[0], c[0], c[-1], a[-1])])
+    up = lambda u, yy, lift=0.006: f(Vector((u * 2.1, yy, ramp(u, TOP) + 0.012 - 0.03 * max(0, abs(yy) - 0.4)))) + Vector((0, 0, lift))      # noqa: E731 (on top of it, there)
+    for a, b_ in (((-0.95, -0.72), (-0.52, -0.74)), ((-0.95, 0.72), (-0.52, 0.74)), ((-0.52, -0.74), (-0.52, 0.74)), ((0.63, -0.72), (0.95, -0.68)), ((0.63, 0.72), (0.95, 0.68)), ((0.63, -0.72), (0.63, 0.72))):
+        s.tube(dark, [up(a[0] + (b_[0] - a[0]) * t / 5, a[1] + (b_[1] - a[1]) * t / 5, -0.004) for t in range(6)], 0.011, 4)      # (bonnet and boot: where they shut)
     for sx in (-1, 1):                                                     # bumpers, lamps, seams of the doors, sills
         s.tube(st, [f(Vector((2.16 * sx, yy, 0.42 + 0.02 * math.sin(yy * 7)))) for yy in (-0.8, -0.4, 0, 0.4, 0.8)], 0.05, 6)
+        s.tube(st, [f(Vector((2.13 * sx, yy, 0.52))) for yy in (-0.7, 0, 0.7)], 0.022, 5)
+        slab(s, S("plaster", "c8b860" if sx < 0 else "c8c4b8"), T(*f(Vector((2.225 * sx, 0.0, 0.43)))) @ RZ(turn + r.uniform(-0.1, 0.1)) @ RY(r.uniform(-0.3, 0.3) * crush), 0.012, 0.42, 0.12)
+        for l in range(6):
+            slab(s, S("plaster", "22222a"), T(*f(Vector((2.232 * sx, 0.0, 0.43)))) @ RZ(turn), 0.008, 0.032, 0.066, (sx * 0.004, -0.15 + 0.06 * l, 0))
         for yy in (-0.58, 0.58):
             p = f(Vector((2.08 * sx, yy, 0.62)))
             s.turned(st, p.x, p.y, p.z, [(0.07, -0.04), (0.10, 0.0), (0.10, 0.03), (0.085, 0.03), (0.05, -0.02), (0, -0.03)], 14, RZ(turn) @ RY(HALF * sx))
+            s.turned(S("ice", "b8b0a0" if sx < 0 else "a02820"), p.x, p.y, p.z, [(0, 0.028), (0.05, 0.022), (0.083, 0.0)], 14, RZ(turn) @ RY(HALF * sx))
         for uu in (-0.30, 0.13, 0.45):
-            s.tube(dark, [f(Vector((uu * 2.1, sx * 0.872, zz))) for zz in (0.32, 0.5, 0.7, 0.83)], 0.009, 4)
-        s.tube(dark, [f(Vector((uu * 2.1, sx * 0.866, 0.80))) for uu in (-0.3, -0.1, 0.13, 0.3, 0.45)], 0.008, 4)
-        s.tube(st, [f(Vector((uu * 2.1, sx * 0.88, 0.50))) for uu in (-0.44, -0.2, 0.1, 0.44)], 0.012, 4)
+            s.tube(dark, [f(Vector((uu * 2.1, sx * 0.886, zz))) for zz in (0.32, 0.5, 0.7, 0.83)], 0.010, 4)
+        s.tube(dark, [f(Vector((uu * 2.1, sx * 0.872, 0.80))) for uu in (-0.3, -0.1, 0.13, 0.3, 0.45)], 0.008, 4)
+        s.tube(st, [f(Vector((uu * 2.1, sx * 0.90, 0.50))) for uu in (-0.44, -0.2, 0.1, 0.44)], 0.014, 4)
+        for uu in (0.05, 0.37):                                            # handles
+            s.tube(st, [f(Vector((uu * 2.1 + d, sx * 0.905, 0.70))) for d in (0, 0.08, 0.16)], 0.014, 5)
+        if r.random() < 0.7:                                               # a mirror
+            p = f(Vector((-0.60, sx * 0.93, 0.92)))
+            s.tube(st, [f(Vector((-0.58, sx * 0.85, 0.86))), p], 0.014, 5)
+            slab(s, body, T(*p) @ RZ(turn + r.uniform(-0.4, 0.4)), 0.07, 0.17, 0.11)
         for uu in (-0.62, 0.62):
-            if r.random() < 0.62:
+            if r.random() < 0.62 or crush < 0.2:
                 p = f(Vector((uu * 2.1, sx * 0.80, 0.30)))
-                tilt = RZ(turn + r.uniform(-0.2, 0.2)) @ RX(HALF + r.uniform(-0.3, 0.3))
+                tilt = RZ(turn + r.uniform(-0.2, 0.2) * min(1, crush * 3)) @ RX(HALF + r.uniform(-0.3, 0.3) * min(1, crush * 3))
                 s.turned(S("concrete", "242428"), p.x, p.y, p.z, [(0.15, -0.09), (0.24, -0.09), (0.28, -0.05), (0.28, 0.05), (0.24, 0.09), (0.15, 0.09)], 18, tilt)
                 s.turned(st, p.x, p.y, p.z, [(0, 0.03), (0.05, 0.05), (0.08, 0.0), (0.15, 0.07), (0.16, 0.0), (0.15, -0.07), (0, -0.05)], 14, tilt)
-    for i in range(6):
-        slab(s, st, T(*f(Vector((-2.12, -0.32 + 0.128 * i, 0.58)))) @ RZ(turn), 0.02, 0.05, 0.16)
+                for l in range(5):
+                    a = TAU * l / 5
+                    s.turned(dark, 0, 0, 0, [(0.022, 0.0), (0.022, 0.06), (0, 0.062)], 8, T(*p) @ tilt @ T(0.105 * math.cos(a), 0.105 * math.sin(a), 0.015))
+            else:                                                          # (only the hub's left)
+                p = f(Vector((uu * 2.1, sx * 0.76, 0.32)))
+                s.turned(S("plates", "7c5040"), p.x, p.y, p.z, [(0, 0.05), (0.05, 0.05), (0.06, 0.01), (0.13, 0.0), (0.13, -0.03)], 14, RZ(turn) @ RX(HALF * sx))
+    for i in range(9):
+        slab(s, st, T(*f(Vector((-2.12, -0.40 + 0.10 * i, 0.58)))) @ RZ(turn), 0.02, 0.035, 0.16)
+    for yy in (-0.35, 0.25):                                               # wipers, or one of them
+        if r.random() < 0.7:
+            s.tube(dark, [up(-0.485, yy), up(-0.40, yy + 0.14, 0.03), up(-0.31, yy + 0.34)], 0.011, 4)
+    if bare:                                                               # what's in there
+        iron, brass = S("plates", "6c6860"), S("brass", "a09070")
+        e = lambda a, b_, h=0.0: up(a, b_, -0.16 + h)                        # noqa: E731
+        slab(s, iron, T(*e(-0.73, 0.0, 0.06)) @ RZ(turn), 0.52, 0.36, 0.20)
+        slab(s, S("plates", "a03028"), T(*e(-0.73, 0.0, 0.18)) @ RZ(turn), 0.48, 0.16, 0.07)
+        for i in range(4):
+            s.tube(brass, [e(-0.82 + 0.06 * i, 0.10, 0.21), e(-0.82 + 0.06 * i, 0.26, 0.18), e(-0.84 + 0.06 * i, 0.34, 0.04)], 0.016, 5, 8)
+        s.turned(S("plates", "2c2c30"), 0, 0, 0, [(0.17, 0), (0.17, 0.08), (0.14, 0.10), (0, 0.10)], 18, T(*e(-0.70, -0.30, 0.12)) @ RZ(turn))
+        slab(s, S("plaster", "28282c"), T(*e(-0.62, 0.50, 0.06)) @ RZ(turn), 0.24, 0.18, 0.18)
+        s.tube(dark, [e(-0.90, -0.30, 0.12), e(-0.84, -0.42, 0.2), e(-0.72, -0.5, 0.1)], 0.03, 7, 10)
+    elif crush > 0.2 and r.random() < 0.7:                                 # the yard's number on it, or a cross
+        white, mark = S("plaster", r.choice(["b8b0a0", "a88438", "984030"])), r.choice(["X", "7", "4", "X", "K"])
+        lines = {"X": [((-1, -1), (1, 1)), ((-1, 1), (1, -1))], "7": [((-1, 1), (-1, -1)), ((-1, -1), (1, 0.3))], "4": [((-1, -0.2), (0.3, 1)), ((0.3, 1), (0.3, -1)), ((-1, -0.2), (1, -0.2))], "K": [((-1, 0.8), (1, 0.8)), ((0, 0.6), (-1, -0.8)), ((0, 0.6), (1, -0.8))]}[mark]
+        for (a, b_), (c, d) in lines:
+            band = []
+            for t in range(25):
+                u_, v_ = 0.13 + 0.17 * (a + (c - a) * t / 24), 0.42 * (b_ + (d - b_) * t / 24)
+                side_ = Vector((-(d - b_) * 0.42, (c - a) * 0.36)).normalized() * 0.055 * (1 + 0.25 * noise.noise(Vector((t * 0.3, seed, 1))))
+                band.append([up(u_ + side_.x / 2.1 * w, v_ + side_.y * w, 0.014) for w in (-1, -0.5, 0, 0.5, 1)])
+            grid(s, white, band)
+        for t in range(3):                                                 # (it ran)
+            p = Vector((0.13 + r.uniform(-0.15, 0.15), r.uniform(-0.3, 0.3)))
+            s.tube(white, [up(p.x, p.y), up(p.x + 0.05, p.y + 0.01), up(p.x + r.uniform(0.07, 0.14), p.y + 0.015)], 0.010, 4)
 
 
 def folk(s):

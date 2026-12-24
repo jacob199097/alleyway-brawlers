@@ -17,6 +17,7 @@ import detail                               # noqa: E402
 import develop                              # noqa: E402
 import film                                 # noqa: E402
 import make_sets                            # noqa: E402
+import set_fine                             # noqa: E402
 
 ROOT = film.ROOT
 EYE, AT, FOV, ASIDE = (0.0, 8.0, 8.9), (0.0, 0.0, 0.35), 42.0, 0.222      # (arena_3d.gd's: Godot's axes)
@@ -43,6 +44,16 @@ def camera(table, w, h, over=OVER):
     r = bpy.context.scene.render
     r.resolution_x, r.resolution_y, r.resolution_percentage = w, h, 100
     return o
+
+
+def rays(table, over=OVER, w=None, h=None):
+    """Which way each point of the picture is from the camera (set_fine.py looks along them)."""
+    o = camera(table, w or W, h or H, over)
+    eye, turn = o.matrix_world.translation.copy(), o.matrix_world.to_3x3()
+    ty = math.tan(o.data.angle_y / 2)
+    tx = ty * (w or W) / (h or H)
+    bpy.data.objects.remove(o)
+    return lambda u, v: (eye, (turn @ Vector(((u - 0.5) * 2 * tx, (0.5 - v) * 2 * ty, -1.0))).normalized())
 
 
 # ── The set, in pieces ───────────────────────────────────────────────────────
@@ -111,7 +122,7 @@ PLACES = [[-3.75, -2.7, 0.5, 1.15], [-3.5, 3.55, 0.7, 1.0], [4.05, 3.45, -0.7, 1
 def under_cards(name, mid, size, look):
     """Which pieces lie or stand where the cards go: those are left out, but for the ground itself, grit and the place's own (look["keep"])."""
     p = name.split("|")
-    if look.get("town") or p[0] not in ("S", "Glow", "Glass") or p[1] in look.get("keep", ()):
+    if look.get("town") or p[0] not in ("S", "Glow", "Glass", "Paint", "Shatter", "Pic") or p[1] in look.get("keep", ()):
         return np.zeros(len(mid), bool)
     inside = np.hypot((mid[:, 0] - TABLE[0]) / TABLE[2], (mid[:, 1] - TABLE[1]) / TABLE[3]) < 1
     inside &= (mid[:, 2] < 2.5) & (size.max(1) < 8.6)
@@ -488,6 +499,7 @@ def arena(name, about, names, out, k, only):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     s = set_places.make_set(name)
     look = dict(LOOKS.get(name, {}))
+    set_fine.fine(s, name, rays(about.get("table", {})), TABLE + (), keep=[(p[0], -p[1], 0.55) for p in about.get("table", {}).get("props") or PLACES])
     if look.get("apron"):                                                    # (more ground, where the picture sees past the set's edge)
         s.ground(make_sets.S(*look["apron"]), -45, -16, 45, 45, -0.25, 0.12, 1.0, 1.5)
     table = about.get("table", {})
@@ -499,10 +511,11 @@ def arena(name, about, names, out, k, only):
         if was in bpy.data.materials:
             bpy.data.materials[was].name = now
     for m in bpy.data.materials:
-        if m.name.split("|")[0] in ("S", "Glow", "City", "Water", "Glass", "Sky", "Pane", "Turned"):
+        if m.name.split("|")[0] in film.KINDS:
             film.make(m, look)
     light(about, look)
     v = bpy.context.view_layer
+    bpy.context.scene.world.light_settings.distance = look.get("nook", 2.0)  # (how near something has to be to shade a corner: farther than that it only dims the lamps)
     v.use_pass_z = v.use_pass_normal = v.use_pass_emit = v.use_pass_ambient_occlusion = True
     v.lightgroups.add(name="lamps")
     for n in ("wet", "hot"):
@@ -522,11 +535,11 @@ def arena(name, about, names, out, k, only):
     for o in swims:
         o.hide_render = True
     print("%s: built in %.1f s, %d faces" % (name, time.time() - t0, sum(len(o.data.polygons) for o in got.back + got.stands + got.moves)), flush=True)
-    w, h = int(W * k), int(H * k)
+    w, h, pen = int(W * k), int(H * k), min(k, 1.0 + (k - 1.0) * 0.3)          # (filmed bigger than life, its lines and brush stay fine)
     pic = lambda n: os.path.join(out, n)                                    # noqa: E731
     if only == "look":                                                      # (one picture to judge it by, moving things in it)
         a = shoot(name, w, h, OVER, table, got.back + got.stands + rest, [], 64, out)
-        develop.write(pic(name + "_look.webp"), burnt(develop.develop(a, look, k), a, got, table, OVER), 90)
+        develop.write(pic(name + "_look.webp"), burnt(develop.develop(a, look, pen), a, got, table, OVER), 90)
         return
     if only == "spots":                                                     # (just where its flames and lamps are)
         spots(got, table, shoot(name, 480, 320, 1280 / 1080, table, got.back + got.stands, rest, 4, out), pic(name + "_spots.json"))
@@ -534,7 +547,7 @@ def arena(name, about, names, out, k, only):
     for o in got.things:                                                    # (not even their shadows: once one's in pieces there's nothing there)
         o.hide_render = True
     a = shoot(name, w, h, OVER, table, got.back + got.stands, rest, 110, out)
-    develop.write(pic(name + ".webp"), develop.develop(a, look, k), 90)
+    develop.write(pic(name + ".webp"), develop.develop(a, look, pen), 90)
     z = np.clip(np.log(np.clip(a["Depth"], 2.0, 60.0) / 2.0) / math.log(30.0), 0, 1)
     half = lambda c: np.clip(c[:h // 2 * 2, :w // 2 * 2].reshape(h // 2, 2, w // 2, 2).mean((1, 3)), 0, 1)     # noqa: E731
     develop.write(pic(name + "_z.png"), np.stack([z[::2, ::2], half(a["wet"]), half(a["hot"])], -1))
@@ -556,7 +569,7 @@ def arena(name, about, names, out, k, only):
         bpy.context.scene.render.film_transparent = False
         al = a["alpha"]
         a["Combined"] = a["Combined"] / np.maximum(al, 0.05)[..., None]
-        p = develop.develop(a, {**look, "thick": 0.0}, k)
+        p = develop.develop(a, {**look, "thick": 0.0}, pen)
         develop.write(pic(name + "_m.webp"), fill(p, np.where(al > 0.9, 1.0, 0.0), 40 * k), 84)
     if only != "quick":
         for o in swims:
@@ -592,7 +605,7 @@ LOOKS = {
     "crossroads": {"ground": {"tint": (0.5, "282834"), "lift": 3.2, "stains": DEEP, "cracks": [{"scale": 0.5, "wide": 0.014}]}, "keep": ("asphalt",), "sky": 0.24, "exposure": 1.15, "rich": 1.2},
     "base": {"bare": True, "apron": ("soil", "98a084"), "ground": {"tint": (0.6, "4a4846"), "lift": 2.8, "stains": [(0.9, 0.56, None, 0.4), (2.6, 0.62, None, 0.4), (1.6, 0.60, "2c2418", 0.6)], "cracks": [{"scale": 0.45, "wide": 0.016}, {"scale": 1.3, "wide": 0.010, "from": 0.48}]}, "wet": 0.8, "sky": 0.16, "key": 0.4, "over": ("fff0dc", 330), "white": (0.97, 0.98, 1.12)},
     "junkyard": {"ground": {"tint": (0.75, "4c3c30"), "lift": 2.8, "stains": DEEP + [(1.3, 0.62, "100c0a", 0.8)], "cracks": [{"scale": 0.9, "wide": 0.012, "from": 0.5}]}, "wet": 0.4, "sky": 0.9, "key": 2.2, "over": ("ffe4cc", 600), "exposure": 1.2, "rich": 1.05, "white": (0.94, 1.0, 1.12)},
-    "docks": {"ground": {"stains": [(0.9, 0.56, None, 0.25), (2.6, 0.62, None, 0.35)]}, "wet": 0.85, "sky": 0.45, "key": 1.0, "over": ("b8c8e0", 380), "water": "2c7484", "white": (0.94, 1.0, 1.12)},
+    "docks": {"ground": {"stains": [(0.9, 0.56, None, 0.25), (2.6, 0.62, None, 0.35)]}, "wet": 0.85, "sky": 0.45, "key": 1.0, "over": ("b8c8e0", 380), "water": "2c7484", "waves": (1.0, 0.8), "white": (0.94, 1.0, 1.12)},
     "crypt": {"swap": {"S|cobble|94909c": "S|concrete|6c6474"}, "ground": {"tint": (0.6, "443c48"), "lift": 2.8, "stains": DEEP, "cracks": [{"scale": 0.42, "wide": 0.026, "glow": "ff0c28", "power": 1.3, "core": 0.0, "lit": 0.46, "out": 0.4}, {"scale": 1.1, "wide": 0.014, "from": 0.46}]}, "sky": 0.14, "key": 0.3, "over": ("d8d0d8", 480), "rest": 0.38, "white": (1.12, 1.06, 0.74)},
     "graveyard": {"litter": True, "ground": {"tint": (0.45, "4c5040"), "lift": 1.5, "stains": [(1.7, 0.47, "3c4824", 0.85), (3.2, 0.56, "4c3820", 0.7), (0.8, 0.58, None, 0.4)]}, "sky": 0.45, "key": 0.7, "over": ("b0b8d8", 330), "rich": 1.15},
     "clocktower": {"sky": 0.25, "key": 0.5, "over": ("ffd8a0", 420), "dim": {"ffe0a0": 0.4}, "white": (0.92, 1.0, 1.22), "rich": 1.0},

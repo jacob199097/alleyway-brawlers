@@ -18,6 +18,7 @@ from mathutils import Matrix, Vector, noise   # noqa: E402
 import develop                              # noqa: E402
 import film                                 # noqa: E402
 import render_arena as ra                   # noqa: E402
+import set_fine                             # noqa: E402
 import set_cards as kit                     # noqa: E402
 from make_sets import Glow, RX, RY, RZ, S, Set, T, TAU, paint                                   # noqa: E402
 from set_dress import HALF, bags, bottle, cans, cartons, cloth, figure, fusebox, grid, leaves, pallet, paper, poster, screen, shelf, slab, spots, text, tyres, vent, wallL, wallR   # noqa: E402
@@ -2539,6 +2540,9 @@ def shot(name, out, k, how):
     s, look = Set(name, sum(map(ord, name))), dict(LOOKS[name])
     name_ = look.get("file", "bg_" + name)                                   # (what the picture's called)
     ROOMS[name](s)
+    g = lambda p: (p[0], p[2], -p[1])                                        # noqa: E731  (Blender's axes to Godot's, as the arenas' tables have them)
+    table = {"eye": g(look.get("eye", EYE)), "look": g(look.get("at", AT)), "fov": look.get("fov", FOV)}
+    set_fine.fine(s, "room_" + name, ra.rays(table, 1.0, W, H), None, 40000)
     objs = []
     for key, bm in list(s.bm.items()) + [(key, bm) for how, _, where, bms, _ in s.movers for key, bm in bms.items() if not bmesh.ops.transform(bm, matrix=where, verts=bm.verts)]:
         me = bpy.data.meshes.new(key.split("|")[0])
@@ -2554,7 +2558,7 @@ def shot(name, out, k, how):
         elif p[0] == "Night":
             m.use_nodes = True
             heavens(m, *p[2:5], float(p[1]))
-        elif p[0] in ("S", "Glow", "City", "Water", "Glass", "Pic"):
+        elif p[0] in film.KINDS:
             film.make(m, look)
     objs += props(s)
     ra.light({"ambient": look.get("ambient", "504878"), "level": 1.0, "power": 0.0}, look)
@@ -2582,8 +2586,6 @@ def shot(name, out, k, how):
         o.matrix_world = Matrix.Translation((sx * 4.6, 3.6, 4.0)) @ (Vector((0, -2.2, 0.8)) - Vector((sx * 4.6, 3.6, 4.0))).to_track_quat("-Z", "Y").to_matrix().to_4x4()
         o.visible_glossy = o.visible_camera = False
     ra.cycles(256)
-    g = lambda p: (p[0], p[2], -p[1])                                        # noqa: E731  (Blender's axes to Godot's, as the arenas' tables have them)
-    table = {"eye": g(look.get("eye", EYE)), "look": g(look.get("at", AT)), "fov": look.get("fov", FOV)}
     print("%s: built in %.1f s, %d faces" % (name, time.time() - t0, sum(len(o.data.polygons) for o in objs)), flush=True)
     w, h = int(W * k), int(H * k)
     a = ra.shoot(name, w, h, 1.0, table, objs, [], {"look": 64, "map": 4}.get(how, 110), out)
