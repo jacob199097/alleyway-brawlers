@@ -71,6 +71,8 @@ Questions: ${contactLink()}.</p>
   weekly rewards you claimed.</li>
  <li><b>Crews:</b> if you join or start a crew: its name, tag and badge, your place in it and when you joined, invites and
   requests to join, the influence you won for it in each district each week, and the weekly rewards you claimed.</li>
+ <li><b>Nearby play:</b> nothing. Those matches go straight between the devices of the people playing, which see each other's name,
+  picture and deck; none of it comes to our server.</li>
  <li><b>The auction house:</b> the cards you put up for auction, their reserve and Buy Now prices, the bids you make, and who
   bought what for how much. To spot one person using several accounts to move cards or Karat between them, we also
   keep a scrambled form of the IP address you signed up from and of the ones you list and bid from: a one-way code

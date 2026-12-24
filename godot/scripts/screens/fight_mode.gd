@@ -60,13 +60,15 @@ func _ready() -> void:
 		_card(modes[i], Vector2(960 - (modes.size() * (TILE_W + 22.0) - 22.0) / 2.0 + i * (TILE_W + 22.0), TILE_Y))
 	_story_strip()
 	UI.back_button(self, func(): Game.go("main_menu"))
-	var tut := UI.button("HOW TO PLAY  ·  TUTORIAL", Game.start_tutorial, Vector2(440, 60), UI.GREEN)
-	tut.position = Vector2(960 - 220, 958)
-	add_child(tut)
+	var row: Array[Button] = [UI.button("NEARBY  ·  NO INTERNET", func(): Game.go("nearby"), Vector2(300, 60), UI.BLUE)]   # (screens/nearby.gd)
 	if not Game.offline:
-		var lb := UI.button("🏆  LEADERBOARD", func(): Game.go("leaderboard"), Vector2(300, 60), UI.GOLD)
-		lb.position = Vector2(400, 958)
-		add_child(lb)
+		row.append(UI.button("🏆  LEADERBOARD", func(): Game.go("leaderboard"), Vector2(260, 60), UI.GOLD))
+	row.append(UI.button("HOW TO PLAY  ·  TUTORIAL", Game.start_tutorial, Vector2(340, 60), UI.GREEN))
+	var x := 256.0   # (between BACK and the weekly challenge)
+	for b in row:
+		b.position = Vector2(x, 994)
+		add_child(b)
+		x += b.custom_minimum_size.x + 16.0
 	if not Game.offline:
 		_weekly()
 

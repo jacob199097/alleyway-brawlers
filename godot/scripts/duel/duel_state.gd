@@ -76,6 +76,7 @@ var teams := {}              # Turf Defense: seat -> team (teammates aren't foes
 var _healing := false        # "when you gain Morale" effects are running (they can't set themselves off)
 var _take_self := false      # a card just milled or discarded may take itself from the Gutter (_to_gutter_fx)
 var first_seat := "player"
+var _opening := false         # the opening hands are being kept or redrawn: turn 1 hasn't begun
 var places := {}             # FFA: side -> finishing place (1 = the winner)
 
 
@@ -1074,14 +1075,18 @@ func start() -> void:
 		for side in order:
 			_draw(side, true)
 	# Each player may redraw their opening hand once, in turn order; then turn 1 begins
+	_opening = true
 	_mulligan_chain(order, 0)
 	_flush_asks()
 
 
 func _mulligan_chain(order: Array, k: int) -> void:
+	while k < order.size() and _is_out(order[k]):   # (left already: nothing to ask them)
+		k += 1
 	if k < order.size():
 		_ask_mulligan(order[k], func(): _mulligan_chain(order, k + 1))
 	else:
+		_opening = false
 		_begin_turn()
 
 
@@ -2178,9 +2183,16 @@ func _sweep_out() -> void:
 	if not changed or winner != "":
 		return
 	_asks = _asks.filter(func(a): return not _is_out(a.side))
+	var redraw := {}
 	if pending.has("side") and _is_out(str(pending.side)):
+		redraw = pending
 		pending = {}
-	while winner == "" and _is_out(active):
+	if _opening:   # (before turn 1: the next player starts instead, and the redraws go on without them)
+		if _is_out(active):
+			active = _next_seat(active)
+		if redraw.get("key", "") == "mulligan":
+			_run_answer(redraw.cb.bind("keep"))
+	while winner == "" and not _opening and _is_out(active):
 		for side in seats:
 			for c in sides[side].field:
 				if c != null:

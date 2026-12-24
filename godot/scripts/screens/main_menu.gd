@@ -26,6 +26,7 @@ func _ready() -> void:
 	_build_quests()
 	_intro()
 	if not Game.offline:
+		preload("res://scripts/near/near_decks.gd").remember()   # (this device keeps their decks, for playing nearby with no internet)
 		Net.rejoin()   # a match still running (the game closed mid-match) opens again
 		await _daily()
 		if not is_inside_tree():
@@ -42,7 +43,7 @@ func _ready() -> void:
 			[["PLAY TUTORIAL", Game.start_tutorial, UI.GREEN], ["NOT NOW", func(): pass]])
 	_patch_notes(returning)
 	if Game.offline:
-		var l := UI.label("OFFLINE  ·  vs CPU with the starter deck  ·  nothing is saved", 22, UI.PURPLE, true)
+		var l := UI.label("OFFLINE  ·  vs CPU, or friends nearby (PLAY, then NEARBY)  ·  nothing is saved", 22, UI.PURPLE, true)
 		l.size = Vector2(1920, 30)
 		l.position = Vector2(0, 1040)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

@@ -47,6 +47,8 @@ jobs:
         run: node shared/clans.test.mjs
       - name: Card Forge passives do what their text says
         run: node shared/duel/passives.test.mjs
+      - name: The game's own copy of the starter decks (nearby play)
+        run: node tools/make_starters.mjs --check
       - name: Free-for-all rules (3-4 players)
         run: node shared/duel/ffa.test.mjs
       - name: Deck searches and set Hustles
@@ -268,6 +270,8 @@ jobs:
         run: timeout 300 ~/godot/godot --headless --path godot res://tests/scripts_compile.tscn
       - name: Duel screen smoke test
         run: timeout 600 ~/godot/godot --headless --path godot res://tests/ui_smoke.tscn
+      - name: Nearby play (codes, decks from other devices, whole matches, a party over the network)
+        run: timeout 300 ~/godot/godot --headless --path godot res://tests/near_test.tscn
       - name: Tutorial smoke test
         run: timeout 600 ~/godot/godot --headless --path godot res://tests/tutorial_smoke.tscn
       - name: Touch controls (Android)

@@ -335,6 +335,10 @@ func _ready() -> void:
 	_build_detail()
 	var me := Game.player
 	var online_start: Dictionary = Game.duel_setup.get("start", {}) if Game.duel_setup.get("online", false) else {}
+	if online_start.get("near", false):   # (nearby play: as the others see them, account or not)
+		var mine = online_start.players.get("player") if online_start.get("players") is Dictionary else online_start.get("you")
+		if mine is Dictionary:
+			me = me.merged(mine, true)
 	if str(online_start.get("mode", "")) == "ffa":
 		_setup_ffa_sides(online_start)
 		if crossroads and ResourceLoader.exists("res://assets/arena_ffa.jpg"):   # the crossroads, covering the screen
@@ -429,7 +433,7 @@ func _ready() -> void:
 		else:
 			_build_panel("opponent", $HUD/UI/OppPanel, str(opp.get("username", "RIVAL")).to_upper().left(12),
 				str(opp.get("avatar_url")) if opp.get("avatar_url") else "",
-				"LV %d  ·  %s" % [int(opp.get("level", 1)), str(opp_title).to_upper() if opp_title is String and opp_title != "" else "ONLINE"], int(opp.get("level", 1)))
+				"LV %d  ·  %s" % [int(opp.get("level", 1)), str(opp_title).to_upper() if opp_title is String and opp_title != "" else ("NEARBY" if online_start.get("near", false) else "ONLINE")], int(opp.get("level", 1)))
 	# Each player's mastery with their deck's clan, under their level and title (the server sends it)
 	if not online_start.is_empty() and not _coop and not _ffa:
 		_clan_line($HUD/UI/PlayerPanel, online_start.get("you", {}))
@@ -1584,7 +1588,7 @@ func _on_net_event(name: String, data) -> void:
 			_pump()
 		"mp:over":
 			_over = data
-			if str(data.get("reason", "")) != "morale" and _mode != "over":
+			if not str(data.get("reason", "")) in ["morale", "deck_out"] and _mode != "over":   # (those play out on the board)
 				_mode = "over"
 				_cancel_interaction()
 				var won: bool = data.get("result") == "win"
@@ -1657,7 +1661,7 @@ func _on_net_closed() -> void:
 	# (just back from a phone's background: the seat was kept and the connection is coming back at once)
 	var back := Time.get_ticks_msec() - Net.resumed_msec < 15000
 	if _mode != "over" and not _spectating and not back:   # (the server keeps the seat for 60 seconds: backend/socket/onlineMatch.js)
-		_countdown_box("CONNECTION LOST — RECONNECTING…", "Your seat is kept for a minute. If the game closed, open it again to rejoin.", 60, RED)
+		_countdown_box("CONNECTION LOST — RECONNECTING…", "Your seat is kept for a minute. Stay close, on the same network." if Net.near.on() else "Your seat is kept for a minute. If the game closed, open it again to rejoin.", 60, RED)
 	elif _mode != "over":
 		_show_net_banner("RECONNECTING…" if back else "CONNECTION LOST — RECONNECTING…")
 
@@ -7585,6 +7589,7 @@ func _finish_match(won: bool) -> void:
 			await get_tree().process_frame
 			waited += get_process_delta_time()
 		Game.match_result.online = true
+		Game.match_result.near = Game.duel_setup.get("start", {}).get("near", false)   # (nearby play: no rewards, scripts/near)
 		Game.match_result.mode = str(Game.duel_setup.get("start", {}).get("mode", ""))
 		Game.match_result.match_id = ""
 		Game.match_result.reason = str(_over.get("reason", "morale"))
@@ -11102,7 +11107,7 @@ func _on_menu_choice(choice: String) -> void:
 				UI.dialog(overlay, "LEAVE THE FREE-FOR-ALL?", "You're out, in the last place still open, and the others play on.", [
 					["CONCEDE", func(): Net.send("ffa:concede", {"matchId": _match_id}), RED], ["KEEP FIGHTING", func(): pass]])
 				return
-			UI.dialog(overlay, "CONCEDE THE MATCH?", "Your opponent wins and the match is recorded as a loss.", [
+			UI.dialog(overlay, "CONCEDE THE MATCH?", "Your opponent wins." if Net.near.on() else "Your opponent wins and the match is recorded as a loss.", [
 				["CONCEDE", func(): Net.send("mp:concede", {"matchId": _match_id}), RED], ["KEEP FIGHTING", func(): pass]])
 		"STOP WATCHING":
 			_stop_watching()
@@ -11422,7 +11427,7 @@ func _show_out_panel(data: Dictionary) -> void:
 			box.queue_free(), Vector2(240, 56)))
 	row.add_child(UI.button("LEAVE", func():
 		Net.send("ffa:quit")
-		Game.match_result = {"result": "loss", "online": true, "mode": "ffa", "turns": duel.turn,
+		Game.match_result = {"result": "loss", "online": true, "near": data.get("near", false), "mode": "ffa", "turns": duel.turn,
 			"player_morale": 0, "opponent_morale": "—", "cards_played": _cards_played, "mvp": {}, "reason": "morale"}
 		_ffa_result_into(Game.match_result, data)
 		Game.go("post_match"), Vector2(200, 56), RED))

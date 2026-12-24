@@ -29,6 +29,7 @@ var _retry_delay := 1.0
 var _banners: Array = []      # achievements waiting to be shown, one banner at a time
 var _banner_layer: CanvasLayer
 var push: Node                # phone notifications (scripts/push.gd): started once connected
+var near: Node                # nearby play, with no server (scripts/near/near.gd): while a party is on, messages go to its host
 
 
 func _ready() -> void:
@@ -38,6 +39,8 @@ func _ready() -> void:
 	add_child(chat)
 	push = preload("res://scripts/push.gd").new()
 	add_child(push)
+	near = preload("res://scripts/near/near.gd").new()
+	add_child(near)
 
 
 ## When a phone last brought the game back from the background (Time.get_ticks_msec)
@@ -60,6 +63,8 @@ func _notification(what: int) -> void:
 
 
 func connect_to_server() -> void:
+	if near.on():   # (when the party's over: near.gd _end)
+		return
 	_want = true
 	if _connecting or is_open or Api.token == "":
 		return
@@ -95,6 +100,8 @@ func rejoin() -> void:
 
 
 func send(name: String, data := {}) -> bool:
+	if near.on():
+		return near.send(name, data)
 	if not is_open:
 		return false
 	_ws.send_text("42" + JSON.stringify([name, data]))

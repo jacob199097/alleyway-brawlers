@@ -13,6 +13,7 @@ const SCREENS := {
 	"rps": "res://scenes/rps.tscn",
 	"matchmaking": "res://scenes/matchmaking.tscn",
 	"ffa_lobby": "res://scenes/ffa_lobby.tscn",
+	"nearby": "res://scenes/nearby.tscn",
 	"turf_defense": "res://scenes/turf_defense.tscn",
 	"story": "res://scenes/story.tscn",
 	"duel": "res://scenes/duel.tscn",
@@ -49,6 +50,8 @@ const DEFAULT_SETTINGS := {
 	"turn_alert": true,             # flash the taskbar + sound when it's your move and the game isn't in front
 	"rival_emotes": true,           # show the opponent's emotes
 	"play_of_match": true,          # your biggest turn, before the results (ui/play_of_match.gd)
+	"near_name": "",                # nearby play with no account signed in: what the others see (screens/nearby.gd)
+	"near_deck": "",                # and the deck last played there
 	"haptics": true,                # phones and controllers: a buzz on big hits and KOs (Game.buzz)
 	"adaptive_music": true,         # the duel's music opens up and layers come in as it heats up (duel.gd _heat_music)
 	"phone_notifications": true,    # Android: invites, the daily reward, results and updates (scripts/push.gd)
@@ -75,7 +78,7 @@ const ErrorReport := preload("res://scripts/error_report.gd")
 const ERROR_SEND_SECS := 20.0
 const UPDATE_CHECK_SECS := 300.0   # while the game is open: is there a new version?
 ## Screens where an update prompt would interrupt play (it waits for the next check)
-const BUSY_SCREENS := ["boot", "duel", "matchmaking", "ffa_lobby", "turf_defense", "story", "rps", "post_match"]
+const BUSY_SCREENS := ["boot", "duel", "matchmaking", "ffa_lobby", "nearby", "turf_defense", "story", "rps", "post_match"]
 
 var settings := DEFAULT_SETTINGS.duplicate()
 var player := {}            # /api/profile/me

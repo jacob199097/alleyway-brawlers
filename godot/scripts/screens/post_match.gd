@@ -68,13 +68,14 @@ func _ready() -> void:
 		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		art.add_child(l)
 	# The two buttons, under the title (the artwork leaves room for them)
-	var again := "turf_defense" if d.get("coop", false) else "ffa_lobby" if d.get("ffa", false) else "fight_mode"
+	var near: bool = d.get("near", false)   # (nearby play: back to the party, scripts/near)
+	var again := "nearby" if near else "turf_defense" if d.get("coop", false) else "ffa_lobby" if d.get("ffa", false) else "fight_mode"
 	var story: Dictionary = d.get("story", {}) if d.get("story") is Dictionary else {}
 	if not story.is_empty():   # (on to the next mission, or this one again)
 		again = "story"
 		Game.story_at = {"clan": story.clan, "chapter": int(story.pick) if story.get("pick") is int else 0 if _won else int(story.chapter)}
 	_result_button(Vector2(645, 488), ("NEXT MISSION" if _won and not story.get("pick") is String else "THE STORY") if not story.is_empty() else "FIGHT AGAIN" if d.get("coop", false) else "BRAWL AGAIN", UI.RED, func(): Game.go(again))
-	_result_button(Vector2(975, 488), "MENU", UI.BLUE, func(): Game.go("main_menu"))
+	_result_button(Vector2(975, 488), "LEAVE" if near else "MENU", UI.BLUE, (func(): _leave_party()) if near else func(): Game.go("main_menu"))
 	if not play.is_empty():
 		var again_ := UI.button("▶ PLAY OF THE MATCH", func(): PlayOfMatch.open(self, play, str(d.get("arena", "")), true), Vector2(320, 52), UI.GOLD)
 		again_.position = Vector2(1560, 40)
@@ -96,7 +97,7 @@ func _ready() -> void:
 	if d.get("online", false):
 		Game.load_veterans()   # (the library and the next duel show the new marks)
 	_submit(d)
-	if d.get("online", false) and not str(d.get("mode", "")).begins_with("cpu") and str(d.get("mode", "")) != "" and not d.get("ffa", false) and not d.get("coop", false):
+	if d.get("online", false) and not near and not str(d.get("mode", "")).begins_with("cpu") and str(d.get("mode", "")) != "" and not d.get("ffa", false) and not d.get("coop", false):
 		_rematch_box()
 	_build_fx()
 	_reveal(art, shine, rays, panels)
@@ -993,6 +994,15 @@ func _spin_rays(center: Vector2, reach: float, col: Color, count: int) -> Node2D
 	return rays
 
 
+## Nearby play: out of the party. The host's closes for everyone, so it asks first.
+func _leave_party() -> void:
+	if Net.near.role == "host" and Net.near.party.get("players", []).size() > 1:
+		UI.dialog(self, "CLOSE THE GAME?", "You're the host: the others lose the game too%s." % (", in the middle of their match" if Net.near.party.get("playing", false) else ""), [
+			["CLOSE IT", func(): Game.go("main_menu"), UI.RED], ["STAY", func(): pass]], UI.RED)
+		return
+	Game.go("main_menu")
+
+
 ## Rewards are decided by the server (solo-match session from match/start).
 func _submit(d: Dictionary) -> void:
 	if d.get("tutorial", false):
@@ -1005,7 +1015,7 @@ func _submit(d: Dictionary) -> void:
 			_show_rewards(d.rewards)
 		else:
 			_xp_label.text = "+0 XP"
-			_rewards.text = "Rewards not recorded"
+			_rewards.text = "Nearby match: played for pride, no rewards" if d.get("near", false) else "Rewards not recorded"
 		return
 	if Game.offline or str(d.get("match_id", "")) == "":
 		_xp_label.text = "+0 XP"

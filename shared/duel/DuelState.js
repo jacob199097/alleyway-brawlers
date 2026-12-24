@@ -922,9 +922,14 @@ export class DuelState {
             for (const side of order) this._draw(side, true);
         }
         // Each player may redraw their opening hand once, in turn order; then turn 1 begins
+        this._opening = true;   // (the opening hands are being kept or redrawn: turn 1 hasn't begun)
         const chain = (k) => {
+            while (k < order.length && this.sides[order[k]].out) k += 1;   // (left already: nothing to ask them)
             if (k < order.length) this._askMulligan(order[k], () => chain(k + 1));
-            else this._beginTurn();
+            else {
+                this._opening = false;
+                this._beginTurn();
+            }
         };
         chain(0);
         this._flushAsks();
@@ -1884,8 +1889,16 @@ export class DuelState {
         }
         if (!changed || this.winner !== '') return;
         this._asks = this._asks.filter(a => !this.sides[a.side].out);
-        if (this.pending.side && this.sides[this.pending.side].out) this.pending = {};
-        while (this.winner === '' && this.sides[this.active].out) {
+        let redraw = null;
+        if (this.pending.side && this.sides[this.pending.side].out) {
+            redraw = this.pending;
+            this.pending = {};
+        }
+        if (this._opening) {   // (before turn 1: the next player starts instead, and the redraws go on without them)
+            if (this.sides[this.active].out) this.active = this._nextSeat(this.active);
+            if (redraw?.key === 'mulligan') this._runAnswer(() => redraw.cb('keep'));
+        }
+        while (this.winner === '' && !this._opening && this.sides[this.active].out) {
             for (const side of this.seats) {
                 for (const c of this.sides[side].field) if (c != null) c.mods = c.mods.filter(m => m.until_turn > this.turn);
             }

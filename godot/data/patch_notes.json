@@ -1,5 +1,16 @@
 [
     {
+        "version": "0.9.191",
+        "notes": [
+            "Nearby: play the people around you with no internet (PLAY, then NEARBY). One device hosts and the others join over the same Wi-Fi, a phone's hotspot, or Bluetooth tethering. HOW TO CONNECT on that screen has the steps.",
+            "Go one on one, or a free-for-all for up to four players, with CPUs in the empty seats if you want them.",
+            "Play a deck of your own (the game keeps a copy on your device each time you're online) or any clan's starter. Nearby matches give no rewards and aren't recorded.",
+            "Lose your connection mid-match and your seat waits a minute for you.",
+            "Free-for-all: when a player leaves while opening hands are being chosen, the others no longer wait for them.",
+            "An opponent who ran out of cards online is no longer announced as having left."
+        ]
+    },
+    {
         "version": "0.9.190",
         "notes": [
             "Crews: start one with your friends or join one (Social Club, CREWS), up to 20 players. The influence you win on the turf map counts for your crew too. Reach the week's goal together and every member who helped is paid when the week ends. The turf map shows how the crews stand and which one leads each district.",

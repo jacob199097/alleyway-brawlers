@@ -181,6 +181,7 @@ for (const target of ['assets/cards', 'godot/assets/cards']) {
     }
 }
 execFileSync(process.execPath, [join(ROOT, 'godot/tools/export_cards.mjs')], { stdio: 'inherit' });
+execFileSync(process.execPath, [join(ROOT, 'tools/make_starters.mjs')], { stdio: 'inherit' });
 
 const added = incoming.filter(id => !before[id]);
 const updated = incoming.filter(id => before[id] && JSON.stringify(before[id]) !== JSON.stringify(cards[id]));

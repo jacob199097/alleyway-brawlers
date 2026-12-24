@@ -102,6 +102,10 @@ Right-click any card to zoom it.
 | `scripts/ui/stage_3d.gd` | A 3D place, its light, weather and what moves in it: the base of the arenas and the turf map. |
 | `scripts/ui/city_3d.gd` | The city in 3D: Story Mode's map and the fight screen's strip. |
 | `scripts/ui/pack_3d.gd` | The foil pack that the pack opening tears. |
+| `scripts/near/near.gd` | Nearby play without internet (`Net.near`): the party, the links between devices, codes, finding games on the network. |
+| `scripts/near/near_match.gd`, `near_view.gd` | A nearby match on the host's device, and what each player may see of it. |
+| `scripts/near/near_decks.gd` | The decks and name kept on the device for nearby play, and the check of other devices' decks. |
+| `scripts/screens/nearby.gd` | The nearby screen: host, join, the party, how to connect. |
 | `scripts/duel/hype.gd` | Crowd Hype, the D to S meter in 1v1 matches. Display only: it changes no rule and pays nothing. |
 | `shaders/card.gdshader` | 3D tilt, light sheen and holographic foil (Epic and Legendary) for every card, in the duel and the menus. |
 | `shaders/post.gdshader` | Full-screen hit effects: shockwaves, colour split, impact frames, and the red low-Morale vignette. |
@@ -169,6 +173,12 @@ each other; add `--drop` to one to test reconnecting, or `--concede` to test con
 ```
 godot --headless --fixed-fps 60 --path godot res://tests/online_bot.tscn -- a@test http://127.0.0.1:3999 --autoplay
 godot --headless --fixed-fps 60 --path godot res://tests/online_bot.tscn -- b@test http://127.0.0.1:3999 --autoplay
+```
+Nearby play needs no server: its automated test, then two copies of the game playing each other through the screens.
+```
+godot --headless --fixed-fps 60 --path godot res://tests/near_test.tscn    # nearby play: codes, decks, whole matches of 2 to 4, dropping out
+godot --headless --fixed-fps 60 --path godot res://tests/near_bot.tscn -- host --near-key=host --players=2 --autoplay    # and, beside it, a guest:
+godot --headless --fixed-fps 60 --path godot res://tests/near_bot.tscn -- guest --near-key=anna --find --autoplay
 ```
 
 ## Notes

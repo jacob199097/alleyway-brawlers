@@ -621,7 +621,7 @@ func _screen() -> Node:
 func _overlap_tour() -> void:
 	var found := 0
 	for s in ["main_menu", "shop", "card_library", "deck_builder", "profile", "achievements", "auction_house", "territory",
-			"turf_defense", "fight_mode", "ffa_lobby", "matchmaking", "mailbox", "social", "leaderboard", "contraband", "clan_select"]:
+			"turf_defense", "fight_mode", "ffa_lobby", "matchmaking", "mailbox", "social", "leaderboard", "contraband", "clan_select", "nearby"]:
 		Game.go(s)
 		await get_tree().create_timer(3.0).timeout
 		found += _overlaps(_screen(), s)
@@ -1004,6 +1004,14 @@ func _run() -> void:
 		return
 	if "--overlaps" in OS.get_cmdline_user_args():   # (no pictures: every screen's text and buttons checked for overlaps)
 		await _overlap_tour()
+		get_tree().quit()
+		return
+	if "--nearby" in OS.get_cmdline_user_args():   # (nearby play's way in and its screen; with --phone --mobile, the same on a phone)
+		for s in ["login", "main_menu", "fight_mode", "nearby"]:
+			Game.go(s)
+			await _shot("nb_" + s, 2.8)
+		_screen()._how()
+		await _shot("nb_how", 0.8)
 		get_tree().quit()
 		return
 	if "--polish" in OS.get_cmdline_user_args():   # (0.9.148's touches; with --phone --mobile, the same on a phone)

@@ -178,4 +178,25 @@ for (const who of ['p2', 'p3', 'p4']) {
     assert.equal(fired, who === 'p4', 'end of ' + who + "'s turn: " + (who === 'p4' ? 'fires (p1 is next)' : 'not yet'));
 }
 
+// ── Leaving during the opening redraws: nobody waits on them, and turn 1 begins once ──
+for (let g = 0; g < 64; g++) {
+    const s = cpuSetup('');
+    const seats = ['p1', 'p2', 'p3', 'p4'];
+    const all = (v) => Object.fromEntries(seats.map(x => [x, v]));
+    const d = new DuelState(all(s.deck), all(s.hideout), all(s.leader), seats[g % 4], g + 1);
+    d.start();
+    for (let k = 0; k < (g >> 4) % 3; k++) d.doAction(d.pending.side, { kind: 'choose', option: 'keep' });   // (some have answered)
+    const gone = seats[(g >> 2) % 4];
+    d.concede(gone, 'disconnect');
+    const seen = new Set();
+    while (d.pending.key === 'mulligan') {
+        assert.ok(!d.sides[d.pending.side].out && !seen.has(d.pending.side), `game ${g}: only those still in are asked, once`);
+        seen.add(d.pending.side);
+        d.doAction(d.pending.side, { kind: 'choose', option: 'keep' });
+    }
+    assert.ok(!d.sides[d.active].out, `game ${g}: the turn is someone's who is still in`);
+    assert.equal(d.turn, 1);
+    assert.equal(seats.reduce((n, x) => n + d.sides[x].turns, 0), 1, `game ${g}: one turn has begun`);
+}
+
 console.log('FFA rules: all good');

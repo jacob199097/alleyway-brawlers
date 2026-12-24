@@ -66,7 +66,7 @@ func _ready() -> void:
 	col.add_child(UI.button("Forgot password?", _forgot, Vector2(640, 48)))
 	var sep := HSeparator.new()
 	col.add_child(sep)
-	col.add_child(UI.button("PLAY OFFLINE  (VS CPU)", func():
+	col.add_child(UI.button("PLAY OFFLINE  (CPU, OR FRIENDS NEARBY)", func():
 		Game.play_offline()
 		Game.go("main_menu"), Vector2(640, 60), UI.PURPLE))
 	var server := UI.label("Server: %s" % Api.base_url(), 18, UI.MUTED)

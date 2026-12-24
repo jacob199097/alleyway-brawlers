@@ -55,6 +55,12 @@
   `tools/blender/set_table.py`), clickable (`arena_touch.gd`); the turf map is a 3D city (`ui/turf_3d.gd`, `set_turf.py`). Phones, the "3D Arenas"
   setting off and arenas without a set use the paintings, so those stay. A new arena: its set, its `table`, and a district in `set_turf.py` +
   `stage.json` `turf.districts` (until then the turf map falls back to its painting). `tests/arena_preview.tscn` photographs them.
+- Nearby play (no internet: Wi-Fi, a hotspot or Bluetooth tethering; 1v1 or a free-for-all of up to 4, no rewards): one device hosts.
+  `godot/scripts/near/`: `near.gd` (`Net.near`: the party, the links, codes, finding games; `Net.send` goes to it while a party is on),
+  `near_match.gd` + `near_view.gd` (the match and what each player may see: the same as `onlineMatch.js` / `ffaMatch.js`, so change them
+  together), `near_decks.gd` (decks and names kept on the device; checks other devices' decks), screen `screens/nearby.gd`. The starters it
+  offers are `godot/data/starters.json`: `node tools/make_starters.mjs` after changing one in `shared/clans.js`. Tests: `tests/near_test.tscn`, and
+  `tests/near_bot.tscn` (several copies of the game on one PC). Godot has no Bluetooth of its own: a direct link needs an Android plugin.
 - Rivalries (two players' record in the 1v1 opening, a little more XP at stake): `backend/economy/rivalry.js`, from the matches table.
 - Ranked seasons: `backend/economy/seasons.js` (numbers in `season_settings.js`, each season's prize card (Kingpin and Legend) in
   `shared/seasons.js`), `godot/scripts/ui/seasons.gd`. Rewards go by the highest rank reached, claimed in the game; a new
