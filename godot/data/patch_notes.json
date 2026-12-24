@@ -1,5 +1,12 @@
 [
     {
+        "version": "0.9.189",
+        "notes": [
+            "A fresh full version of the game for Windows and Mac. Download it once, and the updates after it are small again.",
+            "Updates inside the game download much faster."
+        ]
+    },
+    {
         "version": "0.9.188",
         "notes": [
             "Story Mode: six campaigns, one for each clan, told as comic book pages. Your choices decide which road you take and who you fight. Every campaign has eight missions and two endings, and a bar shows how much of it you have seen. Play it again to take another way.",

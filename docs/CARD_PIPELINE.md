@@ -134,6 +134,10 @@ somewhere else).
 
     scp builds/AlleywayBrawlers-<version>-windows.zip jacob199097@192.168.0.200:/opt/Turf_War/downloads/
 
+**Make patches on the PC that made the full build**, or copy its `godot/.godot/imported` (and `builds/android_project/.godot/imported`)
+over first, along with `builds/<platform>_<patchBase>/`. Two PCs convert the same picture to slightly different files, and every one
+of them then counts as changed: 0.9.188 came out at 1.2 GB instead of 0.6 GB that way. Look at the size `make_patch` prints.
+
 If a patch ever stops the game from starting, the game notices on the next start, runs the full
 build's own code instead and doesn't download that patch again.
 
