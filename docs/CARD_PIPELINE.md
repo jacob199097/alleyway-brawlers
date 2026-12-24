@@ -162,6 +162,13 @@ somewhere else).
 
     scp builds/AlleywayBrawlers-<version>-windows.zip jacob199097@192.168.0.200:/opt/Turf_War/downloads/
 
+**Full downloads of the version that's already out** (0.9.197 was the first): once the patch has grown, new players would download
+the old full build and then the whole patch. Build all three platforms at the current version (as above, `tools/build_mac.mjs` and
+`tools/build_android.mjs`) and deploy them with `--build --build-mac --build-android`, but leave the version, `minimum` and every
+`patchBase` alone: new players start on the latest version, and older installs keep taking the patch. Patches are still made
+against the `patchBase` build, so keep that one's folders in `builds/`. A patch leaves out files that are the same as in the
+`patchBase` build, so don't put a file back exactly as it was there: the newer full build would keep its own copy.
+
 **Make patches on the PC that made the full build**, or copy its `godot/.godot/imported` (and `builds/android_project/.godot/imported`)
 over first, along with `builds/<platform>_<patchBase>/`. Two PCs convert the same picture to slightly different files, and every one
 of them then counts as changed: 0.9.188 came out at 1.2 GB instead of 0.6 GB that way. Look at the size `make_patch` prints.
