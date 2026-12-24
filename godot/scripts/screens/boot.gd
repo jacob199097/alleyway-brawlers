@@ -174,6 +174,7 @@ func _apply_patch(p: Dictionary) -> bool:
 	_build_panel("UPDATING TO v%s" % version, "Downloading a small update. The game restarts when it's done.", "0%")
 	var http := HTTPRequest.new()
 	http.timeout = 0.0   # (a patch can take minutes on a slow line: it only gives up when it stalls, below)
+	http.download_chunk_size = 1 << 20   # (it reads one piece a frame: the usual 64 KB held every download to 4 MB/s)
 	add_child(http)
 	var err := http.request(Api.base_url() + str(p.path))
 	var result: Array = []

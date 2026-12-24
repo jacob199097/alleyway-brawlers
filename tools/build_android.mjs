@@ -64,8 +64,8 @@ const LIGHTER = [
 
 ];
 
-// What a phone's build leaves out: the 3D arenas and the turf map's city (phones show the paintings).
-const LEFT_OUT = /^assets\/(models\/(set_|city\.glb)|surfaces\/[^/]+\.)/;
+// What a phone's build leaves out: the 3D arenas, the arenas' props and the turf map's city (phones show the paintings).
+const LEFT_OUT = /^assets\/(models\/(set_|prop_|city\.glb)|surfaces\/[^/]+\.)/;
 
 const signing = debug || prepare ? null : releaseKey();
 const PUSH = join(ROOT, 'android', 'alleyway_push');

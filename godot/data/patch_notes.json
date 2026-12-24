@@ -1,5 +1,16 @@
 [
     {
+        "version": "0.9.188",
+        "notes": [
+            "Story Mode: six campaigns, one for each clan, told as comic book pages. Your choices decide which road you take and who you fight. Every campaign has eight missions and two endings, and a bar shows how much of it you have seen. Play it again to take another way.",
+            "Play Story Mode alone or in co-op with a friend. In co-op the missions, rewards and choices count for both of you, and the fights are far harder.",
+            "On a computer, matches now play in live 3D arenas: click on things around the board and they answer. The turf map is a whole 3D city you can fly around. Prefer the paintings? Turn off 3D Arenas in Settings.",
+            "Every clan has a 3D totem and its own finisher to end a match, foil packs are in 3D, and the crowd gets louder the better the fight.",
+            "Rivalries: the opening of a 1v1 shows your record against that player, with a little extra XP for the winner.",
+            "Card pictures and text are smoother everywhere in the game."
+        ]
+    },
+    {
         "version": "0.9.187",
         "notes": [
             "In a match, a card with long text now has a scroll bar beside its text in the card panel: drag it, or use the mouse wheel over the text, to read the rest."
