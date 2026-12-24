@@ -1,0 +1,19 @@
+{
+    "_about": "Crowd Hype (1v1): how much of a show a player puts on, from D to S. The game's meter (godot/scripts/duel/hype_count.gd) and the server's own count (backend/economy/hype.js), which pays for it, both read this. ranks: the points each takes and the Karat it pays at the end of a match (CPU matches pay their share, like the rest of the rewards). gains: points per event; repeats of one kind in a turn are worth `again` of the last (KOs instead add ko_more each). cool: what is left after each of your turns.",
+    "ranks": [
+        {"letter": "", "name": "", "points": 0, "color": "7d8597", "karat": 0},
+        {"letter": "D", "name": "NOTICED", "points": 60, "color": "8ecae6", "karat": 0},
+        {"letter": "C", "name": "HEATING UP", "points": 180, "color": "3ddc84", "karat": 0},
+        {"letter": "B", "name": "ON FIRE", "points": 350, "color": "ffd166", "karat": 5},
+        {"letter": "A", "name": "UNSTOPPABLE", "points": 580, "color": "ff7b3a", "karat": 10},
+        {"letter": "S", "name": "ALLEY LEGEND", "points": 800, "color": "ff3d81", "karat": 20}
+    ],
+    "top": 940,
+    "cool": 0.72,
+    "again": 0.6,
+    "gains": {
+        "summon": 12, "summon_rarity": 10, "hustle": 16, "combo": 25, "combo_link": 15, "ambush": 55, "negated": 60,
+        "promote": 60, "awaken": 140, "heist": 35, "clash": 14, "overkill": 40, "ko": 45, "ko_more": 30, "lost": 15,
+        "leader_down": 160, "damage_per": 25, "damage_min": 5, "damage_max": 90
+    }
+}

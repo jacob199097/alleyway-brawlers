@@ -41,6 +41,7 @@ const { arenaPlay } = require('./arenaPlay');   // (throwing the arena's things 
 const rivalry = require('../economy/rivalry');   // (two players' record against each other)
 const contracts = require('../economy/contracts');   // (judging them; the database parts come in through deps)
 const veterans = require('../economy/veterans');   // (card mastery quests: what each card did, counted from the events)
+const hype = require('../economy/hype');           // (Crowd Hype: counted from the same events)
 
 const TURN_SECS        = 90;    // a player who doesn't act for this long is auto-played
 // Once auto-played, a player who still isn't acting gets AWAY_SECS per move, and loses after
@@ -234,6 +235,7 @@ function forSeat(v, seat) {
  * @param {(district) => object|null} [deps.districtGang]  the gang running a district ({name, district, seed}): a turf map fight's CPU
  *        m = {playerId, outcome, mode, difficulty, clan, kos, promotes, awakens, morale}
  * @param {(deckId, outcome) => Promise} [deps.recordDeck]  a deck's games and wins
+ * @param {(playerId, tracker, {pays, cpu}) => Promise} [deps.settleHype]  a match's Crowd Hype (economy/hype.js) → {letter, karat}
  * @param {(row) => Promise} [deps.recordStats]  a finished match for the balance dashboard (match_stats)
  * @param {(playerId, week) => Promise<object|null>} [deps.claimChallenge]  a won weekly challenge → its banner (first win only)
  * @param {(playerId) => boolean} [deps.isBusyElsewhere]  in a free-for-all lobby or match (socket/ffaMatch.js)
@@ -394,8 +396,8 @@ function createOnlineService(io, deps) {
         const match = {
             id: randomUUID(), mode, state, startedAt: Date.now(), over: false, timer: null, challenge, arena: where, series, story,
             seats: {
-                player: { ...a, connected: true, grace: null, cardsPlayed: 0, idle: 0, kos: 0, promotes: 0, awakens: 0, drawn: new Set(), played: new Set(), vet: veterans.tracker() },
-                opponent: { ...b, connected: true, grace: null, cardsPlayed: 0, idle: 0, kos: 0, promotes: 0, awakens: 0, drawn: new Set(), played: new Set(), vet: veterans.tracker() },
+                player: { ...a, connected: true, grace: null, cardsPlayed: 0, idle: 0, kos: 0, promotes: 0, awakens: 0, drawn: new Set(), played: new Set(), vet: veterans.tracker(), hype: hype.tracker() },
+                opponent: { ...b, connected: true, grace: null, cardsPlayed: 0, idle: 0, kos: 0, promotes: 0, awakens: 0, drawn: new Set(), played: new Set(), vet: veterans.tracker(), hype: hype.tracker() },
             },
         };
         // Everything needed to play the match again (replays: routes/replays.js, replaySteps)
@@ -536,6 +538,7 @@ function createOnlineService(io, deps) {
             for (const seat of ['player', 'opponent']) {
                 if (match.seats[seat].contract) contracts.track(match.seats[seat].contract, ev, seat);
                 veterans.track(match.seats[seat].vet, ev, seat);
+                hype.track(match.seats[seat].hype, ev, seat);
             }
         }
         const doneNow = {};   // seat → its contract, just done (a "contract" event in that player's update)
@@ -697,6 +700,16 @@ function createOnlineService(io, deps) {
         } catch (err) {
             console.error('[Online] Rewards failed:', err.message);
         }
+        // The crowd (economy/hype.js): each player's best rank, paid win or lose (before achievements: they count it)
+        const hypes = {};
+        for (const [seat, s] of Object.entries(match.seats)) {
+            if (s.bot || !deps.settleHype) continue;
+            const r = rewards[s.playerId];
+            hypes[s.playerId] = await Promise.resolve(deps.settleHype(s.playerId, s.hype, { pays: !match.story && !!r && !r.dailyCapReached,
+                cpu: bot ? { difficulty: bot.level || 'normal', ranked: match.mode === 'cpu_ranked', stars: bot.stars || null } : null }))
+                .catch(err => { console.error('[Online] Hype failed:', seat, err.message); return null; });
+            if (r?.newKarat !== undefined) r.newKarat += hypes[s.playerId]?.karat || 0;
+        }
         // Each deck's record, and the match for the balance dashboard
         for (const seat of ['player', 'opponent']) {
             const s = match.seats[seat];
@@ -780,6 +793,7 @@ function createOnlineService(io, deps) {
                 mastery: mastery[s.playerId] || null,
                 veterans: veterans[s.playerId] || [],
                 turf: turf[s.playerId] || null,
+                hype: hypes[s.playerId] || null,
                 player_morale: match.state.sides[seat].morale,
                 opponent_morale: match.state.sides[other(seat)].morale,
                 turns: match.state.turn,

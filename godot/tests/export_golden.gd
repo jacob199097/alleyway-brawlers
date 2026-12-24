@@ -5,6 +5,7 @@ extends SceneTree
 ## Games 4, 10, 16, ... are 4-player free-for-alls and 5, 11, 17, ... 3-player ones (seats p1..p4).
 
 const MAX_ACTIONS := 1500
+const HypeCount := preload("res://scripts/duel/hype_count.gd")
 # Odd-numbered games give every character one of these data effects (Card Forge building
 # blocks) instead of its hand-written one, so both engines are checked on every block.
 ## The weekly challenges' rules (shared/challenges.js TWISTS)
@@ -434,6 +435,12 @@ func _init() -> void:
 					d.sides[side].leader.merge(leader_fx[side].duplicate(true), true)
 		d.start()
 		var steps: Array = [{"action": null, "side": "", "events": d.take_events()}]
+		var crowd := {}   # 1v1: each side's Crowd Hype, counted as it goes (scripts/duel/hype_count.gd, backend/economy/hype.js)
+		if seats.size() == 2:
+			for side in seats:
+				crowd[side] = HypeCount.new()
+				for ev in steps[0].events:
+					crowd[side].track(ev, side)
 		var n := 0
 		while d.winner == "" and n < MAX_ACTIONS * (2 if seats.size() > 2 else 1):
 			var side: String = d.pending.side if not d.pending.is_empty() else d.active
@@ -442,9 +449,13 @@ func _init() -> void:
 				push_error("refused action in game %d" % g)
 				break
 			steps.append({"action": a, "side": side, "events": d.take_events()})
+			for me in crowd:
+				for ev in steps[-1].events:
+					crowd[me].track(ev, me)
 			n += 1
 		records.append({"decks": setup.decks, "hideouts": setup.hideouts, "leaders": setup.leaders, "leader_fx": leader_fx, "rules": rules,
-			"first": first, "levels": levels, "steps": steps, "winner": d.winner})
+			"first": first, "levels": levels, "steps": steps, "winner": d.winner,
+			"hype": crowd.keys().map(func(k): return [k, crowd[k].points, crowd[k].best])})
 	var f := FileAccess.open(out_path, FileAccess.WRITE)
 	f.store_string(JSON.stringify(records))
 	f.close()

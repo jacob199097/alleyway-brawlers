@@ -1,29 +1,25 @@
 extends Control
 ## Crowd Hype: how much of a show you're putting on, from D to S, beside the board in a 1v1 match. Combos, KOs,
 ## big hits, ambushes, promotions and awakenings raise it; repeating yourself is worth less, and it cools at the
-## end of your turn. Only for show: it changes no rule and pays nothing (the server never hears of it), so it
-## needs no copy in the other engine. duel.gd feeds it every event (feed) and reads the match's best (best_rank).
+## end of your turn. It changes no rule. The best rank reached pays a little Karat when the match ends: the server
+## counts it itself, from the same events and numbers (hype_count.gd, backend/economy/hype.js, data/hype.json).
+## duel.gd feeds it every event (feed) and reads the match's best (best_rank).
 ## (No class_name: a patch can't add one. Use preload.)
 
 signal ranked_up(rank: int)
 signal called_out(text: String, color: Color)
 
+const Count := preload("res://scripts/duel/hype_count.gd")
 ## [letter, name, points it takes, colour]
-const RANKS := [["", "", 0, Color("7d8597")], ["D", "NOTICED", 60, Color("8ecae6")], ["C", "HEATING UP", 150, Color("3ddc84")],
-	["B", "ON FIRE", 270, Color("ffd166")], ["A", "UNSTOPPABLE", 420, Color("ff7b3a")], ["S", "ALLEY LEGEND", 600, Color("ff3d81")]]
-const TOP := 700.0
-const COOL := 0.72          # what's left of it after each of your turns
+static var RANKS: Array = Count.DATA.ranks.map(func(r): return [str(r.letter), str(r.name), float(r.points), Color(str(r.color))])
+static var TOP := float(Count.DATA.top)
 const BAR := Rect2(48, 128, 24, 270)
 const AREA := Vector2(120, 440)
 
-var points := 0.0
-var best := 0               # the highest rank this match
+var _count := Count.new()
 var _shown := 0.0
 var _rank := 0
-var _seen := {}             # event kind -> times this turn (the same trick again is worth less)
-var _kos := 0               # this turn
 var _first_ko := false
-var _low := false           # you were nearly out
 var _letter: Label
 var _word: Label
 var _gain: Label
@@ -55,87 +51,41 @@ func setup(letter: Label, word: Label, gain: Label) -> void:
 	_gain.modulate.a = 0.0
 
 
-static func rank_at(p: float) -> int:
-	var r := 0
-	for i in RANKS.size():
-		if p >= float(RANKS[i][2]):
-			r = i
-	return r
-
-
 ## What the match's best was, for the result screen: {letter, name, color}, or {} if nobody noticed.
 func best_rank() -> Dictionary:
-	return {} if best == 0 else {"letter": RANKS[best][0], "name": RANKS[best][1], "color": RANKS[best][3]}
+	return {} if _count.best == 0 else rank_of(RANKS[_count.best][0])
+
+
+static func rank_of(letter: String) -> Dictionary:
+	for x in RANKS:
+		if x[0] == letter and letter != "":
+			return {"letter": x[0], "name": x[1], "color": x[3]}
+	return {}
 
 
 ## Every event of the match, as it plays.
 func feed(ev: Dictionary) -> void:
-	var side := str(ev.get("side", ""))
-	var mine := side == "player"
+	var gained := _count.track(ev)
+	var mine := str(ev.get("side", "")) == "player"
 	match str(ev.get("type", "")):
-		"turn":
-			_seen.clear()
-			_kos = 0
-			if not mine:   # (your turn is over: the crowd settles)
-				_set_points(points * COOL)
-		"summon":
-			if mine and not (ev.get("card", {}) as Dictionary).get("face_down", false):
-				_add("summon", 12 + 10 * maxi(0, int(ev.card.get("rarity", 1)) - 2))
-		"hustle":
-			if mine:
-				_add("hustle", 16)
-		"combo":
-			if mine:
-				_add("combo", 25 + 15 * int(ev.get("n", 2)))
-		"ambush":
-			if mine:
-				_add("ambush", 55)
 		"negated":
 			if mine:
-				_add("negated", 60)
 				called_out.emit("DENIED!", RANKS[3][3])
-		"promote":
-			if mine:
-				_add("promote", 60)
-		"awaken":
-			if mine:
-				_add("awaken", 140)
-		"heist":
-			if mine:
-				_add("heist", 35)
 		"clash":
-			if mine:
-				_add("clash", 14)
-				if int(ev.get("def", 0)) > 0 and int(ev.get("att", 0)) >= int(ev.def) * 2 and str(ev.get("vs", "")) in ["ATK", "DEF"]:
-					_add("overkill", 40)
-					called_out.emit("OVERKILL!", RANKS[4][3])
+			if mine and Count.overkill(ev):
+				called_out.emit("OVERKILL!", RANKS[4][3])
 		"ko":
-			if side == "opponent":
-				_kos += 1
-				_add("ko", 45 + 30 * (_kos - 1))
-				if _kos >= 2:
-					called_out.emit(["DOUBLE K.O.!", "TRIPLE K.O.!", "MASSACRE!"][mini(_kos - 2, 2)], RANKS[mini(_kos + 2, 5)][3])
-				elif not _first_ko:
-					called_out.emit("FIRST BLOOD!", RANKS[5][3])
-				_first_ko = true
-			elif mine:
-				_first_ko = true
-				_set_points(points - 15.0)
-		"leader_down":
-			if side == "opponent":
-				_add("leader_down", 160)
-		"damage":
-			if side == "opponent":
-				_add("damage", clampf(float(ev.get("amount", 0)) / 25.0, 5.0, 90.0))
+			if not mine and _count.kos >= 2:
+				called_out.emit(["DOUBLE K.O.!", "TRIPLE K.O.!", "MASSACRE!"][mini(_count.kos - 2, 2)], RANKS[mini(_count.kos + 2, 5)][3])
+			elif not mine and not _first_ko:
+				called_out.emit("FIRST BLOOD!", RANKS[5][3])
+			_first_ko = true
+	if gained > 0.0:
+		_show_gain(gained)
+	_show_rank()
 
 
-func _add(kind: String, amount: float) -> void:
-	var n := int(_seen.get(kind, 0))
-	_seen[kind] = n + 1
-	if kind != "ko":
-		amount *= pow(0.6, n)
-	if amount < 1.0:
-		return
+func _show_gain(amount: float) -> void:
 	_gain_sum = (_gain_sum if _gain_tw and _gain_tw.is_running() else 0) + roundi(amount)
 	_gain.text = "+%d" % _gain_sum
 	if _gain_tw:
@@ -144,12 +94,10 @@ func _add(kind: String, amount: float) -> void:
 	_gain.modulate.a = 1.0
 	_gain_tw.tween_interval(0.8)
 	_gain_tw.tween_property(_gain, "modulate:a", 0.0, 0.4)
-	_set_points(points + amount)
 
 
-func _set_points(p: float) -> void:
-	points = clampf(p, 0.0, TOP)
-	var r := rank_at(points)
+func _show_rank() -> void:
+	var r := Count.rank_at(_count.points)
 	if r == _rank:
 		return
 	var up := r > _rank
@@ -159,15 +107,14 @@ func _set_points(p: float) -> void:
 	for l in [_letter, _word]:
 		l.label_settings.font_color = RANKS[r][3].lightened(0.15)
 	if up:
-		best = maxi(best, r)
 		_letter.scale = Vector2.ONE * 2.4
 		create_tween().tween_property(_letter, "scale", Vector2.ONE, 0.4).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		ranked_up.emit(r)
 
 
 func _process(delta: float) -> void:
-	if absf(_shown - points) > 0.5:
-		_shown = lerpf(_shown, points, minf(1.0, delta * 7.0))
+	if absf(_shown - _count.points) > 0.5:
+		_shown = lerpf(_shown, _count.points, minf(1.0, delta * 7.0))
 	queue_redraw()
 
 

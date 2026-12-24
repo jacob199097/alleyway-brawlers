@@ -3,6 +3,7 @@
 const router         = require('express').Router();
 const { requireAuth } = require('./middleware');
 const { pool }       = require('../db/pool');
+const firstSteps      = require('../economy/first_steps');
 
 // ── Quest definitions ─────────────────────────────────────────────────────────
 
@@ -11,8 +12,10 @@ const DAILY_WIN_QUESTS = [
     { id: 'daily_win_3', label: 'Win 3 Matches',  target: 3, rewardKarat: 150, rewardContraband: 0 },
 ];
 
+// The third quest takes turns, a day each: cards played, or a show for the crowd (economy/hype.js)
 const DAILY_OTHER_QUESTS = [
-    { id: 'daily_play_10', label: 'Play 10 Cards',    target: 10, rewardKarat: 50,  rewardContraband: 0 },
+    { id: 'daily_hype',    label: 'Reach A Hype in 1v1', target: 1, rewardKarat: 75,  rewardContraband: 0, days: 1 },
+    { id: 'daily_play_10', label: 'Play 10 Cards',    target: 10, rewardKarat: 50,  rewardContraband: 0, days: 0 },
     { id: 'daily_pack',    label: 'Open a Crew Pack', target: 1,  rewardKarat: 0,   rewardContraband: 15 },
 ];
 
@@ -24,6 +27,9 @@ const MAIN_QUESTS = [
     { id: 'reach_lv10', label: 'Reach Level 10',  field: 'level', target: 10,  rewardKarat: 300 },
     { id: 'reach_lv20', label: 'Reach Level 20',  field: 'level', target: 20,  rewardKarat: 800 },
 ];
+
+/** Is this daily quest on offer on this day (YYYY-MM-DD)? */
+const offered = (q, day) => q.days === undefined || Math.floor(Date.parse(day) / 86400000) % 2 === q.days;
 
 const ALL_QUESTS = [...DAILY_WIN_QUESTS, ...DAILY_OTHER_QUESTS, ...MAIN_QUESTS];
 
@@ -69,7 +75,7 @@ router.get('/', requireAuth, async (req, res) => {
                 progress: Math.min(winsToday, q.target),
                 claimed:  dailyMap[q.id]?.claimed ?? false,
             })),
-            ...DAILY_OTHER_QUESTS.map(q => ({
+            ...DAILY_OTHER_QUESTS.filter(q => offered(q, today)).map(q => ({
                 id: q.id, label: q.label, target: q.target,
                 rewardKarat: q.rewardKarat, rewardContraband: q.rewardContraband,
                 progress: dailyMap[q.id]?.progress ?? 0,
@@ -83,7 +89,7 @@ router.get('/', requireAuth, async (req, res) => {
             claimed:  claimedMain.has(q.id),
         }));
 
-        res.json({ daily, main });
+        res.json({ daily, main, first: await firstSteps.overview(req.playerId) });
     } catch (err) {
         res.status(500).json({ error: err.message });
     }
@@ -94,8 +100,16 @@ router.post('/claim/:questId', requireAuth, async (req, res) => {
     const { questId } = req.params;
     const today = new Date().toISOString().slice(0, 10);
 
+    if (firstSteps.isStep(questId)) {   // (a new player's first steps: economy/first_steps.js)
+        try {
+            const r = await firstSteps.claim(req.playerId, questId);
+            return r.error ? res.status(400).json(r) : res.json({ success: true, ...r });
+        } catch (err) {
+            return res.status(500).json({ error: err.message });
+        }
+    }
     const quest = ALL_QUESTS.find(q => q.id === questId);
-    if (!quest) return res.status(404).json({ error: 'Unknown quest.' });
+    if (!quest || !offered(quest, today)) return res.status(404).json({ error: 'Unknown quest.' });
 
     const isMain       = MAIN_QUESTS.includes(quest);
     const isDailyWin   = DAILY_WIN_QUESTS.includes(quest);

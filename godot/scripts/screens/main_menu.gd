@@ -8,6 +8,10 @@ const BAR_SCALE := 0.8   # main_menu_bar.png is 2400 wide; drawn at 1920
 var _contraband: Label
 var _karat: Label
 var _quest_box: Control
+var _quests_shown := {}        # quest id → true: already on the board (it doesn't slide in again)
+var _first_known := false      # the server has answered GET /api/quests (or can't)
+var _shop_sign: Control
+var _pack_tag: PanelContainer  # "2 FREE PACKS" on the shop's sign
 
 
 func _low() -> bool:
@@ -32,19 +36,16 @@ func _ready() -> void:
 	if not Game.offline:
 		preload("res://scripts/near/near_decks.gd").remember()   # (this device keeps their decks, for playing nearby with no internet)
 		Net.rejoin()   # a match still running (the game closed mid-match) opens again
+	var returning: bool = Game.settings.tutorial_offered
+	if await _offer_tutorial():   # (before the daily reward: a new player's first question is how to play)
+		return
+	if not Game.offline:
 		await _daily()
 		if not is_inside_tree():
 			return
 		await load("res://scripts/ui/seasons.gd").claim_waiting(self)   # (a finished season's reward)
 		if not is_inside_tree():
 			return
-	var returning: bool = Game.settings.tutorial_offered
-	if not Game.settings.tutorial_done and not Game.settings.tutorial_offered:
-		# First visit: suggest the guided first duel once
-		Game.set_setting("tutorial_offered", true)
-		await get_tree().create_timer(0.6).timeout
-		UI.dialog(self, "NEW TO THE ALLEY?", "Play a quick guided duel to learn the basics: Authority, attacking, Downed cards, leaders and Direct Attacks.",
-			[["PLAY TUTORIAL", Game.start_tutorial, UI.GREEN], ["NOT NOW", func(): pass]])
 	_patch_notes(returning)
 	if Game.offline:
 		var l := UI.label("OFFLINE  ·  vs CPU, or friends nearby (PLAY, then NEARBY)  ·  nothing is saved", 22, UI.PURPLE, true)
@@ -52,6 +53,33 @@ func _ready() -> void:
 		l.position = Vector2(0, UI.frame().y - 40)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		add_child(l)
+
+
+## First visit: the guided first duel, suggested once. True if they went to play it (or this screen's gone).
+func _offer_tutorial() -> bool:
+	if Game.settings.tutorial_done or Game.settings.tutorial_offered:
+		return false
+	for i in 30:   # (what the server says first: they may have played it on another device)
+		if _first_known or Game.offline:
+			break
+		await get_tree().create_timer(0.1).timeout
+		if not is_inside_tree():
+			return true
+	Game.set_setting("tutorial_offered", true)
+	if Game.first_steps.any(func(q): return q.id == "first_tutorial" and q.claimed):
+		Game.set_setting("tutorial_done", true)
+		return false
+	await get_tree().create_timer(0.6).timeout
+	if not is_inside_tree():
+		return true
+	var gone := [false]
+	var dlg := UI.dialog(self, "NEW TO THE ALLEY?", "Six short lessons, about five minutes, all of it hands-on: your first character, brawling, tricks, ambushes and your leader."
+		+ ("\n\nFinish it and a free pack is yours." if Game.tutorial_pack() else ""),
+		[["PLAY THE TUTORIAL", func():
+			gone[0] = true
+			Game.start_tutorial(), UI.GREEN], ["NOT NOW", func(): pass]])
+	await dlg.tree_exited
+	return gone[0] or not is_inside_tree()
 
 
 ## Today's daily reward (GET /api/daily), if it hasn't been taken: shown, and waited on until closed.
@@ -464,17 +492,27 @@ func _build_right() -> void:
 		if it[2] in ["territory", "auction_house"]:
 			b.disabled = Game.offline
 		add_child(b)
-		var free := int(Game.player.get("free_packs", 0))
-		if it[2] == "shop" and free > 0 and not Game.offline:   # free packs from levelling up, waiting
-			var tag := PanelContainer.new()
-			tag.add_theme_stylebox_override("panel", UI.box(UI.GREEN, Color.WHITE, 2, 14))
-			tag.add_child(UI.sign_line("🎁 %d FREE PACK%s" % [free, "" if free == 1 else "S"], 20, Color.WHITE))
-			tag.position = b.position + Vector2(250, 6)
-			tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			add_child(tag)
-			var pulse := tag.create_tween().set_loops()
-			pulse.tween_property(tag, "modulate:a", 0.6, 0.6)
-			pulse.tween_property(tag, "modulate:a", 1.0, 0.6)
+		if it[2] == "shop":
+			_shop_sign = b
+			_free_tag()
+
+
+## Free packs waiting (levels, the tutorial, quests): a tag on the shop's sign.
+func _free_tag() -> void:
+	if _pack_tag and is_instance_valid(_pack_tag):
+		_pack_tag.queue_free()
+	var free := int(Game.player.get("free_packs", 0))
+	if free <= 0 or Game.offline or _shop_sign == null:
+		return
+	_pack_tag = PanelContainer.new()
+	_pack_tag.add_theme_stylebox_override("panel", UI.box(UI.GREEN, Color.WHITE, 2, 14))
+	_pack_tag.add_child(UI.sign_line("🎁 %d FREE PACK%s" % [free, "" if free == 1 else "S"], 20, Color.WHITE))
+	_pack_tag.position = _shop_sign.position + Vector2(250, 6)
+	_pack_tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_pack_tag)
+	var pulse := _pack_tag.create_tween().set_loops()
+	pulse.tween_property(_pack_tag, "modulate:a", 0.6, 0.6)
+	pulse.tween_property(_pack_tag, "modulate:a", 1.0, 0.6)
 
 
 # ── Quests ───────────────────────────────────────────────────────────────────
@@ -482,6 +520,8 @@ func _build_right() -> void:
 
 const QUEST_REGION := Rect2(660, 36, 1068, 1212)
 const QUEST_SCALE := 0.62
+const QUEST_X := 93.0   # the rows, inside its tubes
+const QUEST_W := 482.0
 
 
 func _build_quests() -> void:
@@ -499,67 +539,137 @@ func _build_quests() -> void:
 	add_child(_quest_box)
 	if Game.offline:
 		return
+	_load_quests()
+
+
+## The board: a new player's first steps (backend/economy/first_steps.js) on top until they're all claimed, then
+## the main goals; the day's quests below. Asked for again after a claim: the next one slides in.
+func _load_quests() -> void:
 	var r := await Api.request("GET", "/api/quests")
-	if not r.ok:
+	_first_known = true
+	if not r.ok or not is_inside_tree():
 		return
-	var main: Array = r.data.get("main", []).filter(func(q): return not q.claimed)
-	main.sort_custom(func(a, b): return float(a.progress) / a.target > float(b.progress) / b.target)
-	var top := Vector2(118, 216) * QUEST_SCALE
+	Game.first_steps = r.data.get("first", []) if r.data.get("first") is Array else []
+	for c in _quest_box.get_children():
+		c.queue_free()
+	var top: Array = Game.first_steps.filter(func(q): return not q.claimed)
+	var steps := not top.is_empty()
+	if steps:
+		_steps_plaque(Game.first_steps.size() - top.size(), Game.first_steps.size())
+	else:
+		top = r.data.get("main", []).filter(func(q): return not q.claimed)
+		top.sort_custom(func(a, b): return float(a.progress) / a.target > float(b.progress) / b.target)
 	var n := 0
-	for i in mini(3, main.size()):
-		_quest_row(main[i], top + Vector2(0, 14 + i * 74), n)
+	for i in mini(3, top.size()):
+		_quest_row(top[i], Vector2(QUEST_X, 164 + i * 62), n, steps and i == 0)
 		n += 1
 	var daily: Array = r.data.get("daily", [])
-	var bottom := Vector2(118, 640) * QUEST_SCALE
 	for i in mini(4, daily.size()):
-		_quest_row(daily[i], bottom + Vector2(0, 10 + i * 58), n)
+		_quest_row(daily[i], Vector2(QUEST_X, 409 + i * 53), n)
 		n += 1
 
 
-## A quest: it slides in (n: its place in the list), its bar fills; one ready to claim pulses.
-func _quest_row(q: Dictionary, at: Vector2, n := 0) -> void:
-	var w := 500.0
+## "FIRST STEPS  2 / 5", over the frame's top tube.
+func _steps_plaque(done: int, total: int) -> void:
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", UI.box(Color(0.03, 0.05, 0.1, 0.96), UI.GOLD, 2, 8))
+	p.add_child(UI.label("  FIRST STEPS  ·  %d / %d  " % [done, total], 18, UI.GOLD, true))
+	p.position = Vector2(QUEST_X + (QUEST_W - p.get_combined_minimum_size().x) / 2.0, 126)
+	_quest_box.add_child(p)
+
+
+## A quest: it slides in the first time it's shown (n: its place in the list), its bar fills; one ready to claim
+## pulses. A first step has what it pays and GO, which leads there (lead: the next one to do, which glows).
+func _quest_row(q: Dictionary, at: Vector2, n := 0, lead := false) -> void:
+	var w := QUEST_W
 	var done: bool = int(q.progress) >= int(q.target)
 	var claimed: bool = q.get("claimed", false)
+	var new: bool = not _quests_shown.has(q.id)
+	_quests_shown[q.id] = true
 	var row := Control.new()
-	row.position = at - Vector2(40, 0)
-	row.modulate.a = 0.0
+	row.position = at
 	_quest_box.add_child(row)
-	var slide := row.create_tween().set_parallel()
-	slide.tween_property(row, "position", at, 0.35).set_delay(0.2 + n * 0.07).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	slide.tween_property(row, "modulate:a", 1.0, 0.25).set_delay(0.2 + n * 0.07)
+	if new:
+		row.position = at - Vector2(40, 0)
+		row.modulate.a = 0.0
+		var slide := row.create_tween().set_parallel()
+		slide.tween_property(row, "position", at, 0.35).set_delay(0.2 + n * 0.07).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		slide.tween_property(row, "modulate:a", 1.0, 0.25).set_delay(0.2 + n * 0.07)
 	var bg := ColorRect.new()
-	bg.color = Color(0, 0, 0, 0.55)
+	bg.color = Color(0, 0, 0, 0.62)
 	bg.size = Vector2(w, 50)
 	row.add_child(bg)
 	var name := UI.label(str(q.label), 20, Color(0.45, 0.45, 0.5) if claimed else UI.GREEN if done else Color.WHITE, true)
-	name.position = Vector2(10, 2)
+	name.position = Vector2(10, 1)
 	row.add_child(name)
-	var track := ColorRect.new()
-	track.color = Color("111133")
-	track.position = Vector2(10, 34)
-	track.size = Vector2(w - 160, 8)
-	row.add_child(track)
-	var fill := ColorRect.new()
-	fill.color = UI.GREEN if done else UI.BLUE
-	fill.size = Vector2(0, 8)
-	track.add_child(fill)
-	fill.create_tween().tween_property(fill, "size:x", track.size.x * clampf(float(q.progress) / float(q.target), 0, 1), 0.7) \
-		.set_delay(0.35 + n * 0.07).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	if q.has("go"):
+		var pays: Dictionary = q.get("reward", {})
+		var words: Array = []
+		if int(pays.get("packs", 0)) > 0:
+			words.append("%d FREE PACK%s" % [int(pays.packs), "" if int(pays.packs) == 1 else "S"])
+		if int(pays.get("karat", 0)) > 0:
+			words.append("%d KARAT" % int(pays.karat))
+		if int(pays.get("dust", 0)) > 0:
+			words.append("%d DUST" % int(pays.dust))
+		if int(q.target) > 1:
+			words.append("%d / %d" % [int(q.progress), int(q.target)])
+		var line := UI.label("  ·  ".join(words), 16, UI.GOLD)
+		line.position = Vector2(10, 26)
+		row.add_child(line)
+	else:
+		var track := ColorRect.new()
+		track.color = Color("111133")
+		track.position = Vector2(10, 34)
+		track.size = Vector2(w - 160, 8)
+		row.add_child(track)
+		var fill := ColorRect.new()
+		fill.color = UI.GREEN if done else UI.BLUE
+		fill.size = Vector2(0, 8)
+		track.add_child(fill)
+		var full: float = track.size.x * clampf(float(q.progress) / float(q.target), 0, 1)
+		if new:
+			fill.create_tween().tween_property(fill, "size:x", full, 0.7).set_delay(0.35 + n * 0.07).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		else:
+			fill.size.x = full
 	if done and not claimed:
-		var reward := "+%dK" % int(q.rewardKarat) if int(q.get("rewardKarat", 0)) > 0 else "+%dC" % int(q.get("rewardContraband", 0))
-		var b := UI.button("CLAIM %s" % reward, func(): pass, Vector2(140, 40), UI.GREEN)
-		b.add_theme_font_size_override("font_size", 16)
-		b.position = Vector2(w - 146, 5)
+		var reward := "" if q.has("go") else " +%dK" % int(q.rewardKarat) if int(q.get("rewardKarat", 0)) > 0 else " +%dC" % int(q.get("rewardContraband", 0))
+		var b := _row_button(row, "CLAIM" + reward, UI.GREEN, true)
 		b.pressed.connect(_claim.bind(q, b))
-		row.add_child(b)
-		var pulse := b.create_tween().set_loops()   # (waiting to be claimed)
-		pulse.tween_property(b, "self_modulate", Color(1.35, 1.35, 1.35), 0.6).set_trans(Tween.TRANS_SINE)
-		pulse.tween_property(b, "self_modulate", Color.WHITE, 0.6).set_trans(Tween.TRANS_SINE)
+	elif q.has("go"):
+		var go := _row_button(row, "GO  ▶", UI.GOLD if lead else UI.BLUE, lead)
+		go.pressed.connect(_go_to.bind(str(q.go)))
+		go.disabled = str(q.go) == "shop" and int(Game.player.get("free_packs", 0)) == 0   # (their free pack comes with the tutorial)
 	else:
 		var prog := UI.label("%d / %d" % [int(q.progress), int(q.target)], 18, UI.MUTED)
 		prog.position = Vector2(w - 130, 22)
 		row.add_child(prog)
+
+
+## The button at the end of a quest's row (glow: it breathes, waiting to be pressed).
+func _row_button(row: Control, text: String, col: Color, glow: bool) -> Button:
+	var b := UI.button(text, func(): pass, Vector2(140, 40), col)
+	b.add_theme_font_size_override("font_size", 16)
+	b.position = Vector2(QUEST_W - 146, 5)
+	row.add_child(b)
+	if glow:
+		var pulse := b.create_tween().set_loops()
+		pulse.tween_property(b, "self_modulate", Color(1.35, 1.35, 1.35), 0.6).set_trans(Tween.TRANS_SINE)
+		pulse.tween_property(b, "self_modulate", Color.WHITE, 0.6).set_trans(Tween.TRANS_SINE)
+	return b
+
+
+## Where a first step's GO leads (backend/economy/first_steps.js `go`).
+func _go_to(where: String) -> void:
+	match where:
+		"tutorial":
+			Game.start_tutorial()
+		"cpu":
+			Game.start_now = "cpu"   # (fight_mode.gd: straight to choosing how hard)
+			Game.go("fight_mode")
+		"fight":
+			Game.go("fight_mode")
+		_:
+			Game.go(where)
 
 
 func _claim(q: Dictionary, b: Button) -> void:
@@ -572,6 +682,18 @@ func _claim(q: Dictionary, b: Button) -> void:
 		return
 	var from := b.get_global_rect().get_center()
 	b.queue_free()
+	if q.has("go"):   # (a first step can pay packs and Dust too)
+		Game.player.free_packs = int(r.data.get("free_packs", Game.player.get("free_packs", 0)))
+		Game.player.dust = int(r.data.get("dust", Game.player.get("dust", 0)))
+		_free_tag()
+	get_tree().create_timer(1.3).timeout.connect(func():
+		if is_inside_tree():
+			_load_quests())   # (the next one takes its place)
+	if int(q.get("reward", {}).get("packs", 0)) > 0:
+		Sfx.play("promote", 1.2, -4.0)
+		UI.toast(self, "A free pack! It's waiting in the Shop.", UI.GREEN)
+		if int(q.reward.get("karat", 0)) == 0:
+			return
 	var k0 := int(Game.player.get("karat", 0))
 	var c0 := int(Game.player.get("contraband", 0))
 	Game.player.karat = r.data.get("karat", Game.player.get("karat", 0))

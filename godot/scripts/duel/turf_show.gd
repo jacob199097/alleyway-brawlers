@@ -130,7 +130,7 @@ func intro(players: Dictionary) -> void:
 	out.tween_property(root, "modulate:a", 0.0, 0.45)
 	for b in bars:
 		out.tween_property(b, "position:y", b.position.y + (-LETTERBOX if b.position.y < 540 else LETTERBOX), 0.45)
-	await out.finished
+	await UI.ended(out)
 	root.queue_free()
 	music(0)
 
@@ -196,7 +196,7 @@ func phase(ev: Dictionary) -> void:
 	out.tween_property(root, "modulate:a", 0.0, 0.35)
 	for b in bars:
 		out.tween_property(b, "position:y", b.position.y + (-LETTERBOX if b.position.y < 540 else LETTERBOX), 0.35)
-	await out.finished
+	await UI.ended(out)
 	root.queue_free()
 	music(n)
 
@@ -221,7 +221,7 @@ func farewell(won_by_crew: bool) -> void:
 	await _typed(root, line, Vector2(620, 440), 1000.0, 1.3)
 	var out: Tween = d.create_tween()
 	out.tween_property(root, "modulate:a", 0.0, 0.35)
-	await out.finished
+	await UI.ended(out)
 	root.queue_free()
 
 
@@ -507,7 +507,7 @@ func _typed(root: Control, text: String, at: Vector2, width: float, hold: float)
 	var t: Tween = d.create_tween().set_parallel()
 	t.tween_property(l, "modulate:a", 0.0, 0.2)
 	t.tween_property(speaker, "modulate:a", 0.0, 0.2)
-	await t.finished
+	await UI.ended(t)
 	l.queue_free()
 	speaker.queue_free()
 

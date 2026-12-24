@@ -111,6 +111,7 @@ const PlayOfMatch := preload("res://scripts/ui/play_of_match.gd")   # (your bigg
 const CrewBadge := preload("res://scripts/ui/crew_badge.gd")
 const KoFx := preload("res://scripts/duel/ko_fx.gd")     # (how each clan's characters go)
 const Hype := preload("res://scripts/duel/hype.gd")     # the crowd's meter beside the board
+const Coach := preload("res://scripts/duel/coach.gd")   # tips in a new player's first matches
 const COOP_BOSS_K := 0.74   # the boss's board is bigger than yours and your ally's
 const REPLAY_GAP := 0.35   # seconds between moves when watching a replay
 ## A clan's own animations. attack "laser": dark purple laser beams instead of charging in;
@@ -178,6 +179,7 @@ var _selected_slot := -1
 var _place_kind := ""
 var _tribute_picks: Array = []   # a Heavy's sacrifices chosen so far (the first is its lane)
 var _valid := {}      # "side:slot" -> highlight colour
+var _replacing := ""  # the lane clicked once already, of a leader's taken lanes (_choose_at)
 var _press: CardView = null
 var _press_pos := Vector2.ZERO
 var _dragging := false
@@ -251,6 +253,7 @@ var _strike_tint := Color(0, 0, 0, 0)   # the colour of the damage flying from _
 var _end_reason := "morale"         # from game_over: "morale" or "deck_out"
 var _shout_free := 0.0               # when the next crowd shout may show (_callout_word)
 var _leader_seen := {}               # side -> its leader's card, kept for the finisher
+var _coach: Coach = null             # a new player's first matches (1v1)
 var _hype: Hype = null               # Crowd Hype (1v1 only): for show, it changes no rule
 var _end_snap: Texture2D = null      # the board as the match ended, before anything covers it (post-match background)
 
@@ -425,7 +428,7 @@ func _ready() -> void:
 			"LV %d  ·  %s" % [int(me.get("level", 1)), UI.shown_title(me).to_upper()], int(me.get("level", 1)))
 	if online_start.is_empty():
 		var tut: bool = Game.duel_setup.get("mode") == "tutorial"
-		_build_panel("opponent", $HUD/UI/OppPanel, "RIVAL" if tut else "CPU", "cpu", "TUTORIAL OPPONENT" if tut else "CPU OPPONENT")
+		_build_panel("opponent", $HUD/UI/OppPanel, "RIVAL" if tut else "CPU", "cpu", "TUTORIAL" if tut else "CPU OPPONENT")
 	elif _coop:
 		_build_coop_plates(online_start.get("players", {}))
 	elif _ffa:
@@ -3000,7 +3003,7 @@ func _ev_draw(ev: Dictionary) -> void:
 	if opening:
 		await _wait(0.17)
 	else:
-		await t.finished
+		await UI.ended(t)
 
 
 ## A redrawn opening hand: the cards sweep back into the deck (the new ones arrive as draws).
@@ -3125,7 +3128,7 @@ func _ev_summon(ev: Dictionary) -> void:
 		if v.face_up:
 			v.flip(false)
 		Sfx.play("set")
-		await v.move_to(target, 1.0, v.home_rot, 0.3).finished
+		await UI.ended(v.move_to(target, 1.0, v.home_rot, 0.3))
 		_ring(target, Color(0.6, 0.7, 1.0), 0.7)
 		if _arena3d:
 			_arena3d.strike(target, 0.25)
@@ -3160,18 +3163,18 @@ func _ev_summon(ev: Dictionary) -> void:
 		else:
 			var w := v.weight   # (a heavy one goes up higher and slower, hangs, and comes down like a stone)
 			var rise := Vector2(0, -lerpf(50.0, 95.0, w) if side == "player" else lerpf(50.0, 95.0, w))
-			await v.move_to(target + rise, lerpf(1.5, 1.95, w), v.home_rot, lerpf(0.2, 0.34, w)).finished
+			await UI.ended(v.move_to(target + rise, lerpf(1.5, 1.95, w), v.home_rot, lerpf(0.2, 0.34, w)))
 			if heavy:
 				_cam_focus(target, 1.07, 0.3)
 			await _wait(lerpf(0.03, 0.18, w))
-			await v.move_to(target, 1.0, v.home_rot, lerpf(0.13, 0.09, w), Tween.TRANS_QUART, Tween.EASE_IN).finished
+			await UI.ended(v.move_to(target, 1.0, v.home_rot, lerpf(0.13, 0.09, w), Tween.TRANS_QUART, Tween.EASE_IN))
 			v.kick(Vector2(0, 1 if side == "player" else -1), 16.0)
 			await _impact(target, heavy, v)
 			if heavy:
 				_cam_reset(0.45)
 				_dim(0.0, 0.35)
 	if absf(v.rotation - v.home_rot) > 0.01:   # summoned in DEF: lay it sideways
-		await v.move_to(target, 1.0, v.home_rot, 0.2, Tween.TRANS_BACK).finished
+		await UI.ended(v.move_to(target, 1.0, v.home_rot, 0.2, Tween.TRANS_BACK))
 	v.busy = false
 	v.z_index = 10
 	v.show_badge = true
@@ -3189,7 +3192,7 @@ func _ev_set(ev: Dictionary) -> void:
 	if v.face_up:
 		v.flip(false)
 	Sfx.play("set")
-	await v.move_to(target, 1.0, 0.0, 0.3).finished
+	await UI.ended(v.move_to(target, 1.0, 0.0, 0.3))
 	_ring(target, Color(0.75, 0.5, 1.0), 0.6)
 	if _arena3d:
 		_arena3d.strike(target, 0.25)
@@ -3247,7 +3250,7 @@ func _ev_hustle(ev: Dictionary) -> void:
 	if legendary:
 		await _legendary_entrance(v, c)
 	Sfx.play("effect", 0.8)
-	await v.move_to(center, 2.1, 0.0, 0.3, Tween.TRANS_BACK).finished
+	await UI.ended(v.move_to(center, 2.1, 0.0, 0.3, Tween.TRANS_BACK))
 	if legendary:
 		_dim(0.0, 0.35)
 	_ring(center, BLUE, 1.5)
@@ -3273,11 +3276,11 @@ func _ev_lasting(ev: Dictionary) -> void:
 		v.flip(true)
 	var center := Vector2(1080, DIVIDER_Y)
 	Sfx.play("effect", 0.8)
-	await v.move_to(center, 2.1, 0.0, 0.3, Tween.TRANS_BACK).finished
+	await UI.ended(v.move_to(center, 2.1, 0.0, 0.3, Tween.TRANS_BACK))
 	_ring(center, GOLD, 1.5)
 	_action_tag(center + Vector2(0, 250), "EQUIP" if str(c.get("subtype", "")) == "equip" else "CONTINUOUS", GOLD, str(c.get("name", "")))
 	await _wait(0.6)
-	await v.move_to(target, 1.0, 0.0, 0.3).finished
+	await UI.ended(v.move_to(target, 1.0, 0.0, 0.3))
 	_ring(target, GOLD, 0.8)
 	v.z_index = 10
 
@@ -3346,8 +3349,8 @@ func _ev_confused(ev: Dictionary) -> void:
 		_ring(head, col, 0.45 + 0.25 * i)
 	_burst(head, col, 18, 200, 0.7, 0.0)
 	_float_text(v.home + Vector2(0, -140 if side == "player" else 140), "CONFUSED!", col, 42)
-	await v.move_to(v.home, 1.08, v.home_rot + 0.4, 0.12).finished
-	await v.move_to(v.home, 1.08, v.home_rot - 0.4, 0.16).finished
+	await UI.ended(v.move_to(v.home, 1.08, v.home_rot + 0.4, 0.12))
+	await UI.ended(v.move_to(v.home, 1.08, v.home_rot - 0.4, 0.16))
 	v.go_home(0.16)
 	await _wait(0.18)
 	v.z_index = 10
@@ -3589,7 +3592,7 @@ func _ev_ambush(ev: Dictionary) -> void:
 	shake(10)
 	var center := v.position.lerp(Vector2(1080, DIVIDER_Y), 0.65)
 	v.flip(true)
-	await v.move_to(center, 1.9, 0.0, 0.25, Tween.TRANS_BACK).finished
+	await UI.ended(v.move_to(center, 1.9, 0.0, 0.25, Tween.TRANS_BACK))
 	_ring(center, RED, 1.7)
 	_burst(center, RED, 36, 520)
 	_shockwave(center, 0.7)
@@ -3599,7 +3602,7 @@ func _ev_ambush(ev: Dictionary) -> void:
 	if ev.get("stays", false):   # a Continuous Ambush goes back to its place, face-up
 		field[side][ev.slot] = v
 		v.home = slot_pos(side, ev.slot)
-		await v.move_to(v.home, 1.0, 0.0, 0.3).finished
+		await UI.ended(v.move_to(v.home, 1.0, 0.0, 0.3))
 		v.z_index = 10
 		return
 	await _to_gutter(v, side)
@@ -3659,14 +3662,14 @@ func _ev_clash(ev: Dictionary) -> void:
 		var t := create_tween().set_parallel().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 		t.tween_property(a, "position", a.home - dir * 54, 0.24)
 		t.tween_property(a, "scale", Vector2.ONE * 1.32 * a.board_scale, 0.24)
-		await t.finished
+		await UI.ended(t)
 		await _wait(0.07)
 		# Strike
 		Sfx.play("whoosh", 1.3)
 		t = create_tween().set_parallel().set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
 		t.tween_property(a, "position", a.home.lerp(tpos, 0.8), 0.09)
 		t.tween_property(a, "scale", Vector2.ONE * 1.12 * a.board_scale, 0.09)
-		await t.finished
+		await UI.ended(t)
 		# Contact
 		_strike_at = tpos
 		_strike_time = _game_time
@@ -3728,7 +3731,7 @@ func _laser_strike(a: CardView, d: CardView, tpos: Vector2, dir: Vector2, big: b
 	fx.add_child(orb)
 	create_tween().tween_property(orb, "radius", 16.0, 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	_burst(muzzle, LASER_GLOW, 10, -140, 0.3, 0.0)   # sparks drawn inward
-	await t.finished
+	await UI.ended(t)
 	# Two quick zaps, a little off target (the targeting arrow gives way to the beams)
 	_clear_attack_line()
 	for i in 2:
@@ -3792,8 +3795,8 @@ func _warp_in(v: CardView, target: Vector2, col: Color, heavy: bool) -> void:
 	open.tween_property(portal, "radius", 96.0, 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	open.tween_property(portal, "spin", 9.0, 0.28)
 	# The card dives into the portal...
-	await v.move_to(target, 0.08, PI * 1.5, 0.22, Tween.TRANS_QUAD, Tween.EASE_IN).finished
-	await open.finished
+	await UI.ended(v.move_to(target, 0.08, PI * 1.5, 0.22, Tween.TRANS_QUAD, Tween.EASE_IN))
+	await UI.ended(open)
 	v.modulate.a = 0.0
 	await _wait(0.08)
 	# ...and comes out the other side
@@ -3801,7 +3804,7 @@ func _warp_in(v: CardView, target: Vector2, col: Color, heavy: bool) -> void:
 	Sfx.play("whoosh", 0.7)
 	_burst(target, col.lightened(0.35), 30, 420, 0.7, 0.0)
 	_ring(target, col.lightened(0.3), 1.5)
-	await v.move_to(target, 1.0, v.home_rot, 0.34, Tween.TRANS_BACK, Tween.EASE_OUT).finished
+	await UI.ended(v.move_to(target, 1.0, v.home_rot, 0.34, Tween.TRANS_BACK, Tween.EASE_OUT))
 	v.kick(Vector2(0, 1), 14.0)
 	shake(14.0 if heavy else 8.0)
 	_shockwave(target, 0.6 if heavy else 0.35)
@@ -3833,17 +3836,17 @@ func _airdrop(v: CardView, target: Vector2, col: Color, heavy: bool) -> void:
 	var up := create_tween().set_parallel().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	up.tween_property(v, "position", v.position + Vector2(0, -260), 0.16)
 	up.tween_property(v, "modulate:a", 0.0, 0.16)
-	await lock.finished
+	await UI.ended(lock)
 	Sfx.play("airdrop", 0.9 if heavy else 1.0, -2.0)   # the jet passes over; the drop follows it in
 	await _wait(0.18)
 	if up.is_running():
-		await up.finished
+		await UI.ended(up)
 	# ...and dropped in from above
 	v.position = target + Vector2(0, -420)
 	v.rotation = v.home_rot
 	v.scale = Vector2.ONE * (1.7 if heavy else 1.5) * v.board_scale
 	v.modulate.a = 1.0
-	await v.move_to(target, 1.0, v.home_rot, 0.2 if heavy else 0.16, Tween.TRANS_QUAD, Tween.EASE_IN).finished
+	await UI.ended(v.move_to(target, 1.0, v.home_rot, 0.2 if heavy else 0.16, Tween.TRANS_QUAD, Tween.EASE_IN))
 	v.kick(Vector2(0, 1), 18.0)
 	_burst(target + Vector2(0, CARD.y / 2 - 10), Color(0.55, 0.5, 0.36), 34 if heavy else 22, 460.0, 0.6, 900.0)   # dust
 	_ring(target, col.lightened(0.25), 1.6 if heavy else 1.2)
@@ -3899,7 +3902,7 @@ func _grave_rise(v: CardView, target: Vector2, heavy: bool) -> void:
 	climb.tween_property(v, "position", target + Vector2(0, -10), 0.55).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	climb.tween_property(v, "scale", Vector2.ONE * 1.06 * v.board_scale, 0.55).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	climb.tween_property(v, "reveal", 1.0, 0.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	await climb.finished
+	await UI.ended(climb)
 	v.reveal = 1.0
 	# It plants itself; the cracks cool
 	var land := create_tween().set_parallel().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
@@ -4038,7 +4041,7 @@ func _deal_in(v: CardView, target: Vector2, heavy: bool) -> void:
 	t.tween_property(v, "position", target, 0.42 if heavy else 0.34)
 	t.tween_property(v, "rotation", v.home_rot, 0.42 if heavy else 0.34)
 	t.tween_property(v, "scale", Vector2.ONE * v.board_scale, 0.42 if heavy else 0.34)
-	await t.finished
+	await UI.ended(t)
 	v.kick(Vector2(0, 1), 12.0)
 	Sfx.play("karat", 1.2, -6.0)
 	for col in [Color(0.85, 0.1, 0.12), Color(0.1, 0.08, 0.1), gold]:   # chips scattering off it: red, black and gold
@@ -4128,7 +4131,7 @@ func _skull_strike(a: CardView, d: CardView, tpos: Vector2, dir: Vector2, big: b
 	Sfx.play("riser", 1.2, -6.0)
 	Sfx.play("ambush", 1.3, -10.0)
 	_burst(from, violet, 14, -160.0, 0.4, 0.0)   # (motes drawn into it)
-	await t.finished
+	await UI.ended(t)
 	_clear_attack_line()
 	var n := 3
 	for i in n:
@@ -4193,7 +4196,7 @@ func _skull_fly(from: Vector2, to: Vector2, bend: Vector2, secs: float, size: fl
 			sk.rotation = (m - last).angle() + PI   # (its tail streams out behind)
 		last = m
 		sk.position = m, 0.0, 1.0, secs).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	await fly.finished
+	await UI.ended(fly)
 	if hit.is_valid():
 		hit.call()
 	sk.burn_out()
@@ -4301,7 +4304,7 @@ func _molotov_strike(a: CardView, d: CardView, tpos: Vector2, dir: Vector2, big:
 	t.tween_property(a, "scale", Vector2.ONE * 1.16 * a.board_scale, 0.3)
 	Sfx.play("ignite", 1.0, -4.0)
 	_flame_burst(from, 90.0, hot, ember, 0.35)   # (the rag catches)
-	await t.finished
+	await UI.ended(t)
 	_clear_attack_line()
 	if big:
 		var wide := tpos + dir.orthogonal() * 46.0
@@ -4356,7 +4359,7 @@ func _cannon_strike(a: CardView, d: CardView, tpos: Vector2, dir: Vector2, big: 
 	t.tween_property(gun, "scale", Vector2.ONE * k, 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	t.tween_property(a, "position", a.home - dir * 30.0, 0.28).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	_smoke_puff(spot + Vector2(0, 24.0 * k), 60.0 * k, Color(0.5, 0.48, 0.42))   # (dust as it rolls up)
-	await t.finished
+	await UI.ended(t)
 	_clear_attack_line()
 	# The fuse fizzes at the back of the barrel
 	var fuse := gun.breech()
@@ -4399,7 +4402,7 @@ func _cannon_strike(a: CardView, d: CardView, tpos: Vector2, dir: Vector2, big: 
 	fly.tween_method(func(q: float):
 		ball.position = muzzle.lerp(tpos, q) + Vector2(0, -lob * 4.0 * q * (1.0 - q))
 		ball.rotation += 0.3, 0.0, 1.0, 0.3 if big else 0.26)
-	await fly.finished
+	await UI.ended(fly)
 	ball.position = tpos
 	trail.emitting = false
 	ball.get_child(0).reparent(fx)   # (the smoke trail lingers as the ball goes)
@@ -4471,7 +4474,7 @@ func _wave_in(v: CardView, target: Vector2, heavy: bool) -> void:
 	rise.tween_property(v, "position", target + Vector2(0, -22.0 * k), 0.4).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	rise.tween_property(v, "scale", Vector2.ONE * 1.06 * v.board_scale, 0.4).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	rise.tween_property(v, "modulate", Color.WHITE, 0.45).set_delay(0.15)
-	await rise.finished
+	await UI.ended(rise)
 	_drips(v.position, size)
 	var land := create_tween().set_parallel().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	land.tween_property(v, "position", target, 0.2)
@@ -4612,7 +4615,7 @@ func _molotov_fly(from: Vector2, to: Vector2, secs: float, size: float, hit: Cal
 		light.position = shadow.position
 		light.scale = Vector2(2.6, 0.95) * size * (1.0 - 0.35 * arc)
 		light.modulate.a = 0.42 * (1.0 - 0.7 * arc), 0.0, 1.0, secs)
-	await fly.finished
+	await UI.ended(fly)
 	shadow.queue_free()
 	light.queue_free()
 	if hit.is_valid():
@@ -4957,7 +4960,7 @@ func _firewall_in(v: CardView, target: Vector2, heavy: bool) -> void:
 	walk.tween_callback(func():   # (through it: the fire's behind now)
 		for f in wall:
 			f.z_index = v.z_index - 1).set_delay(0.3)
-	await walk.finished
+	await UI.ended(walk)
 	var die := create_tween()
 	die.tween_method(_row_life.bind(wall), 1.0, 0.0, 0.5)
 	die.tween_callback(_row_free.bind(wall))
@@ -5010,7 +5013,7 @@ func _spotlight_in(v: CardView, target: Vector2, heavy: bool) -> void:
 		on.tween_property(cone, "modulate:a", a, 0.05)
 		on.parallel().tween_property(pool, "modulate:a", a * 0.55, 0.05)
 		on.tween_interval(0.04)
-	await on.finished
+	await UI.ended(on)
 	# The card drops into the light from above
 	v.position = target + Vector2(0, -size.y * 0.9)
 	v.rotation = v.home_rot + randf_range(-0.12, 0.12)
@@ -5021,7 +5024,7 @@ func _spotlight_in(v: CardView, target: Vector2, heavy: bool) -> void:
 	drop.tween_property(v, "position", target, 0.2 if heavy else 0.16).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	drop.tween_property(v, "rotation", v.home_rot, 0.2)
 	drop.tween_property(v, "scale", Vector2.ONE * v.board_scale, 0.2)
-	await drop.finished
+	await UI.ended(drop)
 	cone.z_index = v.z_index - 1
 	Sfx.play("slam", 1.0 if heavy else 1.15)
 	v.kick(Vector2(0, 1), 14.0)
@@ -5051,7 +5054,7 @@ func _brawl_strike(a: CardView, d: CardView, tpos: Vector2, dir: Vector2, big: b
 	t.tween_property(a, "position", a.home - dir * 70.0, 0.26)
 	t.tween_property(a, "rotation", a.home_rot - 0.22, 0.26)
 	t.tween_property(a, "scale", Vector2.ONE * 1.28 * a.board_scale, 0.26)
-	await t.finished
+	await UI.ended(t)
 	a.kick(dir.orthogonal(), 6.0)
 	await _wait(0.06)
 	_clear_attack_line()
@@ -5062,7 +5065,7 @@ func _brawl_strike(a: CardView, d: CardView, tpos: Vector2, dir: Vector2, big: b
 	t.tween_property(a, "position", a.home.lerp(tpos, 0.82), 0.1)
 	t.tween_property(a, "rotation", a.home_rot + 0.16, 0.1)
 	t.tween_property(a, "scale", Vector2.ONE * 1.1 * a.board_scale, 0.1)
-	await t.finished
+	await UI.ended(t)
 	# Contact
 	_strike_at = tpos
 	_strike_time = _game_time
@@ -5364,13 +5367,13 @@ func _toss_coin(tok: LuckToken, from: Vector2, rest: Vector2, heads: bool) -> vo
 		var spin := 1.0 - pow(1.0 - k, 2.2)
 		tok.set_rot(Basis(Vector3.RIGHT, flips * spin) * Basis(Vector3.UP, tilt * (1.0 - k)))
 		tok.height = up, 0.0, 1.0, dur)
-	await t.finished
+	await UI.ended(t)
 	# settles: rocks on its edge for a moment
 	var w := create_tween()
 	w.tween_method(func(k: float):
 		var a := sin(k * TAU * 2.5) * 0.35 * (1.0 - k)
 		tok.set_rot(Basis(Vector3.RIGHT, (0.0 if heads else PI) + a)), 0.0, 1.0, 0.35)
-	await w.finished
+	await UI.ended(w)
 
 
 ## A die thrown from the card: it tumbles through the air, bounces twice and comes to rest showing the roll.
@@ -5408,7 +5411,7 @@ func _roll_die(tok: LuckToken, from: Vector2, rest: Vector2, value: int) -> void
 		elif k > 0.82 and not tok.get_meta("b2", false):
 			tok.set_meta("b2", true)
 			Sfx.play("dice_land", 1.35, -14.0), 0.0, 1.0, dur)
-	await t.finished
+	await UI.ended(t)
 	tok.set_rot(final)
 	tok.height = 0.0
 
@@ -5650,6 +5653,8 @@ func _build_hype() -> void:
 	letter.label_settings.outline_color = Color(0.03, 0.02, 0.08, 0.95)
 	_hype.setup(letter, _label(17, Color("9aa5b8"), true), _label(20, GOLD, true))
 	_hype.ranked_up.connect(_on_hype_up)
+	if Coach.wanted():
+		_coach = Coach.new(self)
 	_hype.called_out.connect(func(text: String, col: Color): _callout_word(text, col))
 	$HUD/UI.add_child(_hype)
 	$HUD/UI.move_child(_hype, 0)
@@ -5668,6 +5673,8 @@ func _on_hype_up(r: int) -> void:
 		Sfx.play("legendary", 1.1, -4.0)
 		_post_pulse("aberration", 6.0, 0.4)
 		_callout_word("ALLEY LEGEND!", col)
+	if _coach:
+		_coach.hype(r, Hype.RANKS[r][0])
 
 
 ## A shout from the crowd ("DOUBLE K.O.!"), slapped across the board at a slant. One at a time: the next waits.
@@ -5757,7 +5764,7 @@ func _gun_strike(a: CardView, d: CardView, tpos: Vector2, dir: Vector2, big: boo
 	var t := create_tween().set_parallel().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	t.tween_property(a, "position", a.home - dir * 18.0, 0.18)
 	t.tween_property(a, "scale", Vector2.ONE * 1.18 * a.board_scale, 0.18)
-	await t.finished
+	await UI.ended(t)
 	_clear_attack_line()
 	var shots := 9 if big else 7
 	for i in shots:
@@ -5952,7 +5959,7 @@ func _card_strike(a: CardView, d: CardView, tpos: Vector2, dir: Vector2, big: bo
 		ft.tween_property(c, "rotation", base_rot + spread * 0.26, 0.24).set_delay(i * 0.025)
 		ft.tween_property(c, "position", hand_at + side_v * spread * 9.0 - dir * absf(spread) * 3.0, 0.24).set_delay(i * 0.025)
 		fan.append(c)
-	await t.finished
+	await UI.ended(t)
 	await _wait(0.05)
 	_clear_attack_line()
 	# The volley: thrown one by one from the fan
@@ -6032,7 +6039,7 @@ func _card_strike(a: CardView, d: CardView, tpos: Vector2, dir: Vector2, big: bo
 			fin.position = m
 			fin.rotation = base_rot + TAU * 3.0 * (1.0 - pow(1.0 - k, 2.0))
 			fin.queue_redraw(), 0.0, 1.0, 0.17).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
-		await fly2.finished
+		await UI.ended(fly2)
 		fin.flying = false
 		fin.trail.clear()
 		fin.queue_redraw()
@@ -6172,7 +6179,7 @@ func _ev_downed(ev: Dictionary) -> void:
 	v.kick(Vector2(0, -1 if ev.side == "player" else 1), 20.0)
 	_shockwave(v.home, 0.35)
 	_stamp(v.home, "DOWNED", RED)
-	await v.move_to(v.home, 1.0, PI / 2, 0.3, Tween.TRANS_BACK).finished
+	await UI.ended(v.move_to(v.home, 1.0, PI / 2, 0.3, Tween.TRANS_BACK))
 	v.z_index = 10
 	await _wait(0.2)
 
@@ -6194,7 +6201,7 @@ func _ev_ko(ev: Dictionary) -> void:
 		var t := create_tween().set_parallel()
 		t.tween_property(v, "modulate:a", 0.0, 0.35)
 		t.tween_property(v, "scale", Vector2.ONE * 0.7 * v.board_scale, 0.35)
-		await t.finished
+		await UI.ended(t)
 		if v == _hovered:
 			_hovered = null
 		v.queue_free()
@@ -6217,7 +6224,7 @@ func _ev_ko(ev: Dictionary) -> void:
 	var t := create_tween().set_parallel()
 	t.tween_property(v, "rotation", v.rotation + randf_range(-0.6, 0.6), 0.16)
 	t.tween_property(v, "scale", Vector2.ONE * 1.12 * v.board_scale, 0.16)
-	await t.finished
+	await UI.ended(t)
 	await _to_gutter(v, side)
 
 
@@ -6500,7 +6507,7 @@ func _status_shot(from: Vector2, to: Vector2, kind: String, col: Color) -> void:
 	var t := create_tween()
 	t.tween_method(func(k: float): head.position = from.lerp(ctrl, k).lerp(ctrl.lerp(to, k), k), 0.0, 1.0, float(style[1])) \
 		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
-	await t.finished
+	await UI.ended(t)
 	trail.emitting = false
 	head.self_modulate.a = 0.0   # (the trail thins away behind it)
 	get_tree().create_timer(0.5).timeout.connect(head.queue_free)
@@ -6697,7 +6704,7 @@ func _ev_topdeck(ev: Dictionary) -> void:
 	_float_text(v.position + Vector2(0, -110 if side == "player" else 110), "TOP OF THE DECK", GOLD, 30)
 	if v.face_up:
 		v.flip(false)
-	await v.move_to(pile_pos(side, "deck"), 1.0, 0.0, 0.35, Tween.TRANS_CUBIC).finished
+	await UI.ended(v.move_to(pile_pos(side, "deck"), 1.0, 0.0, 0.35, Tween.TRANS_CUBIC))
 	v.queue_free()
 
 
@@ -6798,7 +6805,7 @@ func _ev_mill(ev: Dictionary) -> void:
 	v.position = pile_pos(side, "deck")
 	v.z_index = 420
 	Sfx.play("flip", 0.8)
-	await v.move_to(v.position + Vector2(0, -40 if side == "player" else 40), 1.2, 0.0, 0.15).finished
+	await UI.ended(v.move_to(v.position + Vector2(0, -40 if side == "player" else 40), 1.2, 0.0, 0.15))
 	await _to_gutter(v, side)
 
 
@@ -7062,7 +7069,7 @@ func _ev_promote(ev: Dictionary) -> void:
 	v.home = pos
 	v.home_rot = PI / 2 if c.position == "def" else 0.0
 	v.home_scale = 1.0
-	await v.move_to(pos, 1.0, v.home_rot, 0.3, Tween.TRANS_QUAD, Tween.EASE_IN).finished
+	await UI.ended(v.move_to(pos, 1.0, v.home_rot, 0.3, Tween.TRANS_QUAD, Tween.EASE_IN))
 	await _impact(pos, false, v)
 	v.busy = false
 	v.z_index = 10
@@ -7216,7 +7223,7 @@ func _ev_stand(ev: Dictionary) -> void:
 	_burst(v.home, GOLD, 24, 260, 0.8, -300.0)
 	_float_text(v.home + Vector2(0, -120 if ev.side == "player" else 120), "%s STANDS UP" % str(ev.card.get("name", "")).to_upper(), GREEN, 32)
 	Sfx.play("promote", 1.3, -6.0)
-	await v.move_to(v.home, 1.0, v.home_rot, 0.3, Tween.TRANS_BACK).finished
+	await UI.ended(v.move_to(v.home, 1.0, v.home_rot, 0.3, Tween.TRANS_BACK))
 
 
 ## CHARM: the character drifts across to the side that charmed it, pink hearts trailing (or, at the
@@ -7272,7 +7279,7 @@ func _ev_plunder(ev: Dictionary) -> void:
 		v.flip(true)
 	Sfx.play("whoosh", 1.1)
 	_float_text(v.position + Vector2(0, -110 if from_side == "player" else 110), "PLUNDERED!", GOLD, 40)
-	await v.move_to(v.position.lerp(Vector2(1080, DIVIDER_Y), 0.5), 1.25, 0.0, 0.3).finished
+	await UI.ended(v.move_to(v.position.lerp(Vector2(1080, DIVIDER_Y), 0.5), 1.25, 0.0, 0.3))
 	if side != "player":
 		v.flip(false)
 	_burst(v.position, GOLD, 16, 220, 0.5)
@@ -7303,7 +7310,7 @@ func _ev_charm(ev: Dictionary) -> void:
 		_float_text(v.position + Vector2(0, -110 if from == "player" else 110), "PLUNDERED!" if ev.get("plunder", false) else "CHARMED!", pink, 40)
 		for i in 6:   # hearts trailing it across
 			_burst(v.position.lerp(target, i / 5.0), pink, 4, 160, 0.5, i * 0.05)
-	await v.move_to(target, v.home_scale, v.home_rot, 0.55, Tween.TRANS_SINE).finished
+	await UI.ended(v.move_to(target, v.home_scale, v.home_rot, 0.55, Tween.TRANS_SINE))
 	v.z_index = 10
 	_ring(target, pink, 0.8)
 
@@ -7314,7 +7321,7 @@ func _ev_discard(ev: Dictionary) -> void:
 	v.z_index = 440
 	if not v.face_up:
 		v.flip(true)
-	await v.move_to(v.position + Vector2(0, -90 if side == "player" else 90), 1.3, 0.0, 0.2).finished
+	await UI.ended(v.move_to(v.position + Vector2(0, -90 if side == "player" else 90), 1.3, 0.0, 0.2))
 	_float_text(v.position + Vector2(0, -165 if side == "player" else 200), "DISCARDED", Color(0.93, 0.94, 1.0), 34)   # (clear of the card)
 	await _wait(0.25)   # (long enough to read which card went)
 	await _to_gutter(v, side)
@@ -7421,7 +7428,7 @@ func _ev_move(ev: Dictionary) -> void:
 	_burst(v.position, BLUE, 12, 220, 0.4, 0.0)
 	if to.distance_to(v.position) > 10.0:
 		_speed_lines(to, (to - v.position).normalized(), 6)
-	await v.move_to(to, v.scale.x, v.home_rot, 0.22, Tween.TRANS_BACK).finished
+	await UI.ended(v.move_to(to, v.scale.x, v.home_rot, 0.22, Tween.TRANS_BACK))
 	_float_text(to + Vector2(0, -110 if side == "player" else 110), "LANE SHIFT", BLUE, 30)
 
 
@@ -7447,7 +7454,7 @@ func _ev_position(ev: Dictionary) -> void:
 	_ring(v.home, BLUE if c.position == "def" else GOLD, 1.0)
 	_float_text(v.home + Vector2(0, -110 if ev.side == "player" else 110),
 		"DEF POSITION" if c.position == "def" else "ATK POSITION", BLUE if c.position == "def" else GOLD, 30)
-	await v.move_to(v.home, 1.0, v.home_rot, 0.28, Tween.TRANS_BACK).finished
+	await UI.ended(v.move_to(v.home, 1.0, v.home_rot, 0.28, Tween.TRANS_BACK))
 
 
 func _ev_awaken(ev: Dictionary) -> void:
@@ -7470,8 +7477,8 @@ func _ev_awaken(ev: Dictionary) -> void:
 	v.z_index = 440
 	_show_detail(c)
 	await _awaken_cinematic(v, c, side)
-	await v.move_to(target + Vector2(0, -60 if side == "player" else 60), 1.9, 0.0, 0.26).finished
-	await v.move_to(target, 1.0, 0.0, 0.12, Tween.TRANS_QUAD, Tween.EASE_IN).finished
+	await UI.ended(v.move_to(target + Vector2(0, -60 if side == "player" else 60), 1.9, 0.0, 0.26))
+	await UI.ended(v.move_to(target, 1.0, 0.0, 0.12, Tween.TRANS_QUAD, Tween.EASE_IN))
 	await _impact(target, true, v)
 	_cam_reset(0.4)
 	_dim(0.0, 0.35)
@@ -7653,6 +7660,8 @@ func _finish_match(won: bool) -> void:
 		Game.match_result.veterans = _over.get("veterans", [])   # cards that reached a new veteran tier
 		Game.match_result.turf = _over.get("turf")               # the turf map influence won
 		Game.match_result.contract = _over.get("contract")       # their contract: done, or how many matches it has left
+		if _over.get("hype") is Dictionary and _hype:           # the crowd's best, as the server counted it, and the Karat it paid
+			Game.match_result.hype = _hype.rank_of(str(_over.hype.get("letter", ""))).merged({"karat": int(_over.hype.get("karat", 0))})
 		Game.match_result.series = _over.get("series")           # a Casual or Ranked best of 3: the score so far
 		if _over.has("result"):
 			Game.match_result.result = _over.result
@@ -7807,7 +7816,7 @@ func _to_gutter(v: CardView, side: String) -> void:
 	t.tween_property(v, "scale", Vector2.ONE * v.board_scale, 0.32)
 	t.tween_property(v, "rotation", 0.0, 0.32)
 	t.tween_property(v, "modulate:a", 0.0, 0.2).set_delay(0.14)
-	await t.finished
+	await UI.ended(t)
 	if v == _hovered:
 		_hovered = null
 	v.queue_free()
@@ -8530,7 +8539,7 @@ func _comet(from: Vector2, to_screen: Vector2, color: Color) -> void:
 	var ctrl := from.lerp(to, 0.5) + (to - from).orthogonal().normalized() * 140.0
 	var t := create_tween()
 	t.tween_method(func(k: float): head.position = from.lerp(ctrl, k).lerp(ctrl.lerp(to, k), k), 0.0, 1.0, 0.28).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	await t.finished
+	await UI.ended(t)
 	_burst(to, color, 30, 500, 0.5, 0.0)
 	_ring(to, color.lerp(Color.WHITE, 0.4), 1.4)
 	trail.emitting = false
@@ -8561,7 +8570,7 @@ func _showcase(v: CardView, c: Dictionary, color: Color, title := "") -> void:
 	t.tween_property(rays, "rotation", 0.35, 0.95)
 	Sfx.play("riser", 0.7)
 	_splash_name(title if title != "" else str(c.get("name", "")), color, center.y + 265.0)
-	await v.move_to(center, 2.5, 0.0, 0.34, Tween.TRANS_BACK).finished
+	await UI.ended(v.move_to(center, 2.5, 0.0, 0.34, Tween.TRANS_BACK))
 	v.kick(Vector2(1, -0.4), 18.0)
 	_ring(center, color.lerp(Color.WHITE, 0.3), 2.6)
 	_burst(center, color.lerp(Color.WHITE, 0.5), 40, 600, 0.9, -200.0)
@@ -8852,7 +8861,7 @@ func _sweep_banner(text: String, color: Color) -> void:
 	t.chain().tween_property(band, "scale:y", 0.0, 0.22).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
 	t.tween_property(band, "modulate:a", 0.0, 0.22)
 	t.chain().tween_callback(band.queue_free)
-	await t.finished
+	await UI.ended(t)
 
 
 func _splash_name(card_name: String, color: Color, y := DIVIDER_Y) -> void:
@@ -9165,6 +9174,21 @@ func _build_detail() -> void:
 	_ui.detail_stats = stats
 	_ui.detail_text = text
 	_show_detail({})
+
+
+## The tutorial's coach sits over the top of the card panel (scripts/duel/tutorial.gd): the card, smaller, below it.
+func _detail_below(top: float) -> void:
+	var p: Panel = $HUD/UI/Detail
+	var art_h := p.size.y - top - 196.0
+	var art: TextureRect = _ui.detail_art
+	art.size = Vector2(art_h * 340.0 / 482.0, art_h)
+	art.position = Vector2((p.size.x - art.size.x) / 2, top)
+	art.material = UI.card_material(art.size)
+	var y := top + art_h + 6.0
+	for x in [["title", 0.0], ["kind", 40.0], ["stats", 66.0], ["text", 100.0]]:
+		_ui["detail_" + x[0]].position.y = y + x[1]
+	_ui.detail_text.size.y = p.size.y - y - 100.0 - 14.0
+	_detail_key = ""
 
 
 ## The card panel's picture is the same size for every card: a long text scrolls under it, from its top.
@@ -9873,6 +9897,8 @@ func _player_ready() -> void:
 	if duel.winner != "":
 		return
 	if not duel.pending.is_empty():
+		if duel.pending.side == "player" and _tutorial and _tutorial.holds_question():
+			return   # (the coach is still talking: asked when they've read it)
 		if duel.pending.side == "player":
 			if duel.pending.kind == "discard":
 				_mode = "discard"
@@ -9913,6 +9939,8 @@ func _player_ready() -> void:
 		moves += 1
 	queue_redraw()
 	_nudge_next(moves == 0)
+	if _coach:
+		_coach.update()
 
 
 ## Your Gutter's cards that can use a Gutter ability now: [[card, k], ...] (newest first).
@@ -9969,17 +9997,19 @@ func _tip_panel(heading: String, text: String, accent: Color) -> void:
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 6)
 	box.add_child(col)
-	var head := _label(20, accent, true)
+	var phone := Game.mobile()
+	var side := minf(Game.wide.margin.x, 240.0)   # (the card panel's own reach on a wide phone: _build_detail)
+	var head := _label(24 if phone else 20, accent, true)
 	head.text = heading
 	col.add_child(head)
-	var body := _label(16, Color.WHITE)
+	var body := _label(21 if phone else 16, Color.WHITE)
 	body.text = text
 	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	body.custom_minimum_size = Vector2(340, 0)
+	body.custom_minimum_size = Vector2(340 + side, 0)
 	col.add_child(body)
 	var ok := Button.new()
 	ok.text = "GOT IT"
-	ok.custom_minimum_size = Vector2(120, 34)
+	ok.custom_minimum_size = Vector2(150, 50) if phone else Vector2(120, 34)
 	ok.size_flags_horizontal = Control.SIZE_SHRINK_END
 	ok.pressed.connect(func():
 		Sfx.play("click")
@@ -9988,7 +10018,7 @@ func _tip_panel(heading: String, text: String, accent: Color) -> void:
 	overlay.add_child(box)
 	# Over the bottom of the card panel on the left, out of the way of the board
 	var sz := box.get_combined_minimum_size()
-	box.position = Vector2(34, 790 - sz.y)
+	box.position = Vector2(34 - side, 790 - sz.y)
 	box.modulate.a = 0.0
 	create_tween().tween_property(box, "modulate:a", 1.0, 0.25)
 	_tip_box = box
@@ -10016,7 +10046,7 @@ func _show_choice(p: Dictionary) -> void:
 	# Choosing a card on the field (an effect's target): click it there, no list over the board
 	var on_field: Array = p.options.filter(func(o): return o.has("slot"))
 	var rest: Array = p.options.filter(func(o): return not o.has("slot"))
-	if not on_field.is_empty() and str(p.get("key", "")) != "ambush" and rest.all(func(o): return str(o.id) == "skip"):
+	if not on_field.is_empty() and str(p.get("key", "")) != "ambush" and (rest.all(func(o): return str(o.id) == "skip") or p.key == "awaken"):
 		_show_target_choice(p)
 		return
 	# Choosing a card from a pile (a deck search, the Gutter): the cards themselves, to click
@@ -10047,6 +10077,8 @@ func _show_choice(p: Dictionary) -> void:
 	title.custom_minimum_size = Vector2(420, 0)
 	col.add_child(title)
 	for o in p.options:
+		if _tutorial and not _tutorial.offers(str(o.id)):
+			continue
 		var b := Button.new()
 		b.text = o.label
 		if _ffa and str(p.get("key", "")) == "foe" and o.has("side"):   # "choose an opponent": their name and Morale
@@ -10218,20 +10250,23 @@ func _show_card_choice(p: Dictionary) -> void:
 func _show_target_choice(p: Dictionary) -> void:
 	_cancel_interaction()
 	_mode = "choose"
+	_replacing = ""
+	var lane: bool = p.get("key", "") == "awaken"   # (a leader joining the street: free lanes, or one of theirs makes way)
 	for o in p.options:
-		if o.has("slot"):
-			_valid["%s:%d" % [o.side, o.slot]] = GOLD
+		if o.has("slot") and (_tutorial == null or _tutorial.offers(str(o.id))):
+			_valid["%s:%d" % [o.side, o.slot]] = SWAP if lane and duel.card_at(o.side, o.slot) != null else GOLD
 	var box := PanelContainer.new()
 	box.add_theme_stylebox_override("panel", _box(Color(0.03, 0.035, 0.085, 0.94), PROMPT_EDGE, 2, 8))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 14)
 	box.add_child(row)
 	var title := _label(18, Color.WHITE, true)
-	title.text = "%s  ·  %s" % [p.prompt, UI.touch_words("click a glowing card")]
+	title.text = "%s  ·  %s" % [p.prompt, UI.touch_words("click a glowing card" if not lane else "click one that glows")]
+	title.name = "Title"
 	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	row.add_child(title)
 	for o in p.options:
-		if not o.has("slot"):
+		if not o.has("slot") and (_tutorial == null or _tutorial.offers(str(o.id))):
 			var b := Button.new()
 			b.text = o.label
 			b.custom_minimum_size = Vector2(110, 30)
@@ -10253,12 +10288,24 @@ func _choose_at(p: Vector2) -> bool:
 		if slot >= 0 and _valid.has("%s:%d" % [side, slot]):
 			for o in duel.pending.get("options", []):
 				if o.get("side") == side and o.get("slot") == slot:
+					var there = duel.card_at(side, slot)
+					if duel.pending.get("key", "") == "awaken" and there != null and _replacing != str(o.id):
+						_replacing = str(o.id)   # (it goes to the Gutter for the leader: not on a stray click)
+						Sfx.play("click")
+						if _menu != null and is_instance_valid(_menu) and _menu.find_child("Title", true, false):
+							_menu.find_child("Title", true, false).text = UI.touch_words("Send %s to the Gutter to make room?  Click it again" % there.name)
+							_menu.reset_size()
+							_menu.position.x = 1080 - _menu.size.x / 2
+						return true
 					_pick(str(o.id))
 					return true
 	return false
 
 
 func _pick(option: String) -> void:
+	if _tutorial and not _tutorial.offers(option):   # (the question stays up: refused after closing it, it couldn't be answered)
+		_tutorial.nudge()
+		return
 	Sfx.play("click")
 	_cancel_interaction()
 	_act("player", {"kind": "choose", "option": option})

@@ -904,7 +904,7 @@ func _reveal(c: Dictionary, tile) -> void:
 	fly.tween_property(rays, "modulate:a", 0.0, 0.25)
 	fly.tween_property(word, "modulate:a", 0.0, 0.2)
 	fly.tween_property(name, "modulate:a", 0.0, 0.2)
-	await fly.finished
+	await UI.ended(fly)
 	veil.queue_free()
 
 

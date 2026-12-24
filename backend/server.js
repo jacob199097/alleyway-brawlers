@@ -27,7 +27,7 @@ const jwt          = require('jsonwebtoken');
 
 const { pool }                  = require('./db/pool');
 const { createOnlineService, loadSetupFromDb, loadProfileFromDb, replaySteps } = require('./socket/onlineMatch');
-const { resolveMatch, resolveCpuMatch, resolveFfaMatch } = require('./economy/postMatch');
+const { resolveMatch, resolveCpuMatch, cpuShare, resolveFfaMatch } = require('./economy/postMatch');
 const { createFfaService } = require('./socket/ffaMatch');
 const { createCoopService } = require('./socket/coopMatch');
 const turf = require('./economy/turf');
@@ -151,6 +151,8 @@ const online = createOnlineService(io, {
     rivalry: (a, b) => require('./economy/rivalry').record(pool, a, b),
     masteryLevel: (playerId, clan) => require('./economy/mastery').level(playerId, clan),   // (a player's plate: their deck's clan mastery)
     resolveCpuMatch,
+    // (cpu: a CPU match's {difficulty, ranked, stars}; pays false: counted for quests and achievements only)
+    settleHype: (playerId, t, { pays, cpu }) => require('./economy/hype').settle(playerId, t, !pays ? 0 : cpu ? cpuShare(cpu) : 1),
     veteranTiers: (playerId, ids) => veterans.tiers(playerId, ids),
     animatedCards: (playerId, ids) => require('./economy/animated').owned(playerId, ids),
     veteranXp: (playerId, ids) => veterans.xpByCard(playerId, ids),

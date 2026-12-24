@@ -1,5 +1,17 @@
 [
     {
+        "version": "0.9.198",
+        "notes": [
+            "The tutorial is new: six short lessons, all of them hands-on, with your own clan's cards. Characters, brawling, leaders, a Hustle, an Ambush, and your leader joining the fight. Finish it and a free pack is yours.",
+            "New players get FIRST STEPS on the main menu: the tutorial, your free pack, a first win, a first Story mission, level 3. Each one pays, and GO takes you straight there.",
+            "A coach looks in on your first matches and explains things the first time they matter, like Heavies, abilities, Downed cards and statuses. Turn it off in Settings, Gameplay.",
+            "Crowd Hype pays now. The best rank you reach in a match earns extra Karat (5 for B, 10 for A, 20 for S, less against the CPU), and there are Hype quests and achievements. How to Play has a page on what the crowd likes.",
+            "When your leader Awakens, pick its lane by clicking it on the board. If the lane is taken, the game asks before sending that card to the Gutter.",
+            "Fixed: a match could freeze for good if the game stuttered at the wrong moment, for example while a Nebula card was coming through its portal. Every animation in the game has been made safe from this.",
+            "Phones: How to Play fits the screen again, and tips over the card panel are bigger and line up with it."
+        ]
+    },
+    {
         "version": "0.9.197",
         "notes": [
             "Phones: every menu is bigger. The text, cards and buttons are up to 25% larger, and the menus use the whole width of your screen.",

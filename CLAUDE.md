@@ -96,7 +96,8 @@
   `arena_lobby`, too), with the game's own cards, packs and card backs in them (`set_cards.py`, by listing `assets`; people's portraits by `comic.json`'s
   faces). A painting standing in for one gets its depth from `tools/live_art/make_rooms.py`. The TURF MAP sign's city: `tools/make_turf_sign.py` (a new district: run it again). Icons: `assets/icons` (`render_icons.py`), shown for
   the emoji in `UI.SIGNS` at the start of a button or heading, or with `UI.icon` / `sign_line` / `purse`: don't put bare emoji in the interface.
-- UI conventions: panels open/close with `UI.pop_open` / `UI.pop_close`; text sizes snap to `UI.TYPE_SCALE` (two faces:
+- UI conventions: panels open/close with `UI.pop_open` / `UI.pop_close`; wait for an animation with `await UI.ended(tween)`, never
+  `await tween.finished` (it froze matches: a tween that's over already, or cut short, never says so); text sizes snap to `UI.TYPE_SCALE` (two faces:
   Barlow Condensed display, Barlow body, `UI.font_of`); phone haptics via `Game.buzz` (Android, vibrate permission since 0.9.172).
 - Profile showcase (3 cards a player picks, on their profile and under their leader in the VS screen): `backend/economy/showcase.js`
   (`players.showcase`, owned cards only), `PUT /api/profile/showcase`, match profiles' `showcase`.
@@ -110,6 +111,12 @@
   new cards). A new rank is forged on after the match (`ui/veteran_forge.gd`). Pictures: `tests/veteran_preview.tscn`. Each veteran's KOs hang on it on a tag
   (`ui/ko_tag.gd`, `assets/veteran/tag.webp`): the server's count (the match profiles' `vet_kos`), counted on in the match by the same rule
   (`duel.gd _count_ko` = `track()` in veterans.js: change them together).
+- Crowd Hype (the D to S meter in 1v1): one count kept by both sides, `godot/scripts/duel/hype_count.gd` and `backend/economy/hype.js` (change them
+  together: the golden test compares them), numbers in `godot/data/hype.json`. No rule reads it; the server pays Karat for the best rank
+  of a match (`settle`), and a daily quest and achievements go by it.
+- New players: the tutorial (`godot/scripts/duel/tutorial.gd`: six lessons, cards picked by what they are, no card or clan named), then "First steps" on top of the
+  main menu's quests (`backend/economy/first_steps.js`: tutorial, pack, win, Story mission, level; order, rewards and where GO leads are there),
+  then the coach's tips in their first matches (`duel/coach.gd`). `tests/tutorial_smoke.tscn` (`--clan=`), `tests/coach_test.tscn`; pictures: `tests/screens_tour.tscn -- <folder> <server> --newcomer`.
 - Crews (up to 20 players; influence won on the turf map counts for the crew too: a weekly goal that pays its members, its standing, the
   districts it leads): `backend/economy/crews.js` (every number at its top) + `routes/crews.js`, `screens/crew.gd`, `ui/crew_badge.gd`.
 - Game feel in a match: cards by their weight (`duel/weight_fx.gd`; what a landing throws up is an arena's `ground`, how its sounds ring

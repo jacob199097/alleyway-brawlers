@@ -4,7 +4,7 @@ extends Control
 ## a page for every kind of card (Brawlers, Strivers, Heavies, Leaders, Hustles, Ambushes); the
 ## keywords (from scripts/keywords.gd, so new ones show up by themselves); and how you get stronger
 ## (Karat, packs, Dust, levels, ranks, quests, mastery, veterans, the turf map).
-## The tutorial (scripts/duel/tutorial.gd) opens chapters as it goes; How to Play opens them all.
+## How to Play opens them all.
 ##   load("res://scripts/ui/card_school.gd").open(parent, ["anatomy"], on_done)   (no class_name: patches)
 
 const Keywords := preload("res://scripts/keywords.gd")

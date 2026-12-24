@@ -108,7 +108,7 @@ static func _ash(d: Node, v: Node2D) -> void:
 	d._cinders(at, size)
 	var char_: Tween = d.create_tween()   # (it blackens)
 	char_.tween_property(v, "modulate", Color(0.34, 0.2, 0.15), 0.3).set_trans(Tween.TRANS_SINE)
-	await char_.finished
+	await UI.ended(char_)
 	# It holds its shape, black and glowing at every crack, then goes from the bottom up as the wind takes it
 	var bits: Node2D = Bits.cut(v, 7, 10, 0.36)
 	bits.shade = 0.12
@@ -165,7 +165,7 @@ static func _blast(d: Node, v: Node2D) -> void:
 	var lock: Tween = mark.create_tween()
 	lock.tween_property(mark, "gap", 2.0, 0.14).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	lock.tween_interval(0.08)
-	await lock.finished
+	await UI.ended(lock)
 	mark.queue_free()
 	Sfx.play("boom", lerpf(0.9, 0.65, w))
 	d._flame_burst(at + Vector2(0, size.y * 0.1), size.x * lerpf(2.3, 3.1, w), Color(1.0, 0.85, 0.5), Color(1.0, 0.4, 0.08), 0.6)
@@ -383,7 +383,7 @@ static func _rift(d: Node, v: Node2D) -> void:
 	up.tween_method(func(x: float):
 		st.reach = x
 		arms.queue_redraw(), 0.0, 1.0, 0.24).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	await up.finished
+	await UI.ended(up)
 	d.shake(9.0)
 	Sfx.play("hit", 0.6, -6.0)
 	d._stamp(_over(d, v), WORDS.rift, violet.lightened(0.35))
@@ -402,7 +402,7 @@ static func _rift(d: Node, v: Node2D) -> void:
 			body.rot = v.rotation + sin(x * 17.0) * 0.07
 			body.tint = Color.WHITE.lerp(Color(0.5, 0.3, 0.75), x)
 			arms.queue_redraw(), from, pull, secs).set_trans(Tween.TRANS_BACK if pull < 1.0 else Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT if pull < 1.0 else Tween.EASE_IN)
-		await t.finished
+		await UI.ended(t)
 		from = pull
 		if pull < 1.0:
 			await d._wait(0.07)
@@ -547,7 +547,7 @@ static func _sink(d: Node, v: Node2D) -> void:
 		st.t = x
 		swirl.queue_redraw(), 0.0, 1.0, 1.0)
 	d.get_tree().create_timer(0.3).timeout.connect(func(): Sfx.play("creak", 0.6, -3.0))
-	await down.finished
+	await UI.ended(down)
 	body.queue_free()
 	# The last of its air
 	Sfx.play("splash", 1.15, -3.0)
@@ -610,7 +610,7 @@ static func _knockout(d: Node, v: Node2D) -> void:
 	t.tween_property(v, "position", land, 0.42).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	t.tween_property(v, "rotation", spin, 0.42).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	t.tween_method(func(x: float): v.scale = rest * (1.0 + 0.42 * sin(PI * x)), 0.0, 1.0, 0.42)
-	await t.finished
+	await UI.ended(t)
 	Sfx.play("slam", lerpf(1.1, 0.75, w), -2.0)
 	d.shake(lerpf(6.0, 16.0, w))
 	d._ground_burst(land, v, w)
@@ -652,7 +652,7 @@ static func _knockout(d: Node, v: Node2D) -> void:
 	var out: Tween = d.create_tween().set_parallel()
 	out.tween_property(v, "modulate", Color(0.4, 0.38, 0.37, 0.0), 0.3)
 	out.tween_property(v, "scale", rest * 0.9, 0.3)
-	await out.finished
+	await UI.ended(out)
 
 
 ## A card's outline drawn by hand, in chalk.

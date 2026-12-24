@@ -29,7 +29,7 @@ download screen) and checks its version (see `docs/CARD_PIPELINE.md`).
 | Main menu | The player bar shows your level, XP, currencies and unread mail. It also has quests (with Claim buttons), Fight, Deck Editor, Card Library, Shop, Profile and Social. **Esc** opens Settings. |
 | Fight mode | Casual, Ranked (from level 5), VS CPU or Free-for-all. Every mode uses your saved active deck, which must have 40 cards. **How to Play** starts the tutorial. |
 | Story Mode | Six campaigns of eight missions and two endings (`scripts/screens/story.gd`), chosen on a 3D map of the city whose districts light up as you go. Questions in the story pick the road: five missions a time through. Each mission opens and ends with comic pages, and is played alone or with a partner. The server keeps every mission and ending, and the percentage done. |
-| Tutorial | A guided first duel (`scripts/duel/tutorial.gd`): a coach panel teaches Authority, summoning, attacking, Downed and K.O., DEF cards, leaders and Direct Attacks, then you finish the match. It picks cheap cards from the current card data and switches their effects off. The main menu offers it once to new players. |
+| Tutorial | A guided first duel (`scripts/duel/tutorial.gd`): six short lessons, each learned by playing it (the first character, brawling, blocks and leaders, a Hustle, an Ambush, your own leader awakening), then the match is yours to finish. It picks cards from the player's own clan where it can, simple enough for each lesson, evens out the scripted damage so every clan's match works, and switches effects off except the two it teaches. The main menu offers it once to new players; the server pays for finishing it once (a pack). What it leaves out comes up in the first matches as the coach's tips (`scripts/duel/coach.gd`: one a turn at most, each once, until level 8, off in Settings → Gameplay). |
 | Rock-paper-scissors | Decides who goes first. The winner picks. |
 | Duel | Uses your deck, leader and promoted forms, and opens a server match session. |
 | Post-match | Shows the result, stats, the MVP card, and the rewards from the server. |
@@ -108,7 +108,7 @@ Right-click any card to zoom it.
 | `scripts/near/near_match.gd`, `near_view.gd` | A nearby match on the host's device, and what each player may see of it. |
 | `scripts/near/near_decks.gd` | The decks and name kept on the device for nearby play, and the check of other devices' decks. |
 | `scripts/screens/nearby.gd` | The nearby screen: host, join, the party, how to connect. |
-| `scripts/duel/hype.gd` | Crowd Hype, the D to S meter in 1v1 matches. Display only: it changes no rule and pays nothing. |
+| `scripts/duel/hype.gd` | Crowd Hype, the D to S meter in 1v1 matches. It changes no rule of the match. The count is `hype_count.gd`, kept as well by the server (`backend/economy/hype.js`; numbers for both in `data/hype.json`, compared by the golden test), which pays the Karat for B, A and S after an online or CPU match and counts it for daily quests and achievements. |
 | `shaders/card.gdshader` | 3D tilt, light sheen and holographic foil (Epic and Legendary) for every card, in the duel and the menus. |
 | `shaders/post.gdshader` | Full-screen hit effects: shockwaves, colour split, impact frames, and the red low-Morale vignette. |
 | `scripts/sfx.gd` | Sound effects. They are generated in code until real files are added to `assets/sfx/<name>.wav` or `.ogg`. |
@@ -202,7 +202,8 @@ Replace `godot` with the path to the console exe.
 godot --headless --path godot --script res://tests/sim.gd                # 200 CPU-vs-CPU games on the rules
 godot --headless --fixed-fps 60 --path godot res://tests/ui_smoke.tscn   # clicks through summon, attack and prompts
 godot --path godot -- --autoplay                                         # the CPU plays both sides
-godot --headless --fixed-fps 60 --path godot res://tests/tutorial_smoke.tscn  # plays the whole tutorial
+godot --headless --fixed-fps 60 --path godot res://tests/tutorial_smoke.tscn  # plays the whole tutorial (-- --clan=<id>: as that clan's player)
+godot --headless --path godot res://tests/coach_test.tscn                     # the coach's tips in the first matches
 ```
 To try the menus without the real server, there is a fake server that keeps its data in
 memory. Start it, then run the screenshot tour, or point **Settings → Server** at

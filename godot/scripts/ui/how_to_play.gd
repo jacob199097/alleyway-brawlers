@@ -18,6 +18,7 @@ const SECTIONS := [
 
 A [b]Continuous[/b] Ambush can also be flipped face-up without an attack, once it has been set since an earlier turn: on your turn (click it), or when you're offered the chance at the start of your opponent's turn and after they deploy.\n\nSome are CONTINUOUS (they stay face-up and keep working) or EQUIP (they attach to a character)."],
 	["ABILITIES", "Card text tells you when an effect happens: when deployed, when it attacks, when an ally is KO'd...\n\nA [b]teal glow[/b] means a character has an [b]ACTIVATE[/b] ability ready: click it to use it, once per turn, paying any cost shown (Authority, Morale, a discard, a sacrifice, or not attacking this turn).\n\nWhen an effect lets you choose, the cards you can pick glow: click one, or SKIP.\n\n[b]If you do[/b]: that part only happens if the part before it worked.\n\n[b]Luck[/b]: some cards flip a coin or roll a die, shown on the board. \"If tails\" parts follow the same flip. [b]DOUBLE OR NOTHING[/b]: you choose whether to bet. Bet, and a coin decides: heads, it happens twice; tails, not at all. Don't, and it happens once. [b]LOADED DICE[/b]: once per turn, a flip or roll of yours that fails is tried again."],
+	["CROWD HYPE", "In a 1v1 match the alley is watching. The meter beside the board shows how much of a show you're putting on, from [b]D[/b] up to [b]S[/b]: ALLEY LEGEND.\n\n[b]What they like[/b]: KOs (two or three in one turn most of all), big hits, combos, Ambushes, promotions, beating a character twice over, taking out a leader and Awakening yours.\n\n[b]What they don't[/b]: the same trick again in one turn is worth less each time, losing a character costs you a little, and the meter cools at the end of your turn.\n\nWhen the match ends, the best rank you reached pays a little extra Karat, win or lose: 5 for B, 10 for A, 20 for S (less against the CPU; Story Mode pays its own rewards). It counts for quests and achievements too. It never changes the match itself."],
 	["GAME MODES", "[b]Casual[/b] and [b]Ranked[/b]: one on one, against another player. Ranked (from level 5) wins Rank Points and loses some. After a Casual or Ranked match you can both agree to a rematch, up to a best of 3 (in Ranked, Rank Points follow the series score); then you find a new opponent.\n\n[b]Free-for-all[/b]: four players, everyone for themselves, in turn order round the table. When you attack or an effect hits \"an opponent\", you choose which one. The last one standing wins; the rest are placed in the order they went out.\n\n[b]Turf Defense[/b]: you and a partner against a clan boss. You each have your own deck, board and Morale, and your partner's cards can't be targeted by yours. The boss has far more Morale, draws and gets Authority extra each turn, and changes [b]phase[/b] as its Morale drops (the marks on its bar). If one of you goes down, the other fights on: beat the boss and you both win. The first win on Street pays the boss's prize card.\n\n[b]Story Mode[/b]: a campaign for each clan, told as a comic. Your choices pick the road: each way through takes five of a campaign's eight missions, against different opponents, and ends one of two ways. The map keeps every mission you've won and every ending you've seen, with how much of the campaign is done, so you can go back and take another road. Play a mission alone, or with a partner against a far tougher foe: it counts in both your campaigns, whoever's it was. The first win in a mission pays its reward; you can play with the story's deck or your own. Finish a campaign and that clan's finisher turns gold.\n\n[b]Nearby[/b] (PLAY, NEARBY): play the people around you with no internet, one on one or a free-for-all for up to four, with CPUs in the empty seats. One device hosts; the others join over the same Wi-Fi, a phone's hotspot or Bluetooth tethering (HOW TO CONNECT there has the steps). Use a deck of your own that this device has seen, or any clan's starter. No rewards, and nothing is recorded.\n\n[b]The turf map & crews[/b]: matches win influence for your deck's clan in the district they're fought in, and for your [b]crew[/b] if you're in one (Social Club). When the week ends, a district pays the fighters of the clan that took it, and a crew that reached the week's goal pays every member who helped."],
 ]
 
@@ -76,30 +77,39 @@ func _ready() -> void:
 	veil.size = size
 	add_child(veil)
 	var p := UI.panel(UI.STEEL, Color(0.05, 0.05, 0.12, 0.98))
-	p.position = Vector2(260, 110)
-	p.custom_minimum_size = Vector2(1400, 860)
+	var low := size.y < 1000.0   # (a phone's menus are laid out lower: the sections still all fit)
+	p.custom_minimum_size = Vector2(1400, minf(860.0, size.y - 28.0))
 	add_child(p)
 	_panel = p
 	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 18)
+	col.add_theme_constant_override("separation", 10 if low else 18)
 	p.add_child(col)
-	var h := UI.panel_title("HOW TO PLAY", 48, UI.BLUE)
-	col.add_child(h)
+	var head := HBoxContainer.new()   # (CLOSE beside the heading: under the sections there's no room for it on a phone)
+	var gap := Control.new()
+	gap.custom_minimum_size = Vector2(180, 0)
+	head.add_child(gap)
+	var h := UI.panel_title("HOW TO PLAY", 40 if low else 48, UI.BLUE)
+	h.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(h)
+	var close := UI.button("CLOSE", func(): UI.pop_close(self, _panel), Vector2(180, 52), UI.GOLD)
+	close.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	head.add_child(close)
+	col.add_child(head)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 24)
 	row.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	col.add_child(row)
 	var tabs := VBoxContainer.new()
-	tabs.add_theme_constant_override("separation", 8)
+	tabs.add_theme_constant_override("separation", 6)
 	row.add_child(tabs)
 	var names: Array = SECTIONS.map(func(s): return s[0]) + ["KEYWORDS", "CARD TERMS"]
 	for n in names:
-		var b := UI.button(n, _show.bind(n), Vector2(300, 50))
+		var b := UI.button(n, _show.bind(n), Vector2(300, 48))
 		b.toggle_mode = true
 		tabs.add_child(b)
 		_tabs[n] = b
 	# Every card type explained on real cards, the keywords and how to get stronger (scripts/ui/card_school.gd)
-	var school := UI.button("STREET SCHOOL  ▶", func(): load("res://scripts/ui/card_school.gd").open(self), Vector2(300, 50), UI.GOLD)
+	var school := UI.button("STREET SCHOOL  ▶", func(): load("res://scripts/ui/card_school.gd").open(self), Vector2(300, 48), UI.GOLD)
 	tabs.add_child(school)
 	var scroll := ScrollContainer.new()
 	scroll.custom_minimum_size = Vector2(1030, 640)
@@ -126,10 +136,8 @@ func _ready() -> void:
 	_cards = HBoxContainer.new()
 	_cards.add_theme_constant_override("separation", 28)
 	body.add_child(_cards)
-	var close := UI.button("CLOSE", func(): UI.pop_close(self, _panel), Vector2(240, 56), UI.GOLD)
-	close.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	col.add_child(close)
 	_show(names[0])
+	p.position = ((size - p.get_combined_minimum_size()) / 2.0).max(Vector2.ZERO)
 	UI.pop_open(p, veil)
 
 

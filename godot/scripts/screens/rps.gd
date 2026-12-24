@@ -276,7 +276,7 @@ func _open(box: Control, choice: String) -> void:
 	(box.get_meta("asks") as Control).queue_free()
 	var t := box.create_tween()
 	t.tween_property(fist, "scale:x", 0.0, 0.12)
-	await t.finished
+	await UI.ended(t)
 	var g := _hand(choice, Rect2(20, 84, 420, 350), true)
 	g.scale.x = 0.0
 	box.add_child(g)
@@ -284,7 +284,7 @@ func _open(box: Control, choice: String) -> void:
 	fist.queue_free()
 	t = box.create_tween()
 	t.tween_property(g, "scale:x", 1.0, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	await t.finished
+	await UI.ended(t)
 
 
 ## The hand that won swells, the one that lost sinks back into the dark.

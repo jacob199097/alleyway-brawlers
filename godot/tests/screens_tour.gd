@@ -8,6 +8,9 @@ extends Node
 ## as the mock server has none).
 ## --obtain: the Card Library's HOW TO GET IT for each kind of card.
 ## --backdrops: the screens over the filmed street, rooftop and yard. --veteran-frames: veteran cards, in the library and the zoom.
+## --newcomer: a new player's first minutes (start the mock server with MOCK_NEW=1): the menu's first steps, every step of the
+## tutorial, its results and the menu after it (MOCK_CLAN=<id>: as that clan's player).
+## --coach: a first match with the coach's tips on, and the crowd's Karat after it.
 ## --site: the pictures on the website (tools/site_shots.mjs turns them into website/shots).
 
 var _out := "user://tour"
@@ -20,6 +23,9 @@ func _ready() -> void:
 	Game.settings.server_url = args[1] if args.size() > 1 and not args[1].begins_with("--") else "http://127.0.0.1:3999"
 	Game.settings.show_fps = false   # (the pictures don't show it)
 	DirAccess.make_dir_recursive_absolute(_out)
+	# (no waiting for the screen: out of sight, a window is only shown about ten times a second)
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	Engine.max_fps = 60
 	_run()
 
 
@@ -32,6 +38,7 @@ func _until(there: Callable) -> void:
 
 
 var _sized := false
+var _quick := false
 
 
 func _shot(name: String, wait := 1.6) -> void:
@@ -49,7 +56,10 @@ func _shot(name: String, wait := 1.6) -> void:
 		get_viewport().warp_mouse(Vector2(4, 4))
 	await get_tree().create_timer(wait).timeout
 	var img := get_viewport().get_texture().get_image()
-	if img:   # (headless: no picture)
+	if img and _quick:   # (a run of many: smaller files, sooner written)
+		img.resize(1920, 1920 * img.get_height() / img.get_width(), Image.INTERPOLATE_BILINEAR)
+		img.save_jpg("%s/%s.jpg" % [_out, name], 0.9)
+	elif img:   # (headless: no picture)
 		img.save_png("%s/%s.png" % [_out, name])
 	print("shot ", name)
 
@@ -1080,6 +1090,137 @@ func _polish_shots() -> void:
 	await _shot("pol_shop_starters", 2.0)
 
 
+## A new player's first minutes, played as the coach asks (the moves tests/tutorial_smoke.gd makes).
+func _newcomer() -> void:
+	_quick = true
+	Game.settings.anim_speed = 2.0
+	Game.settings.tutorial_offered = true
+	Game.settings.tutorial_done = false
+	Game.go("main_menu")
+	await _shot("new_01_menu", 3.0)
+	_screen()._first_known = true
+	Game.settings.tutorial_offered = false
+	_screen()._offer_tutorial()
+	await _shot("new_02_offer", 1.6)
+	Game.settings.tutorial_offered = true
+	Game.start_tutorial()
+	await _until(func(): return _screen() and _screen().get("_tutorial") != null)
+	var scr := _screen()
+	var tut = scr._tutorial
+	var shot := -1
+	for i in 6000:
+		await get_tree().create_timer(0.1).timeout
+		if not is_instance_valid(tut) or not tut.active:
+			break
+		for k in 3:   # (the coach moves on a frame after the match has)
+			await get_tree().process_frame
+		if scr._playing or not scr._queue.is_empty() or not tut.active:
+			continue
+		var st: Dictionary = tut.steps[tut.index]
+		if shot != tut.index and (st.type != tut.WAIT):
+			shot = tut.index
+			await _shot("tut_%02d" % (tut.index + 1), 0.45)
+			if scr._playing or shot != tut.index:
+				continue
+		if st.type == tut.INFO:
+			tut._next.pressed.emit()
+		elif st.type == tut.DO:
+			for a in _tutorial_moves(scr.duel):
+				if a.kind == "choose" and st.allow.call(a) and d_has(scr.duel, a.option):   # (through the question, so it closes)
+					scr._pick(str(a.option))
+					break
+				if a.kind != "choose" and st.allow.call(a) and scr._act("player", a):
+					print("  step %d: %s  (%s, turn %d)" % [tut.index + 1, a, scr.duel.phase, scr.duel.turn])
+					break
+	await _shot("tut_end", 1.0)
+	for i in 900:   # (the rest as the CPU would play it)
+		await get_tree().create_timer(0.1).timeout
+		if not is_instance_valid(scr) or not scr.is_inside_tree() or scr.duel.winner != "":
+			break
+		if scr._playing or not scr._queue.is_empty() or not scr.duel.can_act("player"):
+			continue
+		var move := DuelAI.choose(scr.duel, "player")
+		if move.get("kind") == "choose":
+			scr._pick(str(move.option))
+		else:
+			scr._act("player", move if not move.is_empty() else {"kind": "next"})
+	await _until(func(): return _screen() and _screen().scene_file_path.ends_with("post_match.tscn"))
+	await _shot("new_03_result", 1.2)
+	await _shot("new_03_result_b", 3.5)
+	for b in _screen().find_children("*", "Button", true, false):
+		if b.is_visible_in_tree():
+			print("  button: ", b.text)
+	Game.go("main_menu")
+	await _shot("new_04_menu", 3.0)
+
+
+func d_has(d, option) -> bool:
+	return d.pending.get("options", []).any(func(o): return str(o.id) == str(option))
+
+
+## A first match with the coach's tips on (a picture of each), then what goes with them.
+func _coached() -> void:
+	_quick = true
+	Game.settings.coach = true
+	Game.settings.coach_seen = []
+	Game.player.level = 2
+	Game.duel_setup = await Game.load_duel_deck()
+	Game.duel_setup.merge({"first": "player", "arena": "docks"}, true)
+	Game.go("duel")
+	await _until(func(): return _screen() and _screen().get("duel") != null)
+	var scr := _screen()
+	var told := 0
+	for i in 500:
+		await get_tree().create_timer(0.1).timeout
+		if not is_instance_valid(scr) or not scr.is_inside_tree() or scr.duel.winner != "" or told >= 3:
+			break
+		if scr._playing or not scr._queue.is_empty():
+			continue
+		if scr._tip_box != null:
+			told += 1
+			await _shot("coach_%d" % told, 0.6)
+			for b in scr._tip_box.find_children("*", "Button", true, false):
+				b.pressed.emit()
+			scr._tip_box = null
+		var ask: Dictionary = scr.duel.pending
+		if (ask.is_empty() and scr.duel.active == "player") or ask.get("side", "") == "player":
+			var move := DuelAI.choose(scr.duel, "player")
+			if move.get("kind") == "choose":
+				scr._pick(str(move.option))
+			else:
+				scr._act("player", move if not move.is_empty() else {"kind": "next"})
+	Game.match_result = {"result": "win", "online": true, "mode": "cpu", "turns": 9, "player_morale": 4200, "opponent_morale": 0,
+		"hype": load("res://scripts/duel/hype.gd").rank_of("A").merged({"karat": 10}),
+		"rewards": {"outcome": "win", "karatEarned": 26, "xpEarned": 65, "newXp": 65, "newLevel": 2}}
+	Game.go("post_match")
+	await _shot("coach_result", 5.0)
+	Game.go("main_menu")
+	await _shot("coach_menu", 2.0)
+	SettingsPanel.open(_screen())
+	_screen().get_children().filter(func(c): return c is SettingsPanel)[0]._show("gameplay")
+	await _shot("coach_settings", 0.8)
+	_screen().get_children().filter(func(c): return c is SettingsPanel)[0].close()
+	var htp: Control = load("res://scripts/ui/how_to_play.gd").open(_screen())
+	htp._show("CROWD HYPE")
+	await _shot("coach_htp", 1.0)
+
+
+## Every move a tutorial step could be asking for.
+func _tutorial_moves(d) -> Array:
+	var out: Array = [{"kind": "next"}, {"kind": "choose", "option": "keep"}]
+	for o in d.pending.get("options", []):
+		out.append({"kind": "choose", "option": str(o.id)})
+	for c in d.sides.player.hand:
+		out.append({"kind": "hustle", "uid": c.uid})
+		for slot in [2, 1, 3, 0, 4, 7, 6, 8, 5, 9]:
+			out.append({"kind": "summon", "uid": c.uid, "slot": slot, "position": "atk"})
+			out.append({"kind": "set", "uid": c.uid, "slot": slot})
+	for slot in 5:
+		for t in range(5) + [DuelState.DIRECT, DuelState.LEADER]:
+			out.append({"kind": "attack", "from": slot, "target": t})
+	return out
+
+
 ## A controller button pressed and let go (scripts/pad.gd).
 func _pad(button: int) -> void:
 	for down in [true, false]:
@@ -1107,10 +1248,18 @@ func _run() -> void:
 		return
 	Api.token = r.data.token
 	Game.player = r.data.player
-	# Nothing here may save settings (that would keep the mock server's address): the main menu
-	# only saves when it offers the tutorial or meets a new version, so neither happens
+	Game.settings_held = true   # (nothing here is saved: that would keep the mock server's address)
 	Game.settings.tutorial_offered = true
 	Game.settings.last_seen_version = str(ProjectSettings.get_setting("application/config/version", ""))
+	Game.settings.coach = false
+	if "--coach" in OS.get_cmdline_user_args():   # (a first match's coach's tips, the settings, How to Play's CROWD HYPE, the crowd's Karat)
+		await _coached()
+		get_tree().quit()
+		return
+	if "--newcomer" in OS.get_cmdline_user_args():
+		await _newcomer()
+		get_tree().quit()
+		return
 	if "--clans" in OS.get_cmdline_user_args():   # (the screens with 10 clans: start the mock server with EXTRA_CLANS=8)
 		await _clan_shots()
 		get_tree().quit()

@@ -100,7 +100,7 @@ func _ready() -> void:
 func _strike(from: float, to: float, secs: float) -> void:
 	var t := create_tween()
 	t.tween_method(func(v: float): UI.VeteranLook.forging(_mat, v), from, to, 0.05 if _hurry else secs).set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT)
-	await t.finished
+	await UI.ended(t)
 
 
 func _blow(i: int) -> void:

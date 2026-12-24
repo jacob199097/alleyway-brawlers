@@ -361,7 +361,7 @@ func _turn_over(at_edge: Callable, duration: float, settle: Tween.TransitionType
 		at_edge.call()
 		_flip_deg = -90.0)
 	t.tween_property(self, "_flip_deg", 0.0, duration * 0.55).from(-90.0).set_trans(settle).set_ease(Tween.EASE_OUT)
-	await t.finished
+	await UI.ended(t)
 
 
 ## Recoil from a hit travelling in direction `dir` (screen space): the struck edge is pushed away.
@@ -382,7 +382,7 @@ func carry(to: Vector2, delta: float) -> void:
 	position = position.lerp(to, 1.0 - exp(-lerpf(30.0, 13.0, weight) * delta))
 
 
-## Tween to a position/scale/rotation, replacing any move already running (awaitable via .finished).
+## Tween to a position/scale/rotation, replacing any move already running (to wait for it: UI.ended).
 func move_to(pos: Vector2, s: float, rot: float, duration := 0.22,
 		trans := Tween.TRANS_CUBIC, ease_type := Tween.EASE_OUT) -> Tween:
 	stop_moving()

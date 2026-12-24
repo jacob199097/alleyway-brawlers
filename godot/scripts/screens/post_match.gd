@@ -77,7 +77,18 @@ func _ready() -> void:
 	if not story.is_empty():   # (on to the next mission, or this one again)
 		again = "story"
 		Game.story_at = {"clan": story.clan, "chapter": int(story.pick) if story.get("pick") is int else 0 if _won else int(story.chapter)}
-	_result_button(Vector2(645, 488), ("NEXT MISSION" if _won and not story.get("pick") is String else "THE STORY") if not story.is_empty() else "FIGHT AGAIN" if d.get("coop", false) else "BRAWL AGAIN", UI.RED, func(): Game.go(again))
+	if d.get("tutorial", false):   # (what a new player does next: their pack, or a first fight)
+		if _won and Game.tutorial_pack():
+			_result_button(Vector2(645, 488), "OPEN YOUR PACK", UI.GREEN, func(): Game.go("shop"))
+		else:
+			_result_button(Vector2(645, 488), "FIRST FIGHT" if _won else "TRY AGAIN", UI.RED, func():
+				if _won:
+					Game.start_now = "cpu"
+					Game.go("fight_mode")
+				else:
+					Game.start_tutorial())
+	else:
+		_result_button(Vector2(645, 488), ("NEXT MISSION" if _won and not story.get("pick") is String else "THE STORY") if not story.is_empty() else "FIGHT AGAIN" if d.get("coop", false) else "BRAWL AGAIN", UI.RED, func(): Game.go(again))
 	_result_button(Vector2(975, 488), "LEAVE" if near else "MENU", UI.BLUE, (func(): _leave_party()) if near else func(): Game.go("main_menu"))
 	if not play.is_empty():
 		var again_ := UI.button("▶ PLAY OF THE MATCH", func(): PlayOfMatch.open(self, play, str(d.get("arena", "")), true), Vector2(320, 52), UI.GOLD)
@@ -90,10 +101,6 @@ func _ready() -> void:
 	_show_mastery(d.get("mastery"))
 	_show_turf(d.get("turf"))
 	_show_contract(d.get("contract"))
-	if d.get("tutorial", false):   # the tutorial's last class: how to get stronger (scripts/ui/card_school.gd)
-		get_tree().create_timer(3.2 + INTRO).timeout.connect(func():
-			if is_inside_tree():
-				load("res://scripts/ui/card_school.gd").open(self, ["progress"]))
 	var vets: Array = (d.get("veterans") if d.get("veterans") is Array else []).filter(func(v): return v is Dictionary and not CardDB.get_card(str(v.get("id", ""))).is_empty())
 	for v in vets:
 		_new_veteran(v)
@@ -1016,8 +1023,7 @@ func _leave_party() -> void:
 ## Rewards are decided by the server (solo-match session from match/start).
 func _submit(d: Dictionary) -> void:
 	if d.get("tutorial", false):
-		_rewards.text = "TUTORIAL COMPLETE
-" + ("You know the basics. See you in the alley!" if d.get("result") == "win" else "Replay it any time from Fight → Tutorial.")
+		_tutorial_over()
 		return
 	if d.get("online", false):
 		# Online matches are recorded by the server, which sends the rewards with the result
@@ -1043,6 +1049,20 @@ func _submit(d: Dictionary) -> void:
 	_show_rewards(r.data.rewards)
 
 
+## The tutorial played to its end: told to the server, which gives a new player's free pack the first time
+## (backend/economy/first_steps.js), and what to do next.
+func _tutorial_over() -> void:
+	_rewards.text = "TUTORIAL COMPLETE\n" + ("Your deck's ready: your own cards, all their effects on." if _won else "So close! You know all the moves now: have another go, or take on the CPU.")
+	if Game.offline:
+		return
+	var r := await Api.request("POST", "/api/onboarding/tutorial")
+	if not is_inside_tree() or not r.ok or not (r.data is Dictionary) or not r.data.has("reward"):   # (done before: nothing more to pay)
+		return
+	Game.player.free_packs = int(r.data.get("free_packs", Game.player.get("free_packs", 0)))
+	_loot.add_child(_loot_tile(["pack", int(r.data.reward.get("packs", 1)), "FREE PACK\nIN THE SHOP", UI.GREEN], 0.9))
+	Sfx.play("promote", 1.1, -4.0)
+
+
 func _show_rewards(rw: Dictionary) -> void:
 	var new_level := int(rw.get("newLevel", Game.player.get("level", 1)))
 	var gained := int(rw.get("xpEarned", 0))
@@ -1058,6 +1078,9 @@ func _show_rewards(rw: Dictionary) -> void:
 		_level_reached(_level_icon, _level_text, UI.level_icon(new_level), "LEVEL %d" % new_level, UI.BLUE, "LEVEL UP!"))
 	var lines := []
 	var loot := [["karats" if int(rw.get("karatEarned", 0)) >= 100 else "karat", int(rw.get("karatEarned", 0)), "KARAT", UI.GOLD]]
+	var crowd: Dictionary = Game.match_result.get("hype", {}) if Game.match_result.get("hype") is Dictionary else {}
+	if int(crowd.get("karat", 0)) > 0:   # (Crowd Hype: backend/economy/hype.js)
+		loot.append(["karat", int(crowd.karat), "FROM THE CROWD\n%s HYPE" % str(crowd.letter), crowd.color])
 	if rw.has("bossId"):   # Turf Defense (backend/economy/turf.js)
 		if rw.get("first", false):
 			lines.push_front("★ FIRST CLEAR! ★")

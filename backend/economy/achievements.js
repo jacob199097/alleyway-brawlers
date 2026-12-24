@@ -39,6 +39,10 @@ const BASE = [
     { id: 'rampage',      name: 'Rampage',          desc: 'KO 5 characters in one match.',            stat: 'best_kos', target: 5, reward: { dust: 200 } },
     { id: 'promote_25',   name: 'Moving Up',        desc: 'Promote 25 characters.',                   stat: 'promotes', target: 25, reward: { dust: 200 } },
     { id: 'awaken',       name: 'Awakening',        desc: 'Awaken your leader.',                      stat: 'awakens', target: 1, reward: { karat: 150 } },
+    // Crowd Hype (economy/hype.js)
+    { id: 'hype_a',       name: 'Showtime',         desc: 'Reach A Hype in a 1v1 match.',             stat: 'hype_a', target: 1, reward: { karat: 100 } },
+    { id: 'hype_s',       name: 'Alley Legend',     desc: 'Reach S Hype in a 1v1 match.',             stat: 'hype_s', target: 1, reward: { dust: 200, title: 'Crowd Favourite' } },
+    { id: 'hype_s_25',    name: 'The Main Event',   desc: 'Reach S Hype in 25 1v1 matches.',          stat: 'hype_s', target: 25, reward: { karat: 500, title: 'The Main Event' } },
     { id: 'packs_10',     name: 'Pack Rat',         desc: 'Open 10 packs.',                           stat: 'packs', target: 10, reward: { dust: 300 } },
     { id: 'packs_50',     name: 'High Roller',      desc: 'Open 50 packs.',                           stat: 'packs', target: 50, reward: { title: 'High Roller', dust: 600 } },
     { id: 'collect_25',   name: 'Collector',        desc: 'Own 25 different cards.',                  stat: 'collection', target: 25, reward: { dust: 300, title: 'Collector' } },

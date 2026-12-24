@@ -187,6 +187,8 @@ func _run() -> void:
 					var key: String = duel_screen._valid.keys()[0]
 					var parts := key.split(":")
 					_check(duel_screen._choose_at(duel_screen.slot_pos(parts[0], int(parts[1]))), "clicking a glowing card answers the prompt")
+					if d.pending.get("key", "") == "awaken" and duel_screen._replacing != "":   # (a lane that's taken asks once more)
+						_check(duel_screen._choose_at(duel_screen.slot_pos(parts[0], int(parts[1]))) and duel_screen._replacing != "", "a second click makes room for the leader")
 				else:
 					var btn := _first_enabled_button(duel_screen._menu)
 					_check(btn != null, "prompt has buttons")

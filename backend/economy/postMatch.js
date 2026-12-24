@@ -330,6 +330,10 @@ const CPU_REWARD_SCALE = { easy: 0.4, normal: 0.65, hard: 0.85 };
 // is the one exception to the rule above: the hardest CPU in the game, it pays a little over an online win.
 const TURF_STAR_REWARD_SCALE = [null, 0.4, 0.65, 0.85, 0.95, 1.1];
 
+/** The share of an online match's pay this CPU match gives. */
+const cpuShare = ({ difficulty = 'normal', ranked = false, stars = null } = {}) =>
+    TURF_STAR_REWARD_SCALE[stars] ?? CPU_REWARD_SCALE[ranked ? 'hard' : difficulty] ?? CPU_REWARD_SCALE.normal;
+
 async function resolveCpuMatch({ playerId, outcome, ranked = false, difficulty = 'normal', second = false, stars = null }) {
     const { rows: [{ rewarded_today }] } = await pool.query(
         `SELECT COUNT(*)::int AS rewarded_today FROM solo_matches
@@ -346,7 +350,7 @@ async function resolveCpuMatch({ playerId, outcome, ranked = false, difficulty =
         return { outcome, karatEarned: 0, xpEarned: 0, firstWinBonus: false, leveledUp: false,
             rankChanged: false, rankPointDelta: 0, dailyCapReached: true };
     }
-    return resolveSoloMatch({ playerId, outcome, matchMeta: { ranked, second, rewardScale: TURF_STAR_REWARD_SCALE[stars] ?? CPU_REWARD_SCALE[ranked ? 'hard' : difficulty] ?? CPU_REWARD_SCALE.normal } });
+    return resolveSoloMatch({ playerId, outcome, matchMeta: { ranked, second, rewardScale: cpuShare({ difficulty, ranked, stars }) } });
 }
 
 /**
@@ -364,4 +368,4 @@ async function resolveFfaMatch({ playerId, place, humans }) {
     return { ...await resolveSoloMatch({ playerId, outcome, matchMeta: meta }), place };
 }
 
-module.exports = { resolveMatch, resolveSoloMatch, resolveCpuMatch, resolveFfaMatch, calcLevel, calcRank, levelRewards, LEVEL_THRESHOLDS, AVATAR_EVERY, FIRST_WIN_BONUS_XP, RANK_TIERS };
+module.exports = { resolveMatch, resolveSoloMatch, resolveCpuMatch, cpuShare, resolveFfaMatch, calcLevel, calcRank, levelRewards, LEVEL_THRESHOLDS, AVATAR_EVERY, FIRST_WIN_BONUS_XP, RANK_TIERS };

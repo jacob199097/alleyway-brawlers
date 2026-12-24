@@ -124,6 +124,19 @@ const quests = {
         { id: 'reach_lv10', label: 'Reach Level 10', target: 10, rewardKarat: 300, progress: 6, claimed: false },
     ],
 };
+// A new player (MOCK_NEW=1): no matches yet, their first steps (backend/economy/first_steps.js) still to do
+const { STEPS: FIRST_STEPS } = createRequire(import.meta.url)('../../backend/economy/first_steps.js');
+const firstSteps = process.env.MOCK_NEW ? FIRST_STEPS.map(s => ({ id: s.id, label: s.label, target: s.target, go: s.go, reward: s.reward, progress: 0, claimed: false })) : [];
+const firstDone = (id) => { const s = firstSteps.find(x => x.id === id); if (s) s.progress = s.target; };
+const firstClaim = (id) => {
+    const s = firstSteps.find(x => x.id === id);
+    if (!s || s.claimed || s.progress < s.target) return [400, { error: 'Quest not yet complete.' }];
+    s.claimed = true;
+    player.karat += s.reward.karat || 0; player.dust += s.reward.dust || 0; player.free_packs += s.reward.packs || 0;
+    return [200, { success: true, reward: s.reward, karat: player.karat, dust: player.dust, contraband: player.contraband, free_packs: player.free_packs }];
+};
+if (process.env.MOCK_CLAN) player.chosen_clan = process.env.MOCK_CLAN;
+if (process.env.MOCK_NEW) Object.assign(player, { level: 1, xp: 0, wins: 0, losses: 0, rank: 'rookie', rank_points: 0, karat: 500, contraband: 0, dust: 0, free_packs: 0 });
 const matches = new Map();
 
 function deckSummary(d) {
@@ -361,6 +374,7 @@ const routes = {
         const fresh = got.map(c => !collected.has(c.id));
         got.forEach(c => { inventory.set(c.id, (inventory.get(c.id) || 0) + 1); collected.add(c.id); });
         quests.daily[3].progress = 1;
+        firstDone('first_pack');
         const clanCards = cards.filter(c => c.clan === got[0].clan);
         return [200, { cardsReceived: got.map((c, i) => ({ ...c, cardId: c.art_url, cardType: c.card_type, clanTag: c.clan_tag,
                 isNew: fresh[i], owned: fresh[i] ? 1 : inventory.get(c.id) })),
@@ -374,8 +388,10 @@ const routes = {
         player.contraband += amounts[b.bundleId];
         return [200, { success: true, contrabandGranted: amounts[b.bundleId], newContraband: player.contraband }];
     },
-    'GET /api/quests': () => [200, quests],
+    'GET /api/quests': () => [200, { ...quests, first: firstSteps.every(s => s.claimed) ? [] : firstSteps }],
+    'POST /api/onboarding/tutorial': () => { firstDone('first_tutorial'); const [code, r] = firstClaim('first_tutorial'); return [200, code === 200 ? r : { error: r.error }]; },
     'POST /api/quests/claim/:id': (_b, id) => {
+        if (id.startsWith('first_')) return firstClaim(id);
         const q = [...quests.daily, ...quests.main].find(x => x.id === id);
         if (!q || q.claimed || q.progress < q.target) return [400, { error: 'Quest not complete.' }];
         q.claimed = true;
@@ -563,6 +579,12 @@ const serviceDeps = {
         console.log('MATCH OVER winner', byPlayerId(winnerId)?.username ?? 'none');
         return out;
     },
+    async settleHype(playerId, t, { pays, cpu }) {   // (the crowd: backend/economy/hype.js, with no database)
+        const r = require('../../backend/economy/hype.js').result(t, !pays ? 0 : cpu ? require('../../backend/economy/postMatch.js').cpuShare(cpu) : 1);
+        if (r) byPlayerId(playerId).karat += r.karat;
+        console.log('CROWD', byPlayerId(playerId)?.username, JSON.stringify(r));
+        return r;
+    },
     async veteranTiers(playerId, ids) {
         return Object.fromEntries(ids.map((id, i) => [id, [3, 2, 1][i % 3]]));
     },
@@ -583,6 +605,7 @@ const serviceDeps = {
         const p = byPlayerId(playerId);
         const win = outcome === 'win';
         p.xp += win ? 100 : 20; p.karat += win ? 50 : 10; p[win ? 'wins' : 'losses']++;
+        if (win) firstDone('first_match');
         console.log(`CPU MATCH OVER ${p.username} ${outcome}${ranked ? ' (ranked)' : ''}`);
         return { outcome, karatEarned: win ? 50 : 10, xpEarned: win ? 100 : 20, firstWinBonus: false,
             newKarat: p.karat, newXp: p.xp, newLevel: p.level, leveledUp: false, newRank: p.rank,

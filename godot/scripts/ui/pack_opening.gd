@@ -335,7 +335,7 @@ func _pack_entrance() -> void:
 	t.tween_property(_pack_root, "scale", Vector2.ONE, 0.6).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	t.tween_property(_pack_root, "rotation", 0.0, 0.5)
 	t.tween_property(_pack_glow, "modulate:a", 0.3, 0.8)
-	await t.finished
+	await UI.ended(t)
 	Sfx.play("boom", 1.5, -10.0)
 	_ring(STAGE, Color(_clan_col, 0.5), 160.0, 460.0, 0.6, 4.0)
 	# The swipe hint glides along the seam, again and again
@@ -547,7 +547,7 @@ func _open_up() -> void:
 			_foil.swell((v - 3.0) / (3.0 + 4.0 * _best))
 		_fx.aberration = v * 0.4
 		_stage_mat.set_shader_parameter("rays", 0.7 + v * 0.03), 3.0, 6.0 + 4.0 * _best, build).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	await t.finished
+	await UI.ended(t)
 	if not is_inside_tree():
 		return
 	# Burst
@@ -830,7 +830,7 @@ func _flip(k: Dictionary, half: float) -> void:
 	t.tween_method(func(d: float): mat.set_shader_parameter("y_rot", d), float(k.tilt.x), 90.0, half).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
 	t.tween_callback(_show_face.bind(k))
 	t.tween_method(func(d: float): mat.set_shader_parameter("y_rot", d), -90.0, 0.0, half * 1.7).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	await t.finished
+	await UI.ended(t)
 	k.tilt = Vector2.ZERO
 
 
@@ -876,7 +876,7 @@ func _rare_reveal(k: Dictionary) -> void:
 	t.tween_property(aura, "modulate:a", 1.0, charge)
 	t.tween_property(aura, "scale", Vector2.ONE * 1.25, charge)
 	t.tween_method(func(v: float): root.rotation = k.rot + sin(_time * 50.0) * 0.02 * v, 0.0, 1.0, charge)
-	await t.finished
+	await UI.ended(t)
 	root.rotation = k.rot
 	await _flip(k, 0.07)
 	Sfx.play("reveal_rare")
@@ -892,7 +892,7 @@ func _rare_reveal(k: Dictionary) -> void:
 	s.tween_property(root, "position:y", k.home.y - CARD.y / 2, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	s.tween_property(root, "scale", Vector2.ONE, 0.35)
 	s.tween_property(aura, "scale", Vector2.ONE, 0.4)
-	await s.finished
+	await UI.ended(s)
 
 
 ## Epic and Legendary: the rest of the table dims, the card takes centre stage and charges up
@@ -931,7 +931,7 @@ func _big_reveal(k: Dictionary) -> void:
 	up.tween_property(root, "scale", Vector2.ONE * 1.45, 0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	up.tween_property(root, "rotation", 0.0, 0.4)
 	up.tween_property(aura, "modulate:a", 1.0, 0.5)
-	await up.finished
+	await UI.ended(up)
 	var charge := (1.3 if r == 4 else 1.8) * (0.4 if _fast else 1.0)
 	Sfx.play("charge", 1.2 / charge, -2.0)
 	if not _fast:
@@ -945,7 +945,7 @@ func _big_reveal(k: Dictionary) -> void:
 		_fx.aberration = 6.0 * v
 		_stage_mat.set_shader_parameter("pulse", v * (0.6 + 0.4 * sin(_time * 18.0))), 0.0, 1.0, charge).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	c.tween_property(aura, "scale", Vector2.ONE * 1.5, charge)
-	await c.finished
+	await UI.ended(c)
 	root.rotation = 0.0
 	if not _fast:
 		# Fake-out: it almost turns, and snaps back
@@ -955,7 +955,7 @@ func _big_reveal(k: Dictionary) -> void:
 		f.tween_method(turn, 62.0, -12.0, 0.18).set_trans(Tween.TRANS_BACK)
 		f.tween_method(turn, -12.0, 0.0, 0.1)
 		Sfx.play("flip", 0.8)
-		await f.finished
+		await UI.ended(f)
 		await get_tree().create_timer(0.22).timeout
 	k.tilt = Vector2.ZERO
 	await _flip(k, 0.07)
@@ -1002,7 +1002,7 @@ func _big_reveal(k: Dictionary) -> void:
 			back.tween_property(n, "modulate", Color.WHITE, 0.4)
 	for w in words:
 		back.tween_property(w, "modulate:a", 0.0, 0.3)
-	await back.finished
+	await UI.ended(back)
 	for w in words:
 		w.queue_free()
 	_stage_mat.set_shader_parameter("ray_color", _tease)
@@ -1190,7 +1190,7 @@ func _close() -> void:
 	_closing = true
 	var t := create_tween()
 	t.tween_property(self, "modulate:a", 0.0, 0.25)
-	await t.finished
+	await UI.ended(t)
 	closed.emit()
 	queue_free()
 

@@ -49,6 +49,8 @@ const DEFAULT_SETTINGS := {
 	"anim_speed": 1.0,              # duel animation speed (1, 1.5 or 2)
 	"turn_alert": true,             # flash the taskbar + sound when it's your move and the game isn't in front
 	"rival_emotes": true,           # show the opponent's emotes
+	"coach": true,                  # tips in a new player's first matches (scripts/duel/coach.gd)
+	"coach_seen": [],               # the ones this device has told
 	"play_of_match": true,          # your biggest turn, before the results (ui/play_of_match.gd)
 	"near_name": "",                # nearby play with no account signed in: what the others see (screens/nearby.gd)
 	"near_deck": "",                # and the deck last played there
@@ -81,6 +83,7 @@ const UPDATE_CHECK_SECS := 300.0   # while the game is open: is there a new vers
 const BUSY_SCREENS := ["boot", "duel", "matchmaking", "ffa_lobby", "nearby", "turf_defense", "story", "rps", "post_match"]
 
 var settings := DEFAULT_SETTINGS.duplicate()
+var settings_held := " res://tests/" in " " + " ".join(OS.get_cmdline_args())   # (a test: what it sets stays its own, never the player's file)
 var player := {}            # /api/profile/me
 var offline := false        # no server: CPU duels (with a starter deck, or yours as this device last saw it) and nearby play, nothing is saved
 var last_email := ""
@@ -90,6 +93,8 @@ var duel_setup := {}        # fight mode → rock-paper-scissors → duel
 var queue_ranked := false   # the matchmaking screen queues for Ranked (true) or Casual
 var view_player_id := ""    # social → profile: show this friend's profile instead of yours
 var match_result := {}      # duel → post-match
+var first_steps: Array = []  # a new player's first steps, as the menu's quests last had them (backend/economy/first_steps.js)
+var start_now := ""         # fight mode starts this at once ("cpu": a first step's GO)
 var story_at := {}          # Story Mode opens on this campaign: {clan, chapter (0: the next one)}
 var xp_seen := -1           # total XP the menu's bar last showed (-1: not yet): it fills on from there
 ## Veteran cards (GET /api/veterans, load_veterans): card id → {wins, plays, xp, tier}, and the tiers
@@ -211,7 +216,7 @@ func go(screen: String) -> void:
 	Sfx.play("whoosh", 1.15, -8.0)
 	var t := create_tween()
 	t.tween_method(func(p: float): wipe.set_shader_parameter("progress", p), 0.0, 1.0, 0.2).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
-	await t.finished
+	await UI.ended(t)
 	Engine.time_scale = 1.0
 	wide.use(false)   # (a menu that can be lower says so itself: Screen._low)
 	var err := get_tree().change_scene_to_file(SCREENS[screen])
@@ -386,6 +391,11 @@ func request_cpu_match(ranked: bool, difficulty := "normal", challenge := false,
 		ask.story = story
 	Net.send("mp:cpu", ask)
 	return ""
+
+
+## Is a free pack waiting at the end of the tutorial (once a player)?
+func tutorial_pack() -> bool:
+	return first_steps.any(func(q): return q.id == "first_tutorial" and not q.claimed)
 
 
 ## The guided first duel (scripts/duel/tutorial.gd). Works signed in or offline.
@@ -606,6 +616,8 @@ func _load_settings() -> void:
 
 
 func _save_settings() -> void:
+	if settings_held:
+		return
 	var cfg := ConfigFile.new()
 	for key in DEFAULT_SETTINGS:   # (not the settings panel's working values)
 		cfg.set_value("settings", key, settings[key])

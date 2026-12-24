@@ -44,7 +44,7 @@ static func play(d: Node, v: Node2D, c: Dictionary, title: String, col: Color) -
 	var quiet: bool = Game.photosafe()
 	d._dim(0.84, 0.25)
 	Sfx.play("whoosh", 0.8)
-	await v.move_to(mid, 2.2, 0.0, 0.24, Tween.TRANS_QUAD, Tween.EASE_IN).finished
+	await UI.ended(v.move_to(mid, 2.2, 0.0, 0.24, Tween.TRANS_QUAD, Tween.EASE_IN))
 	if pic.is_empty():
 		return
 	v.modulate.a = 0.0
@@ -215,7 +215,7 @@ static func _doing(d: Node, stage: Node2D, panel: Node2D, kind: String, mid: Vec
 				star.queue_redraw(), 0.0, 1.0, 0.6).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 			panel.create_tween().tween_method(func(x: float): panel._about(1.0 - 0.12 * x, mid), 0.0, 1.0, 0.55).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 			d._souls(mid, col, 20)
-			await t.finished
+			await UI.ended(t)
 			star.queue_free()
 		"water":   # the sea comes up inside it and over the top
 			var sea := Node2D.new()
@@ -243,7 +243,7 @@ static func _doing(d: Node, stage: Node2D, panel: Node2D, kind: String, mid: Vec
 				sea.queue_redraw(), 0.0, 1.0, 0.62)
 			d._bubbles(mid + Vector2(0, 160), Vector2(760, 300))
 			Weight.land(stage, Vector2(mid.x, pts[2].y), Vector2(420, 14), 1.0, {"kind": "water", "color": "#a9f0ea"})
-			await t.finished
+			await UI.ended(t)
 		"grave":   # hands come up over its edge and pull it open
 			var arms := Node2D.new()
 			stage.add_child(arms)
@@ -260,7 +260,7 @@ static func _doing(d: Node, stage: Node2D, panel: Node2D, kind: String, mid: Vec
 				st.x = x
 				arms.queue_redraw(), 0.0, 1.0, 0.36).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 			d._souls(Vector2(mid.x, pts[2].y), col, 26)
-			await t.finished
+			await UI.ended(t)
 			for i in 3:
 				d.shake(8.0 + i * 3.0)
 				Sfx.play("slam", 0.6, -6.0)

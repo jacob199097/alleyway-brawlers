@@ -1013,6 +1013,36 @@ static func pop_close(node: CanvasItem, panel: Control = null) -> void:
 	t.chain().tween_callback(node.queue_free)
 
 
+## Wait for an animation: `await UI.ended(tween)`. Never `await tween.finished`: that waits for ever, and a match with it, if
+## the tween is over already (two of them ending in the same slow frame) or stops short (another move replaced it, or what
+## it moved is gone).
+static func ended(t: Tween) -> void:
+	if t == null or not t.is_valid() or not t.is_running():
+		return
+	var w := Ended.new(t)
+	await w.over
+
+
+class Ended extends RefCounted:
+	signal over
+	var _t: Tween
+
+	func _init(t: Tween) -> void:
+		_t = t
+		t.finished.connect(_end)
+		Engine.get_main_loop().process_frame.connect(_look)
+
+	func _look() -> void:   # (stopped, not finished: nothing says so)
+		if not _t.is_valid():
+			_end()
+
+	func _end() -> void:
+		var tree := Engine.get_main_loop()
+		if tree.process_frame.is_connected(_look):
+			tree.process_frame.disconnect(_look)
+			over.emit()
+
+
 ## "LOADING…" text that pulses until freed.
 static func spinner(parent: Control, pos: Vector2, text := "LOADING…") -> Label:
 	var l := label(text, 28, BLUE, true)

@@ -7,6 +7,7 @@
  *   POST /api/onboarding/start-clan   { clan } — seeds that clan's starter inventory (deck cards,
  *                                     the promoted forms for the Hideout, the leader) and makes the
  *                                     40-card starter deck the active deck.
+ *   POST /api/onboarding/tutorial     the tutorial, played to its end: pays its first step, once (economy/first_steps.js)
  * Until the launch wipe (GIVE_ALL_STARTERS) every player also gets every other clan's starter: new
  * players when they pick a clan, everyone else when the server starts (a new clan reaches them too).
  */
@@ -81,6 +82,15 @@ router.post('/start-clan', requireAuth, async (req, res) => {
         res.status(500).json({ error: err.message });
     } finally {
         client.release();
+    }
+});
+
+router.post('/tutorial', requireAuth, async (req, res) => {
+    try {
+        res.json(await require('../economy/first_steps').tutorialDone(req.playerId));
+    } catch (err) {
+        console.error('[Onboarding] tutorial:', err.message);
+        res.status(500).json({ error: 'Could not save that.' });
     }
 });
 

@@ -73,6 +73,12 @@ func _ready() -> void:
 		x += b.custom_minimum_size.x + 16.0
 	if not Game.offline:
 		_weekly()
+	if Game.start_now != "":   # (the main menu's first steps: straight in)
+		var mode := Game.start_now
+		Game.start_now = ""
+		await get_tree().create_timer(0.35).timeout
+		if is_inside_tree():
+			_start(mode)
 
 
 ## Story Mode, across the top: the city itself behind its name.
@@ -446,6 +452,8 @@ func _pick_difficulty() -> String:
 	var rewards := "" if Game.offline else "
 
 Easy pays half rewards, Hard pays 50% more."
+	if int(Game.player.get("wins", 0)) == 0:
+		rewards += "\n\nFirst time out? Start with Easy."
 	UI.dialog(self, "CHOOSE DIFFICULTY",
 		"Easy: a forgetful CPU that misses chances.
 Normal: the standard CPU.

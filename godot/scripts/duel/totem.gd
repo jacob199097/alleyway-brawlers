@@ -383,7 +383,7 @@ func strike(hit: Callable) -> void:
 	var t := create_tween().set_parallel().set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
 	t.tween_property(w, "position", Vector3(0, 0, 0.35), 0.34)
 	t.tween_method(func(v: float): _models.winner.turn = v, -PI, 0.0, 0.34)
-	await t.finished
+	await UI.ended(t)
 	smash("main")
 	hit.call()
 	var back := create_tween().set_parallel()
