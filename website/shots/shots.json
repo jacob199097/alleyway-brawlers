@@ -26,7 +26,7 @@
   {
     "name": "duel-ko",
     "caption": "Hit a fighter while it's Down and it's KO'd: the Herald of the Hollow Throne finishes Catherine.",
-    "alt": "A match in a graveyard: a Wildcard character bursts into playing cards under a K.O. stamp after an Underworld attack.",
+    "alt": "A match in a graveyard: a ring of runes opens as an Underworld attacker in a gold veteran frame, its 121 KOs on a tag, strikes a Wildcard character that is Down.",
     "w": 1600,
     "h": 900,
     "tags": []
@@ -52,7 +52,17 @@
   {
     "name": "legendary",
     "caption": "A Legendary takes the street: Iron Lieutenant Kessler drops in for the Militia.",
-    "alt": "A Militia card in a burst of golden rays under the words LEGENDARY · IRON LIEUTENANT KESSLER.",
+    "alt": "A comic panel bursts over the board: Iron Lieutenant Kessler of the Militia, bullet holes in the page, under the lettering RATATATAT!",
+    "w": 1600,
+    "h": 900,
+    "tags": [
+      "gallery"
+    ]
+  },
+  {
+    "name": "veteran",
+    "caption": "Veteran cards wear their fights: Red Annie Rourke in her clan's steel, her 58 KOs counted on a tag.",
+    "alt": "A Pirates card close up, framed in steel rope with an anchor on top, claw marks torn across its picture, beside its record (58 KOs, 44 matches, 27 wins) and its three mastery quests.",
     "w": 1600,
     "h": 900,
     "tags": [
@@ -111,8 +121,8 @@
   },
   {
     "name": "ffa",
-    "caption": "Free-for-all: four players, one board.",
-    "alt": "A four-player match, each player with a corner of the board.",
+    "caption": "Free-for-all: four players, one board. One is out already, and Matt & Mike open fire on the next.",
+    "alt": "A four-player match, each player with a corner of the board: one corner is dark and marked OUT, 4TH, as a beam of light runs from one player's character to another's.",
     "w": 1600,
     "h": 900,
     "tags": [
@@ -170,7 +180,7 @@
   {
     "name": "turf-map",
     "caption": "The turf map: every district of the city, and who holds it this week.",
-    "alt": "A painted map of the city at night with a clan emblem over each district.",
+    "alt": "The city from above at night, streets, river and all, with a clan emblem over each district.",
     "w": 1600,
     "h": 900,
     "tags": []
