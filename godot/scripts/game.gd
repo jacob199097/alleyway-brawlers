@@ -118,6 +118,8 @@ var _update_shown := false   # the update prompt is up (or the player is sent to
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	# Pictures drawn smaller than they are smoothed, not picked at pixel by pixel (project.godot says so too, but a patch can't bring that)
+	get_tree().root.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	for bus in ["Music", "SFX", "Ambience"]:
 		if AudioServer.get_bus_index(bus) == -1:
 			AudioServer.add_bus()

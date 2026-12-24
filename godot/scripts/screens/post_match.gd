@@ -4,6 +4,7 @@ extends Screen
 ## match paid, and the MVP card.
 ## After a match against a player, either can offer a REMATCH (backend/socket/onlineMatch.js).
 
+const Cutscene := preload("res://scripts/ui/cutscene.gd")
 const ART_SIZE := Vector2(920, 613)     # victory.png / defeat.png are 1536×1024
 const ART_POS := Vector2(500, 0)
 
@@ -60,10 +61,10 @@ func _ready() -> void:
 	# The two buttons, under the title (the artwork leaves room for them)
 	var again := "turf_defense" if d.get("coop", false) else "ffa_lobby" if d.get("ffa", false) else "fight_mode"
 	var story: Dictionary = d.get("story", {}) if d.get("story") is Dictionary else {}
-	if not story.is_empty():   # (on to the next chapter, or this one again)
+	if not story.is_empty():   # (on to the next mission, or this one again)
 		again = "story"
-		Game.story_at = {"clan": story.clan, "chapter": 0 if _won else int(story.chapter)}
-	_result_button(Vector2(645, 488), "THE STORY" if not story.is_empty() else "FIGHT AGAIN" if d.get("coop", false) else "BRAWL AGAIN", UI.RED, func(): Game.go(again))
+		Game.story_at = {"clan": story.clan, "chapter": int(story.pick) if story.get("pick") is int else 0 if _won else int(story.chapter)}
+	_result_button(Vector2(645, 488), ("NEXT MISSION" if _won and not story.get("pick") is String else "THE STORY") if not story.is_empty() else "FIGHT AGAIN" if d.get("coop", false) else "BRAWL AGAIN", UI.RED, func(): Game.go(again))
 	_result_button(Vector2(975, 488), "MENU", UI.BLUE, func(): Game.go("main_menu"))
 	# Turf Defense's first clear of Street: the boss's prize card, where the MVP usually goes
 	var prize := str(d.get("rewards", {}).get("prize", "")) if d.get("rewards") is Dictionary and d.rewards.get("prize") is String else ""
@@ -1039,10 +1040,10 @@ func _show_rewards(rw: Dictionary) -> void:
 			lines.push_front("★ CAMPAIGN FINISHED! ★")
 			lines.append("You're %s's champion: their finisher turns gold" % clan_name)
 		elif rw.get("first", false):
-			lines.push_front("★ CHAPTER CLEARED! ★")
-			lines.append("🔓 The next chapter is open")
-		elif rw.get("won", false) and not rw.get("open", true):
-			lines.append("You helped out: this chapter opens for you in its own time")
+			lines.push_front("★ MISSION CLEARED! ★")
+		var part := maxi(int(rw.get("percent", -1)), int((Game.match_result.get("story", {}) as Dictionary).get("percent", -1)))   # (an ending chosen since counts too)
+		if part >= 0:
+			lines.append("📖 %s: %d%% complete" % [str(Cutscene.campaign(str(rw.story)).get("title", "The campaign")), part])
 		if int(rw.get("packs", 0)) > 0:
 			lines.append("🎁 %d free pack%s for the campaign" % [int(rw.packs), "" if int(rw.packs) == 1 else "s"])
 			Game.player.free_packs = int(Game.player.get("free_packs", 0)) + int(rw.packs)

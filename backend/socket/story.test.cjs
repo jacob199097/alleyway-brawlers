@@ -30,7 +30,7 @@ const last = (s, ev) => [...s.got].reverse().find(([e]) => e === ev)?.[1];
     const deps = {
         loadSetup: async () => ({ ...own, deck: own.deck.map(id => ({ id })), hideout: own.hideout.map(id => ({ id })), deckId: 'deck1' }),
         loadProfile: async (id) => ({ username: id, level: 1, avatar_url: 'profile_001', champion: ['militia'] }),
-        storyEntry: async (id, clan, n, guest) => (n <= 2 || guest ? { open: n <= 2 } : { error: `Finish chapter ${n - 1} first.` }),
+        storyEntry: async (id, clan, n, guest) => (n <= 2 || guest ? { open: n <= 2 } : { error: 'Win another mission first.' }),
         resolveStory: async (m) => { paid.push(m); return { won: m.won, story: m.clan, chapter: m.chapter, karatEarned: 60 }; },
         resolveCpuMatch: rec('cpu'), resolveTurf: rec('turf'), resolveMatch: async () => ({}), loadClears: async () => ({}),
         recordDeck: rec('deck'), recordMatch: async (m) => { records.push(['match', m]); return []; }, recordVeterans: rec('veterans'),
@@ -42,7 +42,7 @@ const last = (s, ev) => [...s.got].reverse().find(([e]) => e === ev)?.[1];
     const online = createOnlineService(null, deps);
     const a = fakeSocket();
     online.register(a, { playerId: 'ann', username: 'ann' });
-    for (const [story, why] of [[{ campaign: 'pirates', chapter: 3 }, /chapter 2/], [{ campaign: 'pirates', chapter: 9 }, /isn't in the story/],
+    for (const [story, why] of [[{ campaign: 'pirates', chapter: 3 }, /mission first/], [{ campaign: 'pirates', chapter: 9 }, /isn't in the story/],
         [{ campaign: 'nobody', chapter: 1 }, /isn't in the story/], [{}, /isn't in the story/], [{ campaign: 'pirates', chapter: 1, deck: 'mine' }, /Pirates cards/]]) {
         a.got.length = 0;
         await a.handlers['mp:cpu']({ story });
@@ -77,7 +77,7 @@ const last = (s, ev) => [...s.got].reverse().find(([e]) => e === ev)?.[1];
     const coop = createCoopService(null, deps);
     const [b, c] = ['ben', 'cat'].map(id => { const s = fakeSocket(); coop.register(s, { playerId: id, username: id }); return s; });
     await b.handlers['coop:queue']({ boss: 'story-pirates', level: 3 });
-    check(/chapter 2/.test(last(b, 'coop:error')?.message || ''), 'a locked chapter is refused in the queue');
+    check(/mission first/.test(last(b, 'coop:error')?.message || ''), 'a locked chapter is refused in the queue');
     await b.handlers['coop:queue']({ boss: 'story-nobody', level: 1 });
     check(/streets/.test(last(b, 'coop:error').message), 'an unknown campaign too');
     await b.handlers['coop:queue']({ boss: 'story-pirates', level: 1 });

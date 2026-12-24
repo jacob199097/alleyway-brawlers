@@ -1,6 +1,6 @@
 extends TextureRect
 ## The city as a 3D model (assets/models/city.glb, made in Blender by tools/blender/make_city.py; phones have a lighter
-## one, city_lite.glb): Story Mode's map and the backdrop of its cutscenes. The camera drifts round the whole of it or
+## one, city_lite.glb): Story Mode's map. The camera drifts round the whole of it or
 ## settles on one clan's district (focus), and each district's lights go out and come back window by window (light).
 ## The districts are read from the model (D_<clan>_<n> its meshes, At_<clan> its middle), so nothing here names a clan.
 ## Trains, traffic, searchlights and wheels turn by themselves (Move_...), chimneys smoke (Smoke_...), and the city

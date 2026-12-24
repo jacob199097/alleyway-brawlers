@@ -24,15 +24,15 @@ for f in "$src/models"/*.glb; do
     [ -e "$f" ] || continue
     cp "$f" "$dst/models/"
     imp="$dst/models/$(basename "$f").import"
-    case "$(basename "$f")" in cast_*|set_*|city*)     # (the cutscenes' people and places, the city: no simpler copies)
+    case "$(basename "$f")" in set_*|city*)     # (the arenas and the city: no simpler copies)
         grep -qs 'generate_lods=false' "$imp" || printf '[remap]\n\nimporter="scene"\ntype="PackedScene"\n\n[params]\n\nmeshes/generate_lods=false\nmeshes/create_shadow_meshes=false\nmeshes/light_baking=0\n' > "$imp"
         continue ;;
     esac
     grep -qs 'embedded_image_handling=2' "$imp" || printf '[remap]\n\nimporter="scene"\ntype="PackedScene"\n\n[params]\n\ngltf/embedded_image_handling=2\n' > "$imp"
 done
-# What Story Mode's sets are built of (tools/blender/make_surfaces.py) and its people's skins (make_cast.py): lossy
+# What the 3D arenas are built of (tools/blender/make_surfaces.py): lossy
 # WebP too, with mipmaps (detect_3d 0: the editor doesn't swap them for the graphics card's kind, five times the size)
-for dir in surfaces surfaces/small models/skins; do
+for dir in surfaces surfaces/small; do
     mkdir -p "$dst/$dir"
     for f in "$src/$dir"/*.webp; do
         [ -e "$f" ] || continue

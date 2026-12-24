@@ -231,7 +231,7 @@ def ring(radius, thick, material, matrix=None, group="Body", steps=72, sides=10,
     return add(bm, material, group, smooth=sides > 6, matrix=matrix)
 
 
-BALL = [10, 6]             # a small ball's segments (make_cast.py wants them rounder)
+BALL = [10, 6]             # a small ball's segments
 
 
 def ball(radius, material, matrix=None, group="Body", scale=(1, 1, 1), facets=0):

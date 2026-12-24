@@ -28,7 +28,7 @@ download screen) and checks its version (see `docs/CARD_PIPELINE.md`).
 | Clan select | Choose your starting clan on first login. The server seeds your starter inventory and deck. |
 | Main menu | The player bar shows your level, XP, currencies and unread mail. It also has quests (with Claim buttons), Fight, Deck Editor, Card Library, Shop, Profile and Social. **Esc** opens Settings. |
 | Fight mode | Casual, Ranked (from level 5), VS CPU or Free-for-all. Every mode uses your saved active deck, which must have 40 cards. **How to Play** starts the tutorial. |
-| Story Mode | Six campaigns of five chapters (`scripts/screens/story.gd`), chosen on a 3D map of the city whose districts light up as you clear them. Each chapter opens and ends with a cutscene and is a boss match, alone or with a partner. |
+| Story Mode | Six campaigns of eight missions and two endings (`scripts/screens/story.gd`), chosen on a 3D map of the city whose districts light up as you go. Questions in the story pick the road: five missions a time through. Each mission opens and ends with comic pages, and is played alone or with a partner. The server keeps every mission and ending, and the percentage done. |
 | Tutorial | A guided first duel (`scripts/duel/tutorial.gd`): a coach panel teaches Authority, summoning, attacking, Downed and K.O., DEF cards, leaders and Direct Attacks, then you finish the match. It picks cheap cards from the current card data and switches their effects off. The main menu offers it once to new players. |
 | Rock-paper-scissors | Decides who goes first. The winner picks. |
 | Duel | Uses your deck, leader and promoted forms, and opens a server match session. |
@@ -93,8 +93,9 @@ Right-click any card to zoom it.
 | `scripts/duel/card_view.gd` | One card on the board. It tilts in 3D toward the mouse and into its motion, recoils from hits, and flips over in 3D. |
 | `scripts/duel/attack_arrow.gd` | The curved targeting arrow. |
 | `scripts/duel/totem.gd` | The clans' 3D totems (`assets/models/*.glb`, made by `tools/blender/make_totems.py`): behind the leaders in the opening, awakenings, Legendary entrances, and the finisher that ends a 1v1. |
-| `scripts/ui/cutscene.gd` | Story Mode's cutscenes, from `data/story.json`: filmed live in 3D on `stage_3d.gd` (people and places in `data/stage.json`), with painted portraits where the models aren't in the build (phones). |
-| `scripts/ui/city_3d.gd` | The city in 3D: Story Mode's map, the fight screen's strip, the cutscenes' wide shots. |
+| `scripts/ui/cutscene.gd` | Story Mode's scenes as comic pages, from `data/story.json`: panels (`comic_panel.gd`, `shaders/comic.gdshader`) from the card art and the painted city, balloons (`comic_balloon.gd`), questions. `data/comic.json` has each card's face, places' pictures and lettered sounds. |
+| `scripts/ui/stage_3d.gd` | A 3D place, its light, weather and what moves in it: the base of the arenas and the turf map. |
+| `scripts/ui/city_3d.gd` | The city in 3D: Story Mode's map and the fight screen's strip. |
 | `scripts/ui/pack_3d.gd` | The foil pack that the pack opening tears. |
 | `scripts/duel/hype.gd` | Crowd Hype, the D to S meter in 1v1 matches. Display only: it changes no rule and pays nothing. |
 | `shaders/card.gdshader` | 3D tilt, light sheen and holographic foil (Epic and Legendary) for every card, in the duel and the menus. |
@@ -109,10 +110,8 @@ Everything 3D is built by scripts in `tools/blender` (Blender 5.3; each file's t
 | Script | What it makes |
 |---|---|
 | `make_totems.py`, `make_finishers.py`, `make_props.py` | The clans' totems, each clan's finisher, the arenas' props. `detail.py` bakes their wear, dirt and shine into pictures (Cycles, on the graphics card). |
-| `make_cast.py` | Story Mode's people (`cast_looks.py` says who looks like what; the bodies start from Blender's CC0 base meshes, see `tools/blender/base/README.md`; `wardrobe.py` cuts their clothes and hair). The game draws them with `person3d.gdshader` and `hair3d.gdshader`. |
-| `make_micro.py` | The finest grain seen in close-ups (`micro_*`: skin, twill, knit, leather, metal...). |
-| `make_sets.py`, `set_places.py`, `set_dress.py` | The places its cutscenes are filmed in, their lighting worked out in Blender and kept on the mesh. |
-| `set_table.py` | What those places have only in a match (their nodes end in `_t`; cutscenes leave them out): the ground's design, what lies and hangs round the board, what moves, what can be touched (`s.touch`). |
+| `make_sets.py`, `set_places.py`, `set_dress.py` | The arenas, their lighting worked out in Blender and kept on the mesh. |
+| `set_table.py` | What's round the board: the ground's design, what lies and hangs round the board, what moves, what can be touched (`s.touch`). |
 | `set_turf.py` | The turf map's city, every district the arena it is. |
 | `make_city.py` | The city; `-- lite` makes the phones' lighter one. |
 | `make_surfaces.py` | The brick, concrete, planks... sets and city are built of; `-- --small` only remakes the city's small copies. |
@@ -124,23 +123,22 @@ floor, the rest is the model, drawn with a painter's hand by `arena3d.gdshader`;
 flies over its city the same way (`scripts/ui/turf_3d.gd`). Without the models (phones), with Settings → Display → 3D Arenas
 off, or for an arena without a set, it's the paintings, as before. `tests/arena_preview.tscn` takes pictures of all of it.
 
-A place that isn't an arena (`edge`, the end of the sea) says in `data/stage.json` which arena's picture stands in for
-it (`like`) in a build without the sets.
+A scene's lines in `data/story.json`: `key: words` (someone speaks), `> words` (told), directions, and questions:
 
-A cutscene's lines in `data/story.json`: `key: words` (someone speaks), `> words` (told), and directions:
-
-| Direction | What it does |
+| Line | What it does |
 |---|---|
-| `@bg place` / `@cut place` | Go there, with a fade / a hard cut. Everyone who speaks before the next one is there. |
-| `@with key` | Someone there who says nothing. |
-| `@show key` | Their entrance, with their name. |
-| `@city clan` (or `all`) | The 3D city, over that clan's district. |
+| `@bg place` / `@cut place` | Go there, on a new page / straight there. |
+| `@pic card` | A card's picture for the narration after it. |
+| `@show key` | Their entrance: a page to themselves, with their name. |
+| `@city clan` (or `all`) | That clan's part of the painted city. |
 | `@dark`, `@light clan`, `@lights` | The power out; one district's back; all of it back. |
-| `@totem clan`, `@title words`, `@shake`, `@flash`, `@sfx name`, `@music name` | As they say. |
+| `@title words`, `@ending`, `@shake`, `@flash`, `@sfx name`, `@music name` | As they say (`@ending`: the title of the ending chosen). |
+| `{"ask", "options": [{"text", "lines" / "go" / "ending"}]}` | A question: a reply said aloud, the mission it leads to, or how the campaign ends. |
+| `{"if": mission, "then": [...], "else": [...]}` | What's said if they came that way. |
 
 `node shared/story.test.mjs` checks every one of them.
 
-To look at the city, a cutscene, a set or the story's screens: `tests/story_preview.tscn` (its first lines say how).
+To look at the city, a scene's pages or the story's screens: `tests/story_preview.tscn` (its first lines say how).
 
 ## Tests
 To look at the 3D totems, the opening, Crowd Hype and the finisher:

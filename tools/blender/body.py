@@ -1,6 +1,6 @@
-# The people of Story Mode's cutscenes: their bodies. A CC0 anatomy (tools/blender/base/human.blend: Blender's Human
+# People for the arenas' statues (set_dress.py angel): their bodies. A CC0 anatomy (tools/blender/base/human.blend: Blender's Human
 # Base Meshes by Dan Ulrich, Paul Kotelevets and Tonatiuh de San Julian) is given a build and a face, a skeleton to
-# move by, and skin. wardrobe.py dresses it, make_cast.py says who wears what.
+# move by, and skin. 
 # Metres, feet on the floor, facing -Y; .L is the person's left (+X).
 import math
 import os

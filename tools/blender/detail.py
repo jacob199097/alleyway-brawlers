@@ -322,7 +322,7 @@ def bone(s, c, m, r, **kw):
 
 
 def sewn(s, stitch=0.011):
-    """Where a garment is hemmed and seamed ("sew", wardrobe.py's sheet: metres to its nearest edge, and to the seams
+    """Where a garment is hemmed and seamed ("sew", a sheet: metres to its nearest edge, and to the seams
     down its sides). -> the folded hem (0 to 1), the groove along it and along the seams, and the thread."""
     a = s.new("ShaderNodeAttribute", attribute_name="sew")
     sep = s.new("ShaderNodeSeparateXYZ")
@@ -341,7 +341,7 @@ def sewn(s, stitch=0.011):
 
 def worn_cloth(s, c, m, r, **kw):
     """What people wear: creased where it's bent and hung, hemmed and seamed, rubbed pale on its ridges, dirty at its ends.
-    (Its weave is laid on in the game, from make_micro.py.)"""
+    """
     spec = kw.get("spec") or {}
     warp = s.new("ShaderNodeVectorMath", operation="MULTIPLY_ADD")
     n = s.new("ShaderNodeTexNoise")

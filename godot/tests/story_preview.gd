@@ -1,14 +1,14 @@
 extends Node
 ## Pictures of Story Mode for checking it by eye (not part of the test suite; needs a screen):
-##   godot --path godot --fixed-fps 30 res://tests/story_preview.tscn -- <folder> [city|scene <clan> <chapter> <before|after> [from]|places <arena> ...|cast <key> ...|screens <server>|match <server> <clan> <chapter>
-## |together <server> <clan> <chapter> <name>]   (run it twice, with two names: they find each other)
+##   godot --path godot --fixed-fps 30 res://tests/story_preview.tscn -- <folder> [city|pages <clan> <mission> <before|after> [choices, as 0,1] [the way you came, as 1,6]|screens <server>|match <server> <clan> <mission>
+## |together <server> <clan> <mission> <name>]   (run it twice, with two names: they find each other)
+## pages: every page of a cutscene, once it's full, and every question (add more scenes after a "+").
 ## watch: a menu of every cutscene, to sit and watch them (no server needed; Escape skips one, and closes the menu).
-## screens and match need tests/mock_server.mjs running (STORY_CLEARED=arsonists:5,militia:2 for some progress);
-## match plays a chapter alone to its result (add --autoplay: the CPU plays your side too).
+## screens and match need tests/mock_server.mjs running (STORY_CLEARED=arsonists:1-2-3-4-5,militia:1-6 for some progress);
+## match plays a mission alone to its result (add --autoplay: the CPU plays your side too).
 
 const City := preload("res://scripts/ui/city_3d.gd")
 const Cutscene := preload("res://scripts/ui/cutscene.gd")
-const Stage := preload("res://scripts/ui/stage_3d.gd")
 var _out := "."
 
 
@@ -18,14 +18,12 @@ func _ready() -> void:
 	match args[1] if args.size() > 1 else "city":
 		"city": await _city()
 		"watch": await _watch()
-		"places": await _places(args.slice(2))
-		"cast": await _cast(args.slice(2))
-		"mugs": await _mugs(args.slice(2))
-		"look": await _look(args[2], args.slice(3))
 		"screens": await _screens(args[2])
 		"match": await _match(args[2], args[3], int(args[4]))
 		"together": await _match(args[2], args[3], int(args[4]), args[5])
-		"scene": await _scene(args[2], int(args[3]), args[4], int(args[5]) if args.size() > 5 else 0)
+		"pages":
+			for one in " ".join(args.slice(2)).split(" + "):
+				await _comic_pages(one.split(" "))
 	get_tree().quit()
 
 
@@ -48,22 +46,25 @@ func _watch() -> void:
 		var name := UI.label(str(c.title).to_upper(), 30, col, true)
 		name.position = Vector2(50, y + 10)
 		menu.add_child(name)
-		var all: Array = []
+		var all: Array = []      # (one way through)
 		for n in range(1, c.chapters.size() + 1):
 			var ch: Dictionary = c.chapters[n - 1]
 			var parts: Array = ["before", "after"].filter(func(p): return ch.get(p) is Array)
-			for p in parts:
+			for p in parts if n <= 5 else []:
 				all.append([n, p])
-			var at := Vector2(300 + (n - 1) * 268, y)
-			var word := UI.label("%d. %s" % [n, str(ch.title)], 19, Color.WHITE, true)
+			var at := Vector2(270 + (n - 1) * 176, y)
+			var word := UI.label("%d. %s" % [n, str(ch.title)], 16, Color.WHITE, true)
+			word.size.x = 170
+			word.clip_text = true
 			word.position = at
 			menu.add_child(word)
 			for i in parts.size():
-				var b := UI.button("OPENING" if parts[i] == "before" else "ENDING", _film.bind(menu, clan, [[n, parts[i]]]), Vector2(122, 52), col)
-				b.position = at + Vector2(i * 130, 32)
+				var b := UI.button("OPENING" if parts[i] == "before" else "ENDING", _film.bind(menu, clan, [[n, parts[i]]]), Vector2(82, 46), col)
+				b.add_theme_font_size_override("font_size", 15)
+				b.position = at + Vector2(i * 86, 32)
 				menu.add_child(b)
-		var whole := UI.button("PLAY ALL", _film.bind(menu, clan, all), Vector2(170, 62), UI.GOLD)
-		whole.position = Vector2(1690, y + 22)
+		var whole := UI.button("PLAY ALL", _film.bind(menu, clan, all), Vector2(150, 56), UI.GOLD)
+		whole.position = Vector2(1720, y + 26)
 		menu.add_child(whole)
 		y += 124.0
 	var close := UI.button("CLOSE", func(): over[0] = true, Vector2(240, 60), UI.RED)
@@ -166,6 +167,15 @@ func _match(server: String, clan: String, n: int, who := "") -> void:
 			if is_instance_valid(film):
 				if was == "duel":
 					await _shot("8_ending")
+					film._skip()                      # (to its question, if it has one, and the last answer)
+					var until := Time.get_ticks_msec() + 9000
+					while is_instance_valid(film) and film._ask_on.is_empty() and Time.get_ticks_msec() < until:
+						await get_tree().process_frame
+					if is_instance_valid(film) and not film._ask_on.is_empty():
+						await _wait(1.5)
+						await _shot("8_question")
+						film._ask_on.chosen = int(film._ask_on.n) - 1
+						await _wait(1.0)
 				if is_instance_valid(film):
 					film._end()
 			await _wait(1.0)
@@ -209,118 +219,56 @@ func _sheet(name: String, shots: Array) -> void:
 	sheet.save_png("%s/%s.png" % [_out, name])
 
 
-## A chapter's cutscene from its line `from` on: nine moments of it, a click between each.
-func _scene(clan: String, n: int, part: String, from: int) -> void:
-	var ch := Cutscene.chapter(clan, n)
-	var c := Cutscene.campaign(clan)
-	Cutscene.play(self, (ch[part] as Array).slice(from), {"clan": clan, "place": ch.arena, "title": ch.title if from == 0 else "",
-		"heading": "NIGHT %d  ·  %s" % [int(c.night), str(c.title).to_upper()]})
-	var scene = get_child(-1).get_child(0)
-	var shots: Array = [func(): await _frames(50)]
-	for i in 8:
-		shots.append(func():
-			for n2 in 2:
-				if is_instance_valid(scene):
-					scene._go = true
-				await _frames(3 if n2 == 0 else 60))
-	await _sheet("scene_%s_%d_%s" % [clan, n, part], shots)
-
-
-## Each place from the front, over a shoulder and close, with two people in it.
-func _places(ids: Array) -> void:
-	var c := Stage.make()
-	add_child(c)
-	var shots: Array = []
-	for id in ids:
-		shots.append(func():
-			c.go(id, ["cinder", "graves"], ["cinder"])
-			await _frames(40))
-		shots.append(func():
-			c.speak("graves", "Hold the line.")
-			c._film("over", c.actors.graves, c.actors.cinder)
-			await _frames(25))
-		shots.append(func():
-			c.speak("cinder", "Tell me that was us.")
-			c._film("medium", c.actors.cinder, c.actors.graves)
-			await _frames(25))
-	await _sheet("places", shots)
-
-
-## People, two at a time: both, then each of them close.
-func _cast(keys: Array) -> void:
-	var c := Stage.make()
-	add_child(c)
-	var shots: Array = []
-	for i in range(0, keys.size(), 2):
-		var a: String = keys[i]
-		var b: String = keys[mini(i + 1, keys.size() - 1)]
-		shots.append(func():
-			c.go("alley", [a, b], [a])
-			await _frames(40)
-			c.speak(a, "Well?")
-			c._film("two", c.actors[a], c.actors[b])
-			await _frames(30))
-		for k in [a, b]:
-			shots.append(func():
-				c.speak(k, "Now you listen to me!" if k == a else "I have been listening.")
-				c._film("medium" if k == a else "close", c.actors[k], c.actors[b if k == a else a])
-				for f in 40:
-					c.letter("no way out"[f % 10])
-					await get_tree().process_frame)
-	await _sheet("cast", shots)
-
-
-## Everyone named, one at a time: their whole self, then their face from the front and from the side as they talk.
-func _mugs(keys: Array) -> void:
-	var c := Stage.make()
-	add_child(c)
-	var shots: Array = []
-	for k in keys:
-		shots.append(func():
-			c.go("junkyard", [k, "cop" if k != "cop" else "fuse"], [k])
-			await _frames(30)
-			for o in c.actors:
-				c.actors[o].visible = o == k
-			var a = c.actors[k]
-			c.speak(k, "Hm.")
-			c._cut({"pos": Vector3(a.position.x, a.tall * 0.55, a.position.z) + a.forward() * 3.6 * a.tall / 1.7, "look": Vector3(a.position.x, a.tall * 0.52, a.position.z), "fov": 32.0, "on": a.head()})
-			await _frames(30))
-		for side in [0.25, 0.9]:
-			shots.append(func():
-				var a = c.actors[k]
-				var d: Vector3 = a.forward().rotated(Vector3.UP, side - 0.35)
-				a.look = a.head() + a.forward() * 3.0
-				a.talk(true, "Listen.")
-				c._cut({"pos": a.head() + d * 1.05 * a.tall / 1.7, "look": a.head() - Vector3(0, 0.05, 0), "fov": 28.0, "on": a.head()})
-				for f in 12:
-					c.letter("no way out"[f % 10])
-					await get_tree().process_frame)
-	await _sheet("mugs", shots)
-
-
-## People in a place, one at a time: whole, to the waist, their face, and their face from the side, at full size.
-func _look(id: String, keys: Array) -> void:
-	var c := Stage.make()
-	add_child(c)
-	for k in keys:
-		c.go(id, [k, "graves" if k != "graves" else "cinder"], [k])
-		await _frames(30)
-		for o in c.actors:
-			c.actors[o].visible = o == k
-		var a = c.actors[k]
-		var kk: float = a.tall / 1.75
-		c.speak(k, "Hm.")
-		a.look = a.head() + a.forward() * 3.0
-		var n := 0
-		for s in [[4.2, 0.0, 0.52, 34.0], [1.9, 0.35, 0.80, 34.0], [1.05, -0.12, 0.0, 26.0], [1.0, 0.75, 0.0, 26.0], [1.6, 0.3, 0.06, 34.0]]:
-			var d: Vector3 = a.forward().rotated(Vector3.UP, s[1])
-			var on: Vector3 = a.head() if s[2] == 0.0 else a.position + Vector3(0, a.tall * s[2], 0)
-			c._cut({"pos": on + d * s[0] * kk, "look": on, "fov": s[3], "on": a.head()})
-			for f in 16:
-				c.letter("now wait"[f % 8])
-				await get_tree().process_frame
-			await _shot("%s_%d" % [k, n])
-			n += 1
+## Every page of a cutscene when it's full, and every question, each to its own file.
+func _comic_pages(a: PackedStringArray) -> void:
+	var clan := a[0]
+	var n := int(a[1])
+	var picks: Array = Array(a[3].split(",")).map(func(x): return int(x)) if a.size() > 3 and a[3] != "" else []
+	if a.size() > 4:
+		Cutscene.paths[clan] = Array(a[4].split(",")).map(func(x): return int(x))
+	var name := "%s_%d_%s" % [clan, n, a[2]]
+	var got := [false, null]
+	(func():
+		got[1] = await Cutscene.play_chapter(self, clan, n, a[2])
+		got[0] = true).call()
+	await get_tree().process_frame
+	var film = get_tree().get_first_node_in_group("cutscene")
+	var page := 0
+	var last: Image = null
+	var shot := 0
+	var idle := 0
+	while not got[0] and is_instance_valid(film):
+		await get_tree().process_frame
+		idle += 1
+		if not is_instance_valid(film):
+			break
+		if film._pages != page:
+			if last:
+				last.save_png("%s/%s_%02d.png" % [_out, name, shot])
+				shot += 1
+				last = null
+			page = film._pages
+			idle = 0
+		if not film._ask_on.is_empty():
+			await _frames(45)
+			film._ask_move(1)
+			await _frames(12)
+			await _shot("%s_%02d_ask" % [name, shot])
+			shot += 1
+			film._ask_on.chosen = picks.pop_front() if not picks.is_empty() else 0
+			await _frames(6)
+			idle = 0
+		elif film._more.visible or idle > 75:
+			await _frames(26)
+			await RenderingServer.frame_post_draw
+			last = get_viewport().get_texture().get_image()
+			if is_instance_valid(film):
+				film._go = true
+			idle = 0
+			await _frames(2)
+	if last:
+		last.save_png("%s/%s_%02d.png" % [_out, name, shot])
+	print("pages ", name, " -> ", got[1])
 
 
 func _city() -> void:

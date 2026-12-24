@@ -37,7 +37,7 @@ jobs:
         run: node backend/socket/ffa.test.cjs
       - name: Turf Defense quick match and matches
         run: node backend/socket/coop.test.cjs
-      - name: Story Mode's campaigns (every line's speaker and place exists, the deals and foes can be played)
+      - name: Story Mode's campaigns (every line's speaker, place, picture and question; the roads; the foes can be played)
         run: node shared/story.test.mjs
       - name: MARKED (reveal) shows only the viewer their opponents' hidden cards
         run: node backend/socket/reveal.test.cjs
@@ -179,7 +179,7 @@ jobs:
           DB_PORT: 5432
           DB_USER: postgres
           DB_PASS: postgres
-      - name: Story Mode progress (chapters in order, rewards once)
+      - name: Story Mode progress (missions, roads, endings, rewards once)
         run: node backend/economy/story.test.cjs
         env:
           DB_HOST: localhost

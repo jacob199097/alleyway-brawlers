@@ -64,9 +64,8 @@ const LIGHTER = [
 
 ];
 
-// What a phone's build leaves out: Story Mode's filmed cutscenes (200 MB of people and places). Without them
-// godot/scripts/ui/cutscene.gd tells the same scenes with painted portraits.
-const LEFT_OUT = /^assets\/(models\/(cast_|set_|skins\/|city\.glb)|surfaces\/[^/]+\.)/;
+// What a phone's build leaves out: the 3D arenas and the turf map's city (phones show the paintings).
+const LEFT_OUT = /^assets\/(models\/(set_|city\.glb)|surfaces\/[^/]+\.)/;
 
 const signing = debug || prepare ? null : releaseKey();
 const PUSH = join(ROOT, 'android', 'alleyway_push');

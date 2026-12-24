@@ -4,13 +4,17 @@
  * STORY MODE progress and rewards (the matches: socket/onlineMatch.js alone, socket/coopMatch.js with a friend;
  * the story, its fights and rewards: godot/data/story.json through shared/story.js).
  *
- * story_progress keeps each player's attempts and clears of each chapter. Chapter 1 of every campaign is open; each
- * one after it opens once the one before is cleared. The first clear of a chapter pays its `rewards` (the last one
- * also `finish`: a free pack); any other result pays like a CPU match, under the same daily limit
- * (postMatch.resolveCpuMatch). Someone helping a friend with a chapter that isn't open to them yet is paid like
- * that too, and it doesn't count as their clear, so nobody is carried past the story.
+ * story_progress keeps each player's attempts and clears of each mission (its number: `chapter`). The first mission
+ * of every campaign is open; the others open once a mission that leads to them is cleared, so every road stays open
+ * for another time through. The first clear of a mission pays the `rewards` of its step (the last one also `finish`:
+ * a free pack); any other result pays like a CPU match, under the same daily limit
+ * (postMatch.resolveCpuMatch). Joining someone else's mission counts just as if it were your own, open to you yet or
+ * not: the clear, its pay, and what it opens.
+ * story_runs keeps the way they went this time through (winning the first mission again starts another), with what
+ * they chose at each question (choose); story_endings the endings they've seen. Missions and endings together make
+ * the campaign's percentage.
  * A finished campaign makes the player its clan's champion: that clan's finisher turns gold (championsOf, in the
- * match profiles). Counters for the achievements: story_chapters, story_campaigns, story_done_<clan>.
+ * match profiles). Counters for the achievements: story_chapters, story_campaigns, story_done_<clan>, story_full (100%).
  */
 
 const { pool } = require('../db/pool');
@@ -27,47 +31,104 @@ async function progressOf(db, playerId) {
     return out;
 }
 
-/** Whether a chapter is open: the first always, the others once the one before is cleared. */
-function unlocked(progress, clan, n) {
-    return Number(n) <= 1 || (progress?.[clan]?.[Number(n) - 1]?.clears || 0) > 0;
+/** The missions of a campaign a player has cleared (progressOf's), as a Set of numbers. */
+const clearedIn = (progress, clan) => new Set(Object.entries(progress[clan] || {}).filter(([, p]) => p.clears > 0).map(([n]) => Number(n)));
+
+/** { clan: Set of the endings seen } */
+async function endingsOf(db, playerId) {
+    const { rows } = await db.query('SELECT clan, ending FROM story_endings WHERE player_id = $1', [playerId]);
+    const out = {};
+    for (const r of rows) (out[r.clan] ||= new Set()).add(r.ending);
+    return out;
+}
+
+/** { clan: { path, next, ending, runs } }: the latest time through each campaign. */
+async function runsOf(db, playerId) {
+    const { rows } = await db.query('SELECT clan, path, next, ending, runs FROM story_runs WHERE player_id = $1', [playerId]);
+    return Object.fromEntries(rows.map(({ clan, ...r }) => [clan, r]));
 }
 
 /** The clans whose campaigns the player has finished. */
 async function championsOf(playerId) {
-    const { CAMPAIGNS } = await story;
+    const { CAMPAIGNS, isLast } = await story;
     const { rows } = await pool.query('SELECT clan, chapter FROM story_progress WHERE player_id = $1 AND clears > 0', [playerId]);
-    return CAMPAIGNS.filter(c => rows.some(r => r.clan === c.clan && r.chapter === c.chapters.length)).map(c => c.clan);
+    return CAMPAIGNS.filter(c => rows.some(r => r.clan === c.clan && isLast(c.clan, r.chapter))).map(c => c.clan);
 }
 
-/** The Story Mode screen: every campaign's chapters, open or not, cleared or not, and what the first clear pays.
+/** The Story Mode screen: every campaign's missions, open or not, cleared or not, what the first clear pays, the way
+ *  this time through went, the endings seen, and how much of it is done.
  *  (Its words and pictures are in the game's own copy of story.json.) */
 async function status(playerId) {
-    const { STORY, CAMPAIGNS, chapterFight } = await story;
-    const progress = await progressOf(pool, playerId);
-    return {
-        campaigns: CAMPAIGNS.map(c => ({
-            clan: c.clan, night: c.night, finished: (progress[c.clan]?.[c.chapters.length]?.clears || 0) > 0,
-            chapters: c.chapters.map((_, i) => {
+    const { STORY, CAMPAIGNS, chapterFight, isOpen, isLast, percent } = await story;
+    const [progress, endings, runs] = await Promise.all([progressOf(pool, playerId), endingsOf(pool, playerId), runsOf(pool, playerId)]);
+    const campaigns = CAMPAIGNS.map(c => {
+        const cleared = clearedIn(progress, c.clan), seen = endings[c.clan] || new Set();
+        return {
+            clan: c.clan, night: c.night, finished: [...cleared].some(n => isLast(c.clan, n)), percent: percent(c.clan, cleared, seen),
+            endings: Object.entries(c.endings).map(([id, title]) => ({ id, title, seen: seen.has(id) })),
+            run: runs[c.clan] || { path: [], next: null, ending: null, runs: 0 },
+            chapters: c.chapters.map((ch, i) => {
                 const n = i + 1, p = progress[c.clan]?.[n] || {};
-                const fight = (mode) => { const { lv } = chapterFight(c.clan, n, mode); return { morale: lv.morale, authority: lv.authority || 0, ai: lv.ai }; };
-                return { chapter: n, unlocked: unlocked(progress, c.clan, n), clears: p.clears || 0, attempts: p.attempts || 0,
-                    reward: { ...STORY.rewards[i], ...(n === c.chapters.length ? STORY.finish : {}) }, solo: fight('solo'), coop: fight('coop') };
+                const fight = (mode) => { const { lv } = chapterFight(c.clan, n, mode); return { morale: lv.morale, authority: lv.authority || 0, draw: lv.draw || 0, ai: lv.ai }; };
+                return { chapter: n, step: ch.step, from: ch.from, unlocked: isOpen(c.clan, n, cleared), clears: p.clears || 0, attempts: p.attempts || 0,
+                    reward: { ...STORY.rewards[ch.step - 1], ...(isLast(c.clan, n) ? STORY.finish : {}) }, solo: fight('solo'), coop: fight('coop') };
             }),
-        })),
-    };
+        };
+    });
+    return { campaigns, percent: Math.floor(campaigns.reduce((s, c) => s + c.percent, 0) / (campaigns.length || 1)) };
 }
 
-/** A chapter for a player: { open: whether it's theirs to clear } or { error }. guest: helping a friend. */
+/** A mission for a player: { open: whether they've got to it themselves } or { error }. guest: joining someone else's. */
 async function entry(playerId, clan, n, guest = false) {
-    const { findChapter } = await story;
-    if (!findChapter(clan, n)) return { error: "That chapter isn't in the story." };
-    const open = unlocked(await progressOf(pool, playerId), clan, n);
-    return open || guest ? { open } : { error: `Finish chapter ${n - 1} first.` };
+    const { findChapter, isOpen } = await story;
+    const ch = findChapter(clan, n);
+    if (!ch) return { error: "That mission isn't in the story." };
+    const open = isOpen(clan, Number(n), clearedIn(await progressOf(pool, playerId), clan));
+    return open || guest ? { open } : { error: `Win ${ch.from.map(p => `“${findChapter(clan, p).title}”`).join(' or ')} first.` };
+}
+
+/**
+ * What a player chose at the end of a mission they've cleared: the mission to go to, or an ending (its id).
+ * → { run, percent, full: that made it 100%, seen: an ending they hadn't seen } or { error }
+ */
+async function choose(playerId, clan, chapter, pick) {
+    const { findChapter, choices, wayTo, percent } = await story;
+    const n = Number(chapter);
+    if (!Number.isInteger(n) || !findChapter(clan, n)) return { error: "That mission isn't in the story." };
+    const can = choices(clan, n), ends = can.ending.includes(pick);
+    if (!ends && !can.go.includes(pick)) return { error: "That isn't one of the choices." };
+    const client = await pool.connect();
+    try {
+        await client.query('BEGIN');
+        await client.query('SELECT 1 FROM players WHERE id = $1 FOR UPDATE', [playerId]);   // (one thing at a time, as record)
+        const cleared = clearedIn(await progressOf(client, playerId), clan);
+        if (!cleared.has(n)) { await client.query('ROLLBACK'); return { error: 'Win that mission first.' }; }
+        const seen = (await endingsOf(client, playerId))[clan] || new Set();
+        const was = percent(clan, cleared, seen), fresh = ends && !seen.has(pick);
+        const path = wayTo(clan, n, (await runsOf(client, playerId))[clan]?.path, cleared);
+        const { rows: [run] } = await client.query(
+            `INSERT INTO story_runs (player_id, clan, path, next, ending) VALUES ($1, $2, $3, $4, $5)
+             ON CONFLICT (player_id, clan) DO UPDATE SET path = EXCLUDED.path, next = EXCLUDED.next, ending = EXCLUDED.ending, updated_at = NOW()
+             RETURNING path, next, ending, runs`, [playerId, clan, path, ends ? null : pick, ends ? pick : null]);
+        if (fresh) {
+            await client.query('INSERT INTO story_endings (player_id, clan, ending) VALUES ($1, $2, $3)', [playerId, clan, pick]);
+            seen.add(pick);
+        }
+        const now = percent(clan, cleared, seen), full = now === 100 && was < 100;
+        if (full) await bump(client, playerId, 'story_full');
+        await client.query('COMMIT');
+        return { run, percent: now, full, seen: fresh };
+    } catch (err) {
+        await client.query('ROLLBACK');
+        throw err;
+    } finally {
+        client.release();
+    }
 }
 
 /**
  * A finished chapter, as the server saw it → the player's rewards, like economy/turf.js resolve:
- *   { won, story: clan, chapter, first, finished (this win ended the campaign), karatEarned, xpEarned, packs, ... }
+ *   { won, story: clan, chapter, first, finished (this win ended the campaign), percent, karatEarned, xpEarned, packs, ... }
  */
 async function resolve({ playerId, clan, chapter, won, turns = 0, difficulty = 'normal' }) {
     const { about, paid } = await record({ playerId, clan, chapter, won });
@@ -76,30 +137,37 @@ async function resolve({ playerId, clan, chapter, won, turns = 0, difficulty = '
 
 /** Count the attempt (and the clear), and pay a first clear: { about, paid: its rewards or null }. */
 async function record({ playerId, clan, chapter, won }) {
-    const { STORY, findCampaign, findChapter } = await story;
-    const n = Number(chapter), campaign = findCampaign(clan);
+    const { STORY, findChapter, isLast, wayTo, percent } = await story;
+    const n = Number(chapter);
     if (!findChapter(clan, n)) throw new Error(`No story chapter ${clan} ${chapter}`);
-    const last = n === campaign.chapters.length;
+    const last = isLast(clan, n);
     const client = await pool.connect();
     let paid = null;
     try {
         await client.query('BEGIN');
         const { rows: [p] } = await client.query('SELECT karat, xp, level FROM players WHERE id = $1 FOR UPDATE', [playerId]);
         if (!p) throw new Error(`Player ${playerId} not found`);
-        const progress = await progressOf(client, playerId);
-        const open = unlocked(progress, clan, n);
-        const first = won && open && !(progress[clan]?.[n]?.clears > 0);
-        if (open) {
+        const cleared = clearedIn(await progressOf(client, playerId), clan), seen = (await endingsOf(client, playerId))[clan] || new Set();
+        const first = won && !cleared.has(n), was = percent(clan, cleared, seen);
+        await client.query(
+            `INSERT INTO story_progress (player_id, clan, chapter, clears, attempts, first_cleared_at)
+             VALUES ($1, $2, $3, $4, 1, CASE WHEN $4 > 0 THEN NOW() END)
+             ON CONFLICT (player_id, clan, chapter) DO UPDATE SET
+                clears = story_progress.clears + EXCLUDED.clears, attempts = story_progress.attempts + 1,
+                first_cleared_at = COALESCE(story_progress.first_cleared_at, EXCLUDED.first_cleared_at)`,
+            [playerId, clan, n, won ? 1 : 0]);
+        if (won) {   // (the first mission won again: another time through)
+            const path = wayTo(clan, n, (await runsOf(client, playerId))[clan]?.path, cleared);
             await client.query(
-                `INSERT INTO story_progress (player_id, clan, chapter, clears, attempts, first_cleared_at)
-                 VALUES ($1, $2, $3, $4, 1, CASE WHEN $4 > 0 THEN NOW() END)
-                 ON CONFLICT (player_id, clan, chapter) DO UPDATE SET
-                    clears = story_progress.clears + EXCLUDED.clears, attempts = story_progress.attempts + 1,
-                    first_cleared_at = COALESCE(story_progress.first_cleared_at, EXCLUDED.first_cleared_at)`,
-                [playerId, clan, n, won ? 1 : 0]);
+                `INSERT INTO story_runs (player_id, clan, path) VALUES ($1, $2, $3)
+                 ON CONFLICT (player_id, clan) DO UPDATE SET path = EXCLUDED.path, next = NULL, ending = NULL,
+                    runs = story_runs.runs + $4, updated_at = NOW()`, [playerId, clan, path, path.length === 1 ? 1 : 0]);
+            cleared.add(n);
         }
+        const now = percent(clan, cleared, seen);
+        if (now === 100 && was < 100) await bump(client, playerId, 'story_full');
         if (first) {
-            const pay = { ...STORY.rewards[n - 1], ...(last ? STORY.finish : {}) };
+            const pay = { ...STORY.rewards[findChapter(clan, n).step - 1], ...(last ? STORY.finish : {}) };
             const karat = Math.max(0, Math.trunc(pay.karat || 0)), xp = Math.max(0, Math.trunc(pay.xp || 0)), packs = Math.max(0, Math.trunc(pay.packs || 0));
             const newXp = p.xp + xp, newLevel = calcLevel(newXp), lvUp = levelRewards(p.level, newLevel);
             const { rows: [after] } = await client.query(
@@ -114,7 +182,7 @@ async function record({ playerId, clan, chapter, won }) {
                 leveledUp: newLevel > p.level, ...lvUp };
         }
         await client.query('COMMIT');
-        return { paid, about: { won, story: clan, chapter: n, first, finished: first && last, open } };
+        return { paid, about: { won, story: clan, chapter: n, first, finished: first && last, percent: now } };
     } catch (err) {
         await client.query('ROLLBACK');
         throw err;
@@ -123,4 +191,4 @@ async function record({ playerId, clan, chapter, won }) {
     }
 }
 
-module.exports = { status, entry, resolve, progressOf, unlocked, championsOf };
+module.exports = { status, entry, choose, resolve, progressOf, championsOf };

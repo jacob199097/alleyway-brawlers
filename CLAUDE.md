@@ -38,14 +38,19 @@
   The Mac build (`tools/build_mac.mjs`) gets its own patch each update too: `make_patch.mjs <godot> --macos`.
 - Turf Defense (2 players vs a clan boss): bosses, levels, lines and rewards in `godot/data/bosses.json`
   (the server reads it via `shared/turf.js`); matches `backend/socket/coopMatch.js`, rewards `backend/economy/turf.js`.
-- Story Mode (six campaigns, alone or co-op): the whole story, its fights, decks, cutscenes and rewards are data in
-  `godot/data/story.json` (the server reads it via `shared/story.js`); progress and rewards `backend/economy/story.js`
-  (`story_progress`), matches `onlineMatch.js` alone / `coopMatch.js` with a partner (its boss id is `story-<clan>`, its level the chapter), screen `screens/story.gd`.
-  Cutscenes (`ui/cutscene.gd`) are filmed live in 3D on `ui/stage_3d.gd` (`godot/data/stage.json`: who, where, what light); a build without
-  the `cast_*` / `set_*` models (Android) shows painted portraits instead.
+- Story Mode (six campaigns, alone or co-op): the whole story, its fights, decks, scenes, choices and rewards are data in
+  `godot/data/story.json` (its `_about` explains the format; the server reads it via `shared/story.js`). A campaign is eight missions
+  (number = `chapter` everywhere, `level` in co-op) and two endings: `step` 1-5 is how far in, `from` what leads there; the questions
+  ("ask") at the end of missions 1, 3 and 7 pick the road, mission 5's the ending. Progress, the way gone, endings, percent and rewards:
+  `backend/economy/story.js` (`story_progress`, `story_runs`, `story_endings`; choices come in by `POST /api/story/choice`). Matches
+  `onlineMatch.js` alone / `coopMatch.js` with a partner (boss id `story-<clan>`); co-op has no phases, only far bigger numbers
+  (`tiers.coop`), and counts as each player's own clear, open to them yet or not. Screen `screens/story.gd` (the map of roads).
+  Scenes are comic pages (`ui/cutscene.gd`, `comic_panel.gd`, `comic_balloon.gd`, `comic.gdshader`) drawn from the card art and the
+  painted city; `godot/data/comic.json` has where each card's face is, places' pictures, lettered sounds. No filmed 3D cutscenes
+  (tried, removed on request: they didn't match the game's comic look). `node shared/story.test.mjs --odds 24 <clan> <solo|coop>` for balance.
 - 3D models are built by the scripts in `tools/blender`, never edited by hand (list in `godot/README.md`, "3D models"), then sync_assets.
   Finishers, totems and arena props go by the clan's / arena's data; materials named "S|brick|tint", "Glow|colour|strength"... become the
-  game's own shaders (`Stage3D.skin`, `city_3d.gd _skin`). Phones get `city_lite.glb` and no cast or sets (`LEFT_OUT` in build_android.mjs).
+  game's own shaders (`Stage3D.skin`, `city_3d.gd _skin`). Phones get `city_lite.glb` and no sets (`LEFT_OUT` in build_android.mjs).
 - 3D arenas: matches play in the arena's set (`godot/scripts/duel/arena_3d.gd`, its look is `table` in `stage.json`, match-only dressing
   `tools/blender/set_table.py`), clickable (`arena_touch.gd`); the turf map is a 3D city (`ui/turf_3d.gd`, `set_turf.py`). Phones, the "3D Arenas"
   setting off and arenas without a set use the paintings, so those stay. A new arena: its set, its `table`, and a district in `set_turf.py` +

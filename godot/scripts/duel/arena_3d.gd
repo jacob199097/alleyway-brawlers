@@ -1,5 +1,5 @@
 extends "res://scripts/ui/stage_3d.gd"
-## A match's arena, live in 3D behind the board: the place Story Mode's cutscenes are filmed in (set_<arena>.glb), seen
+## A match's arena, live in 3D behind the board: its set (set_<arena>.glb), seen
 ## from over the table (tools/blender/set_table.py makes the ground the cards lie on). It leans with the mouse and with whose move it is,
 ## and feels the fight (react, flash). duel.gd shows the arena's picture until this is loaded, and instead of it on a
 ## phone, with Settings → 3D Arenas off, or without the models.
@@ -53,7 +53,6 @@ static func open(id: String, names := [], light := {}) -> TextureRect:
 	a._id = id
 	a._names = names
 	a._light = light
-	a._match = true
 	a._build()
 	a.modulate.a = 0.0
 	a._want(set_path(id))
@@ -63,7 +62,6 @@ static func open(id: String, names := [], light := {}) -> TextureRect:
 func _build() -> void:
 	_fine = 1.5
 	super()
-	_veil.visible = false
 	_key.directional_shadow_max_distance = 34.0
 	_key.shadow_blur = 2.2
 	_grade = ShaderMaterial.new()
@@ -84,8 +82,8 @@ func _dress(about: Dictionary) -> void:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF   # (its shade is baked in; a wall's shadow would cut the table in two)
 
 
-func go(id: String, keys: Array, ours: Array) -> void:
-	super(id, keys, ours)
+func go(id: String) -> void:
+	super(id)
 	var table: Dictionary = data().places.get(id, {}).get("table", {})
 	_grade.set_shader_parameter("light", float(table.get("light", 1.0)))
 	_grade.set_shader_parameter("calm", float(table.get("calm", 0.45)))
@@ -171,7 +169,6 @@ func _frame(delta: float) -> void:
 	if _lens:
 		_lens.set_shader_parameter("focus", pos.distance_to(_shot.look))
 		_lens.set_shader_parameter("open", 0.0)      # (all of it sharp, like the paintings)
-	_face.visible = false
 
 
 func _process(delta: float) -> void:
@@ -179,7 +176,7 @@ func _process(delta: float) -> void:
 		if not loaded():
 			return
 		_up = true
-		go(_id, [], [])
+		go(_id)
 		create_tween().tween_property(self, "modulate:a", 1.0, 0.7)
 		shown.emit()
 	_t += delta

@@ -1,4 +1,4 @@
-// The camera of Story Mode's cutscenes (scripts/ui/stage_3d.gd): a sheet right in front of the lens that takes the
+// The camera of the 3D arenas (scripts/ui/stage_3d.gd): a sheet right in front of the lens that takes the
 // picture so far (everything solid; flames, rain and glass go on over it) and gives it what a real one has: what's near
 // or far from whoever is talking goes soft, corners and creases go dark where light can't reach, and a breath of grain.
 shader_type spatial;

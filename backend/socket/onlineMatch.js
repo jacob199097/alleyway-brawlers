@@ -454,7 +454,7 @@ function createOnlineService(io, deps) {
         const { chapterFight, soloRules } = await import('../../shared/story.js');
         const { bossSetup } = await import('../../shared/turf.js');
         const got = chapterFight(String(campaign ?? ''), Number(chapter), 'solo');
-        if (!got || !deps.storyEntry) throw new Error("That chapter isn't in the story.");
+        if (!got || !deps.storyEntry) throw new Error("That mission isn't in the story.");
         const allowed = await deps.storyEntry(me, campaign, Number(chapter));
         if (allowed.error) throw new Error(allowed.error);
         const { boss, lv } = got;

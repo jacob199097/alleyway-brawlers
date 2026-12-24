@@ -39,7 +39,7 @@ const CLEARED = {
     clan_mastery: 'clan mastery records', weekly_challenge_wins: 'weekly challenge wins',
     card_veterans: 'veteran card records', animated_cards: 'animated cards',
     territory_influence: 'turf map scores', territory_claims: 'turf map payouts',
-    boss_clears: 'Turf Defense records', story_progress: 'Story Mode records',
+    boss_clears: 'Turf Defense records', story_progress: 'Story Mode records', story_runs: null, story_endings: 'Story Mode endings',
     matches: 'matches in the history', solo_matches: 'CPU match records', match_replays: 'replays',
     player_contracts: 'contracts',
 };

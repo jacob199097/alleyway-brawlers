@@ -1,4 +1,4 @@
-# The places of Story Mode's cutscenes, one function each, by its arena's name (data/arenas.json). make_sets.py has the
+# The arenas, one function each, by its arena's name (data/arenas.json). make_sets.py has the
 # tools they're built with and says how they're lit and written.
 import contextlib
 import math
@@ -340,51 +340,6 @@ def docks(s):
 def brink(x):
     """How far back the sea floor goes before it stops."""
     return 6.3 + 0.55 * math.sin(x * 0.7 + 1.0) + 0.35 * math.sin(x * 1.9) + 0.12 * math.sin(x * 5.3) + 0.03 * x * x
-
-
-@place
-def edge(s):
-    """Where the sea floor ends, with the sea gone off it: mud and wrecks, then nothing, then stars."""
-    mud, rk = S("soil", "7c8488"), S("rock", "68747c")
-    import bmesh
-    b = bmesh.new()
-    rows = []
-    for i in range(97):                                                  # the floor, to its broken lip
-        x = -24 + 0.5 * i
-        far, line = brink(x), []
-        for j in range(47):
-            t = j / 46
-            y = -11 + (far + 11) * t
-            h = 0.035 * math.sin(y * 7 + 1.4 * math.sin(x * 1.3) + x * 0.6) * min(1, max(0, math.hypot(x / 1.5, y) - 2.2) / 2) + 0.05 * max(0, abs(x) - 6) ** 1.35
-            line.append(b.verts.new((x, y, h - (0.10 if j == 46 else 0))))
-        rows.append(line)
-    for p, r in zip(rows, rows[1:]):
-        for j in range(46):
-            b.faces.new((p[j], r[j], r[j + 1], p[j + 1]))
-    s.pour(b, mud, smooth=True)
-    for i in range(30):                                                  # what it's laid on, going down into the dark
-        x = -21 + 1.45 * i + s.r.uniform(-0.3, 0.3)
-        for k in range(2):
-            w = s.r.uniform(1.6, 2.8)
-            s.rock(rk, x, brink(x) - 0.75 + 0.05 * k - 0.5 * k, -2.75 - 2.3 * k + 0.25 * math.sin(i * 2.1), w, s.r.uniform(1.6, 2.4), 2.9, i + 50 * k, 0.35, 3, s.r.uniform(-0.4, 0.4), False, 0.28)
-    for i in range(16):                                                  # pieces that have come away
-        x, y = s.r.uniform(-15, 15), s.r.uniform(1.5, 14)
-        k = s.r.uniform(0.3, 1.5)
-        s.rock(rk, x, brink(x) + y, s.r.uniform(-4, 1.8), k * 1.0, k * 0.8, k * 0.7, 200 + i, 0.4, 4, i, False, 0.2)
-    ship(s, -8.4, 19.5, 0.9, 0.34, 1.0)                                  # afloat on nothing, off the edge of it
-    for x, y, w, d, h, n in ((-8.6, 3.6, 2.6, 2.2, 2.5, 1), (-10.4, 0.6, 3.4, 3.0, 3.2, 2), (8.9, 3.4, 2.8, 2.4, 2.9, 3), (10.8, 0.2, 3.2, 3.4, 2.4, 4), (6.9, 5.6, 1.4, 1.2, 1.1, 5), (-6.6, 5.7, 1.3, 1.1, 0.9, 6), (-13, -4, 5, 4, 4, 7), (13.4, -4, 5, 4, 4, 8)):
-        s.rock(rk, x, y, -0.35, w, d, h, n, 0.4, 5, n * 1.3, False, 0.22)
-    s.prop("anchor", 3.7, 5.0, 0.0, 1.5, 0.5)
-    s.prop("bell", -3.7, 4.9, 0.0, 1.0, 0.25)
-    s.prop("barrel", 6.2, 3.6, 0, 0.85, 0.4)
-    s.lamp(-5.0, 13.0, 4.0, "30e8c8", 1500, 0.8, 0)
-    s.lamp(-3.0, 8.6, 3.0, "30e8c8", 160, 0.5, 2.6, 10)
-    s.lamp(4.0, 10.0, 0.6, "a070ff", 420, 1.2, 2.4, 11)
-    s.lamp(5.4, 4.4, 1.9, "ffa848", 200, 0.12, 2.8, 7.5)
-    s.lamp(-6.6, 2.6, 1.9, "ffa848", 170, 0.12, 2.6, 7)
-    s.lamp(2.5, 11, -3.0, "7850ff", 900, 2.0, 2.4, 12)
-    s.lamp(-3, -5, 6, "90b0ff", 260, 2.0, 1.8, 14)
-    s.lamp(6, -4, 6, "80a8e0", 200, 2.0, 0)
 
 
 def ship(s, x, y, z, turn, k=1.0, detail=True):

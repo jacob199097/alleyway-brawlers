@@ -1,4 +1,4 @@
-# Builds the places Story Mode's cutscenes happen in and writes them to assets/models/set_<arena>.glb:
+# Builds the arenas matches are played in and writes them to assets/models/set_<arena>.glb:
 #   blender --background --factory-startup --python tools/blender/make_sets.py -- [arena ...]
 # Then run godot/tools/sync_assets. godot/scripts/ui/stage_3d.gd puts people in them.
 #
@@ -114,7 +114,7 @@ class Set:
 
     @contextlib.contextmanager
     def for_matches(self):
-        """What's made inside is only there in a match, not in a cutscene (its nodes' names end in _t)."""
+        """What's laid round the board for a match (its nodes' names end in _t)."""
         self.under = self.bm
         with self.moving("table"):
             self.table = "_t"

@@ -7866,7 +7866,11 @@ func _finish_match(won: bool) -> void:
 			Game.match_result.story = _story
 			if Game.match_result.result == "win" and str(Game.match_result.get("reason", "")) != "concede":   # how the chapter ends
 				Engine.time_scale = 1.0
-				await Cutscene.play_chapter(self, _story.clan, _story.chapter, "after")
+				var pick = await Cutscene.play_chapter(self, _story.clan, _story.chapter, "after")
+				if pick != null:                 # the road they chose, or how it ended
+					var kept: Dictionary = await Cutscene.choose(_story.clan, _story.chapter, pick)
+					Game.match_result.story = _story.merged({"pick": pick, "percent": kept.get("percent", -1)})
+					Game.match_result.achievements = (Game.match_result.achievements as Array) + kept.get("achievements", [])
 	Game.go("post_match")
 
 

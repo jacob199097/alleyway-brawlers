@@ -204,6 +204,7 @@ const routes = {
     // The daily reward (backend/economy/daily.js shape): taken already, so the tour isn't held up
     // Turf Defense (backend/economy/turf.js status, with clears kept in memory)
     'GET /api/story': () => [200, storyStatus()],
+    'POST /api/story/choice': (b) => storyChoice(b),
     'GET /api/turf': () => {
         const clears = turfClears.get(player.id) || {};
         const open = (b, n) => n <= 1 || (clears[b]?.[n - 1]?.clears || 0) > 0;
@@ -434,26 +435,44 @@ io.use((socket, next) => {
 
 const spec = (c) => ({ id: c.art_url, name: c.name, authority: c.authority, attack: c.attack ?? 0, defense: c.defense ?? 0, rarity: c.rarity });
 let ffa = null;   // the free-for-all lobby and matches (backend/socket/ffaMatch.js)
-// Story Mode (backend/economy/story.js), with progress in memory. STORY_CLEARED=<clan>:<chapters>,... starts some of it cleared
+// Story Mode (backend/economy/story.js), with progress in memory. STORY_CLEARED=<clan>:<missions won, in order, by a dash>,... starts
+// some of it played (pirates:1-6-7)
 const STORY = await import('../../shared/story.js');
-const storyDone = Object.fromEntries((process.env.STORY_CLEARED || '').split(',').filter(Boolean).map(x => { const [c, n] = x.split(':'); return [c, Number(n)]; }));
-const storyStatus = () => ({ waiting: {}, campaigns: STORY.CAMPAIGNS.map(c => ({ clan: c.clan, night: c.night, finished: (storyDone[c.clan] || 0) >= c.chapters.length,
-    chapters: c.chapters.map((_, i) => {
-        const f = (mode) => { const { lv } = STORY.chapterFight(c.clan, i + 1, mode); return { morale: lv.morale, authority: lv.authority || 0, ai: lv.ai }; };
-        const done = (storyDone[c.clan] || 0) > i;
-        return { chapter: i + 1, unlocked: (storyDone[c.clan] || 0) >= i, clears: done ? 1 : 0, attempts: done ? 2 : 0,
-            reward: { ...STORY.STORY.rewards[i], ...(i === c.chapters.length - 1 ? STORY.STORY.finish : {}) }, solo: f('solo'), coop: f('coop') };
-    }) })) });
+const storyOf = Object.fromEntries(STORY.CAMPAIGNS.map(c => [c.clan, { cleared: new Set(), seen: new Set(), run: { path: [], next: null, ending: null, runs: 0 } }]));
+for (const x of (process.env.STORY_CLEARED || '').split(',').filter(Boolean)) {
+    const [clan, way] = x.split(':');
+    for (const n of way.split('-').map(Number)) { storyOf[clan].cleared.add(n); storyOf[clan].run.path = STORY.wayTo(clan, n, storyOf[clan].run.path, storyOf[clan].cleared); }
+}
+const storyPercent = (clan) => STORY.percent(clan, storyOf[clan].cleared, storyOf[clan].seen);
+const storyStatus = () => ({ waiting: {}, percent: Math.floor(STORY.CAMPAIGNS.reduce((s, c) => s + storyPercent(c.clan), 0) / STORY.CAMPAIGNS.length),
+    campaigns: STORY.CAMPAIGNS.map(c => { const me = storyOf[c.clan]; return { clan: c.clan, night: c.night, percent: storyPercent(c.clan), run: me.run,
+        finished: [...me.cleared].some(n => STORY.isLast(c.clan, n)), endings: Object.entries(c.endings).map(([id, title]) => ({ id, title, seen: me.seen.has(id) })),
+        chapters: c.chapters.map((ch, i) => {
+            const f = (mode) => { const { lv } = STORY.chapterFight(c.clan, i + 1, mode); return { morale: lv.morale, authority: lv.authority || 0, draw: lv.draw || 0, ai: lv.ai }; };
+            const done = me.cleared.has(i + 1);
+            return { chapter: i + 1, step: ch.step, from: ch.from, unlocked: STORY.isOpen(c.clan, i + 1, me.cleared), clears: done ? 1 : 0, attempts: done ? 2 : 0,
+                reward: { ...STORY.STORY.rewards[ch.step - 1], ...(STORY.isLast(c.clan, i + 1) ? STORY.STORY.finish : {}) }, solo: f('solo'), coop: f('coop') };
+        }) }; }) });
+const storyChoice = ({ clan, chapter, pick }) => {
+    const me = storyOf[clan], can = STORY.choices(clan, chapter), ends = can.ending.includes(pick);
+    if (!me?.cleared.has(chapter) || !ends && !can.go.includes(pick)) return [400, { error: "That isn't one of the choices." }];
+    me.run = { ...me.run, path: STORY.wayTo(clan, chapter, me.run.path, me.cleared), next: ends ? null : pick, ending: ends ? pick : null };
+    if (ends) me.seen.add(pick);
+    console.log(`STORY CHOICE ${clan} ${chapter} -> ${pick} (${storyPercent(clan)}%)`);
+    return [200, { run: me.run, percent: storyPercent(clan), full: false, seen: ends, achievements: [] }];
+};
 const storyDeps = {
-    storyEntry: async (id, clan, n, guest) => ((storyDone[clan] || 0) >= n - 1 || guest ? { open: true } : { error: `Finish chapter ${n - 1} first.` }),
+    storyEntry: async (id, clan, n, guest) => (STORY.isOpen(clan, n, storyOf[clan]?.cleared) || guest ? { open: true } : { error: "That mission isn't open yet." }),
     async resolveStory({ playerId, clan, chapter, won }) {
-        const p = byPlayerId(playerId), last = STORY.findCampaign(clan).chapters.length;
-        const first = won && (storyDone[clan] || 0) === chapter - 1;
-        if (first) storyDone[clan] = chapter;
-        const pay = first ? { ...STORY.STORY.rewards[chapter - 1], ...(chapter === last ? STORY.STORY.finish : {}) } : { karat: won ? 50 : 10, xp: won ? 100 : 20 };
+        const p = byPlayerId(playerId), me = storyOf[clan], last = STORY.isLast(clan, chapter), first = won && !me.cleared.has(chapter);
+        if (won) {
+            me.run = { path: STORY.wayTo(clan, chapter, me.run.path, me.cleared), next: null, ending: null, runs: me.run.runs + (chapter === 1 ? 1 : 0) };
+            me.cleared.add(chapter);
+        }
+        const pay = first ? { ...STORY.STORY.rewards[STORY.stepOf(clan, chapter) - 1], ...(last ? STORY.STORY.finish : {}) } : { karat: won ? 50 : 10, xp: won ? 100 : 20 };
         p.xp += pay.xp; p.karat += pay.karat;
         console.log(`STORY OVER ${p.username} ${clan} ${chapter} ${won ? 'won' : 'lost'}${first ? ' (first clear)' : ''}`);
-        return { outcome: won ? 'win' : 'loss', won, story: clan, chapter, first, finished: first && chapter === last, open: true, karatEarned: pay.karat, xpEarned: pay.xp,
+        return { outcome: won ? 'win' : 'loss', won, story: clan, chapter, first, finished: first && last, percent: storyPercent(clan), karatEarned: pay.karat, xpEarned: pay.xp,
             packs: pay.packs || 0, newKarat: p.karat, newXp: p.xp, newLevel: p.level, leveledUp: false, packsEarned: 0, avatarsUnlocked: [] };
     },
 };

@@ -3,7 +3,7 @@
 # writes assets/models/city.glb, or with "lite" assets/models/city_lite.glb (the phones': the same city without its
 # small things). Then run godot/tools/sync_assets. godot/scripts/ui/city_3d.gd shows it.
 #
-# It's built like the cutscenes' sets (make_sets.py: real metres, named materials, the lamps' light worked out here and
+# It's built like the arenas' sets (make_sets.py: real metres, named materials, the lamps' light worked out here and
 # kept on the corners of the mesh), one District at a time, so the game can put a district's lights out and bring them
 # back. What the game reads: "D_<clan>_<n>" a district's meshes, "At_<clan>" its middle, "Move_<clan>_<speed>_<n>" what
 # turns round its own upright (speed: thousandths of a radian a second), "Smoke_<clan>_<size>_<n>" where smoke rises.

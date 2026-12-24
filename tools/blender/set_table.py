@@ -1,4 +1,4 @@
-# What a match sees that a cutscene doesn't: the places in set_places.py are fought in too, looked down on from over the
+# What's round the board in a match: the places in set_places.py, looked down on from over the
 # table (godot/scripts/duel/arena_3d.gd). lay(set, name) gives each the ground the cards lie on (something painted, cut or
 # burnt into it, round TABLE), what crowds its near side and its flanks, and what moves. Only what's flat goes where
 # people stand; nothing taller than a knee between them and the cameras (y below -4), nothing tall inside 4.2 of the middle.

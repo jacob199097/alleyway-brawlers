@@ -1,56 +1,81 @@
 extends Control
-## Story Mode's cutscenes: a list of lines from data/story.json played over everything. They're filmed live on 3D sets,
-## the people of the scene acting them out (stage_3d.gd), their lines typing out underneath; the stage directions
-## between lines change the place, show the 3D city (city_3d.gd) over a clan's district, put its lights out, bring
-## someone on, raise a totem or a title. Over the city, and wherever there are no 3D people (a phone, a missing model),
-## the speakers' card art slides in on either side instead: the campaign's own clan left, everyone else right. A click, tap, key or pad button moves it along (once to
-## finish the line, again for the next); SKIP or Esc ends it.
-##   await Cutscene.play(host, lines, {"clan": "pirates", "heading": "NIGHT 4 · DEAD WATER", "title": "The Easiest Prize"})
+## Story Mode's cutscenes, told as comic pages: a list of lines from data/story.json drawn panel by panel over
+## everything. Each line someone says is a panel of their card art (comic_panel.gd: inked, then coloured) and a balloon
+## with a tail to their mouth (comic_balloon.gd); the narrator's go in yellow boxes; stage directions bring places
+## (the painted city, data/comic.json), the lights going out, lettered sounds. A page fills, and turns.
+## Some lines are questions ({"ask": ...}): a reply that only changes what's said next, which way the story goes ("go":
+## the next mission) or how a campaign ends ("ending"). A click, tap, key or pad button moves it along (once to finish
+## the lettering, again for the next); SKIP goes to the next question that matters, or the end.
+##   var pick = await Cutscene.play(host, lines, {"clan": "pirates", "heading": "NIGHT 4 · DEAD WATER", "title": "The Easiest Prize"})
+## pick: the mission (int) or ending (String) chosen, or null.
 ## (No class_name: a patch can't add one. Use preload.)
 
 signal finished
 
 const Self := preload("res://scripts/ui/cutscene.gd")
-const City := preload("res://scripts/ui/city_3d.gd")
-const Stage := preload("res://scripts/ui/stage_3d.gd")
-const Totem := preload("res://scripts/duel/totem.gd")
+const Panels := preload("res://scripts/ui/comic_panel.gd")
+const Balloon := preload("res://scripts/ui/comic_balloon.gd")
 const ArenaRoulette := preload("res://scripts/ui/arena_roulette.gd")
+const LOUD := preload("res://fonts/Bangers-Regular.ttf")
+const LETTERS := preload("res://fonts/ComicNeue-Bold.ttf")
 const DATA := "res://data/story.json"
+const COMIC := "res://data/comic.json"
+const STAGE := "res://data/stage.json"
+const CITY := "res://data/turf_city.json"
 const FRAME := Vector2(1920, 1080)
-const BAR := 104.0                      # the black bars' height
-const CPS := 52.0                       # characters a second
-const FACE := Vector2(640, 560)         # a speaker's picture
-const FACE_Y := 236.0
-const FACE_X := {"left": 96.0, "right": 1920.0 - 96.0 - 640.0}
+const PAGE := Rect2(34, 28, 1852, 1024)
+const GUTTER := 17.0
+const INK := Color(0.03, 0.025, 0.05)
+const DAY := Color("ece3cf")            # the paper
+const NIGHT := Color("0b0a14")          # the paper with the city's lights out
+const CARD_ART := Rect2(0.062, 0.127, 0.876, 0.432)   # the picture in a card, as parts of the card
 
 static var _story := {}
+static var _comic := {}
+static var _sounds := {}
+static var _spots := {}
+static var paths := {}                  # clan -> the missions of the way you went this time round (learn)
+static var done := {}                   # clan -> {mission number or ending, as text: true}: what you've finished before
 
+var picked = null
 var _lines: Array = []
 var _clan := ""
+var _foe := ""                          # the cover's
+var _way: Array = []                    # the missions behind you
 var _col := Color.WHITE
 var _m := Vector2.ZERO                  # how far the screen reaches past the frame (a wide phone)
-var _pictures: Control                  # behind everyone: arenas, or the city
-var _city: TextureRect
-var _film: TextureRect                  # the 3D stage, or null
-var _live := false                      # it's what's on screen now
-var _shade: TextureRect
-var _line := 0
-var _stage: Control                     # the speakers, totems, titles
-var _faces := {}                        # side -> {key, root}
-var _talk: Control
-var _name: Label
-var _text: Label
+var _paper: ColorRect
+var _book: Control                      # the page being read (and the one being turned)
+var _page: Control
+var _said_on: Control                   # what's lettered on it, over its panels
+var _over: Control                      # lettering, questions
 var _more: Label
 var _go := false                        # moved along
 var _done := false
+var _skipping := false
 var _dark := false
+var _place := ""
+var _inside := {}                       # place -> how many of its pictures have been used
+var _seen := {}                         # who -> how often they've been drawn
+var _pages := 0
+var _ask_on := {}                       # the question being asked: {n, at, chosen, mark}
+
+
+static func _json(path: String) -> Dictionary:
+	var d = JSON.parse_string(FileAccess.get_file_as_string(path))
+	return d if d is Dictionary else {}
 
 
 static func story() -> Dictionary:
 	if _story.is_empty():
-		var d = JSON.parse_string(FileAccess.get_file_as_string(DATA))
-		_story = d if d is Dictionary else {}
+		_story = _json(DATA)
 	return _story
+
+
+static func comic() -> Dictionary:
+	if _comic.is_empty():
+		_comic = _json(COMIC)
+	return _comic
 
 
 static func campaign(clan: String) -> Dictionary:
@@ -60,7 +85,7 @@ static func campaign(clan: String) -> Dictionary:
 	return {}
 
 
-## A chapter (from 1), or {}.
+## A mission by its number (from 1), or {}.
 static func chapter(clan: String, n: int) -> Dictionary:
 	var list: Array = campaign(clan).get("chapters", [])
 	return list[n - 1] if n >= 1 and n <= list.size() else {}
@@ -72,40 +97,89 @@ static func color_of(clan: String) -> Color:
 	return Color.from_hsv(c.h, minf(c.s, 0.75), maxf(c.v, 0.95)) if c.get_luminance() < 0.3 else c
 
 
-## Play lines over host and wait for the end. about: clan (whose campaign), heading and title (a card at the start),
-## place (the arena it opens in, if the lines don't say).
-static func play(host: Node, lines: Array, about := {}) -> void:
+static func card_of(key: String) -> String:
+	return str((story().get("cast", {}).get(key, ["", ""]) as Array)[0])
+
+
+## What the server says of your campaigns (GET /api/story).
+static func learn(campaigns: Array) -> void:
+	for c in campaigns:
+		var been := {}
+		for ch in c.get("chapters", []):
+			if int(ch.get("clears", 0)) > 0:
+				been[str(int(ch.chapter))] = true
+		for e in c.get("endings", []):
+			if e.get("seen", false):
+				been[str(e.id)] = true
+		done[str(c.clan)] = been
+		paths[str(c.clan)] = c.run.get("path", []) if c.get("run") is Dictionary else []
+
+
+## Tell the server what was chosen at the end of a mission (the next one, or an ending) → its answer: {run, percent,
+## full, seen, achievements}, or {} if it couldn't be told (the story's map offers both roads again).
+static func choose(clan: String, n: int, pick) -> Dictionary:
+	var r: Dictionary = await Api.request("POST", "/api/story/choice", {"clan": clan, "chapter": n, "pick": pick})
+	if not r.ok or not r.data is Dictionary:
+		return {}
+	if r.data.get("run") is Dictionary:
+		paths[clan] = r.data.run.get("path", [])
+	if pick is String:
+		(done.get_or_add(clan, {}) as Dictionary)[pick] = true
+	return r.data
+
+
+## The missions behind you on the way to mission n.
+static func way_to(clan: String, n: int) -> Array:
+	var path: Array = paths.get(clan, [])
+	var from: Array = chapter(clan, n).get("from", [])
+	for i in range(path.size() - 1, -1, -1):
+		if from.any(func(p): return int(p) == int(path[i])):
+			return path.slice(0, i + 1) + [n]
+	return [n]
+
+
+## Play lines over host and wait for the end. about: clan (whose campaign), heading and title (a cover at the start),
+## foe (who's on the cover), place (the arena it opens in, if the lines don't say).
+static func play(host: Node, lines: Array, about := {}):
 	if lines.is_empty() or DisplayServer.get_name() == "headless" and not about.get("test", false):
-		return
+		return null
 	var c := Self.new()
 	var first := str(lines[0])
 	if about.get("place", "") != "" and not (first.begins_with("@bg") or first.begins_with("@city")):
 		lines = ["@bg " + str(about.place)] + lines
 	c._lines = lines
 	c._clan = str(about.get("clan", ""))
+	c._foe = str(about.get("foe", ""))
+	c._dark = about.get("dark", false)
+	c._way = about.get("way", [])
 	var layer := CanvasLayer.new()
 	layer.layer = 60
 	host.add_child(layer)
 	layer.add_child(c)
 	c._run(str(about.get("heading", "")), str(about.get("title", "")))
 	await c.finished
+	var pick = c.picked if is_instance_valid(c) else null
 	if is_instance_valid(layer):
 		layer.queue_free()
+	return pick
 
 
-## A chapter's cutscene: before its fight or after it.
-static func play_chapter(host: Node, clan: String, n: int, part: String) -> void:
+## A mission's cutscene: before its fight or after it. What was decided in it comes back (see play).
+static func play_chapter(host: Node, clan: String, n: int, part: String):
 	var ch := chapter(clan, n)
 	var c := campaign(clan)
-	if ch.get(part) is Array:
-		await play(host, ch[part], {"clan": clan, "place": str(ch.get("arena", "")), "title": str(ch.get("title", "")) if part == "before" else "",
-			"heading": "NIGHT %d  ·  %s" % [int(c.get("night", 1)), str(c.get("title", "")).to_upper()]})
+	if not ch.get(part) is Array:
+		return null
+	return await play(host, ch[part], {"clan": clan, "way": way_to(clan, n), "place": str(ch.get("arena", "")), "title": str(ch.get("title", "")) if part == "before" else "",
+		"foe": card_of(str(ch.get("foe", {}).get("who", ""))), "dark": int(c.get("night", 1)) > 1 or n > 1 or part == "after",
+		"heading": "NIGHT %d  ·  %s" % [int(c.get("night", 1)), str(c.get("title", "")).to_upper()]})
 
 
 func _init() -> void:
 	size = FRAME
 	add_to_group("cutscene")   # (ui/chat_dock.gd keeps out of the way)
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 
 
 func _ready() -> void:
@@ -113,74 +187,45 @@ func _ready() -> void:
 	_col = color_of(_clan)
 	_m = Game.wide.margin if Game.wide else Vector2.ZERO
 	position = Vector2.ZERO
-	var back := ColorRect.new()
-	back.color = Color.BLACK
-	back.position = -_m
-	back.size = FRAME + _m * 2.0
-	back.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(back)
-	_pictures = Control.new()
-	_pictures.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_pictures)
-	# Darker toward the bottom, where the words are
-	var shade := TextureRect.new()
-	_shade = shade
-	var g := GradientTexture2D.new()
-	g.gradient = Gradient.new()
-	g.gradient.offsets = PackedFloat32Array([0.0, 0.5, 0.74, 1.0])
-	g.gradient.colors = PackedColorArray([Color(0, 0, 0, 0.18), Color(0, 0, 0, 0.0), Color(0, 0, 0, 0.55), Color(0, 0, 0, 0.92)])
-	g.fill_from = Vector2(0, 0)
-	g.fill_to = Vector2(0, 1)
-	shade.texture = g
-	shade.position = -_m
-	shade.size = FRAME + _m * 2.0
-	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(shade)
-	_stage = Control.new()
-	_stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_stage)
-	for top in [true, false]:
-		var b := ColorRect.new()
-		b.color = Color.BLACK
-		b.size = Vector2(FRAME.x + _m.x * 2.0, BAR + _m.y)
-		b.position = Vector2(-_m.x, -_m.y if top else FRAME.y - BAR)
-		b.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		add_child(b)
-		var edge := ColorRect.new()
-		edge.color = Color(_col, 0.75)
-		edge.size = Vector2(b.size.x, 2)
-		edge.position = Vector2(0, b.size.y - 2 if top else 0.0)
-		edge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		b.add_child(edge)
-	_talk = Control.new()
-	_talk.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_talk)
-	_name = UI.label("", 34, Color.WHITE, true)
-	_name.position = Vector2(260, 786)
-	_name.label_settings.outline_color = Color(0, 0, 0, 0.92)
-	_name.label_settings.outline_size = 10
-	_name.size = Vector2(1400, 44)
-	_talk.add_child(_name)
-	_text = UI.label("", 34, Color.WHITE)
-	_text.position = Vector2(260, 834)
-	_text.size = Vector2(1400, 132)
-	_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_text.label_settings.outline_color = Color(0, 0, 0, 0.9)
-	_text.label_settings.outline_size = 8
-	_talk.add_child(_text)
-	_more = UI.label("▼", 24, _col)
-	_more.position = Vector2(1680, 930)
-	_more.modulate.a = 0.0
-	_talk.add_child(_more)
-	var bob := _more.create_tween().set_loops()
-	bob.tween_property(_more, "position:y", 938.0, 0.45).set_trans(Tween.TRANS_SINE)
-	bob.tween_property(_more, "position:y", 930.0, 0.45).set_trans(Tween.TRANS_SINE)
-	var skip := UI.button("SKIP  ▶▶", _end, Vector2(170, 52), Color(1, 1, 1, 0.55))
+	_paper = ColorRect.new()
+	_paper.color = NIGHT if _dark else DAY
+	_paper.position = -_m
+	_paper.size = FRAME + _m * 2.0
+	_paper.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_paper)
+	_book = _layer()
+	_over = _layer()
+	_over.z_index = 3                   # (over what's lettered on a page)
+	_more = Label.new()
+	_more.text = "▼"
+	_more.add_theme_font_size_override("font_size", 30)
+	_more.add_theme_color_override("font_color", UI.GOLD)
+	_more.add_theme_color_override("font_outline_color", INK)
+	_more.add_theme_constant_override("outline_size", 12)
+	_more.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_more.visible = false
+	add_child(_more)
+	var skip := UI.button("SKIP  ▶▶", _skip, Vector2(150, 46), Color(1, 1, 1, 0.55))
 	skip.focus_mode = Control.FOCUS_NONE
-	skip.position = Vector2(1710, 1080 - BAR + 26)
+	skip.position = Vector2(1760, 1026) + Vector2(0, _m.y)
+	skip.modulate.a = 0.85
+	skip.z_index = 4
 	add_child(skip)
 	modulate.a = 0.0
-	create_tween().tween_property(self, "modulate:a", 1.0, 0.35)
+	create_tween().tween_property(self, "modulate:a", 1.0, 0.3)
+
+
+func _layer() -> Control:
+	var c := Control.new()
+	c.size = FRAME
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(c)
+	return c
+
+
+func _process(_d: float) -> void:
+	if _more.visible:
+		_more.scale = Vector2.ONE * (1.0 + 0.12 * sin(Time.get_ticks_msec() / 130.0))
 
 
 func _gui_input(e: InputEvent) -> void:
@@ -194,16 +239,37 @@ func _input(e: InputEvent) -> void:
 		return
 	if e is InputEventKey:
 		if e.keycode == KEY_ESCAPE:
-			_end()
+			_skip()
+		elif not _ask_on.is_empty() and (e.keycode in [KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN]):
+			_ask_move(-1 if e.keycode in [KEY_LEFT, KEY_UP] else 1)
+		elif not _ask_on.is_empty() and e.keycode >= KEY_1 and e.keycode < KEY_1 + int(_ask_on.n):
+			_ask_on.chosen = e.keycode - KEY_1
 		elif e.keycode in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER, KEY_RIGHT]:
-			_go = true
+			_press()
 		get_viewport().set_input_as_handled()   # (nothing under the cutscene hears the keyboard)
 	elif e is InputEventJoypadButton:
 		if e.button_index in [JOY_BUTTON_B, JOY_BUTTON_START]:
-			_end()
+			_skip()
+		elif e.button_index in [JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_DPAD_DOWN] and not _ask_on.is_empty():
+			_ask_move(-1 if e.button_index in [JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_UP] else 1)
 		elif e.button_index == JOY_BUTTON_A:
-			_go = true
+			_press()
 		get_viewport().set_input_as_handled()
+
+
+func _press() -> void:
+	if not _ask_on.is_empty() and int(_ask_on.at) >= 0:
+		_ask_on.chosen = _ask_on.at
+	else:
+		_go = true
+
+
+## To the next question that changes the story, or the end.
+func _skip() -> void:
+	if not _ask_on.is_empty() and _ask_on.matters:
+		return   # (this is it)
+	_skipping = true
+	_go = true
 
 
 func _end() -> void:
@@ -221,59 +287,46 @@ func _run(heading: String, title: String) -> void:
 		await ready
 	Game.sound.ambience("")
 	_music("clan_" + _clan)
-	_set_up()
 	if title != "":
-		await _title_card(heading, title)
-	for i in _lines.size():
-		if _done:
-			return
-		_line = i
-		var line := str(_lines[i])
-		if line.begins_with("@"):
-			await _direct(line.substr(1).get_slice(" ", 0), line.substr(line.find(" ") + 1) if " " in line else "")
-		elif line.begins_with("> "):
-			await _say("", line.substr(2))
-		else:
-			await _say(line.get_slice(":", 0), line.substr(line.find(":") + 2))
+		await _cover(heading, title)
+	await _play(_lines)
 	_end()
 
 
-## The 3D stage, if this computer has one, with everything the lines ask for on its way.
-func _set_up() -> void:
-	_film = Stage.make()
-	if _film == null:
-		return
-	var places: Array = []
-	var keys: Array = []
-	for i in _lines.size():
-		var l := str(_lines[i])
-		if l.begins_with("@bg ") or l.begins_with("@cut "):
-			places.append(l.get_slice(" ", 1))
-			keys.append_array(_people(i + 1))
-	_film.prepare(places, keys)
-	if places.is_empty():
-		_film.free()
-		_film = null
+## Lines, up to each question and on from its answer.
+func _play(all: Array) -> void:
+	var lines := _settle(all)
+	var i := 0
+	while i < lines.size() and not _done:
+		var j := i
+		while j < lines.size() and not lines[j] is Dictionary:
+			j += 1
+		if j > i:
+			await _tell(_beats(lines.slice(i, j)))
+		if j < lines.size() and not _done:
+			var pick: Dictionary = await _ask(lines[j])
+			if pick.has("go"):
+				picked = int(pick.go)
+			elif pick.has("ending"):
+				picked = str(pick.ending)
+			var more: Array = pick.get("lines", [])
+			if not pick.is_empty() and not pick.has("go") and not pick.has("ending"):   # (said aloud, by whose story it is)
+				more = ["%s: %s" % [str(campaign(_clan).get("lead", "")), str(pick.text)]] + more
+			if not more.is_empty():
+				await _play(more)
+		i = j + 1
 
 
-## Who's in the scene that starts at line i: everyone who speaks or is shown before the picture changes (and whoever's
-## only standing there: @with).
-func _people(i: int) -> Array:
+## {"if": a mission, "then": lines, "else": lines}: what's said if you came that way.
+func _settle(all: Array) -> Array:
 	var out: Array = []
-	while i < _lines.size():
-		var l := str(_lines[i])
-		if l.get_slice(" ", 0) in ["@bg", "@cut", "@city", "@title", "@lights"]:
-			break
-		var k := l.get_slice(" ", 1) if l.begins_with("@show ") or l.begins_with("@with ") else "" if l.begins_with("@") or l.begins_with("> ") else l.get_slice(":", 0)
-		if k != "" and not out.has(k):
-			out.append(k)
-		i += 1
+	for l in all:
+		if l is Dictionary and l.has("if"):
+			var yes := _way.any(func(n): return int(n) == int(l["if"]))
+			out.append_array(_settle(l.get("then", []) if yes else l.get("else", [])))
+		else:
+			out.append(l)
 	return out
-
-
-func _exit_tree() -> void:
-	if _film and _film.get_parent() == null:
-		_film.free()
 
 
 ## Wait secs, or less if the player moves it along (or ends it).
@@ -291,443 +344,865 @@ func _music(track: String) -> void:
 		Game.sound.music("", 1.2)
 
 
+# ── From lines to panels ─────────────────────────────────────────────────────
+
+## Each panel's worth: {kind: person | place | city | pic | show | title, who / place / clan / card / words, items: [what
+## happens in it: ["say", words], ["tell", words], ["do", what, with]]}.
+func _beats(lines: Array) -> Array:
+	var out: Array = []
+	var now := {}
+	for raw in lines:
+		var line := str(raw)
+		if line.begins_with("@"):
+			var what := line.substr(1).get_slice(" ", 0)
+			var arg := line.substr(line.find(" ") + 1) if " " in line else ""
+			match what:
+				"bg", "cut":
+					now = {"kind": "place", "place": arg, "new": what == "bg", "items": []}
+				"city":
+					now = {"kind": "city", "clan": arg, "new": false, "items": []}
+				"pic":
+					now = {"kind": "pic", "card": arg, "items": []}
+				"show":
+					now = {"kind": "show", "who": arg, "page": true, "items": []}
+				"title", "ending":
+					if what == "ending":
+						arg = str(campaign(_clan).get("endings", {}).get(str(picked), campaign(_clan).get("title", "")))
+					if now.get("kind", "") == "city" and now.items.is_empty():   # (the title's page shows it)
+						out.pop_back()
+					now = {"kind": "title", "words": arg, "page": true, "items": []}
+				_:
+					if now.is_empty() or now.get("page", false):
+						now = {"kind": "city", "clan": "all", "items": []}
+						out.append(now)
+					now.items.append(["do", what, arg])
+					continue
+			out.append(now)
+			continue
+		var tell := line.begins_with("> ")
+		var key := "" if tell else line.get_slice(":", 0)
+		var words := line.substr(2) if tell else line.substr(line.find(":") + 2)
+		var said := 0
+		var many := 0
+		for it in now.get("items", []):
+			if it[0] != "do":
+				said += str(it[1]).length()
+				many += 1
+		var room := false
+		if tell:
+			room = not now.is_empty() and not now.get("page", false) and (many == 0 or many == 1 and said + words.length() < 200)
+		else:
+			room = str(now.get("who", "")) == key and not now.get("page", false) and many == 1 and said + words.length() < 170
+		if not room:
+			now = {"kind": "person", "who": key, "items": []} if not tell else {"kind": "place", "place": "", "new": false, "items": []}
+			out.append(now)
+		now.items.append(["tell" if tell else "say", words])
+	return out
+
+
+func _said(b: Dictionary) -> int:
+	var n := 0
+	for it in b.items:
+		if it[0] != "do":
+			n += str(it[1]).length()
+	return n
+
+
+## The panels shared out over pages: a page to themselves for the big ones, a fresh page for a fresh place, and no
+## page left with a single panel if it can be helped.
+func _share(beats: Array) -> Array:
+	var runs: Array = [[]]
+	for b in beats:
+		if b.get("page", false):
+			runs.append([b])
+			runs.append([])
+			continue
+		if b.get("new", false) and runs[-1].size() >= 2:
+			runs.append([])
+		runs[-1].append(b)
+	var out: Array = []
+	for r in runs:
+		if r.is_empty():
+			continue
+		var pages := ceili(r.size() / 4.0)
+		if r.size() == 5 and r.filter(func(b): return _said(b) < 95).size() >= 3:
+			pages = 1
+		var at := 0
+		for p in pages:
+			var n := roundi(float(r.size() - at) / (pages - p))
+			out.append(r.slice(at, at + n))
+			at += n
+	return out
+
+
+## The panels' shapes for a page of beats: rows (or columns) of them, their edges a little off true.
+func _layout(page: Array) -> Array:
+	var n := page.size()
+	var odd := _pages % 2 == 1
+	var place_first: bool = page[0].kind in ["place", "city", "pic"] and _said(page[0]) < 170
+	var short := func(i: int) -> bool: return _said(page[i]) < 95
+	var rows: Array
+	var turn := false
+	match n:
+		1: rows = [[0]]
+		2:
+			rows = [[0], [1]] if place_first else [[0, 1]]
+		3:
+			if place_first:
+				rows = [[0], [1, 2]]
+			else:
+				turn = odd                 # (one tall, two beside it)
+				rows = [[0], [1, 2]] if odd else [[0, 1], [2]]
+		4:
+			rows = [[0], [1, 2, 3]] if place_first and short.call(1) and short.call(2) and short.call(3) else [[0, 1], [2, 3]]
+		_:
+			rows = [[0, 1], [2, 3, 4]] if short.call(2) and short.call(3) and short.call(4) else [[0, 1, 2], [3, 4]]
+	var area := Rect2(PAGE.position.y, PAGE.position.x, PAGE.size.y, PAGE.size.x) if turn else PAGE
+	var shares: Array = []
+	for r in rows:
+		shares.append(0.86 if r.size() == 1 and rows.size() > 1 and place_first else 1.0)
+	var polys := {}
+	var sum := 0.0
+	for s in shares:
+		sum += s
+	var y := area.position.y
+	var lean := 0.0
+	for k in rows.size():
+		var h: float = area.size.y * shares[k] / sum
+		var next := 0.0 if k == rows.size() - 1 else (18.0 if (_pages + k) % 2 == 0 else -18.0)
+		var weights: Array = []
+		var all := 0.0
+		for i in rows[k]:
+			var w := 1.0 + clampf(_said(page[i]) / 260.0, 0.0, 0.5)
+			weights.append(w)
+			all += w
+		var x := area.position.x
+		var slant := 0.0
+		for c in rows[k].size():
+			var w: float = area.size.x * weights[c] / all
+			var last: bool = c == rows[k].size() - 1
+			var s := 0.0 if last else (34.0 if (c + k + _pages) % 2 == 0 else -34.0)
+			var g := GUTTER / 2.0
+			var lx := 0.0 if c == 0 else g
+			var rx := 0.0 if last else g
+			var ty := 0.0 if k == 0 else g
+			var by := 0.0 if k == rows.size() - 1 else g
+			var mid := area.get_center().x
+			var pts := PackedVector2Array()
+			for q in [[x + lx + slant, y + ty, lean], [x + w - rx + s, y + ty, lean], [x + w - rx - s, y + h - by, next], [x + lx - slant, y + h - by, next]]:
+				pts.append(Vector2(q[0], q[1] + q[2] * (q[0] - mid) / (area.size.x * 0.5)))
+			if turn:
+				for i in pts.size():
+					pts[i] = Vector2(pts[i].y, pts[i].x)
+			polys[rows[k][c]] = pts
+			x += w
+			slant = s
+		y += h
+		lean = next
+	var out: Array = []
+	for i in n:
+		out.append(polys[i])
+	return out
+
+
+# ── Pictures ─────────────────────────────────────────────────────────────────
+
+func _card_picture(card: String) -> Dictionary:
+	var tex := CardDB.art(card)
+	if tex == null:
+		return {}
+	var s := tex.get_size()
+	return {"tex": tex, "window": Rect2(CARD_ART.position * s, CARD_ART.size * s), "face": comic().get("faces", {}).get(card, [])}
+
+
+## Someone, in the next of their poses (shouting: the last, their wildest).
+func _portrait(key: String, loud := false) -> Dictionary:
+	var arts: Array = [card_of(key)] + (comic().get("poses", {}).get(key, []) as Array)
+	var n := int(_seen.get(key, 0))
+	_seen[key] = n + 1
+	return _card_picture(str(arts[-1] if loud and arts.size() > 1 and n > 0 else arts[n % arts.size()]))
+
+
+## The part of the painted city round an arena (all: the whole of it).
+func _aerial(arena: String) -> Dictionary:
+	if _spots.is_empty():
+		_spots = _json(CITY)
+	var tex := UI.tex(str(_spots.get("image", "turf_city.jpg")))
+	if tex == null:
+		return {}
+	var full := tex.get_size()
+	var spot: Array = _spots.get("anchors", {}).get(arena, [])
+	if spot.is_empty():
+		return {"tex": tex, "window": Rect2(Vector2.ZERO, full)}
+	var k := full.x / UI.BACKDROP_W
+	var size := Vector2(560, 330) * k * (float(spot[2]) if spot.size() > 2 else 1.0)
+	var at := Vector2(spot[0], spot[1]) * k - size * Vector2(0.5, 0.55)
+	return {"tex": tex, "window": Rect2(at.clamp(Vector2.ZERO, full - size), size)}
+
+
+## A place: from above in the painted city first, then what's in it.
+func _view(place: String, inside: bool) -> Dictionary:
+	var pics: Array = comic().get("places", {}).get(place, [])
+	var n := int(_inside.get(place, 0))
+	var spot := _aerial(place) if (_json(CITY) if _spots.is_empty() else _spots).get("anchors", {}).has(place) else {}
+	if not pics.is_empty() and (inside or n > 0 or spot.is_empty()):
+		var p := str(pics[(n if inside or spot.is_empty() else n - 1) % pics.size()])
+		_inside[place] = n + 1
+		if p.begins_with("card_"):
+			return _card_picture(p)
+		var tex := UI.tex(p)
+		if tex:
+			return {"tex": tex, "window": Rect2(Vector2.ZERO, tex.get_size())}
+	_inside[place] = n + 1
+	return spot if not spot.is_empty() else _aerial("")
+
+
+func _picture_of(b: Dictionary) -> Dictionary:
+	match str(b.kind):
+		"person":
+			return _portrait(str(b.who), _loud(str(b.items[0][1])) if not b.items.is_empty() else false)
+		"pic":
+			return _card_picture(str(b.card))
+		"city":
+			return _aerial(str(comic().get("homes", {}).get(str(b.clan), "")))
+		_:
+			var where := str(b.place) if str(b.place) != "" else _place
+			return _view(where, not b.get("new", false))
+
+
+func _place_name(id: String) -> String:
+	var own := str(comic().get("names", {}).get(id, ""))
+	return own if own != "" else str(ArenaRoulette.find(id).get("name", ""))
+
+
+func _loud(words: String) -> bool:
+	return words.ends_with("!") and words.length() < 90 or words == words.to_upper() and words.length() > 3
+
+
+# ── The pages ────────────────────────────────────────────────────────────────
+
+func _tell(beats: Array) -> void:
+	for page in _share(beats):
+		if _done:
+			return
+		if _skipping:
+			_pass_over(page)
+			continue
+		await _turn()
+		if page[0].get("page", false):
+			if page[0].kind == "show":
+				await _show(page[0])
+			else:
+				await _last_title(str(page[0].words))
+			continue
+		var shapes := _layout(page)
+		for i in page.size():
+			if _done or _skipping:
+				_pass_over(page.slice(i))
+				break
+			await _beat(page[i], shapes[i])
+
+
+## Skipped: only what stays true afterwards.
+func _pass_over(beats: Array) -> void:
+	for b in beats:
+		if str(b.get("place", "")) != "":
+			_place = str(b.place)
+		for it in b.items:
+			if it[0] == "do" and it[1] in ["dark", "lights"]:
+				_dark = it[1] == "dark"
+				_paper.color = NIGHT if _dark else DAY
+
+
+## A fresh page: the old one slides off to the left.
+func _turn() -> void:
+	var old := _page
+	_page = Control.new()
+	_page.size = FRAME
+	_page.pivot_offset = FRAME / 2.0
+	_page.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_page.set_meta("taken", [])
+	_book.add_child(_page)
+	_said_on = Control.new()
+	_said_on.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_said_on.z_index = 1
+	_page.add_child(_said_on)
+	_pages += 1
+	if old and is_instance_valid(old):
+		Sfx.play("whoosh", 1.25, -11.0)
+		var t := old.create_tween().set_parallel()
+		t.tween_property(old, "position", Vector2(-FRAME.x - _m.x * 2.0 - 60.0, 26), 0.42).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+		t.tween_property(old, "rotation", -0.045, 0.42).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+		t.chain().tween_callback(old.queue_free)
+		await get_tree().create_timer(0.36).timeout
+
+
+func _beat(b: Dictionary, shape: PackedVector2Array) -> void:
+	var who := str(b.get("who", ""))
+	var clan := str(CardDB.get_card(card_of(who)).get("clan", "")) if who != "" else ""
+	var ours := clan == _clan
+	var loud: bool = who != "" and not b.items.is_empty() and _loud(str(b.items[0][1]))
+	var wide := (shape[1].x - shape[0].x) / maxf(1.0, shape[3].y - shape[0].y)
+	var near: float = 0.0 if who == "" else 0.85 if loud else [0.35, 0.7, 0.15, 0.55][(int(_seen.get(who, 0)) + _pages) % 4]
+	var p: Node2D = Panels.make(shape, _picture_of(b), (0.27 if ours else 0.73) if who != "" and wide > 1.0 else 0.5, near)
+	_page.add_child(p)
+	b.panel = p
+	p.enter(false, _dim(b))
+	if _dark:
+		p.border(Color("d9d2e6"), 0.0)
+	Sfx.play("hover", 0.7, -9.0)
+	for q in _page.get_children():
+		if q != p and q.has_method("rush"):
+			q.create_tween().tween_property(q, "modulate", Color(0.84, 0.84, 0.88), 0.3)
+	if loud:
+		p.rush()
+		_shake(5.0)
+	if b.kind == "place" and str(b.place) != "":
+		_place = str(b.place)
+		Game.sound.ambience(_sound_of(_place))
+		if b.new and _place_name(_place) != "":
+			_letter_place(p, _place_name(_place))
+	_go = false
+	await _wait(0.45)
+	var words := 0
+	for it in b.items:
+		if _done or _skipping:
+			return
+		if it[0] == "do":
+			await _direct(str(it[1]), str(it[2]), b)
+		else:
+			words += 1
+			await _words(p, who if it[0] == "say" else "", str(it[1]), clan)
+	if words == 0:
+		_go = false
+		await _wait(1.5)
+
+
+func _dim(b: Dictionary) -> float:
+	if not _dark:
+		return 0.0
+	return {"city": 0.85, "place": 0.62}.get(str(b.kind), 0.0)
+
+
+func _sound_of(place: String) -> String:
+	if _sounds.is_empty():
+		_sounds = _json(STAGE).get("places", {"": {}})
+	return str(_sounds.get(place, {}).get("sound", ""))
+
+
+## Where it is, on a slip in the panel's corner.
+func _letter_place(p: Node2D, words: String) -> void:
+	var l := Label.new()
+	l.text = "  %s  " % words.to_upper()
+	l.add_theme_font_override("font", LOUD)
+	l.add_theme_font_size_override("font_size", 34)
+	l.add_theme_color_override("font_color", Color("fff6dc"))
+	var s := StyleBoxFlat.new()
+	s.bg_color = INK
+	s.skew = Vector2(0.18, 0)
+	s.set_content_margin_all(5)
+	l.add_theme_stylebox_override("normal", s)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.position = Vector2(p.box.end.x - LOUD.get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 34).x - 44.0, p.box.end.y - 78.0)
+	l.modulate.a = 0.0
+	_said_on.add_child(l)
+	(_page.get_meta("taken") as Array).append(Rect2(l.position, Vector2(p.box.end.x - l.position.x, 60)))
+	l.create_tween().tween_property(l, "modulate:a", 1.0, 0.3).set_delay(0.4)
+
+
 # ── Words ────────────────────────────────────────────────────────────────────
 
-func _title_card(heading: String, title: String) -> void:
-	_talk.visible = false
-	var h := UI.label(heading, 30, _col, true)
-	var t := UI.label(title.to_upper(), 104, Color.WHITE, true)
-	t.label_settings.font = UI.font_of("title")
-	for l in [h, t]:
-		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		l.size = Vector2(1920, 130)
-		l.modulate.a = 0.0
-		_stage.add_child(l)
-	h.position = Vector2(0, 400)
-	t.position = Vector2(0, 440)
-	t.pivot_offset = Vector2(960, 65)
-	t.scale = Vector2.ONE * 1.12
-	Sfx.play("riser", 0.6, -8.0)
-	var tw := create_tween().set_parallel()
-	tw.tween_property(h, "modulate:a", 1.0, 0.5)
-	tw.tween_property(t, "modulate:a", 1.0, 0.7)
-	tw.tween_property(t, "scale", Vector2.ONE, 2.6).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+## A balloon (or, from nobody, a caption) in a panel: lettered, then waiting to be read.
+func _words(p: Node2D, who: String, words: String, clan: String) -> void:
+	var voice := str(comic().get("voices", {}).get(who, ""))
+	var kind := "tell" if who == "" else voice if voice != "" else "shout" if _loud(words) else "say"
+	var rect := _room(p, words, kind)
+	var mouth := Vector2.INF
+	if who != "" and p.face.size != Vector2.ZERO:
+		mouth = p.face.position + p.face.size * Vector2(0.5, 0.74)
+	var name := str((story().get("cast", {}).get(who, ["", ""]) as Array)[1]) if who != "" else ""
+	var b: Control = Balloon.make(words, kind, name, color_of(clan), rect, mouth)
+	_said_on.add_child(b)
+	(_page.get_meta("taken") as Array).append(rect)
+	b.pop()
+	Sfx.play("hover", 0.8 + 0.5 * (absi(hash(who)) % 100) / 100.0, -8.0)
 	_go = false
-	await _wait(2.6)
-	_go = false
-	var out := create_tween().set_parallel()
-	for l in [h, t]:
-		out.tween_property(l, "modulate:a", 0.0, 0.35)
-	out.chain().tween_callback(func():
-		h.queue_free()
-		t.queue_free())
-	_talk.visible = true
-
-
-## key: who speaks (story.json cast), or "" for the narrator.
-func _say(key: String, words: String) -> void:
-	var cast: Array = story().get("cast", {}).get(key, ["", ""])
-	var clan := str(CardDB.get_card(str(cast[0])).get("clan", ""))
-	var col := color_of(clan) if key != "" else Color(0.82, 0.84, 0.95)
-	_name.text = str(cast[1]).to_upper()
-	_name.label_settings.font_color = col
-	_text.text = words
-	_text.label_settings.font_color = Color.WHITE if key != "" else col
-	if _live:
-		if key != "":
-			_film.speak(key, words)
-		else:
-			_film.narrate()
-		_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	elif key != "":
-		var side := "left" if clan == _clan else "right"
-		_face(side, key, str(cast[0]), col)
-		_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if side == "left" else HORIZONTAL_ALIGNMENT_RIGHT
-		_text.horizontal_alignment = _name.horizontal_alignment
-		_light(side)
-	else:
-		_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		_light("")
-	_text.visible_ratio = 0.0
-	_more.modulate.a = 0.0
-	_go = false
-	var shown := 0.0
-	var tick := 0
-	var last := -1
-	while shown < words.length() and not _done and is_inside_tree():
-		if _go:
+	var t := 0.0
+	var beat := 0
+	while not _done and is_inside_tree():
+		if _go or b.letter(t):
 			break
 		await get_tree().process_frame
-		var at := clampi(int(shown), 0, words.length() - 1)
-		if _live and at != last:
-			_film.letter(words[at])
-			last = at
-		shown += get_process_delta_time() * CPS * (0.28 if words[at] in [".", "?", "!", ","] else 1.0)
-		_text.visible_ratio = clampf(shown / words.length(), 0.0, 1.0)
-		if key != "" and int(shown) / 3 != tick:   # (a soft tick as they talk, each at their own pitch)
-			tick = int(shown) / 3
-			Sfx.play("hover", 0.8 + 0.5 * (absi(hash(key)) % 100) / 100.0, -16.0)
-	if _done:
+		t += get_process_delta_time()
+		if who != "" and int(t * 14.0) != beat:   # (a soft tick as they talk, each at their own pitch)
+			beat = int(t * 14.0)
+			Sfx.play("hover", 0.8 + 0.5 * (absi(hash(who)) % 100) / 100.0, -18.0)
+	b.letter(1000.0)
+	if _done or _skipping:
 		return
-	_text.visible_ratio = 1.0
-	_more.modulate.a = 1.0
-	if _live:
-		_film.hush()
+	_more.position = rect.end - Vector2(30, 22)
+	_more.pivot_offset = Vector2(15, 20)
+	_more.visible = true
 	_go = false
 	while not _go and not _done and is_inside_tree():
 		await get_tree().process_frame
+	_more.visible = false
 	_go = false
 
 
-# ── The people ───────────────────────────────────────────────────────────────
+## The best place in a panel for these words: off the speaker's face and everything lettered so far, high before low.
+func _room(p: Node2D, words: String, kind: String) -> Rect2:
+	var taken: Array = _page.get_meta("taken")
+	var inside: Rect2 = p.box.grow(10.0 if kind != "tell" else -16.0)
+	inside = inside.intersection(Rect2(Vector2(12, 14), FRAME - Vector2(24, 30)))
+	var pad := Balloon.padding(kind) * 2.0
+	var best := Rect2()
+	var least := INF
+	for w in ([240.0, 310.0, 390.0, 480.0, 580.0] if kind != "tell" else [330.0, 460.0, 620.0, 800.0]):
+		var s := Balloon.measure(words, minf(w, inside.size.x - pad.x), kind)
+		var shape_cost := absf(log(s.x / s.y / 1.9)) * 9000.0
+		for ix in 5:
+			for iy in 5:
+				var at := inside.position + (inside.size - s).max(Vector2.ZERO) * Vector2(ix / 4.0, iy / 4.0)
+				var r := Rect2(at, s)
+				var cost := shape_cost + iy * 2600.0 + (900.0 if ix in [1, 2, 3] else 0.0)
+				if p.face.size != Vector2.ZERO:
+					cost += r.intersection(p.face.grow(14.0)).get_area() * 9.0
+					cost += r.get_center().distance_to(p.face.get_center()) * 6.0
+				for q in taken:
+					cost += r.intersection((q as Rect2).grow(10.0)).get_area() * 30.0
+				cost += maxf(0.0, s.y - inside.size.y) * 4000.0
+				if cost < least:
+					least = cost
+					best = r
+	return best
 
-func _face(side: String, key: String, card: String, col: Color) -> void:
-	var was: Dictionary = _faces.get(side, {})
-	if was.get("key", "") == key:
+
+## A sound, lettered large across a panel.
+func _boom(what: String, about: Rect2, colour := UI.GOLD) -> void:
+	var words := str(comic().get("sfx", {}).get(what, ""))
+	if words == "":
 		return
-	var from := -1.0 if side == "left" else 1.0
-	if not was.is_empty():
-		_leave(side)
-	var art := CardDB.art(card)
-	if art == null:
-		return
-	var root := Control.new()
-	root.size = FACE
-	root.pivot_offset = FACE * Vector2(0.5, 1.0)
-	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	# A slanted panel: their colour glowing round it, their art in it
-	var lean := 46.0 * -from
-	var shape := PackedVector2Array([Vector2(maxf(lean, 0.0), 0), Vector2(FACE.x + minf(lean, 0.0), 0), Vector2(FACE.x - maxf(lean, 0.0), FACE.y), Vector2(-minf(lean, 0.0), FACE.y)])
-	var glow := Sprite2D.new()
-	glow.texture = Totem.glow()
-	glow.position = FACE / 2.0
-	glow.scale = Vector2(FACE.x, FACE.y) * 2.1 / 256.0
-	glow.modulate = Color(col, 0.4)
-	var add := CanvasItemMaterial.new()
-	add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
-	glow.material = add
-	root.add_child(glow)
-	var pic := Polygon2D.new()
-	pic.polygon = shape
-	pic.texture = art
-	var s := art.get_size()   # (the art's window in the card's frame)
-	var win := Rect2(s.x * 0.12, s.y * 0.135, s.x * 0.76, s.x * 0.76 * FACE.y / FACE.x)
-	var uv := PackedVector2Array()
-	for p in shape:
-		uv.append(win.position + p / FACE * win.size)
-	pic.uv = uv
-	root.add_child(pic)
-	var line := Line2D.new()
-	line.points = shape
-	line.closed = true
-	line.width = 4.0
-	line.default_color = col
-	line.antialiased = true
-	root.add_child(line)
-	root.position = Vector2(FACE_X[side] + from * 420.0, FACE_Y)
-	root.modulate.a = 0.0
-	_stage.add_child(root)
-	_faces[side] = {"key": key, "root": root}
-	Sfx.play("whoosh", 1.2, -12.0)
-	var t := root.create_tween().set_parallel()
-	t.tween_property(root, "position:x", FACE_X[side], 0.42).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
-	t.tween_property(root, "modulate:a", 1.0, 0.2)
-
-
-func _leave(side: String) -> void:
-	var f: Dictionary = _faces.get(side, {})
-	_faces.erase(side)
-	if f.is_empty() or not is_instance_valid(f.root):
-		return
-	var t: Tween = f.root.create_tween().set_parallel()
-	t.tween_property(f.root, "position:x", f.root.position.x + (-260.0 if side == "left" else 260.0), 0.25).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	t.tween_property(f.root, "modulate:a", 0.0, 0.22)
-	t.chain().tween_callback(f.root.queue_free)
-
-
-## Whoever is talking is lit; the other one waits in the shade.
-func _light(side: String) -> void:
-	for k in _faces:
-		var on: bool = k == side
-		var r: Control = _faces[k].root
-		var t := r.create_tween().set_parallel()
-		t.tween_property(r, "self_modulate", Color.WHITE, 0.01)
-		t.tween_property(r, "modulate", Color.WHITE if on else Color(0.34, 0.34, 0.42), 0.22)
-		t.tween_property(r, "scale", Vector2.ONE * (1.0 if on else 0.94), 0.3).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-
-
-func _clear_faces() -> void:
-	for side in _faces.keys():
-		_leave(side)
+	var l := Label.new()
+	l.text = words
+	l.add_theme_font_override("font", LOUD)
+	var tall := clampi(int(about.size.x / words.length() * 1.7), 70, 210)
+	l.add_theme_font_size_override("font_size", tall)
+	l.add_theme_color_override("font_color", colour)
+	l.add_theme_color_override("font_outline_color", INK)
+	l.add_theme_constant_override("outline_size", int(tall * 0.24))
+	l.add_theme_color_override("font_shadow_color", Color("c4122f"))
+	l.add_theme_constant_override("shadow_offset_x", int(tall * 0.05))
+	l.add_theme_constant_override("shadow_offset_y", int(tall * 0.07))
+	l.add_theme_constant_override("shadow_outline_size", int(tall * 0.24))
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var s := LOUD.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, tall)
+	l.size = s
+	l.pivot_offset = s / 2.0
+	l.position = about.get_center() - s / 2.0
+	l.rotation = -0.11
+	_said_on.add_child(l)
+	l.scale = Vector2.ONE * 2.2
+	l.modulate.a = 0.0
+	var t := l.create_tween().set_parallel()
+	t.tween_property(l, "modulate:a", 1.0, 0.07)
+	t.tween_property(l, "scale", Vector2.ONE, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 # ── Stage directions ─────────────────────────────────────────────────────────
 
-func _direct(what: String, arg: String) -> void:
+func _direct(what: String, arg: String, b: Dictionary) -> void:
+	var p: Node2D = b.panel
+	var free: Rect2 = p.box
+	for q in _page.get_meta("taken"):   # (under whatever's lettered at the top)
+		var r: Rect2 = q
+		if p.box.intersects(r) and r.position.y < p.box.get_center().y and r.end.y > free.position.y:
+			free = Rect2(p.box.position.x, r.end.y, p.box.size.x, maxf(120.0, p.box.end.y - r.end.y))
 	match what:
-		"bg", "cut":          # (cut: straight there, no fade)
-			_clear_faces()
-			_words("", "")
-			var keys := _people(_line + 1)
-			while _film and not _film.loaded(arg, keys) and not _done and is_inside_tree():
-				await get_tree().process_frame
-			_live = _film != null and _film.has_all(arg, keys)
-			_shade.modulate.a = 0.85 if _live else 1.0       # (filmed: the set has its own dark)
-			if _live:
-				_film.go(arg, keys, keys.filter(func(k): return str(CardDB.get_card(str(story().cast.get(k, [""])[0])).get("clan", "")) == _clan))
-				_show_picture(_film, what == "cut")
-				Game.sound.ambience(str(Stage.data().places.get(arg, {}).get("sound", "")))
-				if _dark:
-					_film.dark(true, 0.0)
-				await _wait(1.5 if what == "bg" else 0.25)
-			else:
-				_show_picture(_arena(str(Stage.data().places.get(arg, {}).get("like", arg))))
-				await _wait(0.5)
-		"city":
-			_clear_faces()
-			_live = false
-			_shade.modulate.a = 1.0
-			Game.sound.ambience("")
-			if _city == null:
-				_city = City.make()
-				if _city:
-					if _dark:
-						_city.light("all", false, 0.0)
-						_city.stars(0.0, 0.0)
-						if _clan_has_hole():
-							_city.hole(true, 0.1)
-					_city.focus("all" if arg != "all" else "", 0.0)
-			if _city == null:   # (no 3D here: the rooftop over the city)
-				_show_picture(_arena("rooftop"))
-			else:
-				_show_picture(_city)
-				_city.focus(arg, 2.4)
-			_words("", "")
-			await _wait(1.6)
-		"light":              # (one district's power back, the rest still dark)
-			if _city and not _live:
-				_city.light(arg, true, 0.5)
-				_city.shake(0.4)
-				Sfx.play("neon_buzz", 1.1)
-				Sfx.play("boom", 0.9, -5.0)
-				await _wait(1.3)
-		"with":
-			pass              # (someone there who doesn't speak: _people)
 		"dark":
 			_dark = true
+			_boom("dark", free, Color("cfd6ff"))
 			Sfx.play("neon_buzz", 0.6)
-			if _live:
-				_film.dark(true)
-				_film.shake(0.6)
-			elif _city:
-				_city.light("all", false, 1.6)
-				_city.stars(0.0, 2.5)
-				if _clan_has_hole():
-					_city.hole(true)
-				_city.shake(0.6)
-			else:
-				_pictures.create_tween().tween_property(_pictures, "modulate", Color(0.22, 0.22, 0.34), 1.2)
-			_words("", "")
 			Sfx.play("boom", 0.5, -4.0)
-			await _wait(1.9)
+			_shake(9.0)
+			_paper.create_tween().tween_property(_paper, "color", NIGHT, 0.5)
+			for q in _page.get_children():
+				if q.has_method("set_dark"):
+					q.set_dark(1.0, 0.35)
+					q.border(Color("d9d2e6"))
+			await _wait(1.3)
 		"lights":
 			_dark = false
-			_clear_faces()
-			_words("", "")
-			_pictures.create_tween().tween_property(_pictures, "modulate", Color.WHITE, 0.8)
-			if _live and _city == null:
-				_film.dark(false)
-			elif _city:
-				_live = false
-				_show_picture(_city)
-				_city.focus("", 1.6)
-				_city.light("all", true, 1.8)
-				_city.stars(1.0)
-				_city.hole(false, 2.2)
+			_boom("lights", free, UI.GOLD)
 			Sfx.play("riser", 1.0)
-			await _wait(2.4)
-		"totem":
-			_totem(arg)
-			await _wait(1.6)
-		"show":
-			await _show(arg)
-		"shake":
-			if _live:
-				_film.shake(1.4)
-			elif _city:
-				_city.shake(1.4)
-			_shake()
-			Sfx.play("boom", 0.7)
-			await _wait(0.5)
-		"flash":
+			_paper.create_tween().tween_property(_paper, "color", DAY, 0.9)
+			for q in _page.get_children():
+				if q.has_method("light_up"):
+					q.light_up()
+					q.border(INK)
 			_flash()
-			await _wait(0.3)
+			await _wait(1.8)
+		"light":              # (one district's power back, the rest still dark)
+			p.light_up()
+			_boom("light", free, color_of(arg))
+			_shake(6.0)
+			Sfx.play("neon_buzz", 1.1)
+			Sfx.play("boom", 0.9, -5.0)
+			await _wait(1.0)
+		"shake":
+			_boom("shake", free)
+			_shake(20.0)
+			Sfx.play("boom", 0.7)
+			await _wait(0.8)
+		"flash":
+			_boom("flash", free, Color("ff8a2a"))
+			_flash()
+			await _wait(0.5)
 		"sfx":
+			_boom(arg, free, Color("9fe8ff"))
 			Sfx.play(arg)
+			await _wait(0.5)
 		"music":
 			_music(arg)
-		"title":
-			await _last_title(arg)
+	_go = false
 
 
-## Only the story's last night shows what's in the sky.
-func _clan_has_hole() -> bool:
-	return int(campaign(_clan).get("night", 0)) == (story().get("campaigns", []) as Array).size()
+## Lettering straight onto the picture, outlined twice.
+func _big(words: String, tall: int, colour: Color, under: Color) -> Label:
+	var l := Label.new()
+	l.text = words
+	l.add_theme_font_override("font", LOUD)
+	l.add_theme_font_size_override("font_size", tall)
+	l.add_theme_color_override("font_color", colour)
+	l.add_theme_color_override("font_outline_color", INK)
+	l.add_theme_constant_override("outline_size", int(tall * 0.2))
+	l.add_theme_color_override("font_shadow_color", under)
+	l.add_theme_constant_override("shadow_offset_x", int(tall * 0.045))
+	l.add_theme_constant_override("shadow_offset_y", int(tall * 0.06))
+	l.add_theme_constant_override("shadow_outline_size", int(tall * 0.2))
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var s := LOUD.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, tall)
+	l.size = s
+	l.pivot_offset = s / 2.0
+	return l
 
 
-func _words(who: String, words: String) -> void:
-	_name.text = who
-	_text.text = words
-	_more.modulate.a = 0.0
+func _fit(words: String, tall: int, wide: float) -> int:
+	return mini(tall, int(tall * wide / maxf(1.0, LOUD.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, tall).x)))
 
 
-func _arena(id: String) -> TextureRect:
-	var info: Dictionary = ArenaRoulette.find(id)
-	var tex: Texture2D = UI.tex(str(info.get("image", "arena_1v1.jpg")))
-	if tex == null:
-		return null
-	var r := UI.texture_rect(tex, FRAME + _m * 2.0, true)
-	r.position = -_m
-	r.modulate = Color(0.72, 0.72, 0.8)
-	r.pivot_offset = r.size / 2.0
-	r.scale = Vector2.ONE * 1.12   # (a slow push in)
-	r.create_tween().tween_property(r, "scale", Vector2.ONE * 1.02, 24.0).set_trans(Tween.TRANS_SINE)
-	return r
+func _whole() -> PackedVector2Array:
+	return PackedVector2Array([PAGE.position, Vector2(PAGE.end.x, PAGE.position.y), PAGE.end, Vector2(PAGE.position.x, PAGE.end.y)])
 
 
-## Cross-fade to a new picture (the city is kept; an arena's is let go once it's covered).
-func _show_picture(p: Control, at_once := false) -> void:
-	if p == null:
-		return
-	var was: Array = _pictures.get_children()
-	if p.get_parent() == _pictures:
-		if was[-1] == p:
-			return
-		_pictures.move_child(p, -1)
-		was.erase(p)
-	else:
-		_pictures.add_child(p)
-	p.visible = true
-	p.modulate.a = 0.0
-	if p.has_meta("fade") and p.get_meta("fade").is_valid():
-		p.get_meta("fade").kill()
-	var t := p.create_tween()
-	p.set_meta("fade", t)
-	t.tween_property(p, "modulate:a", 1.0, 0.02 if at_once else 0.7)
-	t.tween_callback(func():
-		if p != _pictures.get_child(-1):      # (something else has come up over it since)
-			return
-		for o in was:
-			if is_instance_valid(o) and o != p:
-				if o == _city or o == _film:
-					o.visible = false
-				else:
-					o.queue_free())
-
-
-func _totem(clan: String) -> void:
-	var t: Node2D = Totem.make(clan, color_of(clan), 720.0)
-	if t == null:
-		return
-	t.position = Vector2(960, 430)
-	_stage.add_child(t)
-	t.rise(0.7)
-	get_tree().create_timer(3.2).timeout.connect(func():
-		if is_instance_valid(t):
-			t.leave(0.5))
-
-
-## Someone's entrance: their whole card, large, their name slamming in under it.
-func _show(key: String) -> void:
-	_clear_faces()
-	_words("", "")
+## Someone's entrance: a page to themselves, their name slamming in across it.
+func _show(b: Dictionary) -> void:
+	var key := str(b.who)
 	var cast: Array = story().get("cast", {}).get(key, ["", ""])
-	var clan := str(CardDB.get_card(str(cast[0])).get("clan", ""))
-	var col := color_of(clan)
-	var here: bool = _live and _film.reveal(key)     # (in person, on the stage)
-	var t: Node2D = null if here else Totem.make(clan, col, 900.0)
-	if t:
-		t.position = Vector2(960, 420)
-		_stage.add_child(t)
-		t.rise(0.4)
-	var art := UI.texture_rect(null if here else CardDB.art(str(cast[0])), Vector2(382, 540))
-	art.position = Vector2(960 - 191, 130)
-	art.pivot_offset = art.size / 2.0
-	art.scale = Vector2.ONE * 1.9
-	art.modulate.a = 0.0
-	_stage.add_child(art)
-	var l := UI.label(str(cast[1]).to_upper(), 92, Color.WHITE, true)
-	l.label_settings.font = UI.font_of("title")
-	l.label_settings.outline_color = Color(col.darkened(0.6), 0.95)
-	l.label_settings.outline_size = 16
-	l.size = Vector2(1920, 120)
-	l.position = Vector2(0, 700)
-	l.pivot_offset = Vector2(960, 60)
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	l.modulate.a = 0.0
-	_stage.add_child(l)
+	var col := color_of(str(CardDB.get_card(str(cast[0])).get("clan", "")))
+	var p: Node2D = Panels.make(_whole(), _portrait(key), 0.5, 0.0)
+	_page.add_child(p)
+	p.enter()
+	if _dark:
+		p.border(Color("d9d2e6"), 0.0)
 	Sfx.play("riser", 0.8, -4.0)
-	var a := create_tween().set_parallel()
-	a.tween_property(art, "scale", Vector2.ONE, 1.3 if here else 0.32).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
-	a.tween_property(art, "modulate:a", 1.0, 0.2)
-	a.chain().tween_callback(func():
-		Sfx.play("slam", 0.7)
-		_shake()
-		l.scale = Vector2.ONE * 1.6
-		var n := l.create_tween().set_parallel()
-		n.tween_property(l, "modulate:a", 1.0, 0.1)
-		n.tween_property(l, "scale", Vector2.ONE, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT))
 	_go = false
-	await _wait(2.8)
+	await _wait(0.8)
+	var words := str(cast[1]).to_upper()
+	var l := _big(words, _fit(words, 230, 1500), Color.WHITE, col)
+	l.position = Vector2(960, 880) - l.size / 2.0
+	l.rotation = -0.04
+	_page.add_child(l)
+	l.scale = Vector2.ONE * 1.9
+	l.create_tween().tween_property(l, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	Sfx.play("slam", 0.7)
+	p.rush(0.8)
+	_shake(18.0)
 	_go = false
-	a.kill()                  # (moved along early: the name never slams in)
-	if t:
-		t.leave(0.3)
-	var out := create_tween().set_parallel()
-	for n in [art, l]:
-		out.tween_property(n, "modulate:a", 0.0, 0.3)
-	out.chain().tween_callback(func():
-		art.queue_free()
-		l.queue_free())
-	await _wait(0.3)
+	await _wait(2.6)
+	_go = false
 
 
-## The campaign's name as its last picture fades.
+## The first page of a mission: the comic's cover.
+func _cover(heading: String, title: String) -> void:
+	await _turn()
+	var pic := _card_picture(_foe)
+	if pic.is_empty():
+		pic = _aerial("")
+	var p: Node2D = Panels.make(_whole(), pic, 0.72, 0.6)
+	_page.add_child(p)
+	p.enter()
+	if _dark:
+		p.border(Color("d9d2e6"), 0.0)
+	var name := str(story().get("title", "")).to_upper()
+	var top := Control.new()           # (its last word large, whatever's before it over that)
+	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var main := _big(name.get_slice(" ", name.get_slice_count(" ") - 1), 210, _col.lightened(0.15), Color.WHITE)
+	var lead := _big(name.trim_suffix(main.text).strip_edges(), 92, Color.WHITE, Color(INK, 0.0))
+	lead.position = Vector2(14, 0)
+	main.position = Vector2(0, 62)
+	top.add_child(main)
+	top.add_child(lead)
+	top.position = Vector2(84, 40)
+	_page.add_child(top)
+	# The corner box every comic has
+	var box := Panel.new()
+	var white := StyleBoxFlat.new()
+	white.bg_color = Color("fffaf0")
+	white.border_color = INK
+	white.set_border_width_all(6)
+	box.add_theme_stylebox_override("panel", white)
+	box.position = Vector2(92, 372)
+	box.size = Vector2(178, 214)
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_page.add_child(box)
+	var em := UI.texture_rect(UI.clan_emblem(_clan), Vector2(122, 122))
+	em.position = Vector2(28, 14)
+	box.add_child(em)
+	var night := Label.new()
+	night.text = heading.get_slice("  ·  ", 0)
+	night.add_theme_font_override("font", LOUD)
+	night.add_theme_font_size_override("font_size", 46)
+	night.add_theme_color_override("font_color", INK)
+	night.size = Vector2(178, 54)
+	night.position = Vector2(0, 146)
+	night.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(night)
+	# The story's name on a banner
+	var words := title.to_upper()
+	var tall := _fit(words, 120, 1240)
+	var band := Panel.new()
+	var s := StyleBoxFlat.new()
+	s.bg_color = Color("ffd94a")
+	s.border_color = INK
+	s.set_border_width_all(7)
+	s.skew = Vector2(0.12, 0)
+	band.add_theme_stylebox_override("panel", s)
+	band.size = Vector2(LOUD.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, tall).x + 110.0, tall * 1.28)
+	band.position = Vector2(100, 960 - band.size.y)
+	band.pivot_offset = Vector2(0, band.size.y)
+	band.rotation = -0.03
+	band.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_page.add_child(band)
+	var t := Label.new()
+	t.text = words
+	t.add_theme_font_override("font", LOUD)
+	t.add_theme_font_size_override("font_size", tall)
+	t.add_theme_color_override("font_color", INK)
+	t.size = band.size
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	t.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	band.add_child(t)
+	var sub := _big(heading.get_slice("  ·  ", 1), 52, Color.WHITE, Color(INK, 0.0))
+	sub.position = Vector2(130, 968)
+	_page.add_child(sub)
+	Sfx.play("riser", 0.6, -8.0)
+	for n in [top, box, band, sub]:
+		n.modulate.a = 0.0
+	var tw := create_tween()
+	for n in [top, box, band, sub]:
+		tw.tween_callback(func():
+			Sfx.play("hover", 0.6, -4.0)
+			n.modulate.a = 1.0
+			n.scale = Vector2.ONE * 1.25
+			n.create_tween().tween_property(n, "scale", Vector2.ONE, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT))
+		tw.tween_interval(0.22)
+	_go = false
+	await _wait(3.6)
+	tw.kill()
+	_go = false
+
+
+## The campaign's name (or its ending's) over the whole city, as its last page.
 func _last_title(words: String) -> void:
-	_clear_faces()
-	_words("", "")
-	var l := UI.label(words, 128, Color.WHITE, true)
-	l.label_settings.font = UI.font_of("title")
-	l.label_settings.outline_color = Color(_col, 0.8)
-	l.label_settings.outline_size = 14
-	l.size = Vector2(1920, 170)
-	l.position = Vector2(0, 430)
-	l.pivot_offset = Vector2(960, 85)
-	l.scale = Vector2.ONE * 1.5
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	l.modulate.a = 0.0
-	_stage.add_child(l)
+	var p: Node2D = Panels.make(_whole(), _aerial("") if not _dark else _aerial(str(comic().get("homes", {}).get(_clan, ""))), 0.5, 0.0)
+	_page.add_child(p)
+	p.enter(true, 0.75 if _dark else 0.0)
+	if _dark:
+		p.border(Color("d9d2e6"), 0.0)
+	var l := _big(words.to_upper(), _fit(words.to_upper(), 230, 1560), Color.WHITE, _col)
+	l.position = Vector2(960, 500) - l.size / 2.0
+	l.rotation = -0.035
+	l.scale = Vector2.ONE * 1.7
+	_page.add_child(l)
+	var fin := _big("THE END" if not _dark else "TO BE CONTINUED…", 64, UI.GOLD, Color(INK, 0.0))
+	fin.position = Vector2(960, 690) - fin.size / 2.0
+	fin.modulate.a = 0.0
+	_page.add_child(fin)
 	Sfx.play("slam", 0.6)
-	_totem(_clan)
-	_stage.move_child(l, -1)
-	var t := create_tween().set_parallel()
-	t.tween_property(l, "modulate:a", 1.0, 0.25)
-	t.tween_property(l, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
+	_shake(12.0)
+	l.create_tween().tween_property(l, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	fin.create_tween().tween_property(fin, "modulate:a", 1.0, 0.5).set_delay(0.9)
 	_go = false
-	await _wait(4.0)
+	await _wait(5.0)
+	_go = false
 
 
-func _shake() -> void:
+# ── Questions ────────────────────────────────────────────────────────────────
+
+## q: {"ask": the question, "options": [{"text", and "go": a mission, "ending": its id, or just "lines": what follows}]}.
+## The option chosen comes back ({}: skipped, and it didn't matter).
+func _ask(q: Dictionary) -> Dictionary:
+	var options: Array = q.get("options", [])
+	var matters := options.any(func(o): return o.has("go") or o.has("ending"))
+	if options.is_empty() or _done or _skipping and not matters:
+		return {}
+	_skipping = false
+	_ask_on = {"n": options.size(), "at": -1, "chosen": -1, "matters": matters, "mark": func(_i): pass}
+	var root := Control.new()
+	root.size = FRAME
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_over.add_child(root)
+	if matters:
+		_ask_roads(root, str(q.ask), options)
+	else:
+		_ask_reply(root, str(q.ask), options)
+	_go = false
+	while int(_ask_on.chosen) < 0 and not _done and is_inside_tree() and not (_skipping and not matters):
+		await get_tree().process_frame
+	var n := int(_ask_on.chosen)
+	(_ask_on.mark as Callable).call(n)
+	_ask_on = {}
+	if n >= 0:
+		Sfx.play("slam" if matters else "click", 0.9)
+		if matters:
+			_shake(10.0)
+			_go = false
+			await _wait(0.75)
+	if is_instance_valid(root):
+		var t := root.create_tween()
+		t.tween_property(root, "modulate:a", 0.0, 0.2)
+		t.tween_callback(root.queue_free)
+	_go = false
+	return options[n] if n >= 0 else {}
+
+
+func _ask_move(by: int) -> void:
+	_ask_on.at = posmod(int(_ask_on.at) + by, int(_ask_on.n)) if int(_ask_on.at) >= 0 else (0 if by > 0 else int(_ask_on.n) - 1)
+	(_ask_on.mark as Callable).call(int(_ask_on.at))
+	Sfx.play("hover", 1.0, -8.0)
+
+
+## What to say: the answers as balloons over the page.
+func _ask_reply(root: Control, ask: String, options: Array) -> void:
+	var shade := ColorRect.new()
+	shade.color = Color(0.02, 0.015, 0.04, 0.82)
+	shade.position = -_m
+	shade.size = FRAME + _m * 2.0
+	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(shade)
+	var head := _big(ask.to_upper(), _fit(ask.to_upper(), 74, 1600), UI.GOLD, Color(INK, 0.0))
+	root.add_child(head)
+	var y := 540.0 - options.size() * 74.0
+	head.position = Vector2(960 - head.size.x / 2.0, y - 120.0)
+	var made: Array = []
+	for i in options.size():
+		var words := str(options[i].text)
+		var s := Balloon.measure(words, 900.0)
+		var b := _hot(Rect2(Vector2(960, y + i * 148.0) - Vector2(s.x / 2.0 - (46.0 if i % 2 else -46.0), 0), s), i)
+		var f: Control = Balloon.make(words, "say", "", _col, Rect2(Vector2.ZERO, s))
+		f.letter(1000.0)
+		b.add_child(f)
+		root.add_child(b)
+		made.append(b)
+		b.scale = Vector2.ONE * 0.7
+		b.create_tween().tween_property(b, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).set_delay(i * 0.07)
+	_ask_on.mark = func(n: int):
+		for i in made.size():
+			made[i].create_tween().tween_property(made[i], "scale", Vector2.ONE * (1.09 if i == n else 1.0), 0.12)
+			made[i].modulate = Color.WHITE if i == n or n < 0 else Color(0.62, 0.62, 0.7)
+
+
+## Which way to go: a page split between the roads, who's waiting down each of them, and whether you've been.
+func _ask_roads(root: Control, ask: String, options: Array) -> void:
+	var back := ColorRect.new()
+	back.color = _paper.color
+	back.position = -_m
+	back.size = FRAME + _m * 2.0
+	back.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(back)
+	root.modulate.a = 0.0
+	root.create_tween().tween_property(root, "modulate:a", 1.0, 0.25)
+	var panels: Array = []
+	var n := options.size()
+	var top := 176.0
+	var wide := PAGE.size.x / n
+	var been: Dictionary = done.get(_clan, {})
+	for i in n:
+		var o: Dictionary = options[i]
+		var x := PAGE.position.x + i * wide
+		var l := 0.0 if i == 0 else 60.0
+		var r := 0.0 if i == n - 1 else 60.0
+		var g := GUTTER / 2.0
+		var shape := PackedVector2Array([Vector2(x + l + (g if i else 0.0), top), Vector2(x + wide + r - (g if i < n - 1 else 0.0), top),
+			Vector2(x + wide - r - (g if i < n - 1 else 0.0), PAGE.end.y), Vector2(x - l + (g if i else 0.0), PAGE.end.y)])
+		var there := chapter(_clan, int(o.get("go", 0)))
+		var foe := str(there.get("foe", {}).get("who", ""))
+		var card := str(o.get("pic", card_of(foe)))
+		var p: Node2D = Panels.make(shape, _card_picture(card), 0.5, 0.0)
+		root.add_child(p)
+		p.enter(false, 0.0)
+		if _dark:
+			p.border(Color("d9d2e6"), 0.0)
+		panels.append(p)
+		var hot := _hot(Rect2(Vector2(x + 40, top), Vector2(wide - 80, PAGE.end.y - top)), i)
+		root.add_child(hot)
+		# What it is, on a slip across the bottom of its panel
+		var words := str(o.text)
+		var s := Balloon.measure(words, wide - 260.0, "tell") + Vector2(20, 0)
+		var at := Vector2(x + wide / 2.0 - s.x / 2.0 - 20.0, PAGE.end.y - 120.0 - s.y)
+		var slip: Control = Balloon.make(words, "tell", "", _col, Rect2(at, s))
+		slip.letter(1000.0)
+		root.add_child(slip)
+		var info: Dictionary = CardDB.get_card(card_of(foe))
+		var low := "" if there.is_empty() else "VS %s" % str(there.foe.get("name", info.get("name", ""))).to_upper()
+		if low != "":
+			var v := _big(low, _fit(low, 62, wide - 200.0), Color.WHITE, color_of(str(info.get("clan", ""))))
+			v.position = Vector2(x + wide / 2.0 - v.size.x / 2.0 - 30.0, PAGE.end.y - 98.0)
+			root.add_child(v)
+		var known: bool = been.has(str(o.get("go", o.get("ending", ""))))
+		var tag := _big(("ALREADY SEEN" if known else "NOT SEEN YET") if o.has("ending") else "ALREADY PLAYED" if known else "NOT PLAYED YET", 34, Color("b9b4c8") if known else UI.GOLD, Color(INK, 0.0))
+		tag.position = Vector2(x + wide / 2.0 - tag.size.x / 2.0 + 20.0, at.y - 58.0)
+		root.add_child(tag)
+	var head := _big(ask.to_upper(), _fit(ask.to_upper(), 104, 1700), Color.WHITE if _dark else UI.GOLD, _col)
+	head.position = Vector2(960 - head.size.x / 2.0, 34)
+	root.add_child(head)
+	Sfx.play("riser", 1.1, -6.0)
+	_ask_on.mark = func(k: int):
+		for i in panels.size():
+			panels[i].set_dark(0.0 if i == k or k < 0 else 0.8, 0.18)
+			panels[i].rush(0.7 if i == k else 0.0)
+
+
+## Somewhere to click for option i.
+func _hot(rect: Rect2, i: int) -> Control:
+	var b := Control.new()
+	b.position = rect.position
+	b.size = rect.size
+	b.pivot_offset = rect.size / 2.0
+	b.mouse_filter = Control.MOUSE_FILTER_STOP
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	b.mouse_entered.connect(func():
+		if not _ask_on.is_empty() and int(_ask_on.at) != i:
+			_ask_on.at = i
+			(_ask_on.mark as Callable).call(i)
+			Sfx.play("hover", 1.0, -8.0))
+	b.gui_input.connect(func(e: InputEvent):
+		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and not _ask_on.is_empty():
+			_ask_on.chosen = i
+			b.accept_event())
+	return b
+
+
+func _shake(power := 16.0) -> void:
 	var f: float = Game.flash_level()
 	if f <= 0.0:
 		return
 	var t := create_tween()
 	for i in 8:
-		var k := 16.0 * f * (1.0 - i / 8.0)
-		t.tween_property(_pictures, "position", Vector2(randf_range(-k, k), randf_range(-k, k)), 0.035)
-	t.tween_property(_pictures, "position", Vector2.ZERO, 0.04)
+		var k := power * f * (1.0 - i / 8.0)
+		t.tween_property(_book, "position", Vector2(randf_range(-k, k), randf_range(-k, k)), 0.035)
+	t.tween_property(_book, "position", Vector2.ZERO, 0.04)
 
 
 func _flash() -> void:
@@ -739,7 +1214,7 @@ func _flash() -> void:
 	r.position = -_m
 	r.size = FRAME + _m * 2.0
 	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_stage.add_child(r)
+	_over.add_child(r)
 	var t := r.create_tween()
 	t.tween_property(r, "color:a", 0.0, 0.5)
 	t.tween_callback(r.queue_free)

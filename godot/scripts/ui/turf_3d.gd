@@ -38,16 +38,15 @@ static func map() -> TextureRect:
 			return null
 	var m := Turf.new()
 	m._id = "turf"
-	m._match = true
 	m._build()
 	m.modulate.a = 0.0
 	m._want(set_path("turf"))
 	return m
 
 
-func go(id: String, keys: Array, ours: Array) -> void:
+func go(id: String) -> void:
 	_puff_scale = 4.5
-	super(id, keys, ours)
+	super(id)
 	_key.directional_shadow_max_distance = 220.0
 	_cam.far = 400.0
 	for n: Node3D in _set.find_children("District_*", "Node3D", true, false):
@@ -85,7 +84,6 @@ func _frame(delta: float) -> void:
 	if _lens:
 		_lens.set_shader_parameter("focus", d)
 		_lens.set_shader_parameter("open", 0.0)
-	_face.visible = false
 	for id in _walls:
 		var m: ShaderMaterial = _walls[id]
 		var hot: float = m.get_shader_parameter("hot")

@@ -327,7 +327,7 @@ ${timeline(ctx, line, { heading: 'h3' })}
 ${feature(`${d.total} cards to collect`, `<p>Open booster packs, craft the cards you're missing with Dust, and build decks of 40 to 60 cards around your leader.</p>
 <p>Cards you keep fighting with earn bronze, chrome and gold frames. Spare ones sell for Karat in the Auction House.</p>`, shot(ctx, 'pack') || shot(ctx, 'card-library'), ['/cards', 'Browse every card'])}
 ${feature('Fight for the city', `<p>Every match is fought in one of the city's districts, and wins influence there for your clan. When the week ends, each district goes to the clan that fought hardest for it, and everyone who fought for it is paid.</p>`, shot(ctx, 'turf-map'))}
-${feature('Six ways to play', `<p><b>Casual</b> and <b>Ranked</b> one on one. <b>VS CPU</b> to practise. <b>Free-for-all</b>: four players, everyone for themselves. <b>Turf Defense</b>: you and a partner against a clan boss. <b>Story Mode</b>: a campaign for each clan, told in cutscenes, alone or with a friend.</p>`, shot(ctx, 'fight-mode'), ['/how-to-play#game-modes', 'The game modes'])}
+${feature('Six ways to play', `<p><b>Casual</b> and <b>Ranked</b> one on one. <b>VS CPU</b> to practise. <b>Free-for-all</b>: four players, everyone for themselves. <b>Turf Defense</b>: you and a partner against a clan boss. <b>Story Mode</b>: a comic-book campaign for each clan, where your choices pick the road, alone or with a friend.</p>`, shot(ctx, 'fight-mode'), ['/how-to-play#game-modes', 'The game modes'])}
 </div>
 
 ${ranks ? `<section class="band ranks">

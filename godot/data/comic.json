@@ -1,0 +1,41 @@
+{
+    "_about": "How Story Mode's comic pages are drawn (scripts/ui/cutscene.gd). faces: where the face is in a card's picture (across, down, how tall; parts of the picture), so a panel frames it and a balloon's tail finds it; a card without one is framed on its middle. poses: more pictures of someone in story.json's cast. voices: whose balloons are lettered differently (void, ghost, machine). places: the pictures of a place beside its part of the painted city (turf_city.jpg), as cards or files; like: a place of the story's own, standing in for an arena on the map. homes: the part of the city each clan's '@city <clan>' shows. sfx: the lettering that goes with a stage direction or a sound.",
+    "faces": {
+        "card_arso_001": [0.5, 0.16, 0.2], "card_arso_014": [0.56, 0.27, 0.32], "card_arso_015": [0.54, 0.13, 0.2], "card_arso_016": [0.33, 0.14, 0.18], "card_arso_033": [0.51, 0.32, 0.2],
+        "card_arso_043": [0.58, 0.18, 0.22], "card_arso_044": [0.56, 0.17, 0.18], "card_arso_045": [0.54, 0.14, 0.14], "card_arso_054": [0.5, 0.17, 0.16], "card_arso_024": [0.64, 0.14, 0.22],
+        "card_arso_005": [0.58, 0.2, 0.24], "card_arso_055": [0.54, 0.1, 0.16], "card_mili_011": [0.49, 0.1, 0.16], "card_mili_004": [0.48, 0.14, 0.2], "card_mili_014": [0.5, 0.2, 0.24],
+        "card_mili_042": [0.39, 0.28, 0.26], "card_mili_037": [0.48, 0.15, 0.12], "card_mili_040": [0.51, 0.22, 0.2], "card_mili_045": [0.48, 0.22, 0.26], "card_mili_046": [0.46, 0.13, 0.18],
+        "card_mili_041": [0.4, 0.25, 0.26], "card_mili_021": [0.39, 0.25, 0.18], "card_mili_055": [0.56, 0.28, 0.24], "card_mili_054": [0.68, 0.6, 0.4], "card_mili_018": [0.49, 0.14, 0.2],
+        "card_wild_001": [0.46, 0.24, 0.24], "card_wild_012": [0.52, 0.13, 0.2], "card_wild_030": [0.53, 0.2, 0.24], "card_wild_031": [0.64, 0.19, 0.2], "card_wild_041": [0.7, 0.12, 0.18],
+        "card_wild_046": [0.55, 0.24, 0.3], "card_wild_047": [0.66, 0.19, 0.22], "card_wild_048": [0.71, 0.18, 0.18], "card_wild_058": [0.46, 0.16, 0.2], "card_wild_005": [0.54, 0.17, 0.24],
+        "card_wild_013": [0.49, 0.11, 0.13], "card_wild_009": [0.49, 0.16, 0.2], "card_pira_001": [0.52, 0.18, 0.2], "card_pira_014": [0.54, 0.22, 0.28], "card_pira_015": [0.55, 0.2, 0.22],
+        "card_pira_016": [0.51, 0.17, 0.18], "card_pira_033": [0.46, 0.2, 0.2], "card_pira_035": [0.5, 0.23, 0.2], "card_pira_040": [0.585, 0.35, 0.3], "card_pira_055": [0.6, 0.22, 0.2],
+        "card_pira_056": [0.52, 0.28, 0.22], "card_pira_061": [0.54, 0.27, 0.26], "card_pira_005": [0.5, 0.16, 0.2], "card_pira_007": [0.52, 0.1, 0.14], "card_pira_019": [0.52, 0.2, 0.28],
+        "card_pira_024": [0.33, 0.12, 0.18], "card_unde_001": [0.49, 0.14, 0.2], "card_unde_009": [0.64, 0.25, 0.25], "card_unde_011": [0.69, 0.25, 0.3], "card_unde_014": [0.56, 0.1, 0.18],
+        "card_unde_015": [0.7, 0.12, 0.18], "card_unde_032": [0.69, 0.28, 0.22], "card_unde_046": [0.62, 0.2, 0.2], "card_unde_047": [0.64, 0.22, 0.26], "card_unde_048": [0.48, 0.2, 0.22],
+        "card_unde_053": [0.61, 0.33, 0.18], "card_unde_007": [0.34, 0.2, 0.2], "card_unde_003": [0.55, 0.08, 0.16], "card_unde_004": [0.585, 0.14, 0.16], "card_unde_013": [0.71, 0.26, 0.3],
+        "card_nebu_009": [0.49, 0.3, 0.18], "card_nebu_020": [0.52, 0.27, 0.26], "card_nebu_021": [0.51, 0.25, 0.22], "card_nebu_030": [0.49, 0.28, 0.26], "card_nebu_031": [0.29, 0.3, 0.24],
+        "card_nebu_035": [0.51, 0.12, 0.2], "card_nebu_037": [0.49, 0.24, 0.2], "card_nebu_050": [0.48, 0.13, 0.2], "card_nebu_051": [0.5, 0.14, 0.16], "card_nebu_053": [0.48, 0.28, 0.2],
+        "card_nebu_054": [0.4, 0.18, 0.22], "card_nebu_055": [0.45, 0.14, 0.16], "card_nebu_001": [0.49, 0.27, 0.3], "card_nebu_002": [0.47, 0.27, 0.28], "card_nebu_033": [0.52, 0.27, 0.22],
+        "card_nebu_039": [0.46, 0.18, 0.2], "card_nebu_012": [0.49, 0.22, 0.2], "card_nebu_013": [0.46, 0.22, 0.18], "card_nebu_057": [0.63, 0.3, 0.25], "card_nebu_058": [0.71, 0.36, 0.28],
+        "card_neut_002": [0.53, 0.32, 0.26], "card_neut_004": [0.51, 0.3, 0.28], "card_neut_007": [0.63, 0.15, 0.2], "card_neut_009": [0.52, 0.26, 0.24], "card_neut_010": [0.44, 0.2, 0.26],
+        "card_neut_011": [0.52, 0.25, 0.26], "card_neut_012": [0.53, 0.1, 0.18]
+    },
+    "poses": {
+        "fuse": ["card_arso_015", "card_arso_016"], "ashen": ["card_arso_044", "card_arso_045"], "kowalski": ["card_mili_046"],
+        "ruby": ["card_wild_031"], "deuce": ["card_wild_048"], "jack": ["card_pira_015", "card_pira_016"], "blackwake": ["card_pira_056"],
+        "tess": ["card_pira_007"], "malachar": ["card_unde_015"], "dredge": ["card_unde_004"], "skully": ["card_nebu_021"],
+        "marty": ["card_nebu_031"], "atlas": ["card_nebu_051"], "vael": ["card_nebu_055"], "kade": ["card_nebu_002"],
+        "lyra": ["card_nebu_013"], "quarry": ["card_nebu_058"]
+    },
+    "voices": {"herald": "void", "null": "void", "ds22": "machine", "atlas": "machine", "wisp": "ghost", "dutchman": "ghost", "knell": "ghost"},
+    "places": {
+        "alley": ["menu_background.jpg"], "rooftop": ["card_nebu_010"], "pit": ["card_wild_057"], "observatory": ["card_nebu_007"], "junkyard": ["card_arso_029"],
+        "casino": ["card_wild_044", "card_wild_017"], "crypt": ["card_unde_022"], "base": ["card_mili_032"], "graveyard": ["card_unde_022"],
+        "lab": ["card_nebu_029"], "docks": ["card_pira_031"], "clocktower": ["card_nebu_046"], "mirror": ["card_nebu_040"], "caldera": ["card_arso_036"],
+        "edge": ["card_pira_041"]
+    },
+    "names": {"edge": "The Edge of the Map"},
+    "homes": {"arsonists": "caldera", "militia": "base", "wildcard": "casino", "pirates": "docks", "underworld": "graveyard", "nebula": "observatory"},
+    "sfx": {"dark": "KLUNK.", "shake": "KRAKOOM!", "flash": "FWOOSH!", "light": "FWOOM!", "lights": "FWOOOOM!", "neon_buzz": "BZZZT", "whoosh": "FWSSSHHH", "slam": "WHAM!"}
+}

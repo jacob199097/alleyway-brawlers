@@ -1,9 +1,9 @@
 'use strict';
 
 /**
- * Story Mode progress and rewards (economy/story.js) against a real Postgres: chapters opening in order, the first
- * clear's pay, repeats and defeats paid like a CPU match (with its daily limit), helping a friend ahead of your own
- * story, finishing a campaign (its pack, title, and the clan's finisher in gold). Builds a scratch database like
+ * Story Mode progress and rewards (economy/story.js) against a real Postgres: missions opening along the
+ * roads that lead to them, the way a player goes, their choices and endings, the campaign's percentage, the first clear's pay, repeats and defeats paid like a CPU match (with its daily limit), joining a friend's mission ahead of your own
+ * story (it counts), finishing a campaign (its pack, title, and the clan's finisher in gold). Builds a scratch database like
  * economy/progression.test.cjs:
  *
  *   DB_HOST=localhost DB_PORT=5432 DB_USER=postgres DB_PASS=... node backend/economy/story.test.cjs
@@ -48,11 +48,11 @@ const conn = (database) => new Client({
     const fight = (n, won, id = me) => story.resolve({ playerId: id, clan: 'pirates', chapter: n, won, turns: 12, difficulty: 'normal' });
 
     // Nothing played: chapter 1 of every campaign is open, the rest aren't
-    for (const x of (await story.status(me)).campaigns) assert.deepEqual(x.chapters.map(y => y.unlocked), [true, false, false, false, false]);
+    for (const x of (await story.status(me)).campaigns) assert.deepEqual(x.chapters.map(y => y.unlocked), [true, false, false, false, false, false, false, false]);
     assert.deepEqual(await story.entry(me, 'pirates', 1), { open: true });
-    assert.match((await story.entry(me, 'pirates', 2)).error, /chapter 1/);
+    assert.match((await story.entry(me, 'pirates', 5)).error, /“.+” or “.+”/);
     assert.deepEqual(await story.entry(me, 'pirates', 2, true), { open: false }, 'a friend may help');
-    for (const [clan, n] of [['pirates', 6], ['pirates', 0], ['nobody', 1], [undefined, undefined]]) assert.ok((await story.entry(me, clan, n)).error);
+    for (const [clan, n] of [['pirates', 9], ['pirates', 0], ['pirates', 1.5], ['nobody', 1], [undefined, undefined]]) assert.ok((await story.entry(me, clan, n)).error);
 
     // A defeat: paid like a CPU match, an attempt, nothing opens
     let r = await fight(1, false);
@@ -71,10 +71,23 @@ const conn = (database) => new Client({
     assert.ok(!r.first && r.karatEarned < STORY.rewards[0].karat, 'again: like a CPU match');
     assert.equal((await achievements.check(me)).some(a => a.id === 'story_1'), true, 'the first chapter\'s achievement');
 
-    // Helping with a chapter that isn't open to you: paid, but not cleared for you
+    // Which way next: only what the mission asks, only once it's won
+    const pirates = async (id = me) => (await story.status(id)).campaigns.find(x => x.clan === 'pirates');
+    assert.deepEqual((await pirates()).run, { path: [1], next: null, ending: null, runs: 2 }, 'the first mission twice: a second time through');
+    for (const [n, pick] of [[1, 3], [1, 'sunk'], [2, 3], [7, 8], [9, 1], [1, null], ['x', 2]]) assert.ok((await story.choose(me, 'pirates', n, pick)).error, `${n} -> ${pick}`);
+    let c1 = await story.choose(me, 'pirates', 1, 6);
+    assert.ok(c1.run.next === 6 && c1.percent === 10 && !c1.full);
+    assert.ok((await story.choose(pal, 'pirates', 1, 6)).error, "not for someone who hasn't won it");
+    assert.ok((await chapters())[5].unlocked && (await chapters())[1].unlocked, 'both roads are open');
+
+    // Joining a friend's mission that isn't open to you yet: it's yours too, pay and all, and opens what comes after it
+    r = await fight(3, false, pal);
+    assert.ok(!r.first && r.karatEarned > 0 && (await chapters(pal))[2].attempts === 1 && !(await chapters(pal))[2].unlocked);
     r = await fight(3, true, pal);
-    assert.ok(!r.first && !r.open && r.karatEarned > 0);
-    assert.ok((await chapters(pal)).every(x => x.clears === 0 && x.attempts === 0));
+    assert.ok(r.first && r.karatEarned === STORY.rewards[2].karat && r.percent === 10);
+    assert.deepEqual((await chapters(pal)).map(x => x.unlocked), [true, false, true, true, false, false, false, true]);
+    assert.deepEqual((await pirates(pal)).run.path, [3]);
+    assert.equal((await story.choose(pal, 'pirates', 3, 8)).run.next, 8, 'and the choice at its end is theirs');
 
     // The end of the campaign: its pack, the title, and the finisher in gold
     assert.deepEqual(await story.championsOf(me), []);
@@ -87,7 +100,27 @@ const conn = (database) => new Client({
     assert.deepEqual((await loadProfileFromDb(pool, me)).champion, ['pirates'], 'in the match profile');
     const got = await achievements.check(me);
     assert.ok(got.some(a => a.id === 'story_pirates' && a.reward.title === 'Pirates Champion'), "the campaign's title");
-    assert.ok((await story.status(me)).campaigns.find(x => x.clan === 'pirates').finished);
+    assert.ok((await pirates()).finished);
+    assert.deepEqual((await pirates()).run.path, [1, 2, 3, 4, 5]);
+    assert.equal((await pirates()).percent, 50);
+
+    // How it ends, then the other road, the other ending: all of it
+    const [one, two] = Object.keys(STORY.campaigns.find(x => x.clan === 'pirates').endings);
+    c1 = await story.choose(me, 'pirates', 5, one);
+    assert.ok(c1.seen && c1.percent === 60 && c1.run.ending === one);
+    assert.ok(!(await story.choose(me, 'pirates', 5, one)).seen, 'seen once');
+    assert.ok((await fight(1, true)).karatEarned >= 0);
+    assert.deepEqual((await pirates()).run, { path: [1], next: null, ending: null, runs: 3 });
+    assert.equal((await pirates()).percent, 60, 'starting again loses nothing');
+    for (const n of [6, 7, 8]) { r = await fight(n, true); assert.ok(r.first && r.karatEarned === STORY.rewards[{ 6: 1, 7: 2, 8: 3 }[n]].karat); }
+    assert.equal(r.percent, 90);
+    r = await fight(5, true);
+    assert.ok(!r.first && !r.finished);
+    assert.deepEqual((await pirates()).run.path, [1, 6, 7, 8, 5]);
+    c1 = await story.choose(me, 'pirates', 5, two);
+    assert.ok(c1.full && c1.percent === 100 && (await pirates()).endings.every(e => e.seen));
+    assert.equal((await achievements.check(me)).some(a => a.id === 'story_roads'), true, 'every road: its achievement');
+    assert.equal((await story.status(me)).percent, 16);
 
     // The daily limit on CPU pay holds for repeats, and never for a first clear
     for (let i = 0; i < 15; i++) await fight(1, true);

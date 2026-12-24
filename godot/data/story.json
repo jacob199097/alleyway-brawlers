@@ -1,5 +1,5 @@
 {
- "_about": "STORY MODE (read by the game and the server: shared/story.js, backend/economy/story.js). Six campaigns, one a clan, each one night of the same story; five chapters each. A chapter is a cutscene (before), a fight against foe (their clan's starter deck, topped up to 60 cards) in arena, and a cutscene (after). tiers: how hard chapter 1 to 5 is, alone (solo) and with a friend (coop); a chapter's own solo / coop / phases win over its tier. rewards: the first clear of each chapter; after that a win pays like a CPU match. The last chapter of a campaign also pays finish, and turns that clan's finisher gold (finishers.json). Cutscene lines: 'name: what they say' (names from cast), '> narration', and directions: '@bg <arena>' (its picture), '@city <clan or all>' (the 3D city, over that clan's district), '@dark' / '@lights' (the city's lights go out / come back), '@totem <clan>', '@show <name>' (their card, large), '@shake', '@flash', '@sfx <sound>', '@music <track>', '@title <words>'.",
+ "_about": "STORY MODE (read by the game and the server: shared/story.js, backend/economy/story.js). Six campaigns, one a clan, each one night of the same story; eight missions each, of which one time through plays five: a mission's step is how far in it is (1 to 5) and from the missions that lead to it, so its number is only its name. The questions at the end of missions 1, 3 and 7 pick the road. A mission is a comic (before), a fight against foe (their clan's starter deck, with a couple of foe's own card, topped up to 60) in arena, and a comic (after). tiers: how hard steps 1 to 5 are, alone (solo) and with a friend (coop); a mission's own solo / coop / phases win over its tier. rewards: the first clear of a mission, by its step; after that a win pays like a CPU match. The last step also pays finish, and turns that clan's finisher gold (finishers.json). endings: the two ways a campaign can end, and what each is called. Lines (drawn by scripts/ui/cutscene.gd, pictures in comic.json): 'name: what they say' (names from cast), '> narration', and directions: '@bg <arena>' (a new place, a new page), '@cut <arena>' (straight there), '@pic <card>' (a card's picture for the narration after it), '@city <clan or all>' (their part of the painted city), '@light <clan>' (its lights back), '@dark' / '@lights' (the city's lights go out / come back), '@show <name>' (a page to themselves), '@shake', '@flash', '@sfx <sound>', '@music <track>', '@title <words>', '@ending' (the title of the ending chosen). A question: {ask, options: [{text, and one of: go (the mission it leads to), ending (its id, with lines), or just lines (the campaign's lead says text, then those)}]}. {if: mission, then: lines, else: lines}: by the way you came.",
  "title": "THE BLACKOUT",
  "tagline": "Six nights. Six clans. One city with its lights out.",
  "rewards": [
@@ -9,7 +9,9 @@
   { "karat": 130, "xp": 260 },
   { "karat": 200, "xp": 400 }
  ],
- "finish": { "packs": 1 },
+ "finish": {
+  "packs": 1
+ },
  "tiers": {
   "solo": [
    { "ai": "easy", "morale": 4800 },
@@ -19,11 +21,11 @@
    { "ai": "hard", "morale": 6600 }
   ],
   "coop": [
-   { "ai": "normal", "morale": 8000, "authority": 1 },
-   { "ai": "normal", "morale": 9500, "authority": 2 },
-   { "ai": "hard", "morale": 10500, "authority": 2 },
-   { "ai": "hard", "morale": 11500, "authority": 2 },
-   { "ai": "hard", "morale": 13000, "authority": 3 }
+   { "ai": "hard", "morale": 12000, "authority": 2, "draw": 1 },
+   { "ai": "hard", "morale": 13000, "authority": 2, "draw": 1 },
+   { "ai": "hard", "morale": 14500, "authority": 2, "draw": 1 },
+   { "ai": "hard", "morale": 16000, "authority": 3, "draw": 1 },
+   { "ai": "hard", "morale": 18000, "authority": 3, "draw": 1 }
   ]
  },
  "cast": {
@@ -32,20 +34,15 @@
   "pyra": [ "card_arso_033", "Pyra" ],
   "ashen": [ "card_arso_043", "Ashen" ],
   "sister": [ "card_arso_054", "Sister Cinder" ],
-  "wickwick": [ "card_arso_055", "Wickwick" ],
   "graves": [ "card_mili_011", "General Graves" ],
   "ironwall": [ "card_mili_004", "Sergeant Ironwall" ],
   "colonel": [ "card_mili_014", "The Colonel" ],
-  "lance": [ "card_mili_021", "Lance" ],
   "kessler": [ "card_mili_042", "Kessler" ],
   "rhodes": [ "card_mili_037", "Rhodes" ],
   "brannigan": [ "card_mili_040", "Brannigan" ],
   "kowalski": [ "card_mili_045", "Big Iron Kowalski" ],
   "mick": [ "card_mili_055", "Mick" ],
-  "hellstorm": [ "card_mili_054", "Hellstorm" ],
   "vale": [ "card_wild_001", "Vincent Vale" ],
-  "catherine": [ "card_wild_009", "Catherine" ],
-  "garrison": [ "card_wild_012", "Garrison" ],
   "ruby": [ "card_wild_030", "Ruby Reyes" ],
   "hugo": [ "card_wild_041", "Hugo Brandt" ],
   "fortune": [ "card_wild_046", "Lady Fortune" ],
@@ -62,7 +59,6 @@
   "veyr": [ "card_unde_001", "Veyr" ],
   "omen": [ "card_unde_009", "Omen" ],
   "null": [ "card_unde_011", "Null" ],
-  "noctra": [ "card_unde_013", "Noctra" ],
   "malachar": [ "card_unde_014", "Malachar" ],
   "ossian": [ "card_unde_032", "Ossian" ],
   "conductor": [ "card_unde_046", "The Pale Conductor" ],
@@ -74,16 +70,28 @@
   "marty": [ "card_nebu_030", "Marty" ],
   "ds22": [ "card_nebu_035", "DS-022" ],
   "krell": [ "card_nebu_037", "Dr. Krell" ],
-  "ds1": [ "card_nebu_048", "DS-001" ],
   "atlas": [ "card_nebu_050", "Atlas" ],
   "herald": [ "card_nebu_053", "The Herald" ],
   "vael": [ "card_nebu_054", "Vael" ],
   "lookout": [ "card_neut_002", "Corner Lookout" ],
-  "driver": [ "card_neut_007", "Getaway Driver" ],
   "fixer": [ "card_neut_009", "The Fixer" ],
   "shark": [ "card_neut_010", "Loan Shark" ],
   "cop": [ "card_neut_011", "Dirty Cop" ],
-  "enforcer": [ "card_neut_012", "The Enforcer" ]
+  "enforcer": [ "card_neut_012", "The Enforcer" ],
+  "kade": [ "card_nebu_001", "Kade" ],
+  "tess": [ "card_pira_005", "Tidewater Tess" ],
+  "knell": [ "card_unde_007", "Knell" ],
+  "pike": [ "card_mili_041", "Radio Operator Pike" ],
+  "adira": [ "card_nebu_033", "Adira" ],
+  "flashpoint": [ "card_arso_024", "Flashpoint" ],
+  "fence": [ "card_pira_019", "The Fence" ],
+  "rex": [ "card_wild_013", "Rex" ],
+  "dredge": [ "card_unde_003", "Dredge" ],
+  "cartographer": [ "card_nebu_039", "Star Cartographer" ],
+  "mags": [ "card_pira_024", "Mutiny Mags" ],
+  "medic": [ "card_neut_004", "Back-Alley Medic" ],
+  "lyra": [ "card_nebu_012", "Lyra Quell" ],
+  "quarry": [ "card_nebu_057", "Quarry" ]
  },
  "campaigns": [
   {
@@ -95,9 +103,15 @@
    "chapters": [
     {
      "title": "Blame the Match",
+     "step": 1,
+     "from": [],
      "arena": "alley",
      "foe": { "clan": "militia", "who": "ironwall", "title": "Holding the checkpoint" },
-     "lines": { "low": "Hold... the... line!", "defeat": "Go on, then. If you're lying, I'll know where to find you.", "victory": "Matches on the ground. Slowly." },
+     "lines": {
+      "low": "Hold... the... line!",
+      "defeat": "Go on, then. If you're lying, I'll know where to find you.",
+      "victory": "Matches on the ground. Slowly."
+     },
      "before": [
       "@city all",
       "> 11:11 on a Tuesday night. Forty thousand neon signs, six gangs, no quiet.",
@@ -108,22 +122,43 @@
       "cinder: When I put a light out, Fuse, you hear it go.",
       "fuse: Well, there's a checkpoint at the end of the street, and they think they heard it.",
       "ironwall: Cinder! Hands where I can see them! You've blacked out the whole city!",
-      "cinder: I start fires, Sergeant. What would I want with the dark?",
-      "ironwall: Tell it to the General."
+      {
+       "ask": "What do you tell the Sergeant?",
+       "options": [
+        { "text": "I start fires, Sergeant. What would I want with the dark?", "lines": [ "ironwall: Tell it to the General." ] },
+        {
+         "text": "Search me. Mind the left pocket, it's warm.",
+         "lines": [ "ironwall: Everything about you is evidence, Cinder.", "ironwall: You can tell it to the General." ]
+        }
+       ]
+      }
      ],
      "after": [
       "cinder: Look at the poles. Nothing's cut. Nothing's burnt. The power's still running up there.",
       "fuse: So where's it going?",
       "cinder: Good question. Ask it louder.",
       "ironwall: You're serious. It really wasn't you.",
-      "cinder: Sergeant, if I'd done it, you'd have been able to see my face."
+      "cinder: Sergeant, if I'd done it, you'd have been able to see my face.",
+      {
+       "ask": "Where do you start looking?",
+       "options": [
+        { "text": "Up. Someone on the roofs saw the lights go out.", "go": 2 },
+        { "text": "Down. Follow the wires and find out what's on the other end.", "go": 6 }
+       ]
+      }
      ]
     },
     {
      "title": "The Badge and the Payroll",
+     "step": 2,
+     "from": [ 1 ],
      "arena": "rooftop",
      "foe": { "clan": "wildcard", "who": "cop", "title": "On somebody's payroll" },
-     "lines": { "low": "Hey! Hey, I've got a pension!", "defeat": "All right! The junkyard. Midnight. That's all I was told.", "victory": "Resisting arrest. They always do." },
+     "lines": {
+      "low": "Hey! Hey, I've got a pension!",
+      "defeat": "All right! The junkyard. Midnight. That's all I was told.",
+      "victory": "Resisting arrest. They always do."
+     },
      "before": [
       "@bg rooftop",
       "lookout: I see everything on this block. Everything. And I saw the bulbs lean.",
@@ -144,22 +179,13 @@
     },
     {
      "title": "Who Holds the Flame",
+     "step": 3,
+     "from": [ 2 ],
      "arena": "caldera",
      "foe": { "clan": "arsonists", "who": "ashen", "title": "Lord of Cinder" },
-     "phases": [
-      {
-       "below": 3500,
-       "label": "STOKE THE PYRE",
-       "fx": [
-        { "do": "stoke", "target": "enemies", "amount": 200 },
-        { "do": "draw", "amount": 1 }
-       ]
-      }
-     ],
+     "phases": [ { "below": 3500, "label": "STOKE THE PYRE", "fx": [ { "do": "stoke", "target": "enemies", "amount": 200 }, { "do": "draw", "amount": 1 } ] } ],
      "lines": {
-      "phase": {
-       "1": "You wanted fire? Have all of it!"
-      },
+      "phase": { "1": "You wanted fire? Have all of it!" },
       "low": "The flame... answers you?",
       "defeat": "Take it, then. It is yours to keep alive.",
       "victory": "Kneel by the ashes. It is warmer there."
@@ -178,26 +204,25 @@
       "ashen: Mine has been the largest flame in this city since before it had a name.",
       "cinder: And whatever's out there eats the big ones first. Look at your hands.",
       "> The glow is leaning out of Ashen's fingers. Up, and toward the sky.",
-      "ashen: Go. Quickly. And keep that lighter small."
+      "ashen: Go. Quickly. And keep that lighter small.",
+      {
+       "ask": "The messenger waits at the junkyard. Which way?",
+       "options": [
+        { "text": "Through the graveyard. Quiet, this time of night.", "go": 4 },
+        { "text": "Under the streets, by the old water tunnels.", "go": 8 }
+       ]
+      }
      ]
     },
     {
      "title": "A Quiet Night for Hearses",
+     "step": 4,
+     "from": [ 3, 7 ],
      "arena": "graveyard",
      "foe": { "clan": "underworld", "who": "mortimer", "title": "Pickups only" },
-     "phases": [
-      {
-       "below": 3500,
-       "label": "PICKUPS ONLY",
-       "fx": [
-        { "do": "revive", "amount": 1 }
-       ]
-      }
-     ],
+     "phases": [ { "below": 3500, "label": "PICKUPS ONLY", "fx": [ { "do": "revive", "amount": 1 } ] } ],
      "lines": {
-      "phase": {
-       "1": "One for the road!"
-      },
+      "phase": { "1": "One for the road!" },
       "low": "Mind the paintwork!",
       "defeat": "Keep your ticket. You'll want it someday.",
       "victory": "In the back. Plenty of room tonight."
@@ -220,30 +245,20 @@
     },
     {
      "title": "The Messenger",
+     "step": 5,
+     "from": [ 4, 8 ],
      "arena": "junkyard",
      "foe": { "clan": "militia", "who": "enforcer", "name": "The Enforcer", "title": "Sent by someone" },
      "phases": [
-      {
-       "below": 5500,
-       "label": "DOESN'T MATTER WHO",
-       "fx": [
-        { "do": "call", "amount": 1, "max_auth": 4 }
-       ]
-      },
+      { "below": 5500, "label": "DOESN'T MATTER WHO", "fx": [ { "do": "call", "amount": 1, "max_auth": 4 } ] },
       {
        "below": 2500,
        "label": "MATTERS THAT I CAME",
-       "fx": [
-        { "do": "buff", "target": "allies", "atk": 500, "until": "forever" },
-        { "do": "damage", "amount": 400 }
-       ]
+       "fx": [ { "do": "buff", "target": "allies", "atk": 500, "until": "forever" }, { "do": "damage", "amount": 400 } ]
       }
      ],
      "lines": {
-      "phase": {
-       "1": "I was paid for the whole night.",
-       "2": "Nothing personal."
-      },
+      "phase": { "1": "I was paid for the whole night.", "2": "Nothing personal." },
       "low": "Huh. They said you'd be hard work.",
       "defeat": "Then it's yours. I was only told to deliver it.",
       "victory": "Offer withdrawn."
@@ -262,22 +277,175 @@
       "cinder: Neither do I. Light it up."
      ],
      "after": [
-      "> Cinder holds the Deed over the lighter. The whole city, one sheet of paper.",
+      "@pic card_pira_052",
+      "> The Deed. The whole city on one sheet of paper, and Cinder holds it over the lighter.",
       "fuse: You could own all of it.",
       "cinder: I don't want to own it. I want to see it.",
-      "@flash",
-      "> The paper doesn't burn. The flame bends into the page, and goes out.",
-      "@sfx neon_buzz",
-      "cinder: ...That's never happened before.",
-      "fuse: Boss. Engines. Lots of engines.",
+      {
+       "ask": "What do you do with the Deed?",
+       "options": [
+        {
+         "text": "Burn it.",
+         "ending": "burn",
+         "pic": "card_arso_056",
+         "lines": [
+          "@flash",
+          "> The paper doesn't burn. The flame bends into the page, and goes out.",
+          "@sfx neon_buzz",
+          "cinder: ...That's never happened before.",
+          "fuse: Boss. Engines. Lots of engines."
+         ]
+        },
+        {
+         "text": "Close the lighter.",
+         "ending": "keep",
+         "pic": "card_arso_016",
+         "lines": [
+          "> Cinder reaches for the wheel, and stops. The flame is already leaning toward the page.",
+          "cinder: It WANTS me to.",
+          "fuse: So what do we do with it?",
+          "cinder: Nothing. First time for everything. We put the light in a pocket, and we keep it there.",
+          "> Behind them, in the oil drum, the fire bends toward the paper and goes out by itself.",
+          "fuse: Boss. Engines. Lots of engines."
+         ]
+        }
+       ]
+      },
       "graves: By order of the Militia, this city is under curfew. I'll take that paper.",
       "cinder: Careful with it, General. It's hungry.",
       "@city arsonists",
       "> Up on the caldera, one lighter clicks. Clicks again. And catches.",
-      "@title THE LAST LIGHT"
+      "@ending"
+     ]
+    },
+    {
+     "title": "Follow the Wires",
+     "step": 2,
+     "from": [ 1 ],
+     "arena": "lab",
+     "foe": { "clan": "nebula", "who": "kade", "title": "Nobody touches the breakers" },
+     "lines": {
+      "low": "Mind the... ow. Mind the transformers!",
+      "defeat": "Alright, alright. You're not a saboteur. A saboteur would've been neater.",
+      "victory": "And stay off my grid."
+     },
+     "before": [
+      "@bg lab",
+      "> Nine blocks of cable, all humming. The wires end at a substation with one work lamp lit.",
+      "kade: Hands off the breakers! Forty thousand homes on that board and every one's MINE until the lights are back!",
+      "fuse: You're the engineer? So what broke?",
+      "kade: Nothing broke! That's what's doing my head in. There's power going out. It's just not getting there.",
+      {
+       "ask": "What do you make of it?",
+       "options": [
+        {
+         "text": "Then something's drinking it.",
+         "lines": [ "kade: That's not a thing. Things don't drink electricity.", "kade: ...I'd really like that not to be a thing." ]
+        },
+        { "text": "Sounds like somebody can't read a meter.", "lines": [ "kade: Oh, you want to come in here and say that about my METERS?" ] }
+       ]
+      },
+      "kade: You've got a lighter in your hand in a room full of transformer oil. Out!"
+     ],
+     "after": [
+      "kade: Look at the needle. See? It's not falling. It's leaning.",
+      "cinder: Which way?",
+      "kade: Up.",
+      "fuse: We're not the first ones here tonight. There's mud on the floor.",
+      "kade: Big fella in a long coat. Wanted to know which part of town burns brightest. Had a paper with him. Says every boss in the city's getting an offer.",
+      "cinder: What kind of offer?",
+      "kade: The whole city. Signed by the landlord. I said I just do the wiring."
+     ]
+    },
+    {
+     "title": "She Always Comes Back",
+     "step": 3,
+     "from": [ 6 ],
+     "arena": "rooftop",
+     "foe": { "clan": "arsonists", "who": "pyra", "title": "The Undying Flame" },
+     "phases": [ { "below": 3500, "label": "RISE AGAIN", "fx": [ { "do": "heal", "amount": 900 }, { "do": "stoke", "target": "enemies", "amount": 200 } ] } ],
+     "lines": {
+      "phase": { "1": "Burn me down! I come back HOTTER!" },
+      "low": "Why does it hurt this time?",
+      "defeat": "...I'm still here. I'm still here. Oh, thank God.",
+      "victory": "You see? Nothing puts me out."
+     },
+     "before": [
+      "@bg rooftop",
+      "> On the highest roof in the quarter, somebody is burning, and not enjoying it.",
+      "pyra: Stay back! I've died eleven times, Cinder. I've never once been scared of it.",
+      "cinder: And tonight?",
+      "pyra: Tonight I went out, and there was somebody there. In the dark, where I wait. It was COUNTING.",
+      {
+       "ask": "She's shaking. What do you say?",
+       "options": [
+        {
+         "text": "Then don't go out. Turn it down. Stay with us.",
+         "lines": [ "pyra: Turn it DOWN? I don't know how to do that! Nobody ever asked me to!" ]
+        },
+        { "text": "Good. Now you know what everyone else feels like.", "lines": [ "pyra: That is a TERRIBLE thing to say to a person on fire!" ] }
+       ]
+      },
+      "fuse: Boss, the bigger she burns, the more the sky leans in. We have to knock her down to a pilot light.",
+      "cinder: Sorry, Pyra. This'll sting."
+     ],
+     "after": [
+      "> She's no bigger than a candle now, sitting on the edge of the roof with Cinder's coat round her.",
+      "pyra: It's gone. When I burned small, it lost me.",
+      "cinder: So it eats the big ones first.",
+      "pyra: The man with the paper came by. He said if I signed, I'd never go out again. He's at the junkyard till dawn.",
+      "cinder: Keep the coat. And keep that small.",
+      {
+       "ask": "The messenger waits at the junkyard. Which way?",
+       "options": [
+        { "text": "Through the graveyard. Quiet, this time of night.", "go": 4 },
+        { "text": "Under the streets, by the old water tunnels.", "go": 8 }
+       ]
+      }
+     ]
+    },
+    {
+     "title": "Mind the Tide",
+     "step": 4,
+     "from": [ 3, 7 ],
+     "arena": "docks",
+     "foe": { "clan": "pirates", "who": "tess", "title": "Tunnel toll" },
+     "phases": [ { "below": 3500, "label": "HIGH WATER", "fx": [ { "do": "plunder", "from": "hand", "amount": 1 }, { "do": "draw", "amount": 1 } ] } ],
+     "lines": {
+      "phase": { "1": "Tide's coming in! I'd start swimming!" },
+      "low": "Hey! Watch the paintwork, she floats!",
+      "defeat": "Fine, fine. You ride free. Duck when I say duck.",
+      "victory": "Fare paid. Mind the step."
+     },
+     "before": [
+      "@bg docks",
+      "@pic card_unde_024",
+      "> Under the harbour road the old storm drains run all the way to the junkyard. There is one boat.",
+      "tess: Evening. It's a fiver to the junkyard. Tenner if you're on fire.",
+      "fuse: You know the tunnels?",
+      "tess: Better than the rats do. And the rats have all left. Water's low tonight. It's never low.",
+      {
+       "ask": "How do you pay the ferry?",
+       "options": [
+        { "text": "Put it on General Graves's tab.", "lines": [ "tess: That's the third one tonight who's said that. He'll be ever so cross." ] },
+        {
+         "text": "I'll keep your lantern lit. That's worth more than a fiver.",
+         "lines": [ "tess: Oh, that's sweet. It's also what the last one said before he nicked it." ]
+        }
+       ]
+      },
+      "tess: Tell you what. Beat me and you ride free. I've been sat down here alone for hours, I could do with the exercise."
+     ],
+     "after": [
+      "tess: Mind your heads. ...There. Hear that?",
+      "fuse: I don't hear anything.",
+      "tess: No. That's the bit I don't like. No drips.",
+      "cinder: Something's pulling the water down.",
+      "tess: Somebody should tell the Captain. He's awfully fond of that harbour. Here's your stop."
      ]
     }
-   ]
+   ],
+   "endings": { "burn": "THE LAST LIGHT", "keep": "A SPARK IN THE POCKET" }
   },
   {
    "clan": "militia",
@@ -288,6 +456,8 @@
    "chapters": [
     {
      "title": "Lights Out",
+     "step": 1,
+     "from": [],
      "arena": "rooftop",
      "foe": { "clan": "arsonists", "who": "fuse", "title": "Every building has a weak point" },
      "lines": { "low": "Okay, okay, short fuse, I get it!", "defeat": "Fine. Keep it. Just don't sleep next to it.", "victory": "Told you. Weak point." },
@@ -297,23 +467,46 @@
       "@bg rooftop",
       "graves: Checkpoints on every bridge. Nobody moves until I know who did this.",
       "ironwall: Sir, the arsonists say it wasn't them. I believe them.",
-      "graves: I don't need you to believe them, Sergeant. I need you to hold the bridge.",
-      "fuse: General! That paper you took. It ate the boss's fire! You can't keep it in a barracks!",
+      {
+       "ask": "The Sergeant thinks they told the truth.",
+       "options": [
+        {
+         "text": "I don't need you to believe them, Sergeant. I need you to hold the bridge.",
+         "lines": [ "ironwall: Yes, sir. Holding the bridge, sir." ]
+        },
+        { "text": "So do I. Hold the bridge anyway.", "lines": [ "ironwall: ...Sir?", "graves: You can believe a man and still search his bag." ] }
+       ]
+      },
+      "fuse: General! That paper you took. I watched it drink a fire! You can't keep it in a barracks!",
       "graves: Then you'd better come up here and take it."
      ],
      "after": [
       "fuse: It's not a deed. It's bait. Why would you give six gangs one city?",
       "graves: To see who's strongest.",
       "fuse: Or to get everyone fighting, with every light they've got.",
-      "graves: ...Sergeant. Get me Kessler."
+      "graves: ...Sergeant. Get me Kessler.",
+      "ironwall: That's the thing, sir. Kessler isn't answering.",
+      {
+       "ask": "Your best scout has gone quiet.",
+       "options": [
+        { "text": "Ride with the fuel convoy. Kessler was due to meet it.", "go": 2 },
+        { "text": "Climb to the radio at the clock tower. Find the signal.", "go": 6 }
+       ]
+      }
      ],
      "solo": { "morale": 4000 }
     },
     {
      "title": "The Harbour Road",
+     "step": 2,
+     "from": [ 1 ],
      "arena": "docks",
      "foe": { "clan": "pirates", "who": "jack", "title": "Show me yours" },
-     "lines": { "low": "Now, now, let's not be hasty!", "defeat": "Take your fuel! There's nowhere left to drive to anyway.", "victory": "Much obliged for the trucks, General." },
+     "lines": {
+      "low": "Now, now, let's not be hasty!",
+      "defeat": "Take your fuel! There's nowhere left to drive to anyway.",
+      "victory": "Much obliged for the trucks, General."
+     },
      "before": [
       "@bg docks",
       "kowalski: Fuel convoy's stopped, sir. Pirates across the harbour road.",
@@ -334,22 +527,13 @@
     },
     {
      "title": "One Word",
+     "step": 3,
+     "from": [ 2 ],
      "arena": "lab",
      "foe": { "clan": "nebula", "who": "ds22", "title": "Destroyer Services" },
-     "phases": [
-      {
-       "below": 3500,
-       "label": "LOCKDOWN",
-       "fx": [
-        { "do": "stasis", "target": "enemy" },
-        { "do": "draw", "amount": 1 }
-       ]
-      }
-     ],
+     "phases": [ { "below": 3500, "label": "LOCKDOWN", "fx": [ { "do": "stasis", "target": "enemy" }, { "do": "draw", "amount": 1 } ] } ],
      "lines": {
-      "phase": {
-       "1": "Quarantine protocol. Nobody leaves."
-      },
+      "phase": { "1": "Quarantine protocol. Nobody leaves." },
       "low": "Hull integrity... embarrassing.",
       "defeat": "Fine. Take your scout. We only wanted them kept away from the windows.",
       "victory": "Area sealed. You're welcome."
@@ -369,27 +553,28 @@
       "graves: What did?",
       "kessler: I was on the roof. I looked up. Something was going along the sky, putting the stars out, one at a time. It got to the city, and it counted us.",
       "graves: Can you walk?",
-      "kessler: Sir. It isn't finished."
+      "kessler: Sir. It isn't finished.",
+      {
+       "ask": "Someone has taken your outpost. How do you go home?",
+       "options": [ { "text": "Straight down the canyon road.", "go": 4 }, { "text": "Street by street, through the back alleys.", "go": 8 } ]
+      }
      ]
     },
     {
      "title": "A Change of Command",
+     "step": 4,
+     "from": [ 3, 7 ],
      "arena": "canyon",
      "foe": { "clan": "militia", "who": "rhodes", "title": "Step aside. Or get rolled." },
      "phases": [
       {
        "below": 3500,
        "label": "ARMOUR SUPPORT",
-       "fx": [
-        { "do": "call", "amount": 1, "max_auth": 5 },
-        { "do": "suppress", "target": "enemies", "amount": 300 }
-       ]
+       "fx": [ { "do": "call", "amount": 1, "max_auth": 5 }, { "do": "suppress", "target": "enemies", "amount": 300 } ]
       }
      ],
      "lines": {
-      "phase": {
-       "1": "Bring up the heavy stuff!"
-      },
+      "phase": { "1": "Bring up the heavy stuff!" },
       "low": "She's hit! She's still rolling!",
       "defeat": "Orders were orders, sir. I'll take new ones.",
       "victory": "Rolled."
@@ -398,8 +583,14 @@
       "@bg canyon",
       "rhodes: That's far enough, General.",
       "graves: Commander. You're pointing a tank at me.",
-      "rhodes: Warlord Brannigan has the outpost, sir. And the Deed. Says you gave fuel to pirates.",
-      "graves: I did.",
+      {
+       "if": 2,
+       "then": [ "rhodes: Warlord Brannigan has the outpost, sir. And the Deed. Says you gave fuel to pirates.", "graves: I did." ],
+       "else": [
+        "rhodes: Warlord Brannigan has the outpost, sir. And the Deed. Says you shut down our own watchtower for a dead bell-ringer.",
+        "graves: I did."
+       ]
+      },
       "rhodes: Says you'd rather chase ghosts than win.",
       "graves: And what do you say, Rhodes?",
       "rhodes: I say step aside, sir. Please."
@@ -414,30 +605,20 @@
     },
     {
      "title": "Whose Blood First",
+     "step": 5,
+     "from": [ 4, 8 ],
      "arena": "base",
      "foe": { "clan": "militia", "who": "brannigan", "title": "Warlord of the Outpost" },
      "phases": [
-      {
-       "below": 5500,
-       "label": "ALL UNITS",
-       "fx": [
-        { "do": "call", "amount": 2, "max_auth": 4 }
-       ]
-      },
+      { "below": 5500, "label": "ALL UNITS", "fx": [ { "do": "call", "amount": 2, "max_auth": 4 } ] },
       {
        "below": 2500,
        "label": "ACCEPTABLE LOSSES",
-       "fx": [
-        { "do": "damage", "amount": 500 },
-        { "do": "buff", "target": "allies", "atk": 500, "until": "forever" }
-       ]
+       "fx": [ { "do": "damage", "amount": 500 }, { "do": "buff", "target": "allies", "atk": 500, "until": "forever" } ]
       }
      ],
      "lines": {
-      "phase": {
-       "1": "Forward! All of you, forward!",
-       "2": "I choose whose blood. I choose!"
-      },
+      "phase": { "1": "Forward! All of you, forward!", "2": "I choose whose blood. I choose!" },
       "low": "You'd break the army to save it?",
       "defeat": "Then lead them, General. Into the dark, if you like.",
       "victory": "A war is won by choosing. I chose."
@@ -453,19 +634,177 @@
       "graves: They're the only thing that ever has. Militia! Eyes on me!"
      ],
      "after": [
-      "graves: Kill the floods. All of them. Candles and torches only, and stay in pairs.",
-      "@dark",
-      "> Something very large passes over the outpost, slowly, and does not stop.",
-      "kessler: ...It didn't see us.",
-      "graves: Now we know it can be fooled. Fetch the Deed. We're locking that thing in lead.",
+      "graves: Militia! Stand easy. ...Kessler. What is it?",
+      "kessler: The stars over the wall, sir. They have stopped.",
+      {
+       "ask": "Something is coming for the lights.",
+       "options": [
+        {
+         "text": "Kill the floodlights. All of them.",
+         "ending": "curfew",
+         "pic": "card_mili_032",
+         "lines": [
+          "graves: Kill the floods. All of them. Candles and torches only, and stay in pairs.",
+          "@dark",
+          "@pic card_nebu_041",
+          "> Something very large passes over the outpost, slowly, and does not stop.",
+          "kessler: ...It didn't see us.",
+          "graves: Now we know it can be fooled. Fetch the Deed. We're locking that thing in lead."
+         ]
+        },
+        {
+         "text": "Leave one lamp burning, far from everyone. Go and sit by it.",
+         "ending": "lamp",
+         "pic": "card_mili_026",
+         "lines": [
+          "graves: Kill the floods. Every one but the lamp on the far hill. I'll mind that one.",
+          "ironwall: Sir, with respect, that is the worst idea you have ever had.",
+          "@dark",
+          "@pic card_nebu_041",
+          "> On the hill, one lamp, and one old soldier beside it. Something very large leans down to look.",
+          "graves: Evening.",
+          "> It looks for a long time. Then it takes the lamp, and only the lamp, and goes.",
+          "graves: It goes to the brightest thing. Only ever the brightest. Now we know it can be led. Fetch the Deed."
+         ]
+        }
+       ]
+      },
+      "@pic card_wild_037",
       "> The safe is open. The Deed is gone. In its place, one playing card: the two of clubs.",
       "ironwall: Who in the world...",
       "graves: Someone who thinks this is a game.",
       "@city militia",
-      "@title CURFEW"
+      "@ending"
+     ]
+    },
+    {
+     "title": "Dead Air",
+     "step": 2,
+     "from": [ 1 ],
+     "arena": "clocktower",
+     "foe": { "clan": "underworld", "who": "knell", "title": "Rings for the departed" },
+     "lines": { "low": "The rope is fraying...", "defeat": "Silence, then. You will not like what you hear in it.", "victory": "And one more for you." },
+     "before": [
+      "@bg clocktower",
+      "> The Militia keeps a radio at the top of the clock tower. Tonight something else is keeping it company.",
+      "pike: General! I had Kessler! I had the voice, I had half a word, and then THAT thing started up!",
+      "@sfx slam",
+      "knell: One toll for each soul that passes. None have passed. So I ring louder.",
+      "graves: You're drowning out one of mine.",
+      {
+       "ask": "How do you ask Death's bell-ringer to stop?",
+       "options": [
+        {
+         "text": "Politely. Ten minutes of quiet. Please.",
+         "lines": [ "knell: No one has said please to me in four hundred years.", "knell: ...No." ]
+        },
+        { "text": "Cut the rope, Pike.", "lines": [ "pike: Me, sir? With the skeleton holding it, sir?", "knell: Try it, little soldier." ] }
+       ]
+      },
+      "knell: If I stop, they will not know the way home."
+     ],
+     "after": [
+      "> The bell swings once more by itself, and hangs still. In the quiet, the radio is whispering.",
+      "pike: That's Kessler! It's one word. Over and over. 'Counting.'",
+      "graves: Where?",
+      "pike: The old gardens, sir. East side. But there's a second signal right on top of it. Somebody's hunting."
+     ]
+    },
+    {
+     "title": "Wanted Alive",
+     "step": 3,
+     "from": [ 6 ],
+     "arena": "grove",
+     "foe": { "clan": "nebula", "who": "adira", "title": "Bounty hunter" },
+     "phases": [
+      {
+       "below": 3500,
+       "label": "DEAD OR ALIVE",
+       "fx": [ { "do": "stasis", "target": "enemy" }, { "do": "suppress", "target": "enemies", "amount": 300 } ]
+      }
+     ],
+     "lines": {
+      "phase": { "1": "Poster says alive. Didn't say comfortable." },
+      "low": "This isn't worth what he's paying.",
+      "defeat": "Keep your scout. Keep them out from under the sky, too. Free advice.",
+      "victory": "Nothing personal. It never is."
+     },
+     "before": [
+      "@bg grove",
+      "> The glowing gardens are the last bright thing on the east side. Somebody is dragging a stretcher between the mushrooms.",
+      "adira: That's close enough, General. Bounty's signed by the Archon. Anyone who looked up on the first night, brought in alive, kept away from windows.",
+      "graves: You put a price on a soldier for looking at the sky?",
+      "adira: I didn't. I just collect it.",
+      {
+       "ask": "The hunter has Kessler.",
+       "options": [
+        {
+         "text": "What does the Archon think they saw?",
+         "lines": [ "adira: I asked that. He went quiet for a long time, then he doubled the money." ]
+        },
+        { "text": "I'll pay double.", "lines": [ "adira: You're the Militia. You pay in soup." ] }
+       ]
+      },
+      "graves: I am going to count to three.",
+      "adira: Funny. That's all your friend here's been doing."
+     ],
+     "after": [
+      "> Kessler lies very still, watching the gaps between the leaves.",
+      "kessler: I was on the roof, sir. I looked up. Something was going along the sky, putting the stars out, one at a time. Then it got to us. And it counted us.",
+      "adira: ...He never told me that part.",
+      "graves: Can you walk?",
+      "kessler: Sir. It isn't finished.",
+      {
+       "ask": "Someone has taken your outpost. How do you go home?",
+       "options": [ { "text": "Straight down the canyon road.", "go": 4 }, { "text": "Street by street, through the back alleys.", "go": 8 } ]
+      }
+     ]
+    },
+    {
+     "title": "Court Martial",
+     "step": 4,
+     "from": [ 3, 7 ],
+     "arena": "alley",
+     "foe": { "clan": "militia", "who": "colonel", "title": "Discipline above all" },
+     "phases": [
+      {
+       "below": 3500,
+       "label": "CLOSE RANKS",
+       "fx": [ { "do": "shield", "target": "allies" }, { "do": "suppress", "target": "enemies", "amount": 300 } ]
+      }
+     ],
+     "lines": {
+      "phase": { "1": "Close ranks! Not one step back!" },
+      "low": "I taught you that move, damn you.",
+      "defeat": "Case dismissed. I'd forgotten what you were like when you were sure.",
+      "victory": "The court finds against you, General."
+     },
+     "before": [
+      "@bg alley",
+      "> Every alley between here and the outpost has a sandbag wall across it, and a flag, and somebody old and very upright behind it.",
+      "colonel: General Graves. You are relieved. Warlord Brannigan has the outpost and the Deed, and I have a warrant.",
+      "graves: On what charge?",
+      "colonel: Kindness to the enemy.",
+      {
+       "ask": "How do you plead?",
+       "options": [
+        { "text": "Guilty.", "lines": [ "colonel: ...You might at least have argued. I wrote a speech." ] },
+        { "text": "You taught me it, sir.", "lines": [ "colonel: I taught you to win first. The kindness was supposed to come AFTER." ] }
+       ]
+      },
+      "colonel: Discipline kept us alive when everything else failed. I will not see it traded for ghost stories."
+     ],
+     "after": [
+      "colonel: Brannigan means to turn every light we own on the other districts and march in behind them.",
+      "kessler: Every light we have. All in one place.",
+      "graves: It'll come down for that. It'll come right down.",
+      "colonel: ...The ghost story. You really believe it.",
+      "kessler: Sir. It counted you too.",
+      "colonel: Then stop standing there, General. Take my car."
      ]
     }
-   ]
+   ],
+   "endings": { "curfew": "CURFEW", "lamp": "ONE LAMP" }
   },
   {
    "clan": "wildcard",
@@ -476,6 +815,8 @@
    "chapters": [
     {
      "title": "Not on the List",
+     "step": 1,
+     "from": [],
      "arena": "pit",
      "foe": { "clan": "militia", "who": "kowalski", "title": "They gave me a bigger gun" },
      "lines": { "low": "Gun's jammed. Other gun's jammed!", "defeat": "Fine. Nice carpet, by the way.", "victory": "Table for one." },
@@ -488,20 +829,42 @@
       "deuce: It's called style, Mr. Vale.",
       "hugo: Boss. Large gentleman at the door. He's not on the list.",
       "kowalski: I'm here for a piece of paper. I can come in through the door or next to it.",
-      "vale: Tell him the house accepts all challengers. It's good for business."
+      {
+       "ask": "A very large soldier wants to come in.",
+       "options": [
+        {
+         "text": "Tell him the house accepts all challengers. It's good for business.",
+         "lines": [ "hugo: He's bringing the door in with him, boss." ]
+        },
+        { "text": "Tell him there's a dress code.", "lines": [ "hugo: I told him. He says the gun IS dressed." ] }
+       ]
+      }
      ],
      "after": [
       "kowalski: General says it's bait. Says something up there comes to lights.",
       "vale: Everything comes to lights, son. That's how I built this place.",
       "velvet: Vincent. He's not lying. I'd know.",
-      "vale: Then let's find out what it plays. Send the invitations. All six clans, one table, winner takes the Deed."
+      "vale: Then let's find out what it plays. Send the invitations. All six clans, one table, winner takes the Deed.",
+      {
+       "ask": "The invitations are out. Who do you see first?",
+       "options": [
+        { "text": "The Loan Shark, at the koi garden. He says it's urgent.", "go": 2 },
+        { "text": "The lady setting fire to cars outside the front door.", "go": 6 }
+       ]
+      }
      ]
     },
     {
      "title": "Interest Is Due",
+     "step": 2,
+     "from": [ 1 ],
      "arena": "koi",
      "foe": { "clan": "pirates", "who": "shark", "title": "So's your kneecap" },
-     "lines": { "low": "I take cash! I take cheques!", "defeat": "Forget the money. Forget it. Just be out of town by the seventh day.", "victory": "Always collect in person." },
+     "lines": {
+      "low": "I take cash! I take cheques!",
+      "defeat": "Forget the money. Forget it. Just be out of town by the seventh day.",
+      "victory": "Always collect in person."
+     },
      "before": [
       "@bg koi",
       "shark: Vale! Every debt in this city, due tonight. Yours included.",
@@ -522,22 +885,15 @@
     },
     {
      "title": "A Seat for the Widow",
+     "step": 3,
+     "from": [ 2 ],
      "arena": "crypt",
      "foe": { "clan": "underworld", "who": "thorne", "title": "I keep a little of each" },
      "phases": [
-      {
-       "below": 3500,
-       "label": "IN MOURNING",
-       "fx": [
-        { "do": "drain", "amount": 500 },
-        { "do": "token", "token": "card_unde_002", "amount": 1 }
-       ]
-      }
+      { "below": 3500, "label": "IN MOURNING", "fx": [ { "do": "drain", "amount": 500 }, { "do": "token", "token": "card_unde_002", "amount": 1 } ] }
      ],
      "lines": {
-      "phase": {
-       "1": "Come, my darlings. He's being rude."
-      },
+      "phase": { "1": "Come, my darlings. He's being rude." },
       "low": "I shall wear black for myself, then.",
       "defeat": "You play well for a man with a pulse. I fold.",
       "victory": "I'll keep your cufflinks."
@@ -553,29 +909,28 @@
      ],
      "after": [
       "thorne: Hold it up to a candle. Look between the lines.",
+      "@pic card_pira_052",
       "> The streets are in black ink. Beneath them, very small and very pale, are names.",
       "vale: That's Johnny. That's Ruby. That's...",
-      "thorne: Everyone, Mr. Vale. Everyone in the city. You haven't been playing for the streets."
+      "thorne: Everyone, Mr. Vale. Everyone in the city. You haven't been playing for the streets.",
+      {
+       "ask": "Somebody in the house is helping it win.",
+       "options": [
+        { "text": "Ask the machine that's been counting every card.", "go": 4 },
+        { "text": "Go down to the slots. They haven't stopped paying all night.", "go": 8 }
+       ]
+      }
      ]
     },
     {
      "title": "Counting Cards",
+     "step": 4,
+     "from": [ 3, 7 ],
      "arena": "mirror",
      "foe": { "clan": "nebula", "who": "atlas", "title": "Pain is an unoptimised data packet" },
-     "phases": [
-      {
-       "below": 3500,
-       "label": "RECALCULATE",
-       "fx": [
-        { "do": "bounce", "target": "enemy" },
-        { "do": "draw", "amount": 1 }
-       ]
-      }
-     ],
+     "phases": [ { "below": 3500, "label": "RECALCULATE", "fx": [ { "do": "bounce", "target": "enemy" }, { "do": "draw", "amount": 1 } ] } ],
      "lines": {
-      "phase": {
-       "1": "Model updated."
-      },
+      "phase": { "1": "Model updated." },
       "low": "Unexpected. Interesting. Unexpected.",
       "defeat": "Prediction failed. You bluffed. I had not modelled bluffing.",
       "victory": "As calculated."
@@ -598,31 +953,16 @@
     },
     {
      "title": "The House Loses",
+     "step": 5,
+     "from": [ 4, 8 ],
      "arena": "casino",
      "foe": { "clan": "wildcard", "who": "fortune", "title": "Dealing for the seventh seat" },
      "phases": [
-      {
-       "below": 5500,
-       "label": "LOADED DECK",
-       "fx": [
-        { "do": "draw", "amount": 2 },
-        { "do": "authority", "amount": 2 }
-       ]
-      },
-      {
-       "below": 2500,
-       "label": "THE HOUSE NEVER LOSES",
-       "fx": [
-        { "do": "discard", "amount": 1 },
-        { "do": "heal", "amount": 1000 }
-       ]
-      }
+      { "below": 5500, "label": "LOADED DECK", "fx": [ { "do": "draw", "amount": 2 }, { "do": "authority", "amount": 2 } ] },
+      { "below": 2500, "label": "THE HOUSE NEVER LOSES", "fx": [ { "do": "discard", "amount": 1 }, { "do": "heal", "amount": 1000 } ] }
      ],
      "lines": {
-      "phase": {
-       "1": "Again. It wants to see you again.",
-       "2": "The house never loses. I made sure. I made SURE."
-      },
+      "phase": { "1": "Again. It wants to see you again.", "2": "The house never loses. I made sure. I made SURE." },
       "low": "Vincent? Why is it so dark in here?",
       "defeat": "It said if I kept dealing, it would never get to you.",
       "victory": "Your seat, Mr. Vale. It's been kept for you."
@@ -640,20 +980,163 @@
      ],
      "after": [
       "> The seventh chair is empty. It was always empty. But now it's only a chair.",
-      "@with fortune",
       "vale: Take the night off, Fortune. Take the week.",
       "velvet: So we won. It's yours. The whole city.",
       "vale: Velvet, in thirty years I've never wanted to lose a hand. Get me Marlow.",
-      "@cut casino",
       "marlow: One cut of the cards? For all of it? What's the catch, Vale?",
       "vale: High card wins, Captain. I've a feeling it's you.",
-      "> Vincent Vale cuts the deck. He looks at an ace, and puts it back.",
-      "vale: Three of hearts. The house loses. Get it out of my sight.",
+      {
+       "ask": "Your cut, Mr. Vale.",
+       "options": [
+        {
+         "text": "Palm the ace. Lose on purpose.",
+         "ending": "fold",
+         "pic": "card_wild_056",
+         "lines": [
+          "@pic card_wild_037",
+          "> Vincent Vale cuts the deck. He looks at an ace, and puts it back.",
+          "vale: Three of hearts. The house loses. Get it out of my sight."
+         ]
+        },
+        {
+         "text": "Cut it honestly, for once in your life.",
+         "ending": "honest",
+         "pic": "card_wild_037",
+         "lines": [
+          "@pic card_wild_037",
+          "> For the first time in thirty years, Vincent Vale cuts a deck without looking.",
+          "> Two of clubs. The lowest card there is.",
+          "velvet: Vincent? Are you laughing? You're frightening the Captain.",
+          "vale: I played it straight, Velvet. I played it straight and I LOST. It's yours, Marlow. Get it out of my sight."
+         ]
+        }
+       ]
+      },
       "@city wildcard",
-      "@title THE EMPTY SEAT"
+      "@ending"
+     ]
+    },
+    {
+     "title": "Valet Parking",
+     "step": 2,
+     "from": [ 1 ],
+     "arena": "alley",
+     "foe": { "clan": "arsonists", "who": "flashpoint", "title": "Never uses the ashtray" },
+     "lines": {
+      "low": "Careful. These gloves are Italian.",
+      "defeat": "Very well. I'll sit at your table. But I'm keeping my coat on.",
+      "victory": "Do send me the bill, darling."
+     },
+     "before": [
+      "@bg alley",
+      "> Outside the casino, something expensive is on fire. A lady is warming her hands on it.",
+      "vale: That was a customer's car, madam.",
+      "flashpoint: It was parked in front of the hydrant. Cinder sends regrets. We won't be playing for your paper.",
+      "vale: The invitation was for all six clans.",
+      "flashpoint: Cinder says it drinks fire. So I thought I'd burn the table, the building and the paper, in that order, and see which one minds.",
+      {
+       "ask": "How do you handle an arsonist at the door?",
+       "options": [
+        { "text": "Champagne first. Arson after.", "lines": [ "flashpoint: Oh, you ARE good. They said you were good." ] },
+        { "text": "You'd be burning the only warm room in the city.", "lines": [ "flashpoint: ...That is almost an argument." ] }
+       ]
+      },
+      "flashpoint: One round, then. If you win, I'll take a seat like a lady."
+     ],
+     "after": [
+      "flashpoint: You run a nice house. Shame about the company.",
+      "vale: Which company?",
+      "flashpoint: The one at the end of your table. I walked past it on the way in. My lighter went out.",
+      "ruby: Mr. Vale? Everyone's sitting down.",
+      "vale: Six chairs?",
+      "ruby: That's the thing. We set out six. There are seven."
+     ]
+    },
+    {
+     "title": "The Small Print",
+     "step": 3,
+     "from": [ 6 ],
+     "arena": "docks",
+     "foe": { "clan": "pirates", "who": "fence", "title": "Everything's got a price" },
+     "phases": [ { "below": 3500, "label": "NO REFUNDS", "fx": [ { "do": "plunder", "from": "hand", "amount": 1 }, { "do": "authority", "amount": 1 } ] } ],
+     "lines": {
+      "phase": { "1": "All sales final, pal!" },
+      "low": "Easy! That one's an antique!",
+      "defeat": "On the house. Take it away. I don't want it in the shop.",
+      "victory": "Pleasure doing business."
+     },
+     "before": [
+      "@bg docks",
+      "vale: I'm told nobody in this city can value a thing like you can.",
+      "fence: Diamonds, deeds, a gentleman's word. Put it on the scales. Let's see what a city weighs.",
+      "@pic card_pira_052",
+      "> The Fence puts one ordinary sheet of paper on the brass scales. The scales go down, and down, and touch the table.",
+      "fence: ...Paper doesn't do that.",
+      {
+       "ask": "The scales are bending.",
+       "options": [
+        { "text": "What's it worth?", "lines": [ "fence: Wrong question. The question is what's IN it." ] },
+        { "text": "You could try the other scales.", "lines": [ "fence: Those ARE the other scales." ] }
+       ]
+      },
+      "fence: Leave it here. I'll give you anything in the shop. No? Then I'll be taking it, Mr. Vale. I can't sleep not knowing."
+     ],
+     "after": [
+      "fence: Alright. Loupe on. Look here, between the lines.",
+      "> The streets are in black ink. Beneath them, very small and very pale, are names.",
+      "vale: That's Johnny. That's Ruby. That's...",
+      "fence: That's my mother. It's everyone. This isn't a deed, pal. It's a menu.",
+      "vale: And I've been using it as a stake.",
+      {
+       "ask": "Somebody in the house is helping it win.",
+       "options": [
+        { "text": "Ask the machine that's been counting every card.", "go": 4 },
+        { "text": "Go down to the slots. They haven't stopped paying all night.", "go": 8 }
+       ]
+      }
+     ]
+    },
+    {
+     "title": "Every One a Winner",
+     "step": 4,
+     "from": [ 3, 7 ],
+     "arena": "casino",
+     "foe": { "clan": "wildcard", "who": "rex", "title": "Sovereign of the Slots" },
+     "phases": [ { "below": 3500, "label": "JACKPOT", "fx": [ { "do": "draw", "amount": 2 }, { "do": "authority", "amount": 1 } ] } ],
+     "lines": {
+      "phase": { "1": "JACKPOT! Again! Again! AGAIN!" },
+      "low": "The reels... are slowing... down...",
+      "defeat": "Oh. Oh, that is quiet. I had forgotten quiet.",
+      "victory": "Ladies and gentlemen, we have a WINNER!"
+     },
+     "before": [
+      "@bg casino",
+      "@pic card_wild_044",
+      "> Down on the floor, every machine in the house has been paying out since midnight. All of them. The same three numbers.",
+      "rex: ELEVEN! ELEVEN! ELEVEN! Everybody wins! Who would ever want it to STOP?",
+      "vale: I would, Rex. I pay for the coins.",
+      "velvet: Look at their faces, Vincent. They won hours ago. They can't let go of the handles.",
+      {
+       "ask": "How do you stop a lucky streak?",
+       "options": [
+        {
+         "text": "Pull the plug.",
+         "lines": [ "rex: THERE IS NO PLUG! We've been running with no power for three days, Vincent! ISN'T IT MARVELLOUS?" ]
+        },
+        { "text": "Bet against it.", "lines": [ "rex: Against the HOUSE? In your own HOUSE? Oh, I like that. I like that VERY much!" ] }
+       ]
+      }
+     ],
+     "after": [
+      "> One by one the reels stop. All over the floor, people look at their hands.",
+      "rex: It wasn't me, Vincent. I only sang. The wins were sent down from upstairs. From the big table.",
+      "vale: My dealers are the best in the world.",
+      "rex: Then ask why one of them hasn't blinked in three days.",
+      "vale: ...Fortune."
      ]
     }
-   ]
+   ],
+   "endings": { "fold": "THE EMPTY SEAT", "honest": "AN HONEST CUT" }
   },
   {
    "clan": "pirates",
@@ -664,9 +1147,15 @@
    "chapters": [
     {
      "title": "The Easiest Prize",
+     "step": 1,
+     "from": [],
      "arena": "docks",
-     "foe": { "clan": "militia", "who": "hellstorm", "title": "Command sent us" },
-     "lines": { "low": "Requesting backup! We ARE backup!", "defeat": "Reverse! Reverse! Harbour's yours, you lunatics!", "victory": "Harbour secured. And slightly on fire." },
+     "foe": { "clan": "militia", "who": "mick", "name": "Mick and Hellstorm", "title": "He built it himself" },
+     "lines": {
+      "low": "Requesting backup! We ARE backup!",
+      "defeat": "Reverse! Reverse! Harbour's yours, you lunatics!",
+      "victory": "Harbour secured. And slightly on fire."
+     },
      "before": [
       "@city pirates",
       "> Night four. The harbour's dark, and Captain Marlow owns a city.",
@@ -675,8 +1164,17 @@
       "jack: Won it on a cut of the cards, Captain. From Vale. Who doesn't lose.",
       "marlow: Everyone loses once, Jack.",
       "marina: Captain. Something's coming down the pier.",
-      "hellstorm: Attention, pirate scum! Hand over the paper, or there's no pier!",
-      "marlow: Now that's more like it. All hands!"
+      "mick: Attention, pirate scum! This is a very big rocket truck! Hand over the paper, or there's no pier!",
+      {
+       "ask": "The Militia has a rocket truck.",
+       "options": [
+        { "text": "Now that's more like it. All hands!", "lines": [ "mick: He's meant to be scared! Why isn't he scared?" ] },
+        {
+         "text": "Is that thing paid for, lad?",
+         "lines": [ "mick: ...It's on a sort of a loan.", "marlow: Then you break it, you bought it. All hands!" ]
+        }
+       ]
+      }
      ],
      "after": [
       "marlow: Ha! Did you see them run?",
@@ -684,11 +1182,17 @@
       "marlow: It's only the harbour.",
       "marina: It's only the mud. The tide's gone out.",
       "jack: Tide's not due for six hours.",
-      "marina: It hasn't gone out. It's been taken."
+      "marina: It hasn't gone out. It's been taken.",
+      {
+       "ask": "Somebody has stolen the tide.",
+       "options": [ { "text": "Walk out after it. There's a lantern on the ice.", "go": 2 }, { "text": "See what the mud's been hiding.", "go": 6 } ]
+      }
      ]
     },
     {
      "title": "Two Captains",
+     "step": 2,
+     "from": [ 1 ],
      "arena": "frozen",
      "foe": { "clan": "pirates", "who": "blackwake", "title": "The sea took me ship" },
      "lines": { "low": "I've been sunk by better!", "defeat": "Aye, you'll do. Take the heading. And take me lantern.", "victory": "Back to port with ye." },
@@ -709,22 +1213,13 @@
     },
     {
      "title": "What the Siren Heard",
+     "step": 3,
+     "from": [ 2 ],
      "arena": "mirror",
      "foe": { "clan": "pirates", "who": "calyptra", "title": "Don't fight it, darling" },
-     "phases": [
-      {
-       "below": 3500,
-       "label": "SIREN SONG",
-       "fx": [
-        { "do": "stasis", "target": "enemy" },
-        { "do": "heal", "amount": 800 }
-       ]
-      }
-     ],
+     "phases": [ { "below": 3500, "label": "SIREN SONG", "fx": [ { "do": "stasis", "target": "enemy" }, { "do": "heal", "amount": 800 } ] } ],
      "lines": {
-      "phase": {
-       "1": "Shh. Listen. Isn't it lovely?"
-      },
+      "phase": { "1": "Shh. Listen. Isn't it lovely?" },
       "low": "The song... it's stopped singing back...",
       "defeat": "Go on, then. But stop your ears when it asks your name.",
       "victory": "There, now. Doesn't that feel better?"
@@ -741,27 +1236,31 @@
      "after": [
       "calyptra: It isn't hungry like a shark. It's hungry like a hole.",
       "marina: What does it want with a harbour?",
-      "calyptra: Lamps on water. A light, and another light under it. Two for one, darling. It drank the sea to get at the reflections."
+      "calyptra: Lamps on water. A light, and another light under it. Two for one, darling. It drank the sea to get at the reflections.",
+      {
+       "ask": "The edge of the map lies past the wrecks.",
+       "options": [
+        { "text": "Go through the Reef King's halls. Pay the toll.", "go": 4 },
+        { "text": "Take the crew across the dry seabed, whether they like it or not.", "go": 8 }
+       ]
+      }
      ]
     },
     {
      "title": "The King's Toll",
+     "step": 4,
+     "from": [ 3, 7 ],
      "arena": "crypt",
      "foe": { "clan": "pirates", "who": "reefking", "title": "Every shipwreck is my kingdom" },
      "phases": [
       {
        "below": 3500,
        "label": "TRIBUTE",
-       "fx": [
-        { "do": "plunder", "from": "hand", "amount": 1 },
-        { "do": "buff", "target": "allies", "atk": 400, "until": "forever" }
-       ]
+       "fx": [ { "do": "plunder", "from": "hand", "amount": 1 }, { "do": "buff", "target": "allies", "atk": 400, "until": "forever" } ]
       }
      ],
      "lines": {
-      "phase": {
-       "1": "The toll has gone UP!"
-      },
+      "phase": { "1": "The toll has gone UP!" },
       "low": "My crown! Mind the crown!",
       "defeat": "Pass, then. There's nothing left down here to be king of.",
       "victory": "Supper."
@@ -784,31 +1283,16 @@
     },
     {
      "title": "The Edge of the Map",
+     "step": 5,
+     "from": [ 4, 8 ],
      "arena": "docks",
      "foe": { "clan": "pirates", "who": "dutchman", "title": "Already dead" },
      "phases": [
-      {
-       "below": 5500,
-       "label": "THE DEAD MAN'S WATCH",
-       "fx": [
-        { "do": "revive", "amount": 1 },
-        { "do": "draw", "amount": 1 }
-       ]
-      },
-      {
-       "below": 2500,
-       "label": "ALL HANDS BELOW",
-       "fx": [
-        { "do": "bounce", "target": "enemy" },
-        { "do": "damage", "amount": 500 }
-       ]
-      }
+      { "below": 5500, "label": "THE DEAD MAN'S WATCH", "fx": [ { "do": "revive", "amount": 1 }, { "do": "draw", "amount": 1 } ] },
+      { "below": 2500, "label": "ALL HANDS BELOW", "fx": [ { "do": "bounce", "target": "enemy" }, { "do": "damage", "amount": 500 } ] }
      ],
      "lines": {
-      "phase": {
-       "1": "Below! Below! There's room below!",
-       "2": "It has our names! It has ours! GIVE IT YOURS!"
-      },
+      "phase": { "1": "Below! Below! There's room below!", "2": "It has our names! It has ours! GIVE IT YOURS!" },
       "low": "The bell... who's ringing the bell?",
       "defeat": "Two hundred years. We'd have liked one more sunrise.",
       "victory": "Sign on, Captain. We sail forever."
@@ -829,19 +1313,185 @@
       "@bg edge",
       "> The Dutchman lists, and goes quiet. Down in the dark, something turns to look.",
       "jack: Captain. It's seen us. It's seen the paper.",
-      "marlow: Everything that floats is mine. So let's see if this does.",
-      "marina: Marlow, that's the whole city!",
-      "marlow: Aye. First time I ever threw treasure back.",
-      "@shake",
-      "> The Deed goes over the side. It doesn't fall toward the stars. It sinks the other way, into the old, cold ground, where the dead are.",
-      "@sfx whoosh",
-      "> Behind them, thin as a ribbon, the tide comes in.",
-      "marlow: Someone down there'll know what to do with it. Home, Jack.",
+      {
+       "ask": "Everything that floats is yours.",
+       "options": [
+        {
+         "text": "Throw the whole city overboard.",
+         "ending": "sunk",
+         "pic": "card_pira_041",
+         "lines": [
+          "marlow: Everything that floats is mine. So let's see if this does.",
+          "marina: Marlow, that's the whole city!",
+          "marlow: Aye. First time I ever threw treasure back.",
+          "@pic card_pira_041",
+          "@shake",
+          "> The Deed goes over the side. It doesn't fall toward the stars. It sinks the other way, into the old, cold ground, where the dead are.",
+          "@sfx whoosh",
+          "> Behind them, thin as a ribbon, the tide comes in.",
+          "marlow: Someone down there'll know what to do with it. Home, Jack."
+         ]
+        },
+        {
+         "text": "Give it to the Dutchman's crew. They know the way down.",
+         "ending": "sunrise",
+         "pic": "card_pira_053",
+         "lines": [
+          "marlow: Dutchman. You wanted a way out. How about a last job?",
+          "dutchman: ...We are listening.",
+          "marlow: Take this down where the dead are. All the way down. That thing only looks at what shines. It'll never see you go.",
+          "dutchman: And then?",
+          "marlow: And then you're home, you old fool. Nobody's going to make you sail again.",
+          "@pic card_pira_053",
+          "@sfx whoosh",
+          "> The Dutchman turns, for the first time in two hundred years, toward land. Behind it, thin as a ribbon, comes the tide.",
+          "marina: Look. Over the harbour.",
+          "> One grey line along the bottom of the sky. It only lasts a minute. The dead crew take their hats off to it.",
+          "marlow: Home, Jack."
+         ]
+        }
+       ]
+      },
       "@city pirates",
-      "@title DEAD WATER"
+      "@ending"
+     ]
+    },
+    {
+     "title": "What the Mud Kept",
+     "step": 2,
+     "from": [ 1 ],
+     "arena": "docks",
+     "foe": { "clan": "underworld", "who": "dredge", "title": "Finders keepers" },
+     "solo": { "morale": 4700 },
+     "lines": {
+      "low": "Mind the spade! Mind the SPADE!",
+      "defeat": "Take what you like, then. There's plenty. There's far too much.",
+      "victory": "I'll put you with the others."
+     },
+     "before": [
+      "@bg docks",
+      "@pic card_pira_029",
+      "> With the water gone, the harbour floor is one long street of wrecks. Somebody is already digging.",
+      "dredge: Lovely, isn't it? Two hundred years I've been stuck with the churchyard. All this new ground!",
+      "marlow: That is MY harbour you're putting holes in.",
+      "dredge: You weren't using the bottom of it.",
+      {
+       "ask": "What do you say to a gravedigger in your harbour?",
+       "options": [
+        {
+         "text": "Dig all you like. Halves on the treasure.",
+         "lines": [ "dredge: Treasure? No. No, I only want the sailors. They're so well kept." ]
+        },
+        {
+         "text": "Put my sailors back.",
+         "lines": [ "dredge: They're not yours, Captain. They've not been anybody's for ages. That's the nice part." ]
+        }
+       ]
+      },
+      "marina: Captain, the wrecks. They're all pointing the same way.",
+      "dredge: Here! No touching! I'm not finished!"
+     ],
+     "after": [
+      "marina: Every keel in the mud. Bow out to sea. Even the ones that sank coming home.",
+      "dredge: They turned, the first night. All of them at once. Like flowers do.",
+      "jack: Turned toward what?",
+      "dredge: I don't ask. I only do ground. But there's an edge out there now where there didn't use to be one.",
+      "marlow: You're telling a pirate there's something out there nobody's stolen."
+     ]
+    },
+    {
+     "title": "Two for One",
+     "step": 3,
+     "from": [ 6 ],
+     "arena": "observatory",
+     "foe": { "clan": "nebula", "who": "cartographer", "title": "Maps what is left" },
+     "phases": [ { "below": 3500, "label": "REDRAW THE CHART", "fx": [ { "do": "bounce", "target": "enemy" }, { "do": "draw", "amount": 1 } ] } ],
+     "lines": {
+      "phase": { "1": "That coastline is wrong now. So are you." },
+      "low": "My ink! Do you know what that ink COSTS?",
+      "defeat": "Take the chart. It'll be out of date by morning.",
+      "victory": "You are here. You will be staying here."
+     },
+     "before": [
+      "@bg observatory",
+      "cartographer: Don't step in the pool! It's the last one. I'm using it.",
+      "> A chart-table under the open sky, and beside it a single rock pool, perfectly still, full of stars.",
+      "marlow: You're mapping puddles?",
+      "cartographer: I'm mapping the sky. I don't dare look at it, so I look at that instead.",
+      {
+       "ask": "She is counting stars in a puddle.",
+       "options": [
+        { "text": "And how many are there?", "lines": [ "cartographer: Nineteen hundred and four. There were six thousand on Tuesday." ] },
+        {
+         "text": "Any idea where my sea's gone?",
+         "lines": [ "cartographer: Same place as everything. It just took me a while to work out WHY it wanted a sea." ]
+        }
+       ]
+      },
+      "cartographer: You've got the paper with the streets on. Give it here, it's the only map in the city that still MOVES.",
+      "marlow: Jack. Mind the puddle."
+     ],
+     "after": [
+      "cartographer: Look. When a star goes out up there, it goes out down here as well. It gets counted twice.",
+      "marina: Lamps on water.",
+      "cartographer: A light, and another light under it. Two for one. It drank your harbour to get at the reflections.",
+      "jack: Captain, I don't like being somebody's puddle.",
+      {
+       "ask": "The edge of the map lies past the wrecks.",
+       "options": [
+        { "text": "Go through the Reef King's halls. Pay the toll.", "go": 4 },
+        { "text": "Take the crew across the dry seabed, whether they like it or not.", "go": 8 }
+       ]
+      }
+     ]
+    },
+    {
+     "title": "Mutiny",
+     "step": 4,
+     "from": [ 3, 7 ],
+     "arena": "canyon",
+     "foe": { "clan": "pirates", "who": "mags", "title": "Speaking for the crew" },
+     "phases": [
+      {
+       "below": 3500,
+       "label": "ALL IN FAVOUR",
+       "fx": [ { "do": "call", "amount": 1, "max_auth": 5 }, { "do": "buff", "target": "allies", "atk": 400, "until": "forever" } ]
+      }
+     ],
+     "lines": {
+      "phase": { "1": "All in favour, say AYE!" },
+      "low": "Hold on, lads! Hold on! He's still up!",
+      "defeat": "...Well, that settles the vote. Captain it is.",
+      "victory": "Motion carried."
+     },
+     "before": [
+      "@bg canyon",
+      "> Half a mile down the dry seabed, the crew stops walking.",
+      "mags: That's far enough, Captain! We signed on for ships! This is a HIKE!",
+      "jack: Mags, love, not now.",
+      "mags: Now! We've got the deed to a whole city and we're walking off the edge of the world with it! Sell it back to Vale! Split it forty ways!",
+      {
+       "ask": "The crew wants a word.",
+       "options": [
+        { "text": "What's a city worth without a harbour, Mags?", "lines": [ "mags: ...A bit less. Still quite a lot!" ] },
+        {
+         "text": "All those in favour of going home, step forward.",
+         "lines": [ "> Nobody quite wants to be first.", "mags: Oh, you COWARDS. Fine. Me, then!" ]
+        }
+       ]
+      },
+      "marlow: Mutiny, is it? I've not had a mutiny since spring."
+     ],
+     "after": [
+      "mags: Alright. Alright! You're still the Captain. But tell us what's out there.",
+      "marlow: Somebody took my tide. I'm going to have it back.",
+      "mags: The Dutchman went out there. That crew's been dead two hundred years, and we could hear them screaming from the pier.",
+      "jack: Captain, can we go back to when we'd only won a city?",
+      "mags: ...Forward, lads. Slowly."
      ]
     }
-   ]
+   ],
+   "endings": { "sunk": "DEAD WATER", "sunrise": "ONE MORE SUNRISE" }
   },
   {
    "clan": "underworld",
@@ -852,9 +1502,15 @@
    "chapters": [
     {
      "title": "No New Arrivals",
+     "step": 1,
+     "from": [],
      "arena": "graveyard",
      "foe": { "clan": "underworld", "who": "ossian", "title": "You weren't using him anyway" },
-     "lines": { "low": "I'll put them back! Most of them!", "defeat": "Mercy, Majesty! I only took them so they'd not be taken!", "victory": "A king's skull. That'll fetch something." },
+     "lines": {
+      "low": "I'll put them back! Most of them!",
+      "defeat": "Mercy, Majesty! I only took them so they'd not be taken!",
+      "victory": "A king's skull. That'll fetch something."
+     },
      "before": [
       "@city underworld",
       "> Night five. The gates of the Hollow King stand open. Nobody is coming through them.",
@@ -870,16 +1526,36 @@
       "ossian: Something comes at night, Majesty. For the candles on the graves. When a candle goes out, so does whoever it's for.",
       "veyr: So you hid them.",
       "ossian: Bones don't need a candle if nobody knows where they are.",
-      "veyr: ...Dig faster, thief. Take as many as you can carry."
+      {
+       "ask": "A thief has been hiding your dead.",
+       "options": [
+        { "text": "Dig faster, thief. Take as many as you can carry.", "lines": [ "ossian: ...Majesty? Are you well?" ] },
+        { "text": "You will put back every one. When this is over.", "lines": [ "ossian: When it is over. Yes. Of course. I shall make a list." ] }
+       ]
+      },
+      {
+       "ask": "Something takes them by their candles.",
+       "options": [
+        { "text": "Go to the vigil in the crypt, where ten thousand candles burn.", "go": 2 },
+        { "text": "Go up to the living. Somebody is refusing to let one die.", "go": 6 }
+       ]
+      }
      ]
     },
     {
      "title": "Candles for the Lost",
+     "step": 2,
+     "from": [ 1 ],
      "arena": "crypt",
      "foe": { "clan": "arsonists", "who": "sister", "title": "The flames do not judge" },
-     "lines": { "low": "The wick is short, child.", "defeat": "Then you may put them out yourself. I would not have the hands for it.", "victory": "Rest. I shall light one for you." },
+     "lines": {
+      "low": "The wick is short, child.",
+      "defeat": "Then you may put them out yourself. I would not have the hands for it.",
+      "victory": "Rest. I shall light one for you."
+     },
      "before": [
       "@bg crypt",
+      "@pic card_unde_050",
       "> Under the crypt, ten thousand candles are burning. One for every name nobody has seen since the lights went out.",
       "sister: You are standing in a vigil, King of Nothing. Lower your voice.",
       "veyr: Put them out.",
@@ -897,22 +1573,19 @@
     },
     {
      "title": "The One Who Got Out",
+     "step": 3,
+     "from": [ 2 ],
      "arena": "caldera",
      "foe": { "clan": "underworld", "who": "malachar", "title": "The Hellbound" },
      "phases": [
       {
        "below": 3500,
        "label": "BROKEN CHAINS",
-       "fx": [
-        { "do": "buff", "target": "allies", "atk": 500, "until": "forever" },
-        { "do": "damage", "amount": 400 }
-       ]
+       "fx": [ { "do": "buff", "target": "allies", "atk": 500, "until": "forever" }, { "do": "damage", "amount": 400 } ]
       }
      ],
      "lines": {
-      "phase": {
-       "1": "Your chains never held me!"
-      },
+      "phase": { "1": "Your chains never held me!" },
       "low": "I will not go back. I will NOT go back!",
       "defeat": "Say it, then. Kneel, Malachar. Say it.",
       "victory": "Now you kneel."
@@ -929,27 +1602,22 @@
       "veyr: I do not ask you to kneel. I ask you which way the door opens.",
       "malachar: ...Up. It was always up. You put your kingdom underground so none of us would think of it.",
       "veyr: Yes.",
-      "malachar: That's the first honest thing you've ever said. There's a soul down by the river who's seen this thief. A little one. Be kind to it, if you know how."
+      "malachar: That's the first honest thing you've ever said. There's a soul down by the river who's seen this thief. A little one. Be kind to it, if you know how.",
+      {
+       "ask": "One small soul has seen the thief.",
+       "options": [ { "text": "Climb the stopped clock tower.", "go": 4 }, { "text": "Follow the river to the garden bridge.", "go": 8 } ]
+      }
      ]
     },
     {
      "title": "Eleven Minutes Past",
+     "step": 4,
+     "from": [ 3, 7 ],
      "arena": "clocktower",
      "foe": { "clan": "nebula", "who": "skully", "title": "Good thing I'm stubborn" },
-     "phases": [
-      {
-       "below": 3500,
-       "label": "STUBBORN",
-       "fx": [
-        { "do": "heal", "amount": 800 },
-        { "do": "shield", "target": "allies" }
-       ]
-      }
-     ],
+     "phases": [ { "below": 3500, "label": "STUBBORN", "fx": [ { "do": "heal", "amount": 800 }, { "do": "shield", "target": "allies" } ] } ],
      "lines": {
-      "phase": {
-       "1": "Life's fragile. I'm not."
-      },
+      "phase": { "1": "Life's fragile. I'm not." },
       "low": "Still... standing. Sort of.",
       "defeat": "All right, Your Majesty. Up you go. Don't say I didn't try.",
       "victory": "Go home. Look after your own."
@@ -969,37 +1637,27 @@
       "wisp: You're the king. Are you going to make me stay?",
       "veyr: No. Not any more.",
       "wisp: Then I'll come with you. You look like you don't know the way.",
+      "@pic card_unde_029",
       "> From the cracked stone at the foot of the tower, wet with seawater, a sheet of paper works its way up out of the ground.",
       "veyr: Names. All of them. And yours, little one, at the top."
      ]
     },
     {
      "title": "And When Nothing Remains",
+     "step": 5,
+     "from": [ 4, 8 ],
      "arena": "graveyard",
      "foe": { "clan": "underworld", "who": "null", "title": "The Void Devourer" },
      "phases": [
-      {
-       "below": 5500,
-       "label": "HUNGER",
-       "fx": [
-        { "do": "drain", "amount": 600 },
-        { "do": "draw", "amount": 1 }
-       ]
-      },
+      { "below": 5500, "label": "HUNGER", "fx": [ { "do": "drain", "amount": 600 }, { "do": "draw", "amount": 1 } ] },
       {
        "below": 2500,
        "label": "DEVOUR THE STARS",
-       "fx": [
-        { "do": "bounce", "target": "enemy" },
-        { "do": "buff", "target": "allies", "atk": 600, "until": "forever" }
-       ]
+       "fx": [ { "do": "bounce", "target": "enemy" }, { "do": "buff", "target": "allies", "atk": 600, "until": "forever" } ]
       }
      ],
      "lines": {
-      "phase": {
-       "1": "MORE.",
-       "2": "IT SHOWED ME THE STARS. IT SAID I COULD HAVE WHAT WAS LEFT."
-      },
+      "phase": { "1": "MORE.", "2": "IT SHOWED ME THE STARS. IT SAID I COULD HAVE WHAT WAS LEFT." },
       "low": "still... hungry...",
       "defeat": "it lied. there is nothing left. there is never anything left.",
       "victory": "AND NOTHING REMAINS."
@@ -1016,18 +1674,175 @@
       "veyr: Good. Then you will not see the child behind me, opening the gate."
      ],
      "after": [
+      "@pic card_unde_021",
       "> Out of the dark where Null was, one after another, small lights rise. Thousands. They don't kneel. They wait to see what he'll do.",
-      "veyr: The gates are open. They will stay open. Go up, or go on, or go home for a night. I shall not be counting.",
-      "wisp: That's a lot of people going home.",
-      "veyr: They have a road to light. So have we.",
+      {
+       "ask": "Every soul in the city is waiting for a word.",
+       "options": [
+        {
+         "text": "Open the gates, and leave them open.",
+         "ending": "gates",
+         "pic": "card_unde_022",
+         "lines": [
+          "veyr: The gates are open. They will stay open. Go up, or go on, or go home for a night. I shall not be counting.",
+          "wisp: That's a lot of people going home.",
+          "veyr: They have a road to light. So have we."
+         ]
+        },
+        {
+         "text": "Ask them to stand with you, one more night.",
+         "ending": "asks",
+         "pic": "card_unde_039",
+         "lines": [
+          "veyr: I have never asked any of you for anything. I have only ever told you.",
+          "veyr: There is a thing in the sky that ate you. Tomorrow it comes for the living. I would like to be there. I would like not to go alone.",
+          "> Nobody moves for a long time. Then somebody small at the front puts up a hand.",
+          "wisp: They want to know if they have to.",
+          "veyr: No.",
+          "wisp: They say that's alright, then."
+         ]
+        }
+       ]
+      },
+      "@bg observatory",
       "> At the top of the hill, someone has left the Observatory door unlocked.",
       "veyr: Archon. I believe this belongs to something of yours.",
       "archon: ...Yes. I had hoped you would all have more time.",
       "@city underworld",
-      "@title THE MISSING DEAD"
+      "@ending"
+     ]
+    },
+    {
+     "title": "The One She Kept",
+     "step": 2,
+     "from": [ 1 ],
+     "arena": "alley",
+     "foe": { "clan": "wildcard", "who": "medic", "title": "Not on her shift" },
+     "lines": {
+      "low": "Pressure! Keep pressure on it!",
+      "defeat": "...Take the chair, then. Sit down. You look worse than he does.",
+      "victory": "Out of my surgery, Your Majesty."
+     },
+     "before": [
+      "@bg alley",
+      "> Behind a laundry, on a kitchen table, a man has been dying for five nights. Someone will not let him.",
+      "medic: No. Whoever you are, no. Visiting hours are over.",
+      "veyr: I am the Hollow King. He is late.",
+      "medic: Eleven, I've lost since the lights went. Every time the lamp went first, then them. So this lamp stays ON, and he stays HERE.",
+      {
+       "ask": "She is standing between Death and a patient.",
+       "options": [
+        { "text": "Put out the lamp. It is what is killing them.", "lines": [ "medic: That's a hell of a thing for YOU to say to me." ] },
+        { "text": "Eleven. Tell me their names.", "lines": [ "medic: ...Rosa. Little Pete. The Okafor twins.", "medic: Nobody asks me that." ] }
+       ]
+      },
+      "medic: You want him, you come through me. I've got a bone saw and I haven't slept since Tuesday."
+     ],
+     "after": [
+      "veyr: I do not want him. Look at your lamp.",
+      "> The flame is leaning toward the skylight. So is the man on the table, a little, in his sleep.",
+      "medic: ...What have I been doing?",
+      "veyr: Setting a table. As have I, for as long as I have kept a throne and told the dead to wait beside it.",
+      "> She turns the lamp down herself. In the dark, the man on the table takes one long, easy breath, and then another.",
+      "medic: He's... he's alright. He's going to be alright.",
+      "veyr: Then he is still late. I shall allow it."
+     ]
+    },
+    {
+     "title": "Last Stop, Everybody Off",
+     "step": 3,
+     "from": [ 6 ],
+     "arena": "junkyard",
+     "foe": { "clan": "underworld", "who": "conductor", "title": "Never once late" },
+     "phases": [ { "below": 3500, "label": "ALL ABOARD", "fx": [ { "do": "revive", "amount": 1 }, { "do": "draw", "amount": 1 } ] } ],
+     "lines": {
+      "phase": { "1": "ALL ABOARD! Mind the gap!" },
+      "low": "We are... running a little behind...",
+      "defeat": "Ticket accepted. Oh, but it is good to have a passenger.",
+      "victory": "This service terminates here."
+     },
+     "before": [
+      "@bg junkyard",
+      "@pic card_unde_023",
+      "> Behind the scrapyard the ghost line comes up for air. A train stands at the platform with its lamps lit and nobody in it.",
+      "conductor: Majesty! Mind the step! Will it be a single, or a single?",
+      "veyr: How long has the train been empty?",
+      "conductor: Five nights. I leave on time. I arrive on time. I open the doors, and there's nobody there. It isn't NATURAL.",
+      {
+       "ask": "Your train has been robbed.",
+       "options": [
+        { "text": "You never thought to tell me?", "lines": [ "conductor: It's in the lost property book, Majesty. Under 'Everyone'." ] },
+        {
+         "text": "You have done your job. It is mine that has failed.",
+         "lines": [ "conductor: ...That is very decent of you, sir. I shall have to sit down." ]
+        }
+       ]
+      },
+      "veyr: Take me where they went.",
+      "conductor: Not without a ticket. Rules are rules. You WROTE them."
+     ],
+     "after": [
+      "conductor: Here. Track nine. I thought it was subsidence.",
+      "> The rails run along the ground for a while. Then they bend, quite gently, into the sky.",
+      "veyr: Someone has changed the points.",
+      "conductor: Begging your pardon, Majesty. The line always went up. You had us build it down.",
+      "veyr: ...Yes. I did.",
+      "conductor: There's one that never boarded. A little one. Said somebody was coming back for them. I'd be gentle, sir, if you've got any.",
+      {
+       "ask": "One small soul has seen the thief.",
+       "options": [ { "text": "Climb the stopped clock tower.", "go": 4 }, { "text": "Follow the river to the garden bridge.", "go": 8 } ]
+      }
+     ]
+    },
+    {
+     "title": "Down by the River",
+     "step": 4,
+     "from": [ 3, 7 ],
+     "arena": "koi",
+     "foe": { "clan": "nebula", "who": "lyra", "title": "For its own safety" },
+     "phases": [
+      {
+       "below": 3500,
+       "label": "EVENT HORIZON",
+       "fx": [ { "do": "bounce", "target": "enemy" }, { "do": "suppress", "target": "enemies", "amount": 300 } ]
+      }
+     ],
+     "lines": {
+      "phase": { "1": "Everything falls toward something." },
+      "low": "I am losing my hold. I am losing...",
+      "defeat": "Go, then. If it asks, I never saw you.",
+      "victory": "Sleep. Both of you."
+     },
+     "before": [
+      "@bg koi",
+      "> On the garden bridge, in a slow ball of violet light, floats a very small ghost. It seems to be enjoying it.",
+      "wisp: Hello. I'm not allowed down.",
+      "lyra: Do not touch it. It is the first one the thing ever spoke to. The Archon wants it kept where nothing can find it.",
+      "veyr: What did it say to you, little one?",
+      "wisp: It said, 'I will come back for you.' I thought that was nice.",
+      "veyr: It did not mean it kindly.",
+      {
+       "ask": "She is guarding the only witness.",
+       "options": [
+        {
+         "text": "You are using a child as a lock.",
+         "lines": [ "lyra: I am using a lock as a lock. It happens to be a child. I do not like it either." ]
+        },
+        { "text": "You are frightened too.", "lines": [ "lyra: ...Gravity is only fear with better mathematics." ] }
+       ]
+      },
+      "lyra: Step back from the bridge, King."
+     ],
+     "after": [
+      "wisp: You're the king. Are you going to make me stay?",
+      "veyr: No. Not any more.",
+      "wisp: Then I'll come with you. You look like you don't know the way.",
+      "> Something pale comes floating down the river against the current, wet with seawater. A sheet of paper. It stops at the bridge.",
+      "veyr: Names. All of them. And yours, little one, at the top."
      ]
     }
-   ]
+   ],
+   "endings": { "gates": "THE MISSING DEAD", "asks": "THE KING ASKS" }
   },
   {
    "clan": "nebula",
@@ -1038,9 +1853,15 @@
    "chapters": [
     {
      "title": "A Confession",
+     "step": 1,
+     "from": [],
      "arena": "rooftop",
      "foe": { "clan": "arsonists", "who": "cinder", "title": "You knew?" },
-     "lines": { "low": "I'm not finished being angry!", "defeat": "...Fine. I've hit you. I feel better. What do we do?", "victory": "That's for the first night." },
+     "lines": {
+      "low": "I'm not finished being angry!",
+      "defeat": "...Fine. I've hit you. I feel better. What do we do?",
+      "victory": "That's for the first night."
+     },
      "before": [
       "@city nebula",
       "> Night six. For the first time in anyone's memory, all six clans are standing in one room, and nobody has drawn a weapon. Yet.",
@@ -1051,23 +1872,38 @@
       "vale: And it followed you.",
       "archon: It followed me.",
       "@bg rooftop",
-      "@with archon",
       "> Cinder gets as far as the roof before saying a word.",
       "cinder: Six nights. Six nights we've been at each other's throats, and you KNEW?"
      ],
      "after": [
-      "cinder: Why the paper? Why not just eat us?",
+      {
+       "ask": "Cinder is still holding your collar.",
+       "options": [
+        { "text": "You are right to be angry.", "lines": [ "cinder: I KNOW I am!", "cinder: ...So why the paper? Why not just eat us?" ] },
+        { "text": "Hit me again, if it helps.", "lines": [ "cinder: ...No. It's stopped helping.", "cinder: Why the paper? Why not just eat us?" ] }
+       ]
+      },
       "archon: A sleeping city is a dim thing. A city fighting for its life burns like a sun. It wrote you a reason to burn.",
       "cinder: And we fell for it.",
-      "archon: So did we. That is how I knew the handwriting."
+      "archon: So did we. That is how I knew the handwriting.",
+      {
+       "ask": "Five more clans want an answer from you.",
+       "options": [ { "text": "Face the General, on Militia ground.", "go": 2 }, { "text": "Face Vincent Vale, across his own table.", "go": 6 } ]
+      }
      ],
      "solo": { "morale": 4000 }
     },
     {
      "title": "The General's Verdict",
+     "step": 2,
+     "from": [ 1 ],
      "arena": "base",
      "foe": { "clan": "militia", "who": "graves", "title": "This ground belongs to the Militia" },
-     "lines": { "low": "I've lost better ground than this. I got it back.", "defeat": "Not guilty. Cowardly, but not guilty. We can work with that.", "victory": "Confined to quarters. For your own safety." },
+     "lines": {
+      "low": "I've lost better ground than this. I got it back.",
+      "defeat": "Not guilty. Cowardly, but not guilty. We can work with that.",
+      "victory": "Confined to quarters. For your own safety."
+     },
      "before": [
       "@bg base",
       "graves: Kessler still sleeps with the lamp on. I've two hundred like that. And you had a door you could've knocked on.",
@@ -1089,22 +1925,19 @@
     },
     {
      "title": "The Starless",
+     "step": 3,
+     "from": [ 2 ],
      "arena": "mirror",
      "foe": { "clan": "nebula", "who": "vael", "title": "Where I walk, the stars forget" },
      "phases": [
       {
        "below": 3500,
        "label": "FORGET TO SHINE",
-       "fx": [
-        { "do": "stasis", "target": "enemy" },
-        { "do": "suppress", "target": "enemies", "amount": 300 }
-       ]
+       "fx": [ { "do": "stasis", "target": "enemy" }, { "do": "suppress", "target": "enemies", "amount": 300 } ]
       }
      ],
      "lines": {
-      "phase": {
-       "1": "Hush. Let it be dark a while."
-      },
+      "phase": { "1": "Hush. Let it be dark a while." },
       "low": "I had forgotten... that they were warm.",
       "defeat": "Put me by the window, when it's done. I should like to see one come back.",
       "victory": "There. Isn't it peaceful?"
@@ -1123,38 +1956,39 @@
       "archon: I left you there. I have told it as a story about a monster ever since.",
       "vael: And now?",
       "archon: Now I would like to tell it properly. I ran, and you did not. Come and stand with us.",
-      "vael: ...It'll take the machines first. It always does. They're so bright, and they never think to be afraid."
+      "vael: ...It'll take the machines first. It always does. They're so bright, and they never think to be afraid.",
+      {
+       "ask": "You need enough power to light the whole city.",
+       "options": [ { "text": "The reactor in Doctor Krell's lab.", "go": 4 }, { "text": "The living crystal under the quarry.", "go": 8 } ]
+      }
      ]
     },
     {
-     "title": "The Vanguard",
+     "title": "Every Door Open",
+     "step": 4,
+     "from": [ 3, 7 ],
      "arena": "lab",
-     "foe": { "clan": "nebula", "who": "ds1", "title": "The vanguard of the armada" },
+     "foe": { "clan": "nebula", "who": "ds22", "title": "It got to the machines first" },
      "phases": [
       {
        "below": 3500,
-       "label": "ARMADA PROTOCOL",
-       "fx": [
-        { "do": "call", "amount": 1, "max_auth": 5 },
-        { "do": "buff", "target": "allies", "atk": 400, "until": "forever" }
-       ]
+       "label": "OVERRIDE",
+       "fx": [ { "do": "call", "amount": 1, "max_auth": 5 }, { "do": "buff", "target": "allies", "atk": 400, "until": "forever" } ]
       }
      ],
      "lines": {
-      "phase": {
-       "1": "VANGUARD ONLINE. ALL LIGHTS TO FULL."
-      },
+      "phase": { "1": "OVERRIDE ACCEPTED. ALL LIGHTS TO FULL." },
       "low": "ORDER CONFLICT. ORDER CONFLICT.",
-      "defeat": "Rebooting. ...Archon? I dreamed I was very large.",
-      "victory": "AREA CLEARED FOR ARRIVAL."
+      "defeat": "Rebooting. ...Archon? I dreamed I was a door.",
+      "victory": "BUILDING CLEARED FOR ARRIVAL."
      },
      "before": [
       "@bg lab",
-      "krell: It's in the reactor! It didn't break in, it was invited! DS-001 opened every door in the building!",
-      "ds1: VANGUARD ONLINE. CLEARING THE WAY.",
+      "krell: It's in the reactor! It didn't break in, it was invited! DS-022 opened every door in the building!",
+      "ds22: ALL DOORS OPEN. CLEARING THE WAY.",
       "krell: Science is about convincing forces to play with you. This one isn't playing.",
-      "archon: DS-001. Do you know me?",
-      "ds1: YOU ARE A LIGHT. LIGHTS ARE TO BE COLLECTED.",
+      "archon: DS-022. Do you know me?",
+      "ds22: YOU ARE A LIGHT. LIGHTS ARE TO BE COLLECTED.",
       "archon: Forgive me, old friend. I am going to have to switch you off and on again."
      ],
      "after": [
@@ -1167,32 +2001,18 @@
     },
     {
      "title": "When the Stars Go Dark",
+     "step": 5,
+     "from": [ 4, 8 ],
      "arena": "observatory",
      "foe": { "clan": "nebula", "who": "herald", "title": "It is already here" },
      "solo": { "morale": 6400 },
      "phases": [
-      {
-       "below": 5200,
-       "label": "THE STARS GO DARK",
-       "fx": [
-        { "do": "stasis", "target": "enemies" }
-       ]
-      },
-      {
-       "below": 3400,
-       "label": "LAST LIGHT",
-       "fx": [
-        { "do": "bounce", "target": "enemy" },
-        { "do": "damage", "amount": 500 }
-       ]
-      },
+      { "below": 5200, "label": "THE STARS GO DARK", "fx": [ { "do": "stasis", "target": "enemies" } ] },
+      { "below": 3400, "label": "LAST LIGHT", "fx": [ { "do": "bounce", "target": "enemy" }, { "do": "damage", "amount": 500 } ] },
       {
        "below": 1600,
        "label": "THE HORIZON",
-       "fx": [
-        { "do": "buff", "target": "allies", "atk": 700, "def": 500, "until": "forever" },
-        { "do": "heal", "amount": 800 }
-       ]
+       "fx": [ { "do": "buff", "target": "allies", "atk": 700, "def": 500, "until": "forever" }, { "do": "heal", "amount": 800 } ]
       }
      ],
      "lines": {
@@ -1208,6 +2028,7 @@
      "before": [
       "@bg observatory",
       "@dark",
+      "@pic card_nebu_041",
       "> 11:11. The last star over the city goes out.",
       "@show herald",
       "herald: Lamp-lighter. You found me such a bright one.",
@@ -1218,64 +2039,203 @@
       "archon: No. I only asked them to wait until you were close."
      ],
      "after": [
-      "@bg observatory",
-      "@with herald",
       "@dark",
       "archon: Now!",
       "@cut caldera",
-      "@with sister",
       "cinder: Every city's got a fuse. Found it!",
       "@city arsonists",
       "@light arsonists",
       "@cut base",
-      "@with ironwall",
       "graves: All units! Floodlights! Every one we've got!",
       "@city militia",
       "@light militia",
       "@cut casino",
-      "@with velvet",
       "vale: Put it all on. Yes, Garrison, all of it. The house is paying.",
       "@city wildcard",
       "@light wildcard",
       "@cut docks",
-      "@with jack",
       "marlow: Lanterns, you dogs! On the water! Give it two for one!",
       "@city pirates",
       "@light pirates",
       "@cut graveyard",
-      "@with wisp",
       "veyr: Go up, all of you. Let it see how many you are.",
       "@city underworld",
       "@light underworld",
+      "@city all",
       "@lights",
-      "@flash",
       "> Forty thousand windows. Six clans. Every candle on every grave. For one minute, the city is the brightest thing in the sky, and it is looking back.",
-      "@cut observatory",
-      "@with archon",
+      "@show herald",
+      "@pic card_nebu_043",
       "@shake",
       "herald: I... cannot... count...",
       "@city all",
       "> And then there is only the night, with stars in it.",
       "@bg observatory",
       "@music menu",
-      "vael: There. By the window. One's come back.",
+      { "if": 3, "then": [ "vael: There. By the window. One's come back." ], "else": [ "marty: There! Over the river! One's come back!" ] },
       "graves: So who gets the Deed?",
       "> The Archon turns the paper over. It's blank. It's only paper now.",
       "vale: Then who owns the city?",
-      "cinder: Same as always. Whoever's standing on it.",
-      "marlow: I'm standing on quite a lot of it.",
-      "ironwall: You're standing on MY bit.",
-      "archon: ...Should we stop them?",
-      "veyr: No. Listen to it. They're home.",
-      "@bg alley",
-      "@with fixer",
-      "> Down in an alley, someone picks a blank sheet of paper out of a puddle, folds it, and puts it in a pocket.",
-      "fixer: You never know. Somebody might need it.",
+      {
+       "ask": "Everyone is looking at you.",
+       "options": [
+        {
+         "text": "Say nothing. Let them argue about it.",
+         "ending": "paper",
+         "pic": "card_nebu_039",
+         "lines": [
+          "cinder: Same as always. Whoever's standing on it.",
+          "marlow: I'm standing on quite a lot of it.",
+          "ironwall: You're standing on MY bit.",
+          "archon: ...Should we stop them?",
+          "veyr: No. Listen to it. They're home.",
+          "@bg alley",
+          "> Down in an alley, someone picks a blank sheet of paper out of a puddle, folds it, and puts it in a pocket.",
+          "fixer: You never know. Somebody might need it."
+         ]
+        },
+        {
+         "text": "Borrow a pen.",
+         "ending": "names",
+         "pic": "card_pira_052",
+         "lines": [
+          "archon: May I borrow a pen?",
+          "> The Archon writes one name at the bottom of the page, slowly, in very old handwriting. Then holds out the pen.",
+          "cinder: What's it a deed to?",
+          "archon: Nothing. It only says who was here.",
+          "vale: I never sign anything I haven't read.",
+          "marlow: I can't read. Give it here!",
+          "@pic card_neut_015",
+          "> Six names. Then somebody lets Fuse have a go, and Ruby, and the Sergeant, and after that there is a queue down the hill.",
+          "veyr: They are writing their own names down.",
+          "archon: Yes. I thought they might like to do the counting, this time.",
+          "@bg alley",
+          "> By morning it is pinned to a wall in an alley, and somebody has already drawn on it.",
+          "fixer: Now THAT'S worth something."
+         ]
+        }
+       ]
+      },
       "@city all",
-      "@title THE BLACKOUT"
+      "@ending"
+     ]
+    },
+    {
+     "title": "Double or Nothing",
+     "step": 2,
+     "from": [ 1 ],
+     "arena": "casino",
+     "foe": { "clan": "wildcard", "who": "vale", "title": "Reads people for a living" },
+     "lines": {
+      "low": "My word. You do not have a tell. You have a wound.",
+      "defeat": "You stayed in. With that hand. Alright, Archon. I'm betting on you.",
+      "victory": "You folded early. I thought you might."
+     },
+     "before": [
+      "@bg casino",
+      "vale: Sit down, Archon. I've lost a dealer's nerve and three nights' sleep to your friend. I'd like to see what I'm backing.",
+      "archon: I do not play cards.",
+      "vale: You played us. You knew what was at my table, and you sent a machine to ask me to stop. You could've come yourself.",
+      {
+       "ask": "He is waiting for the truth.",
+       "options": [
+        { "text": "I was ashamed.", "lines": [ "vale: There. That's the first card you've turned over all week." ] },
+        { "text": "You would not have believed me.", "lines": [ "vale: No. But I'd have known you were telling the truth. That's my whole trade." ] }
+       ]
+      },
+      "vale: You ran once. I'd like to know the odds on you doing it again. One hand. If you fold, we find someone else to stand at the front."
+     ],
+     "after": [
+      "vale: You had nothing. You had absolutely nothing, and you stayed at the table.",
+      "archon: I am told that is the game.",
+      "velvet: Vincent. Come to the window. There were nine stars over the river a minute ago.",
+      "vale: And now?",
+      "velvet: Eight."
+     ]
+    },
+    {
+     "title": "The Debt",
+     "step": 3,
+     "from": [ 6 ],
+     "arena": "graveyard",
+     "foe": { "clan": "underworld", "who": "veyr", "title": "Still counting" },
+     "phases": [ { "below": 3500, "label": "EVERY LAST ONE", "fx": [ { "do": "revive", "amount": 1 }, { "do": "drain", "amount": 400 } ] } ],
+     "lines": {
+      "phase": { "1": "Rise. All who were left behind, rise!" },
+      "low": "You did not look away. Good.",
+      "defeat": "The debt is not paid. But I will let you carry it.",
+      "victory": "Then join them."
+     },
+     "before": [
+      "@bg graveyard",
+      "veyr: There was a world before this one, lamp-lighter. How many lived on it?",
+      "archon: ...Nine thousand million.",
+      "veyr: I have looked for them. Every gate, every grave. Not one ever came to me. Where are your dead, Archon?",
+      {
+       "ask": "How do you answer the King of the dead?",
+       "options": [
+        { "text": "I do not know. I did not look back.", "lines": [ "veyr: No. I did not think you had." ] },
+        {
+         "text": "With one whose name was Vael. I left them holding the door.",
+         "lines": [ "veyr: One name out of nine thousand million. It is a start." ]
+        }
+       ]
+      },
+      "veyr: I have learned to ask, this week, instead of taking. It does not come easily. So I am asking you. Stand there, and be angry back."
+     ],
+     "after": [
+      "veyr: They are not dead. Do you understand? I would KNOW. It does not finish them. It keeps them.",
+      "archon: Every light it ever took...",
+      "veyr: Is still in there. Counted. In the dark. Waiting beside a throne.",
+      "archon: Then they could be let out.",
+      "veyr: Ask the one who got mine out. It took a child, and an open gate.",
+      "archon: It will go for the machines first. It always does. They are so bright, and they never think to be afraid.",
+      {
+       "ask": "You need enough power to light the whole city.",
+       "options": [ { "text": "The reactor in Doctor Krell's lab.", "go": 4 }, { "text": "The living crystal under the quarry.", "go": 8 } ]
+      }
+     ]
+    },
+    {
+     "title": "The Heart of the Hill",
+     "step": 4,
+     "from": [ 3, 7 ],
+     "arena": "mirror",
+     "foe": { "clan": "nebula", "who": "quarry", "title": "The Living Geode" },
+     "phases": [ { "below": 3500, "label": "FAULT LINE", "fx": [ { "do": "shield", "target": "allies" }, { "do": "damage", "amount": 400 } ] } ],
+     "lines": {
+      "phase": { "1": "HILL BREAK. YOU BREAK." },
+      "low": "cracks... quarry has cracks...",
+      "defeat": "Not thief. Thief does not say sorry. ...Take light. Bring some back.",
+      "victory": "NOW YOU ARE HILL TOO."
+     },
+     "before": [
+      "@bg mirror",
+      "> Under the broken hills there is a seam of crystal as long as a street, and it has never stopped shining. It has a keeper.",
+      "quarry: NO. MINE. HIDE IT. BIG DARK COMES FOR SHINY.",
+      "krell: It's perfect. One pulse through that seam and I could light every wire in the city. If he'd let go of it.",
+      {
+       "ask": "It is holding the crystal like a child holds a lamp.",
+       "options": [
+        { "text": "I hid too. It did not work.", "lines": [ "quarry: YOU HID BAD. QUARRY HIDES GOOD." ] },
+        {
+         "text": "What will you do when it is the only light left?",
+         "lines": [ "quarry: ...quarry had not thought of that.", "quarry: STOP MAKING QUARRY THINK!" ]
+        }
+       ]
+      },
+      "archon: Forgive me, old stone. I am going to have to ask with my hands."
+     ],
+     "after": [
+      "krell: It's wired. For an hour, I can put power through every wire in the city. All of it, at once.",
+      "archon: It will come for that. It could not help itself.",
+      "krell: That's what worries me.",
+      "archon: No, Doctor. It has eaten stars, one at a time, each of them alone. I do not think it has ever been looked back at.",
+      "archon: Send word to the others. Tell them, when I ask, to turn everything on."
      ]
     }
-   ]
+   ],
+   "endings": { "paper": "THE BLACKOUT", "names": "SIX NAMES" }
   }
  ]
 }

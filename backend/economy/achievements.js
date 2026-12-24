@@ -56,8 +56,10 @@ const BASE = [
     { id: 'turf_all',     name: 'Block Captain',    desc: 'Beat all four Turf Defense bosses.',       stat: 'turf_bosses', target: 4, reward: { dust: 500, title: 'Block Captain' } },
     { id: 'turf_nightmare', name: 'Nightmare Slayer', desc: 'Beat a Turf Defense boss on Nightmare.', stat: 'turf_nightmare', target: 1, reward: { dust: 600, title: 'Nightmare Slayer' } },
     // Story Mode (economy/story.js); each campaign's own title is below, with the clans'
-    { id: 'story_1',      name: 'Lights Out',       desc: 'Finish a Story Mode chapter.',             stat: 'story_chapters', target: 1, reward: { karat: 50 } },
+    { id: 'story_1',      name: 'Lights Out',       desc: 'Win a Story Mode mission.',               stat: 'story_chapters', target: 1, reward: { karat: 50 } },
     { id: 'story_all',    name: 'The Lamplighter',  desc: 'Finish all six Story Mode campaigns.',     stat: 'story_campaigns', target: 6, reward: { karat: 500, dust: 500, title: 'The Lamplighter' } },
+    { id: 'story_roads',  name: 'Every Road',       desc: 'Complete 100% of a Story Mode campaign: every mission and both endings.', stat: 'story_full', target: 1, reward: { karat: 300, title: 'Pathfinder' } },
+    { id: 'story_whole',  name: 'The Whole Story',  desc: 'Complete 100% of all six Story Mode campaigns.', stat: 'story_full', target: 6, reward: { karat: 1000, dust: 1000, title: 'The Storyteller' } },
 ];
 
 /** "a" or "an" before a word ("an Underworld deck"). */
