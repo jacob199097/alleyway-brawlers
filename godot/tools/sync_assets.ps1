@@ -96,6 +96,17 @@ foreach ($f in Get-ChildItem (Join-Path $src 'live\*.webp') -ErrorAction Silentl
         [IO.File]::WriteAllText($imp, "[remap]`n`nimporter=`"texture`"`ntype=`"CompressedTexture2D`"`n`n[params]`n`ncompress/mode=1`ncompress/lossy_quality=0.85`nmipmaps/generate=$mips`ndetect_3d/compress_to=0`n")
     }
 }
+# Veteran cards' metalwork and scars (tools/blender/render_veterans.py, tools/live_art/make_scars.py): seen at every size, so with mipmaps
+$vet = Join-Path $dst 'veteran'
+New-Item -ItemType Directory -Force $vet | Out-Null
+foreach ($f in Get-ChildItem (Join-Path $src 'veteran\*.webp') -ErrorAction SilentlyContinue) {
+    Copy-Item $f.FullName $vet -Force
+    $imp = Join-Path $vet "$($f.Name).import"
+    $mode = if ($f.Name -eq 'scars.webp') { 0 } else { 1 }     # (the scars are numbers, not colours)
+    if (-not (Test-Path $imp)) {
+        [IO.File]::WriteAllText($imp, "[remap]`n`nimporter=`"texture`"`ntype=`"CompressedTexture2D`"`n`n[params]`n`ncompress/mode=$mode`ncompress/lossy_quality=0.88`nmipmaps/generate=true`nprocess/fix_alpha_border=false`ndetect_3d/compress_to=0`n")
+    }
+}
 # Everything at the top level except the unused frame art and the menu video (Godot can't play mp4)
 Get-ChildItem $src -File | Where-Object { $_.Extension -in '.png', '.mp3' -and $_.Name -ne 'Cropped_Frame.png' } |
     Copy-Item -Destination $dst -Force

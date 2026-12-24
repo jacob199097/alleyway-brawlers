@@ -17,7 +17,18 @@ uniform float shine = 0.0;        // Rare and up: a soft glint sweeps across the
 uniform float shine_seed = 0.0;   // 0..1, so cards don't all glint at once
 uniform float sparkle = 0.0;      // Legendary: a few faint twinkles, all the time
 uniform float calm = 0.0;         // Photosensitive mode (UI.rarity_fx): no glints, twinkles or sweeping shine
-uniform float veteran = 0.0;      // a veteran card's tier (UI.veteran_fx): a metal rim and corner brackets, 1 bronze, 2 chrome, 3 gold
+// A veteran card (scripts/ui/veteran_look.gd): its clan's metalwork round it (tools/blender/render_veterans.py), 1 bronze, 2 steel, 3 gold;
+// from 2 its scars (tools/live_art/make_scars.py), at 3 mended with gold, and whoever's in the picture steps out over the frame.
+uniform float veteran = 0.0;
+uniform sampler2D vet_sheet : filter_linear_mipmap, repeat_disable;    // left: the metalwork; right: which way it faces (red, green), what glows (blue)
+uniform sampler2D vet_scars : filter_linear_mipmap, repeat_disable;    // eight kinds, 4 x 2: which way (red, green), how deep, what it covers
+uniform sampler2D vet_cut : filter_linear, repeat_disable;             // the picture's figure: grey stays in, white may come out (make_cuts.py)
+uniform int vet_n = 0;
+uniform vec4 vet_scar[4];             // where (card widths from the middle, down), how big (half its side; less than 0: mirrored), kind + turn (0..1)
+uniform vec3 vet_pop = vec3(0.0);     // where the picture's drawn bigger from (0..1 of it), how much bigger (0: it stays in its frame)
+uniform vec4 vet_glow : source_color = vec4(1.0, 0.6, 0.2, 1.0);
+uniform float vet_in = 1.0;           // 0..1: the metal being forged on, from the foot up (the results screen), 1: all there
+const vec2 VET_SPAN = vec2(1.12, 1.64);    // what the sheet shows, in card widths (render_veterans.py SPAN)
 // art_fx: the card's art itself moves. 1 = Epic: its glowing parts (neon, eyes, energy, crystals) throb,
 // with energy rippling up through them and a halo that breathes. 2 = Legendary: stronger, the glow
 // shifts colour, the scene drifts gently and sparks rise. Only inside art_rect (the Forge card's art
@@ -56,7 +67,9 @@ uniform float radar_radius = 0.335;      // the outer ring, in card widths
 // roulette_tex: the wheel band as its own layer (RGB; A = how much of each pixel turns: the band, not
 // the chips lying on it or the crest), the size of the card. It turns by galaxy_angle.
 uniform float roulette = 0.0;
+#ifndef LIVE   // (only backs have one, and a phone's graphics chip takes no more pictures than the living art's and a veteran's)
 uniform sampler2D roulette_tex : filter_linear;
+#endif
 uniform vec2 roulette_center = vec2(0.0, -0.035);   // the wheel's centre, as uv (card centre = 0)
 // hellfire: the Underworld back: its red cracks pulse, violet mist drifts up around the horned skull,
 // and the skull's eyes glow. Brighter while hovered (galaxy_glow).
@@ -105,7 +118,6 @@ uniform int live_steps = 32;
 uniform float live_deep = 1.0;
 uniform float live_breath = 1.0;
 const int SPRITES = 7;
-const vec4 LIVE_WIN = vec4(-0.4568, -0.3790, 0.4559, 0.0741);   // the frame's window (from the card's middle), the same on every clan's
 uniform int live_n = 0;
 uniform vec4 live_sa[7];     // where (0..1 of the art: its foot, or middle), how tall (1: the art's height), turned (radians)
 uniform vec4 live_sb[7];     // kind, how near (-1: as near as the picture is there), seed, palette
@@ -122,6 +134,7 @@ uniform vec4 live_drop = vec4(-1.0);    // the two things that tumble (rows of l
 uniform vec2 live_drop_dir = vec2(0.0, 1.0);
 #endif
 
+const vec4 LIVE_WIN = vec4(-0.4568, -0.3790, 0.4559, 0.0741);   // the frame's window (from the card's middle), the same on every clan's
 varying vec2 s;
 varying vec4 vcol;
 varying float aspect;
@@ -171,24 +184,15 @@ float frame_mask(vec2 p, float asp) {
 	return max(smoothstep(0.395, 0.435, abs(p.x)), smoothstep(0.405, 0.445, abs(p.y / asp)));
 }
 
-// A veteran's metal: a thin rim round the card's edge and an L-shaped bracket at each corner, longer with
-// each tier, like a graded card in its holder. Returns (coverage, bevel 0..1 across the metal's width).
-// The clan's own frame underneath is left as it was drawn. dx, dy: distance from the nearest side, in card widths.
-vec2 veteran_metal(float dx, float dy, float tier) {
-	float rim_w = 0.016;
-	float th = 0.034;
-	float len = 0.06 + 0.035 * tier;
-	float rim = 1.0 - smoothstep(rim_w - 0.003, rim_w, min(dx, dy));
-	float arm_v = (1.0 - smoothstep(th - 0.003, th, dx)) * (1.0 - smoothstep(len - 0.004, len, dy));
-	float arm_h = (1.0 - smoothstep(th - 0.003, th, dy)) * (1.0 - smoothstep(len - 0.004, len, dx));
-	float bracket = max(arm_v, arm_h);
-	float cover = max(rim, bracket);
-	float w = bracket > rim ? th : rim_w;
-	float e = clamp(min(dx, dy) / w, 0.0, 1.0);   // 0 at the outer edge, 1 at the inner
-	float bevel = 0.55 + 0.75 * smoothstep(0.0, 0.25, e) * (1.0 - smoothstep(0.45, 0.85, e)) - 0.25 * smoothstep(0.8, 1.0, e);
-	// (the bracket's inner corner: a darker groove where it meets the frame)
-	bevel -= 0.25 * bracket * smoothstep(0.85, 1.0, e);
-	return vec2(cover, bevel);
+// How far out of the picture the figure may come here (p: 0..1 of the picture)
+float vet_out(vec2 p) {
+	vec2 e = step(vec2(0.0), p) * step(p, vec2(1.0));
+	return smoothstep(0.62, 0.82, textureLod(vet_cut, p, 0.0).r) * e.x * e.y;
+}
+
+// The same, soft: the shadow it throws on the frame
+float vet_shade(vec2 p) {
+	return (vet_out(p) * 2.0 + vet_out(p + vec2(0.007, 0.0)) + vet_out(p - vec2(0.007, 0.0)) + vet_out(p + vec2(0.0, 0.010)) + vet_out(p - vec2(0.0, 0.010))) / 6.0;
 }
 
 #ifdef LIVE
@@ -279,8 +283,24 @@ void fragment() {
 	float lam = abs(den) < 1e-5 ? -1.0 : dot(n, c) / den;
 	vec3 x = transpose(r) * (lam * rd - c);
 	vec2 uv = x.xy / vec2(1.0, aspect);
+	vec2 cuv = uv;                       // (where on the card, whatever its picture does)
+	vec2 cdx = dFdx(cuv), cdy = dFdy(cuv);
+	vec4 vet_fig = vec4(0.0);            // the figure where it's past the window, and its shadow there
+	float vet_sh = 0.0, vet_who = 0.0;
 #ifndef LIVE   // (living art looks round its picture by itself)
-	if (parallax > 0.0) {
+	if (vet_pop.z > 0.0) {
+		vec2 span = art_rect.zw - art_rect.xy;
+		vec2 slide = clamp(vec2(-y_rot, x_rot) / 24.0, vec2(-1.0), vec2(1.0)) * vec2(0.022, 0.014) * parallax;
+		vec2 p = vet_pop.xy + ((uv - art_rect.xy) / span - vet_pop.xy) / vet_pop.z + slide;
+		vec2 at = art_rect.xy + clamp(p, vec2(0.002), vec2(0.998)) * span;
+		if (min(min(uv.x - LIVE_WIN.x, LIVE_WIN.z - uv.x), min(uv.y - LIVE_WIN.y, LIVE_WIN.w - uv.y)) > 0.0) {
+			uv = at;
+			vet_who = smoothstep(0.2, 0.35, textureLod(vet_cut, p, 0.0).r);
+		} else {
+			vet_fig = vec4(textureGrad(TEXTURE, at + 0.5, cdx * 0.8 / vet_pop.z, cdy * 0.8 / vet_pop.z).rgb, vet_out(p));
+			vet_sh = vet_shade(p - vec2(0.012, 0.020));
+		}
+	} else if (parallax > 0.0) {
 		// Parallax: inside the art window the picture is zoomed in a touch and slides against the tilt, easing to
 		// nothing at the window's edge, so the art reads as behind the frame (everything after follows the art)
 		vec2 lo = art_rect.xy, hi = art_rect.zw;
@@ -294,7 +314,8 @@ void fragment() {
 	}
 #endif
 	float inside = step(0.0, lam) * step(max(abs(uv.x), abs(uv.y)), 0.5);
-	vec4 col = texture(TEXTURE, uv + 0.5, -0.5);   // (a touch sharper than the graphics card would have it: cards are drawn small)
+	vec4 col = textureGrad(TEXTURE, uv + 0.5, cdx * 0.71, cdy * 0.71);   // (a touch sharper than the graphics card would have it: cards are drawn small)
+	vec3 printed = col.rgb;
 #ifdef LIVE
 	{
 		float t = TIME + shine_seed * 20.0;
@@ -303,7 +324,9 @@ void fragment() {
 		float wh = span.x / (span.y * aspect);   // the window's width over its height
 		vec2 look = clamp(vec2(-y_rot, x_rot) / 16.0, vec2(-1.2), vec2(1.2)) + vec2(sin(t * 0.7), cos(t * 0.53)) * 0.24;
 		vec2 off = look * vec2(0.036, 0.025) * live_deep;
-		vec2 zq = 0.5 + (q - 0.5) * 0.92;        // (a little room at the sides, to look round things)
+		vec2 zc = vet_pop.z > 0.0 ? vet_pop.xy : vec2(0.5);        // (a little room at the sides, to look round things;
+		float zk = vet_pop.z > 0.0 ? 1.0 / vet_pop.z : 0.92;       // a Street Legend's figure comes out: bigger, from its foot)
+		vec2 zq = zc + (q - zc) * zk;
 		vec2 rim = smoothstep(vec2(0.0), vec2(0.0008), min(uv - LIVE_WIN.xy, LIVE_WIN.zw - uv));   // (up to the frame's own edge)
 		float win = rim.x * rim.y;
 		vec3 pic = col.rgb;
@@ -313,7 +336,8 @@ void fragment() {
 		float lod = max(0.0, log2(px * 0.92 * span.x * float(textureSize(TEXTURE, 0).x)) - 0.6);   // (crisp: a card on the table is small)
 		float small = smoothstep(0.0030, 0.0072, px);            // drawn small (on the table): fewer, bolder things, a shallower picture
 		off *= 1.0 - 0.4 * small;
-		if (win > 0.0) {
+		bool past = vet_pop.z > 0.0 && win < 1.0 && min(min(zq.x, 1.0 - zq.x), min(zq.y, 1.0 - zq.y)) > 0.0;
+		if (win > 0.0 || past) {
 			// The relief: from the nearest layer back, the first thing met
 			float st = 1.0 / float(live_steps);
 			float h = 1.0;
@@ -407,6 +431,11 @@ void fragment() {
 				thrown += mix(live_pal[p + 2], live_pal[p + 1], 0.3) * (pic * 1.5 + 0.08) * lit * g * (kd > 5.5 && kd < 6.5 ? 0.8 : 1.2) * smoothstep(0.08, 0.35, hitd + (kd > 3.5 && kd < 4.5 ? 0.3 : 0.0));
 			}
 			pic += thrown / (1.0 + dot(thrown, vec3(0.6))) * (1.0 - 0.75 * clamp(pic, 0.0, 1.0));   // (never washed out)
+			if (vet_pop.z > 0.0) {
+				vet_who = win * (1.0 - wall) * smoothstep(0.2, 0.35, textureLod(vet_cut, at, 0.0).r);
+				vet_fig = vec4(pic, vet_out(at) * (1.0 - wall) * (1.0 - win));
+				vet_sh = vet_shade(zq - vec2(0.012, 0.020)) * (1.0 - win);
+			}
 		}
 		col.rgb = mix(col.rgb, pic, win);
 		float near_win = smoothstep(0.17, 0.02, max(-q.y, max(q.y - 1.0, max(-q.x, q.x - 1.0) * wh)));   // (over the frame, not over the words)
@@ -414,8 +443,8 @@ void fragment() {
 		for (int i = 0; i < live_n; i++) {
 			vec4 sa = live_sa[i], sb = live_sb[i], sc = live_sc[i];
 			float z = sb.y < 0.0 ? dep(sa.xy) : sb.y;
-			vec2 foot = 0.5 + (sa.xy + off * (z - 0.35) - 0.5) / 0.92;
-			float hgt = sa.z / 0.92;
+			vec2 foot = zc + (sa.xy + off * (z - 0.35) - zc) / zk;
+			float hgt = sa.z / zk;
 			vec2 d = (q - foot) * vec2(wh, 1.0) / hgt;        // from its foot, 1: its height
 			if (dot(d, d) > 2.6) continue;
 			float cs = cos(sa.w), sn = sin(sa.w);
@@ -815,6 +844,7 @@ void fragment() {
 		col.rgb += lime * radar * (0.06 + 0.06 * galaxy_glow) * (0.5 + 0.5 * sin(TIME * 2.2)) * smoothstep(0.006, 0.0, abs(r - radar_radius));
 	}
 
+#ifndef LIVE
 	if (roulette > 0.0) {
 		// The wheel band turns around its centre (in card widths, so it stays round); the chips on it and
 		// the crest don't (the layer's alpha, read where the pixel is)
@@ -835,6 +865,7 @@ void fragment() {
 		float rim = smoothstep(0.012, 0.0, abs(r - 0.37)) * (0.5 + 0.5 * sin(atan(d.y, d.x) * 18.0 - galaxy_angle * 9.0));
 		col.rgb += vec3(1.0, 0.75, 0.3) * rim * w * (0.12 + 0.25 * galaxy_glow);
 	}
+#endif
 
 	if (hellfire > 0.0) {
 		vec2 p = vec2(uv.x, uv.y * aspect);
@@ -987,34 +1018,108 @@ void fragment() {
 		col.rgb += vec3(1.0, 0.97, 0.9) * tw * step(0.8, rnd) * holo * 0.75 * (1.0 - calm);
 	}
 	if (veteran >= 1.0) {
-		// A veteran: the clan's frame stays exactly as drawn; the tier shows in metal laid over its edge,
-		// a thin rim and a bracket at each corner (veteran_metal): 1 bronze, 2 chrome with a sheen that
-		// slides as the card tilts, 3 gold, longer brackets, the sheen and glints running along the metal.
-		float dx = 0.5 - abs(uv.x);
-		float dy = (0.5 - abs(uv.y)) * aspect;
-		vec2 vm = veteran_metal(dx, dy, floor(veteran + 0.01));
-		if (vm.x > 0.0) {
-			vec3 metal = veteran >= 3.0 ? vec3(1.0, 0.78, 0.32) : (veteran >= 2.0 ? vec3(0.82, 0.88, 0.97) : vec3(0.8, 0.5, 0.28));
-			// brushed grain along the metal, so it reads as metal and not paint
-			float grain = 0.92 + 0.08 * vnoise(vec2(uv.x * 260.0, uv.y * 20.0) + vec2(uv.y * 40.0, 0.0));
-			vec3 plate = metal * vm.y * grain;
-			if (veteran >= 2.0) {
-				float hv = fract(uv.x * 0.7 - uv.y * 0.5 + y_rot / 30.0 + x_rot / 40.0 + TIME * 0.06);
-				plate += mix(vec3(1.0), metal, 0.4) * pow(0.5 + 0.5 * cos(6.28318 * hv), 12.0) * 0.55;
+		float t = TIME * (1.0 - calm) + shine_seed * 20.0;
+		vec2 lean = clamp(vec2(-y_rot, x_rot) / 18.0, vec2(-1.5), vec2(1.5));      // (the light stays where it is as the card tilts)
+		vec3 hl = normalize(vec3(-0.40 + lean.x + 0.22 * sin(t * 0.45), 0.62 + lean.y + 0.10 * cos(t * 0.31), 1.0));
+		float gold = step(2.5, veteran);
+		float pulse = 0.5 + 0.5 * sin(t * 2.1);
+		float px = max(length(cdx), 1e-5);
+		float card_a = col.a * inside;
+		// Its scars: cut into the card, and at tier 3 filled in with gold (never across whoever's stepping out)
+		float marked = 0.0;
+		for (int i = 0; i < vet_n; i++) {
+			vec4 k = vet_scar[i];
+			float size = abs(k.z), turn = fract(k.w) * 6.28318, kind = floor(k.w);
+			vec2 d = (vec2(cuv.x, cuv.y * aspect) - k.xy) / size;
+			vec2 cs = vec2(cos(turn), sin(turn));
+			vec2 u = vec2(d.x * cs.x + d.y * cs.y, -d.x * cs.y + d.y * cs.x);
+			if (max(abs(u.x), abs(u.y)) >= 0.99) continue;
+			if (k.z < 0.0) u.x = -u.x;
+			vec2 cell = vec2(mod(kind, 4.0), floor(kind / 4.0));
+			float l = clamp(log2(px * 384.0 / (2.0 * size)) - 0.3, 0.0, 5.0);
+			vec4 c = textureLod(vet_scars, (cell + clamp(u * 0.5 + 0.5, 0.01, 0.99)) * vec2(0.25, 0.5), l + 0.8 * gold);
+			vec2 n = c.rg * 2.0 - 1.0;
+			if (k.z < 0.0) n.x = -n.x;
+			n = vec2(n.x * cs.x + n.y * cs.y, -n.x * cs.y + n.y * cs.x);    // (green is up)
+			float here = (1.0 - vet_who * gold) * smoothstep(-0.568, -0.538, cuv.y * aspect);        // (never over the card's name)
+			marked = max(marked, c.a * here);
+			float gx = cuv.x * 0.8 - cuv.y * 0.5 - mix(-1.3, 1.3, fract(t / 5.0));
+			float lit = dot(n, normalize(hl.xy + 0.001));
+			bool burnt = kind > 5.5 && kind < 6.5;
+			if (burnt) {               // (scorched: what's deep in it is only its cracks, still burning)
+				vec3 coal = mix(col.rgb * vec3(0.30, 0.17, 0.12), vec3(0.055, 0.036, 0.040), smoothstep(0.35, 0.85, c.a)) + vec3(0.17, 0.14, 0.13) * max(lit, 0.0) * smoothstep(0.4, 0.9, c.a);
+				col.rgb = mix(col.rgb, coal, c.a * here);
 			}
-			if (veteran >= 3.0 && calm < 0.5) {
-				vec2 q = vec2(uv.x, uv.y * aspect) * 48.0;
-				vec2 cell = floor(q);
-				float rnd = fract(sin(dot(cell, vec2(27.17, 61.3))) * 31718.927);
-				float tw = pow(max(0.0, sin(TIME * 2.1 + rnd * 40.0)), 26.0) * step(0.75, rnd);
-				plate += vec3(1.0, 0.95, 0.75) * tw * smoothstep(0.4, 0.0, length(fract(q) - 0.5)) * 1.2;
+			if (gold < 0.5 && burnt) {
+				col.rgb += (vec3(1.0, 0.26, 0.03) * c.b + vec3(0.9, 0.55, 0.15) * c.b * c.b * c.b) * (0.55 + 0.45 * pulse) * here;
+			} else if (gold < 0.5) {
+				vec3 torn = col.rgb * 0.25 + vec3(0.80, 0.74, 0.66) * clamp(lit * 0.8 + 0.50, 0.0, 1.0);     // the card's own paper, pushed up
+				vec3 deep = vec3(0.020, 0.012, 0.024) + vet_glow.rgb * smoothstep(0.75, 1.0, c.b) * (0.10 + 0.10 * pulse);
+				col.rgb = mix(col.rgb, mix(torn, deep, smoothstep(0.25, 0.70, c.b)), smoothstep(0.04, 0.55, c.a) * here);
+			} else {
+				vec3 nn = normalize(vec3(-n * 1.3, 0.75));       // (poured in: it stands proud of the card)
+				float df = max(dot(nn, hl), 0.0);
+				float roll = 0.5 + 0.5 * sin((cuv.x + cuv.y * 1.7) * 26.0 + nn.x * 5.0 + nn.y * 7.0 + lean.x * 3.0);      // (what it mirrors)
+				vec3 g = mix(vec3(0.52, 0.25, 0.045), vec3(1.0, 0.73, 0.25), smoothstep(0.20, 0.88, df + (roll - 0.5) * 0.34));
+				g += vec3(1.0, 0.93, 0.70) * (pow(df, 22.0) * 0.85 + exp(-gx * gx * 60.0) * 0.55 * (1.0 - calm));
+				if (!burnt) col.rgb = mix(col.rgb, col.rgb * 0.14, smoothstep(0.02, 0.4, c.a) * here);        // a dark line round it
+				col.rgb = mix(col.rgb, g, smoothstep(0.14, 0.36, c.b) * here);
 			}
-			col.rgb = mix(col.rgb, plate, vm.x * 0.95);
 		}
-		// a faint glow of the metal's colour just inside it, so the bracket sits on the card, not on top of it
-		float near = max(1.0 - smoothstep(0.0, 0.03, min(dx, dy) - 0.016), 0.0) * (1.0 - vm.x);
-		vec3 glow_c = veteran >= 3.0 ? vec3(1.0, 0.8, 0.35) : (veteran >= 2.0 ? vec3(0.75, 0.85, 1.0) : vec3(0.85, 0.5, 0.25));
-		col.rgb += glow_c * near * 0.08 * veteran;
+		if (gold > 0.5) {
+			// Its ink turned to gold leaf: the dark lines of the drawing catch the light as it crosses them
+			vec2 wd = min(cuv - LIVE_WIN.xy, LIVE_WIN.zw - cuv);
+			if (min(wd.x, wd.y) > 0.0) {
+				vec3 soft = textureLod(TEXTURE, uv + 0.5, max(0.0, log2(px * float(textureSize(TEXTURE, 0).x))) + 2.2).rgb;
+				float ink = smoothstep(0.07, 0.26, dot(soft - col.rgb, vec3(0.333))) * smoothstep(0.42, 0.16, dot(col.rgb, vec3(0.333))) * (1.0 - marked);
+				float bd = cuv.x * 0.8 + cuv.y * 0.55 - lean.x * 0.5 - lean.y * 0.3 - mix(-1.1, 1.1, fract(t * 0.11)) * (1.0 - calm);
+				col.rgb += vec3(1.0, 0.70, 0.24) * ink * (0.07 + 0.60 * exp(-bd * bd * 24.0));
+			}
+		}
+		// The shadow of whoever's stepping out, on the frame
+		col.rgb *= 1.0 - 0.62 * vet_sh * (1.0 - vet_fig.a);
+		// The metalwork, round the edge and out past it
+		vec2 mu = vec2(cuv.x, cuv.y * aspect) / VET_SPAN + 0.5;
+		vec2 mdx = vec2(cdx.x, cdx.y * aspect) / VET_SPAN * 0.75, mdy = vec2(cdy.x, cdy.y * aspect) / VET_SPAN * 0.75;
+		if (min(min(mu.x, 1.0 - mu.x), min(mu.y, 1.0 - mu.y)) > 0.002 + 1.4 * length(mdx)) {        // (not up to its edge: the sheet's other half is there)
+			vec4 m = textureGrad(vet_sheet, vec2(mu.x * 0.66667, mu.y), mdx * vec2(0.66667, 1.0), mdy * vec2(0.66667, 1.0));
+			vec3 f = textureGrad(vet_sheet, vec2(0.66667 + clamp(mu.x, 0.004, 0.996) * 0.33333, mu.y * 0.5), mdx * vec2(0.33333, 0.5), mdy * vec2(0.33333, 0.5)).rgb;
+			if (vet_in < 1.0) {        // being forged: from the foot up, white hot where it's just come
+				float up = 1.0 - mu.y + (vnoise(mu * vec2(22.0, 30.0)) - 0.5) * 0.05;
+				float edge = vet_in * 1.5;
+				float heat = exp(-max(edge - up, 0.0) * 7.0) * smoothstep(1.5, 1.2, edge);
+				m.a *= smoothstep(0.0, 0.012, edge - up);
+				m.rgb = mix(m.rgb, mix(vec3(1.0, 0.30, 0.05), vec3(1.0, 0.95, 0.75), heat * heat), clamp(heat * 1.4, 0.0, 1.0));
+			}
+			if (m.a > 0.003) {
+				vec3 n = vec3(f.rg * 2.0 - 1.0, 0.0);
+				n.z = sqrt(max(0.02, 1.0 - dot(n.xy, n.xy)));
+				float sp = pow(max(dot(n, hl), 0.0), 26.0) * (1.0 - smoothstep(0.985, 1.0, n.z) * 0.6);
+				vec3 tone = veteran >= 3.0 ? vec3(1.0, 0.86, 0.52) : (veteran >= 2.0 ? vec3(0.88, 0.94, 1.0) : vec3(1.0, 0.72, 0.48));
+				m.rgb += tone * sp * 0.5 * (1.0 - 0.5 * dot(m.rgb, vec3(0.333)));
+				if (veteran >= 2.0) {      // a gleam that runs over it now and then
+					float gl = cuv.x * 0.7 + cuv.y * 0.6 - mix(-1.6, 1.6, fract(t / 6.0 + 0.3));
+					m.rgb += tone * m.rgb * exp(-gl * gl * 90.0) * 0.6 * (1.0 - calm);
+				}
+				m.rgb += vet_glow.rgb * f.b * (0.10 + 0.20 * pulse) * (0.4 + 0.3 * veteran);
+				if (scene_light.a > 0.0) m.rgb += scene_light.rgb * max(dot(n.xy, vec2(scene_dir.x, -scene_dir.y)), 0.0) * 0.35 * scene_light.a * m.rgb * 2.0;
+				if (burst_light.a > 0.0) m.rgb += burst_light.rgb * burst_light.a * max(dot(n, normalize(vec3(burst_dir.x, -burst_dir.y, 0.35))), 0.0) * 0.8 * m.rgb;
+				m.a *= step(0.0, lam);
+				float sum = m.a + card_a * (1.0 - m.a);
+				col.rgb = (m.rgb * m.a + col.rgb * card_a * (1.0 - m.a)) / max(sum, 0.001);
+				card_a = sum;
+			}
+		}
+		// And whoever's in the picture, over all of it: only the card's name and number stay in front
+		if (vet_fig.a > 0.003) {
+			float words = smoothstep(0.55, 0.78, min(printed.r, min(printed.g, printed.b))) * step(cuv.y, -0.385) * inside;
+			float fa = vet_fig.a * (1.0 - words) * step(0.0, lam);
+			float sum = fa + card_a * (1.0 - fa);
+			col.rgb = (vet_fig.rgb * fa + col.rgb * card_a * (1.0 - fa)) / max(sum, 0.001);
+			card_a = sum;
+		}
+		col.a = card_a;
+		inside = 1.0;
 	}
 	if (shine > 0.0 && calm < 0.5) {
 		// A glint crosses the card in the first ~2 s of every 6.5 s, then rests

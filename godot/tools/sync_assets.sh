@@ -70,6 +70,15 @@ for f in "$src"/live/*.webp; do
     case "$(basename "$f")" in *_p.webp|fx.webp|props.webp) mips=true ;; *) mips=false ;; esac
     [ -e "$imp" ] || printf '[remap]\n\nimporter="texture"\ntype="CompressedTexture2D"\n\n[params]\n\ncompress/mode=1\ncompress/lossy_quality=0.85\nmipmaps/generate=%s\ndetect_3d/compress_to=0\n' "$mips" > "$imp"
 done
+# Veteran cards' metalwork and scars (tools/blender/render_veterans.py, tools/live_art/make_scars.py): seen at every size, so with mipmaps
+mkdir -p "$dst/veteran"
+for f in "$src"/veteran/*.webp; do
+    [ -e "$f" ] || continue
+    cp "$f" "$dst/veteran/"
+    imp="$dst/veteran/$(basename "$f").import"
+    case "$(basename "$f")" in scars.webp) mode=0 ;; *) mode=1 ;; esac     # (the scars are numbers, not colours)
+    [ -e "$imp" ] || printf '[remap]\n\nimporter="texture"\ntype="CompressedTexture2D"\n\n[params]\n\ncompress/mode=%s\ncompress/lossy_quality=0.88\nmipmaps/generate=true\nprocess/fix_alpha_border=false\ndetect_3d/compress_to=0\n' "$mode" > "$imp"
+done
 # Everything at the top level except the unused frame art and the menu video (Godot can't play mp4)
 for f in "$src"/*.png "$src"/*.mp3; do
     [ "$(basename "$f")" = "Cropped_Frame.png" ] || cp "$f" "$dst/"

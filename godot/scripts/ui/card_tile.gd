@@ -15,7 +15,7 @@ var count_badge := ""    # bottom-left, e.g. "×2"
 var dimmed := false: set = set_dimmed
 var selected := false: set = set_selected   # outlined in gold (the Card Library's crafting pick)
 var rest_rotation := 0.0: set = set_rest_rotation   # degrees: laid by hand on a table; it straightens on hover
-var veteran := 0         # its veteran tier (Game.veterans): a badge, and foil from tier 2 (set before it's added)
+var veteran := 0         # its veteran tier (Game.veterans; UI.veteran_fx): set before it's added
 
 var _art: TextureRect
 var _name: Label
@@ -85,7 +85,7 @@ func _ready() -> void:
 	add_child(_art)
 	if art_tex:
 		_mat = UI.card_material(_art.size, int(card.get("rarity", 1)), Game.anim_card(card), true)
-		UI.veteran_fx(_mat, veteran)
+		UI.veteran_fx(_mat, veteran, card)
 		_art.material = _mat
 	set_process(false)
 	if art_tex == null:
@@ -231,14 +231,19 @@ func _draw() -> void:
 	draw_rect(Rect2(r.position + Vector2(4, 6 + 4 * _glow), r.size), Color(0, 0, 0, 0.4 + 0.2 * _glow))
 	draw_rect(r, Color("0d1020"))
 	var col := UI.rarity_color(card.get("rarity"))
-	draw_rect(r, UI.GOLD if _hover or selected else col, false, 6.0 if selected else 4.0 if _hover else 3.0)
+	if veteran > 0 and not selected:   # (its metal's its border: its rarity shines out from behind it)
+		for k in 4:
+			draw_rect(r.grow(1.0 + k * 2.0), Color(UI.GOLD if _hover else col, 0.34 * (1.0 - k / 4.0)), false, 2.5)
+	else:
+		draw_rect(r, UI.GOLD if _hover or selected else col, false, 6.0 if selected else 4.0 if _hover else 3.0)
 	if selected:
 		draw_rect(r.grow(5), Color(UI.GOLD, 0.45), false, 3.0)
 
 
 func _draw_overlay() -> void:
 	var f := UI.font()
-	UI.draw_level_stars(_overlay, Vector2(size.x / 2, 3.0), CardDB.striver_stage(card), clampf(size.x / 18.0, 6.0, 11.0))
+	# (on a veteran at the foot of its picture: its metal's crest is at the top)
+	UI.draw_level_stars(_overlay, Vector2(size.x / 2, 3.0 if veteran == 0 else size.y * 0.548), CardDB.striver_stage(card), clampf(size.x / 18.0, 6.0, 11.0))
 	if badge != "":   # (on the art's top right corner, just under the name strip, so the name stays readable)
 		var br := Rect2(size.x - 64, size.y * 0.135, 58, 28)
 		_overlay.draw_style_box(_pill(UI.GOLD), br)

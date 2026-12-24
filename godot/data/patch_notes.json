@@ -1,5 +1,16 @@
 [
     {
+        "version": "0.9.194",
+        "notes": [
+            "Veteran cards, remade. A veteran used to get a coloured frame; now it wears its clan's own metalwork: flames for the Arsonists, armour and cartridges for the Militia, chips and suits, rope and tentacles, bone, crystal, chain and spikes.",
+            "SEASONED is bronze. BATTLE-SCARRED is steel, and the card carries the marks of its fights: claw marks, blade cuts, bullet holes, cracks, scorches. Which ones goes by its clan and how it earned its rank, so every card's are its own.",
+            "STREET LEGEND is gold, with the clan's emblem on top: its scars are mended with gold, the ink of its picture turns to gold leaf, and on 128 cards whoever's in the picture steps out over the frame.",
+            "A card that reaches a new rank has its metal forged on in front of you after the match, one hammer blow at a time.",
+            "See what's coming: in the Card Library, or zoomed in on a card, press BRONZE, STEEL or GOLD in its mastery box to try the rank on.",
+            "All of it works on animated cards too, and on the table your opponent sees it as well."
+        ]
+    },
+    {
         "version": "0.9.193",
         "notes": [
             "All 19 arenas, remade from the ground up: neon in the puddles, moss between the flagstones, lava rivers, glass floors with something under them. Every one is packed to the edges, drawn in the game's own ink, and lit like a film.",

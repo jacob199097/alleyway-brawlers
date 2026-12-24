@@ -531,6 +531,7 @@ func _make_leader_views() -> void:
 			leaders[side] = v
 			Totem.warm(_clan_key(l))
 			Finisher.warm(_clan_key(l))
+			UI.VeteranLook.warm(_vets.get(side, {}), _clan_key(l))
 			_leader_seen[side] = l
 
 

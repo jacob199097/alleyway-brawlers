@@ -575,6 +575,7 @@ static func tex_size(t: Texture2D) -> Vector2:
 ## Tilt it with set_shader_parameter("y_rot" / "x_rot"); rarity 4+ gets holographic foil.
 ## The Wildcard back's roulette wheel as its own layer (shaders/card.gdshader roulette)
 const ROULETTE_TEX := preload("res://shaders/wildcard_roulette.png")
+const VeteranLook := preload("res://scripts/ui/veteran_look.gd")   # (veteran cards: metalwork, scars, figures stepping out)
 const LiveArt := preload("res://scripts/ui/live_art.gd")   # (animated cards whose pictures are alive)
 
 
@@ -1172,10 +1173,10 @@ const VETERAN_NAMES := ["", "SEASONED", "BATTLE-SCARRED", "STREET LEGEND"]
 const VETERAN_COLORS := [Color.WHITE, Color("d0905a"), Color("dfe8f8"), Color("ffd34d")]
 
 
-## A veteran card's frame in the card shader: its frame turns bronze (1), chrome (2) or gold (3).
-static func veteran_fx(m: ShaderMaterial, tier: int) -> void:
-	if m:
-		m.set_shader_parameter("veteran", float(tier))
+## A veteran card's look (ui/veteran_look.gd): its clan's metalwork in bronze (1), steel with its scars (2) or gold (3),
+## where its figure steps out of the picture.
+static func veteran_fx(m: ShaderMaterial, tier: int, card: Dictionary) -> void:
+	VeteranLook.apply(m, tier, card)
 
 
 ## Season borders (backend/economy/seasons.js honours): the rank a border is in → how lively it is
@@ -1233,8 +1234,8 @@ static func veteran_quests(id: String) -> Array:
 
 ## A card's mastery for the zoom and the library: its three quests in order, each done one earning the next
 ## veteran frame, with the one being worked on and how far along it is. `theirs`: a card in a duel that isn't
-## yours: only its owner's tier (their_xp: unused since the quests).
-static func veteran_box(id: String, tier: int, theirs := false, width := 560.0, their_xp := -1) -> Control:
+## yours: only its owner's tier (their_xp: unused since the quests). try_on(tier): buttons to see the card at each rank.
+static func veteran_box(id: String, tier: int, theirs := false, width := 560.0, their_xp := -1, try_on := Callable()) -> Control:
 	var t := mini(tier, 3)
 	if theirs:
 		return label("VETERAN  ·  %s" % VETERAN_NAMES[t], 19, VETERAN_COLORS[t]) if tier > 0 else null
@@ -1288,6 +1289,23 @@ static func veteran_box(id: String, tier: int, theirs := false, width := 560.0, 
 			bar.add_theme_stylebox_override("fill", box(tc, Color(0, 0, 0, 0), 0, 5))
 			bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			v.add_child(bar)
+	if try_on.is_valid():
+		var worn := HBoxContainer.new()
+		worn.add_theme_constant_override("separation", 8)
+		var said := label("SEE IT IN", 15, MUTED, true)
+		said.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		said.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		worn.add_child(said)
+		for i in range(0, 4):
+			if i == 0 and tier > 0:      # (it's never without its metal again)
+				continue
+			var b := button(["NOTHING", "BRONZE", "STEEL", "GOLD"][i], func():
+				Sfx.play("anvil", 1.0 + 0.05 * i, -9.0) if i > 0 else Sfx.play("click")
+				try_on.call(i), Vector2(92, 36), VETERAN_COLORS[i] if i > 0 else MUTED)
+			b.add_theme_font_size_override("font_size", 15)
+			b.tooltip_text = "Only a look: finish the quest to earn it." if i > tier else ""
+			worn.add_child(b)
+		v.add_child(worn)
 	return p
 
 
@@ -1345,7 +1363,7 @@ static func card_zoom(parent: Control, c: Dictionary, instant := false) -> void:
 		vet_id = str(c.get("art_url", c.get("cardId", vet_id)))
 	var vet := int(c.get("veteran", Game.veteran_tier(vet_id)))
 	if vet > 0:
-		veteran_fx(mat, vet)
+		veteran_fx(mat, vet, c)
 	var info := VBoxContainer.new()
 	info.position = Vector2(980, 230)
 	info.custom_minimum_size = Vector2(560, 0)
@@ -1364,7 +1382,7 @@ static func card_zoom(parent: Control, c: Dictionary, instant := false) -> void:
 	kind_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART   # (a long type line wraps, not off the edge)
 	kind_line.custom_minimum_size = Vector2(560, 0)
 	info.add_child(kind_line)
-	var vet_box := veteran_box(vet_id, vet, c.has("veteran") and not c.get("mine", false), 560.0, int(c.get("vet_xp", -1)))
+	var vet_box := veteran_box(vet_id, vet, c.has("veteran") and not c.get("mine", false), 560.0, int(c.get("vet_xp", -1)), func(i: int): VeteranLook.try_on(art, mat, i, c))
 	if vet_box:
 		info.add_child(vet_box)
 	if kind in ["gang_member", "leader"] and c.get("attack") != null:

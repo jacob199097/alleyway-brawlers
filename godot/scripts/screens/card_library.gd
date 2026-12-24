@@ -328,6 +328,12 @@ func _flip_anim(b: Button, c: Dictionary) -> void:
 		UI.rarity_fx(_hero_mat, int(c.get("rarity", 1)), randf(), c if _show_anim else {})
 
 
+## The mastery box's buttons: the big card as it'd be at a veteran rank.
+func _try_on(tier: int, c: Dictionary) -> void:
+	if _hero_mat:
+		UI.VeteranLook.try_on(_hero, _hero_mat, tier, c)
+
+
 func _anim_label(b: Button) -> void:
 	b.text = "■  SHOW STILL" if _show_anim else "▶  SHOW ANIMATED"
 
@@ -359,7 +365,7 @@ func _show_detail(c: Dictionary) -> void:
 	holder.add_child(_hero)
 	var vet := Game.veteran_tier(id)
 	if vet > 0 and _hero.texture:   # its veteran frame
-		UI.veteran_fx(_hero_mat, vet)
+		UI.veteran_fx(_hero_mat, vet, c)
 	_hero.modulate.a = 0.0
 	_hero.scale = Vector2.ONE * 0.9
 	var tw := _hero.create_tween().set_parallel()
@@ -395,7 +401,7 @@ func _show_detail(c: Dictionary) -> void:
 	var sub = c.get("subtype")
 	var line := "%s%s  ·  %s" % [kind, ("  ·  " + str(sub).to_upper()) if sub is String else "", str(UI.RARITY_LABEL.get(rarity, "")).to_upper()]
 	info.add_child(UI.label(line, 17, UI.rarity_color(rarity)))
-	var vet_box := UI.veteran_box(id, vet, false, 460)   # (room for the scroll bar)
+	var vet_box := UI.veteran_box(id, vet, false, 460, -1, _try_on.bind(c))   # (room for the scroll bar)
 	if vet_box:
 		info.add_child(vet_box)
 	if c.get("cardType") in ["gang_member", "leader"]:

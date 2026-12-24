@@ -1,0 +1,21 @@
+{
+    "_about": "How veteran cards look (scripts/ui/veteran_look.gd, card_core.gdshaderinc). styles: each clan's metalwork (tools/blender/render_veterans.py -> assets/veteran/<style>_<tier>.webp: fire, guns, cards, water, grave, void or brawl; a clan not listed: brawl) and what shines in it (glow). scar: the mark its fights leave (claw, slash, hole, shot, crack, shatter, burn, scrape: tools/live_art/make_scars.py). earned: marks by how the card earned its rank (UI.veteran_kind). size: how big each is, in card widths (half its side). Where the marks go on each card, and whose figure steps out of its frame, is in veteran_cards.json (tools/live_art/make_cuts.py).",
+    "styles": {
+        "arsonists": {"style": "fire", "glow": "ff6a14", "scar": "burn"},
+        "militia": {"style": "guns", "glow": "9dff2a", "scar": "hole"},
+        "wildcard": {"style": "cards", "glow": "ff2a3c", "scar": "slash"},
+        "pirates": {"style": "water", "glow": "1fffcf", "scar": "claw"},
+        "underworld": {"style": "grave", "glow": "b23cff", "scar": "claw"},
+        "nebula": {"style": "void", "glow": "7c62ff", "scar": "shatter"},
+        "neutral": {"style": "brawl", "glow": "ff2a90", "scar": "crack"}
+    },
+    "earned": {
+        "leader": ["hole", "slash", "shatter"],
+        "striver": ["slash", "claw", "scrape"],
+        "heavy": ["crack", "shatter", "hole"],
+        "effects": ["burn", "shatter", "crack"],
+        "card": ["burn", "scrape", "shot"],
+        "character": ["claw", "shot", "slash"]
+    },
+    "size": {"claw": 0.155, "slash": 0.165, "hole": 0.125, "shot": 0.13, "crack": 0.17, "shatter": 0.15, "burn": 0.15, "scrape": 0.15}
+}

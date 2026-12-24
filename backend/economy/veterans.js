@@ -2,8 +2,8 @@
 
 /**
  * VETERAN CARDS: each card has three mastery quests (godot/data/veteran_quests.json, by what the card is:
- * questKind), done in order; each one done earns the card its next tier, shown as its frame: bronze, chrome,
- * gold. The server counts them from the matches it runs: a match's events go through track() (socket/
+ * questKind), done in order; each one done earns the card its next tier, shown on the card: its clan's metalwork in
+ * bronze, steel (and scars), then gold (godot/scripts/ui/veteran_look.gd). The server counts them from the matches it runs: a match's events go through track() (socket/
  * onlineMatch.js, coopMatch.js), and at the end record() adds them to the card's row, with a play for every
  * card the player played (summoned, set, used, their leader) and a win if they won. Purely cosmetic: both
  * players see the frames in a duel (the match profiles' `vets`), and each other's card XP in the card zoom

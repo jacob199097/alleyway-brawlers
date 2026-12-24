@@ -238,7 +238,7 @@ func _site_scene(s: Dictionary) -> void:
 			b.pressed.emit()
 			break
 	var waited := 0.0
-	while d._playing and waited < 6.0:
+	while d._playing and waited < 15.0:
 		await get_tree().create_timer(0.2).timeout
 		waited += 0.2
 	d._queue.clear()
@@ -1235,6 +1235,30 @@ func _run() -> void:
 				veil.add_child(tile)
 			row += 1
 		await _shot("v01_frames", 1.5)
+		Game.go("card_library")      # (some of them veterans; then one tried on in gold, and zoomed in on)
+		await get_tree().create_timer(2.5).timeout
+		var lib = _screen()
+		var some: Array = lib.find_children("*", "Control", true, false).filter(func(n): return n is CardTile)
+		for i in some.size():
+			var id := str(some[i].card.get("id", ""))
+			Game.veterans[id] = {"tier": i % 4, "kos": 2, "wins": 1}
+		lib._detail_id = ""
+		lib._render()
+		await _shot("v02_library", 1.5)
+		var one: Dictionary = CardDB.get_card("card_arso_001")
+		lib._show_detail(one)
+		await get_tree().create_timer(0.5).timeout
+		for b in lib.find_children("*", "Button", true, false):
+			if b.text == "GOLD":
+				b.pressed.emit()
+				break
+		await _shot("v03_try_gold", 0.45)
+		await _shot("v04_tried_gold", 1.0)
+		var z: Dictionary = CardDB.get_card("card_pira_013").duplicate()
+		z.veteran = 2
+		z.mine = true
+		UI.card_zoom(lib, z, true)
+		await _shot("v05_zoom", 1.2)
 		get_tree().quit()
 		return
 	if "--turf-map" in OS.get_cmdline_user_args():   # (the turf map, veteran cards, a CPU match in a district)

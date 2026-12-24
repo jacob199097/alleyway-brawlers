@@ -55,11 +55,13 @@ cards don't pay for it). It stays still with Animated Card Art off and in Photos
 For new or repainted animated cards, after step 2 below:
 ```
 python tools/live_art/make_layers.py                      # only makes what's new or changed (pip install onnxruntime numpy pillow)
+python tools/live_art/make_cuts.py                        # veteran cards: who steps out of the frame at gold, where the scars go (pip install scipy)
 python tools/live_art/set_lines.py my_lines.txt           # "pira_054 | lamp .2 .3 .5 gold; rain 1" per line; it checks each
 godot/tools/sync_assets                                    # then let Godot import
 godot --path godot --resolution 1920x1080 res://tests/live_preview.tscn -- <folder> pira_054      # pictures of them, tilted both ways
 ```
-It ships with a game update (a patch will do). `tests/live_test.tscn` checks every line. A card whose picture changes needs its layers
+It ships with a game update (a patch will do). `tests/live_test.tscn` checks every line and every card's veteran directions
+(`godot/data/veteran_cards.json`). A card without any still becomes a veteran: its scars go in the usual places and its figure stays in. A card whose picture changes needs its layers
 made again, or the old relief stays under the new picture.
 
 ## 2. Import on the PC

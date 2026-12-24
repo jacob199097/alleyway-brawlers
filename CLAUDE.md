@@ -102,7 +102,10 @@
   `thump` + `debris` (duel.gd `_hit_layers`). No voices or announcer (tried in 0.9.173, removed on request: don't add them back unasked).
 - The turf map (weekly clan control of districts = the arenas) is `backend/economy/territory.js` + `screens/territory.gd`;
   veteran cards (three mastery quests per card, `godot/data/veteran_quests.json`, counted by the server from match events
-  → a bronze / chrome / gold frame, card.gdshader) are `backend/economy/veterans.js`.
+  → bronze / steel / gold) are `backend/economy/veterans.js`. How they look: `ui/veteran_look.gd` + `card_core.gdshaderinc`, by the clan's style in
+  `godot/data/veterans.json` (metalwork `tools/blender/render_veterans.py` → `assets/veteran`; scars `tools/live_art/make_scars.py`), and per card
+  `veteran_cards.json` + `assets/live/<id>_c.webp` (who steps out of the frame at gold, where the scars go: `tools/live_art/make_cuts.py`, run it for
+  new cards). A new rank is forged on after the match (`ui/veteran_forge.gd`). Pictures: `tests/veteran_preview.tscn`.
 - Crews (up to 20 players; influence won on the turf map counts for the crew too: a weekly goal that pays its members, its standing, the
   districts it leads): `backend/economy/crews.js` (every number at its top) + `routes/crews.js`, `screens/crew.gd`, `ui/crew_badge.gd`.
 - Game feel in a match: cards by their weight (`duel/weight_fx.gd`; what a landing throws up is an arena's `ground`, how its sounds ring

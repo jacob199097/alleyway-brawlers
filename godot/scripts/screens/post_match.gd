@@ -7,6 +7,7 @@ extends Screen
 const Cutscene := preload("res://scripts/ui/cutscene.gd")
 const CrewBadge := preload("res://scripts/ui/crew_badge.gd")
 const PlayOfMatch := preload("res://scripts/ui/play_of_match.gd")
+const VeteranForge := preload("res://scripts/ui/veteran_forge.gd")
 const ART_SIZE := Vector2(920, 613)     # victory.png / defeat.png are 1536×1024
 const ART_POS := Vector2(500, 0)
 
@@ -34,6 +35,7 @@ var _fx: ShaderMaterial      # full-screen shockwave, colour split, impact frame
 var _shake := 0.0
 var _dot: Texture2D          # soft round particle
 var _add := CanvasItemMaterial.new()
+var _rank_layer: Control       # a new rank, while it's shown
 var _showcase: HBoxContainer   # level-up rewards: new emblem, profile picture, free pack button
 
 
@@ -92,9 +94,12 @@ func _ready() -> void:
 		get_tree().create_timer(3.2 + INTRO).timeout.connect(func():
 			if is_inside_tree():
 				load("res://scripts/ui/card_school.gd").open(self, ["progress"]))
-	for v in (d.get("veterans") if d.get("veterans") is Array else []):
-		if v is Dictionary:
-			_new_veteran(v)
+	var vets: Array = (d.get("veterans") if d.get("veterans") is Array else []).filter(func(v): return v is Dictionary and not CardDB.get_card(str(v.get("id", ""))).is_empty())
+	for v in vets:
+		_new_veteran(v)
+	if not vets.is_empty() and not d.get("forged", false) and DisplayServer.get_name() != "headless" and not "--autoplay" in OS.get_cmdline_user_args():
+		d.forged = true
+		_forge(vets)
 	if d.get("online", false):
 		Game.load_veterans()   # (the library and the next duel show the new marks)
 	_submit(d)
@@ -1192,6 +1197,7 @@ func _rank_up(rank: String) -> void:
 	await get_tree().create_timer(1.2 + INTRO).timeout
 	var col: Color = RANK_COLORS.get(rank, UI.GOLD)
 	var layer := Control.new()
+	_rank_layer = layer
 	layer.size = Vector2(1920, 1080)
 	layer.z_index = 70
 	layer.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -1361,6 +1367,17 @@ func _new_veteran(v: Dictionary) -> void:
 	t.tween_interval(1.6 + INTRO)
 	t.tween_callback(func(): Sfx.play("promote", 1.15, -4.0))
 	t.tween_property(tile, "scale", Vector2.ONE, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+## Then its new metal's forged on, big, over the results (three cards at most: the rest are in the row).
+func _forge(vets: Array) -> void:
+	await get_tree().create_timer(3.4 + INTRO).timeout
+	while is_inside_tree() and _rank_layer != null and is_instance_valid(_rank_layer):   # (a new rank first)
+		await get_tree().process_frame
+	for v in vets.slice(0, 3):
+		if not is_inside_tree():
+			return
+		await VeteranForge.open(self, str(v.id), int(v.get("tier", 1))).closed
 
 
 ## A newly unlocked profile picture, next to the new level's emblem.

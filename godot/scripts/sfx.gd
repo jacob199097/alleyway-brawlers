@@ -184,6 +184,15 @@ func _r_slam() -> AudioStream:
 			+ _noise(st, 0.3) * exp(-t * 28.0) * 0.6)
 
 
+## A hammer on an anvil (a veteran card's metal being forged, ui/veteran_forge.gd): the blow, and the steel ringing after it.
+func _r_anvil() -> AudioStream:
+	return _render(1.3, func(t, st):
+		var ring := 0.0
+		for p in [[587.0, 0.34, 3.2], [1218.0, 0.30, 4.0], [1933.0, 0.22, 5.5], [2847.0, 0.20, 7.5], [4410.0, 0.12, 12.0]]:
+			ring += sin(TAU * p[0] * t) * p[1] * exp(-t * p[2])
+		return ring * 0.75 + _noise(st, 0.85) * exp(-t * 90.0) * 0.8 + _sweep(st, lerpf(220.0, 70.0, minf(t / 0.08, 1.0))) * exp(-t * 26.0) * 0.6)
+
+
 func _r_heavy() -> AudioStream:
 	return _render(0.9, func(t, st):
 		return _sweep(st, lerpf(110.0, 28.0, minf(t / 0.5, 1.0))) * exp(-t * 4.0) * 1.0 \

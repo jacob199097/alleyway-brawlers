@@ -65,6 +65,8 @@ const LIGHTER = [
       params: { 'process/size_limit': 2560 } },
     { test: (p) => /^assets\/city\/.*_z\.png\.import$/.test(p),   // (numbers, not colours: made smaller, its windows would run into each other)
       params: { 'process/size_limit': 0 } },
+    { test: (p) => /^assets\/veteran\/[a-z]+_\d\.webp\.import$/.test(p),   // veteran cards' metalwork
+      params: { 'process/size_limit': 1024 } },
     { test: (p) => p === 'assets/live/fx.webp.import',   // and their effects
       params: { 'process/size_limit': 2048 } },
     { test: (p) => p.endsWith('.png.import'),   // everything else: the menu signs, title, card backs, ... are

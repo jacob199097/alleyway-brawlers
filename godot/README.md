@@ -128,6 +128,7 @@ Everything 3D is built by scripts in `tools/blender` (Blender 5.3; each file's t
 | `set_turf.py` | The turf map's city, every district the arena it is. |
 | `render_turf.py` | Films it (as `render_arena.py` does an arena), and says where its districts and streets are in the still picture. |
 | `render_rooms.py` | Films the rooms behind the menus (the vault, the locker room, the bar...), each a function in it. |
+| `render_veterans.py` | Veteran cards' metalwork: seven styles (`godot/data/veterans.json` says which clan wears which), each in bronze, steel and gold (`-- <folder> full [style[:tier]]`, about 35 s each, into `assets/veteran`). |
 | `render_icons.py` | The small pictures of things: coins, Dust, trophies, a padlock... (256 pixels), and the gloves of Scissors Paper Rock (`rock paper scissors`, 512) |
 | `make_city.py` | Story Mode's city, every district a clan's. |
 | `render_city.py` | Films it: the whole of it and each district, with the lights on, off, and whose light is where. |
@@ -219,7 +220,7 @@ godot --headless --fixed-fps 60 --path godot res://tests/near_bot.tscn -- host -
 godot --headless --fixed-fps 60 --path godot res://tests/near_bot.tscn -- guest --near-key=anna --find --autoplay
 ```
 
-Animated cards: `tests/live_test.tscn` checks every card's directions, `tests/live_preview.tscn` photographs them.
+Animated cards: `tests/live_test.tscn` checks every card's directions, `tests/live_preview.tscn` photographs them; `tests/veteran_preview.tscn` does veteran cards.
 
 ## Notes
 - Cards use the compatibility renderer, with mipmaps and BC7 compression on import, so card art

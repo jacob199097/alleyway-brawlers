@@ -27,7 +27,7 @@ const SITE = join(ROOT, 'website');
 const PORT = 3999;
 
 // tour mode (its folder in builds/site_shots/) → the tour's flags
-const MODES = { site: ['--site', '--autoplay'], 'turf-map': ['--turf-map'] };
+const MODES = { site: ['--site', '--autoplay', '--no-intro'], 'turf-map': ['--turf-map'] };
 const TURF_BOSS = 'veyr';   // (SITE_BOSS in screens_tour.gd)
 
 // [name on the site, screenshot, caption, what it shows (for screen readers), tags]
