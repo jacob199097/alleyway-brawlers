@@ -225,7 +225,7 @@ const routes = {
     'GET /api/veterans': () => {
         const ids = [...deckCards.keys()].map(id => byId.get(id)?.art_url).filter(Boolean);   // (the catalogue's ids, as matches record them)
         const pool = [...new Set(ids.length ? ids : cards.map(c => c.id))].slice(0, 6);
-        return [200, { tiers: VET_TIERS, cards: Object.fromEntries(pool.map((id, i) => [id, { wins: vetWins(i), plays: vetWins(i) + 4, xp: vetXp(i), tier: vetTier(vetXp(i)) }])) }];
+        return [200, { tiers: VET_TIERS, cards: Object.fromEntries(pool.map((id, i) => [id, { wins: vetWins(i), plays: vetWins(i) + 4, xp: vetXp(i), tier: vetTier(vetXp(i)), kos: [118, 41, 24, 8, 3, 0][i] ?? 0 }])) }];
     },
     // Crews (backend/economy/crews.js): five made-up ones; the player starts in none, invited by one (MOCK_CREW=1: the boss of one)
     'GET /api/crews': () => [200, { crew: myCrew, invites: myCrew ? [] : [{ ...CREWS[1], members: 7 }], asked: [], goals: [{ at: 40, karat: 50 }, { at: 100, karat: 100 }, { at: 200, karat: 200 }],
@@ -550,7 +550,13 @@ const serviceDeps = {
     async veteranTiers(playerId, ids) {
         return Object.fromEntries(ids.map((id, i) => [id, [3, 2, 1][i % 3]]));
     },
-    async recordVeterans(playerId, ids, won) {
+    recordMatch: process.env.MOCK_RECORD ? async () => [] : undefined,   // (MOCK_RECORD=1: what follows a match is recorded, veterans too)
+    animatedCards: async (playerId, ids) => (process.env.MOCK_ANIMATED ? ids : []),   // (MOCK_ANIMATED=1: every card in a match moves)
+    async veteranKos(playerId, ids) {
+        return Object.fromEntries(ids.map((id, i) => [id, [118, 41, 9][i % 3]]));
+    },
+    async recordVeterans(playerId, ids, won, t) {
+        console.log('VETERAN KOS', byPlayerId(playerId)?.username, JSON.stringify(Object.fromEntries(Object.entries(t?.cards || {}).filter(([, c]) => c.kos).map(([id, c]) => [id, c.kos]))));
         return won && ids[0] ? [{ id: ids[0], tier: 2, name: 'Battle-Scarred' }] : [];
     },
     async recordInfluence({ district, clan, outcome }) {

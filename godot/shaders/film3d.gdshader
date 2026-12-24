@@ -78,7 +78,7 @@ void fragment() {
 		if (hidden > 0.0) { c = mix(c, texture(back, uv).rgb, hidden); }
 	}
 	vec3 l = texture(lamps, uv).rgb;
-	float breathe = still > 0.5 ? 0.0 : (lump(vec2(TIME * 1.3, floor(uv.x * 5.0) * 3.0)) - 0.5) * 0.10;
+	float breathe = still > 0.5 ? 0.0 : (lump(vec2(TIME * 1.3, uv.x * 5.0)) - 0.5) * 0.10;
 	c += l * (breathe * 0.6 + flare * 0.7) * (1.0 - hidden);
 	c *= 1.0 + m.b * (still > 0.5 ? 0.0 : 0.5 * (lump(stood.xz * 1.3 + vec2(TIME * 0.25, TIME * 0.1)) - 0.45));
 	for (int i = 0; i < 4; i++) {

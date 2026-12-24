@@ -24,6 +24,11 @@ float noise(vec2 p) {
 	return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
 }
 
+// How far the light of a 160 px patch has swelled just now: each on its own rhythm.
+float beat(vec2 patch_at) {
+	return 0.5 + 0.5 * sin(TIME * (0.7 + hash(patch_at + 7.0) * 1.5) + hash(patch_at) * 6.2832);
+}
+
 void fragment() {
 	vec3 tex = texture(TEXTURE, UV).rgb;
 	float hi = max(tex.r, max(tex.g, tex.b));
@@ -32,16 +37,20 @@ void fragment() {
 	vec2 px = UV * tex_size;
 	vec3 col = COLOR.rgb;
 
-	// Neon: bright, saturated light swells and fades; each patch of the mat on its own rhythm,
-	// and once in a while one stutters for a moment
+	// Neon: bright, saturated light swells and fades; each patch of the mat on its own rhythm, each
+	// rhythm passing softly into the next one's (a hard edge shows as a square on gold rings and
+	// nebulas), and once in a while one stutters for a moment
 	float lit = smoothstep(0.4, 0.85, hi) * smoothstep(0.3, 0.65, sat);
-	vec2 zone = floor(px / 160.0);
-	float speed = 0.7 + hash(zone + 7.0) * 1.5;
-	float pulse = 0.5 + 0.5 * sin(TIME * speed + hash(zone) * 6.2832);
+	vec2 g = px / 160.0 - 0.5;
+	vec2 zone = floor(g);
+	vec2 e = smoothstep(vec2(0.0), vec2(1.0), g - zone);
+	float pulse = mix(mix(beat(zone), beat(zone + vec2(1.0, 0.0)), e.x), mix(beat(zone + vec2(0.0, 1.0)), beat(zone + vec2(1.0, 1.0)), e.x), e.y);
 	// (the stutter: off, on, off... dying out, as its buzz plays)
 	float stutter = 0.0;
-	if (stutter_k >= 0.0 && distance(zone, stutter_zone) < 0.5) {
-		stutter = step(0.45, fract(stutter_k * 7.0 + 0.3)) * (1.0 - smoothstep(0.75, 1.0, stutter_k));
+	if (stutter_k >= 0.0) {
+		vec2 off = abs(px - (stutter_zone + 0.5) * 160.0);
+		stutter = step(0.45, fract(stutter_k * 7.0 + 0.3)) * (1.0 - smoothstep(0.75, 1.0, stutter_k))
+			* (1.0 - smoothstep(55.0, 100.0, max(off.x, off.y)));
 	}
 	// (only real tubes stutter, the brightest and most saturated, and they dim to their unlit glass,
 	// never to black: other bright colour in the patch, felt, gold, sparks, stays as it is)

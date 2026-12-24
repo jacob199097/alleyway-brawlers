@@ -529,6 +529,7 @@ func _turf_map_shots() -> void:
 		await _shot("t02b_zoomed", 1.5)
 		tm._zoom_to = 1.0
 		tm._pos_to = tm._clamp_pos(tm._pos_to, 1.0)
+		await _until(func() -> bool: return tm._zoom < 1.01)
 		await get_tree().create_timer(1.0).timeout
 	tm._open(tm._data.districts[0])
 	await _shot("t03_district", 0.8)

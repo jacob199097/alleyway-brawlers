@@ -8,6 +8,8 @@ extends Node
 ## server's CPU instead of queueing; Ranked is against players only), "--ffa" (joins a
 ## free-for-all lobby, readies up, and plays its seat), "--turf=<boss>:<level>" (quick-matches Turf Defense
 ## for that boss level and plays its seat with its partner).
+## At the end it prints the KOs its veterans' tags counted (duel.gd _count_ko): the mock server prints its own count of the
+## same match ("VETERAN KOS"), and the two must be the same.
 
 const TIMEOUT_SECS := 900.0
 
@@ -16,6 +18,8 @@ var _elapsed := 0.0
 var _dropped := false
 var _conceded := false
 var _readied := false
+var _kos_before := {}
+var _kos_after := {}
 
 
 func _ready() -> void:
@@ -31,6 +35,9 @@ func _run() -> void:
 	get_tree().root.add_child(holder)
 	get_tree().current_scene = holder
 	var r := await Api.request("POST", "/api/auth/login", {"email": _email, "password": "x"})
+	for i in 5:   # (a busy computer, or frames sped up: it gives up before the server has answered)
+		if not r.ok:
+			r = await Api.request("POST", "/api/auth/login", {"email": _email, "password": "x"})
 	if not r.ok:
 		_finish(1, "login failed: " + r.error)
 		return
@@ -72,6 +79,10 @@ func _process(delta: float) -> void:
 		_readied = true
 		print("[%s] in the lobby: ready" % _email)
 		scene._toggle_ready()
+	if scene.name == "Duel" and scene.get("_vet_kos") != null and scene._vet_kos.has("player"):
+		if _kos_before.is_empty():
+			_kos_before = scene._vet_kos.player.duplicate()
+		_kos_after = scene._vet_kos.player.duplicate()
 	if scene.name == "Duel" and scene.get("duel") != null and scene.duel.turn >= 3:
 		if "--drop" in args and not _dropped:
 			_dropped = true
@@ -94,5 +105,10 @@ func _process(delta: float) -> void:
 
 func _finish(code: int, msg: String) -> void:
 	set_process(false)
+	var kos := {}
+	for id in _kos_after:
+		if int(_kos_after[id]) > int(_kos_before.get(id, 0)):
+			kos[id] = int(_kos_after[id]) - int(_kos_before.get(id, 0))
+	print("[%s] tags counted %s" % [_email, JSON.stringify(kos)])
 	print("[%s] %s" % [_email, msg])
 	get_tree().quit(code)
