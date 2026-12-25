@@ -160,7 +160,7 @@ static func icon(L: CanvasItem, kind: String, c: Vector2, r: float, col: Color) 
 
 
 ## A badge: the icon on a dark disc ringed in its colour. `parts` cuts the ring into that many arcs (the
-## turns a timed status has left; 0: a whole ring). `text` sits on a plate to its right, in the game's
+## turns a timed status has left; 0, or too many to tell apart: a whole ring). `text` sits on a plate to its right, in the game's
 ## lettering. Returns the badge's full width.
 static func badge(L: CanvasItem, kind: String, at: Vector2, r: float, col: Color, text := "", parts := 0, pop := 0.0, open := 1.0) -> float:
 	var font: Font = UI.font_of("label")
@@ -185,7 +185,7 @@ static func badge(L: CanvasItem, kind: String, at: Vector2, r: float, col: Color
 	L.draw_circle(at, rr, INK)
 	if pop > 0.01:
 		L.draw_circle(at, rr, Color(col, 0.45 * pop))
-	if parts <= 1:
+	if parts <= 1 or parts > 12:
 		L.draw_arc(at, rr, 0.0, TAU, 32, col, maxf(1.5, r * 0.16), true)
 	else:   # (one arc per turn left)
 		var gap := 0.42

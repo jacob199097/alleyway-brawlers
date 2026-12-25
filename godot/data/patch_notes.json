@@ -1,5 +1,11 @@
 [
     {
+        "version": "0.9.204",
+        "notes": [
+            "Fixed: a match could freeze once a character was SILENCED for as long as it stays on the field (by Omen, Viktor or Blackbeard's Curse)."
+        ]
+    },
+    {
         "version": "0.9.203",
         "notes": [
             "COMBO: a PROMOTE counts now, and a chain lasts until your next turn. So Ashfang LV3 and Cinderclaw LV3 get their COMBO at last, even when they PROMOTE on your opponent's turn.",

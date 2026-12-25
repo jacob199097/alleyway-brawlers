@@ -10,6 +10,8 @@ var prompts := {}
 var set_slot := -1          # where the test's Hustle was set
 var set_activated := false
 var _done := false          # (it has ended the test itself)
+var _failed := false        # a check failed: nothing after it may call the test passed
+static var _tries := 0      # matches over before there was anything to see: another one is played
 var set_broken := 0         # times the CPU destroyed it first (its deck can break face-down cards)
 
 
@@ -28,9 +30,24 @@ func _ready() -> void:
 ## and everything in it that waits (the watchdog too), so nobody would be left to end the test. It ends here, with what it saw.
 func _left() -> void:
 	var tree := Engine.get_main_loop() as SceneTree
-	if tree.root.is_queued_for_deletion() or _done:
+	if tree.root.is_queued_for_deletion() or _done or _failed:
 		return
 	print("UI smoke: the match ended first: summons %d, attacks %d, set Hustle activated %s, prompts answered %s" % [summons, attacks, set_activated, prompts])
+	_end()
+
+
+## Passed, if it has seen a character deployed and the set Hustle activated. A match can be lost before that (turn 6,
+## with nothing to deploy in hand): then it plays another one, twice at most.
+func _end() -> void:
+	if _failed:
+		return
+	_done = true
+	var tree := Engine.get_main_loop() as SceneTree
+	if (summons < 1 or not set_activated) and _tries < 2:
+		_tries += 1
+		print("UI smoke: over too soon, another match")
+		tree.change_scene_to_file.call_deferred("res://tests/ui_smoke.tscn")
+		return
 	tree.quit(0 if summons >= 1 and set_activated else 1)
 
 
@@ -50,6 +67,7 @@ func _watchdog() -> void:
 			WATCHDOG_SECS, d.turn, d.active, d.phase, d.winner, JSON.stringify(d.pending).left(400),
 			str(duel_screen.get("_mode")), str(duel_screen.get("_playing")), (duel_screen.get("_queue") as Array).size() if duel_screen.get("_queue") is Array else -1])
 	print("UI smoke: summons %d, attacks %d, prompts %s (stopped by the watchdog)" % [summons, attacks, prompts])
+	_failed = true
 	tree.quit(1)
 
 
@@ -61,6 +79,7 @@ func _prompt_check() -> void:
 		await get_tree().process_frame
 	if duel_screen.get("duel") == null:
 		push_error("UI smoke failed: the duel screen didn't load")
+		_failed = true
 		get_tree().quit(1)
 		return
 	var d: DuelState = duel_screen.duel
@@ -88,6 +107,24 @@ func _prompt_check() -> void:
 	_check(answered == ["a"], "prompt answer reaches the rules")
 	_check(d.pending.is_empty(), "prompt cleared")
 	prompts["test"] = prompts.get("test", 0) + 1
+
+
+## A card SILENCED for as long as it stays on the field: its badge's ring is whole, and no number of turns is shown (it
+## was cut into a million arcs, one per turn "left", every frame: the match froze).
+func _for_good_check() -> void:
+	var v: CardView = duel_screen.hand.player[0]
+	var was := [v.card, v.statuses]
+	v.card = v.card.duplicate(true)
+	v.card.silence_until = DuelState.FOREVER
+	v.statuses = ["silence"]
+	var from := Time.get_ticks_msec()
+	for i in 3:
+		await get_tree().process_frame
+	_check(Time.get_ticks_msec() - from < 1500, "a card SILENCED for good is drawn at once (3 frames took %d ms)" % (Time.get_ticks_msec() - from))
+	_check(CardView.turn_now > 0 and CardView.status_turns(v.card, "silence") == 0 and CardView.status_words(v.card, "silence") == CardView.STATUS_STYLE.silence[2],
+		"SILENCED for good shows no turns (%s)" % CardView.status_words(v.card, "silence"))
+	v.card = was[0]
+	v.statuses = was[1]
 
 
 ## A Hustle (Supernova Run) drawn, then SET FACE DOWN from its menu into a back-row slot; with the
@@ -163,6 +200,7 @@ func _try_activate_set() -> bool:
 
 func _run() -> void:
 	await _prompt_check()
+	await _for_good_check()
 	# The duel's sound: its music (your clan's theme, or the plain duel track for a clan without one), the
 	# street ambience, the stingers and the neon buzz have recordings
 	var theme: String = "clan_" + str(duel_screen._clan_of("player"))
@@ -227,10 +265,9 @@ func _run() -> void:
 	await _keyword_fx()
 	print("UI smoke: summons %d, attacks %d, set Hustle activated %s (destroyed first %d times), turn %d, prompts answered %s" % [
 		summons, attacks, set_activated, set_broken, duel_screen.duel.turn if is_instance_valid(duel_screen) else -1, prompts])
-	# (the main loop, not get_tree(): a match that ends while this waits takes the game to the post-match
+	# (it goes by the main loop, not get_tree(): a match that ends while this waits takes the game to the post-match
 	# screen, which frees this scene, and get_tree() is then null: the process would never quit)
-	_done = true
-	(Engine.get_main_loop() as SceneTree).quit(0 if summons >= 1 and set_activated else 1)
+	_end()
 
 
 ## The new keywords' moments (BRACE, RECKLESS, RALLY, HEIST, ECHO, DEBT, a CONFUSED attacker) played on the
@@ -363,4 +400,5 @@ func _first_enabled_button(n: Node) -> BaseButton:
 func _check(ok: bool, what: String) -> void:
 	if not ok:
 		push_error("UI smoke failed: " + what)
+		_failed = true
 		get_tree().quit(1)

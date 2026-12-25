@@ -60,11 +60,11 @@ static func status_amount(c: Dictionary, k: String) -> String:
 	return ""
 
 
-## How many turns a timed status still has, this one included (0: it doesn't run out, or isn't known)
+## How many turns a timed status still has, this one included (0: it doesn't run out, like a SILENCE for good, or isn't known)
 static func status_turns(c: Dictionary, k: String) -> int:
 	if c.get(k) is Dictionary:   # (BURN, POISON: the ticks they have left)
 		return maxi(0, int(c[k].get("left", 0)))
-	if not STATUS_UNTIL.has(k) or not c.has(STATUS_UNTIL[k]) or turn_now <= 0:
+	if not STATUS_UNTIL.has(k) or not c.has(STATUS_UNTIL[k]) or turn_now <= 0 or int(c[STATUS_UNTIL[k]]) >= DuelState.FOREVER:
 		return 0
 	return maxi(0, int(c[STATUS_UNTIL[k]]) - turn_now + 1)
 
