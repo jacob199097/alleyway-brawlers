@@ -1,5 +1,11 @@
 [
     {
+        "version": "0.9.200",
+        "notes": [
+            "The attack forecast is right in a few rare cases it got wrong: BRACE against a card with its ATK and DEF swapped, a RECKLESS attack that wins the match, and a SILENCED card whose effect goes off when it's KO'd."
+        ]
+    },
+    {
         "version": "0.9.199",
         "notes": [
             "DAILY PUZZLE (press PLAY): one board a day, the same for everyone, and one turn to win it in. Solving it pays up to 125 Karat, and every seventh day in a row brings a free pack too.",

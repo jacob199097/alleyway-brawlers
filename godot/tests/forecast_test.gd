@@ -1,7 +1,7 @@
 extends SceneTree
 ## The attack forecast (scripts/duel/forecast.gd) against what the rules then do: CPU against CPU, and every attack that
 ## the forecast is sure of must meet with its numbers, do what it says and cost the Morale it says.
-## Run:  godot --headless --path godot --script res://tests/forecast_test.gd [-- <games>]
+## Run:  godot --headless --path godot --script res://tests/forecast_test.gd [-- <games> [<the first one's number>]]
 
 const Forecast := preload("res://scripts/duel/forecast.gd")
 const Golden := preload("res://tests/export_golden.gd")   # (its made-up effects: every kind there is)
@@ -12,10 +12,11 @@ func _init() -> void:
 	var games := int(args[0]) if not args.is_empty() else 240
 	var starters: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/starters.json"))
 	var clans: Array = starters.keys()
+	var first := int(args[1]) if args.size() > 1 else 0
 	var rng := RandomNumberGenerator.new()
 	var seen := {"sure": 0, "unsure": 0, "wrong": 0}
 	var results := {}
-	for g in games:
+	for g in range(first, first + games):
 		rng.seed = 500 + g
 		seed(500 + g)
 		var setup := {"decks": {}, "hideouts": {}, "leaders": {}}
@@ -70,7 +71,7 @@ func _init() -> void:
 				continue
 			seen.sure += 1
 			results[f.result] = int(results.get(f.result, 0)) + 1
-			var why := _compare(f, evs, side, foe)
+			var why := _compare(f, evs, side, foe, int(a.from), int(a.target))
 			if f.win != (int(was.theirs) - f.hurt <= 0) or (f.win and d.winner == ""):
 				why = "the match didn't end"
 			if why != "":
@@ -91,7 +92,7 @@ func _cards(list: Array) -> Array:
 
 
 ## "" when it went as forecast. (Only up to what the brawl itself did: effects set off by it come after.)
-func _compare(f: Dictionary, evs: Array, side: String, foe: String) -> String:
+func _compare(f: Dictionary, evs: Array, side: String, foe: String, from: int, target: int) -> String:
 	var at := -1
 	for i in evs.size():
 		if evs[i].type == "clash":
@@ -111,12 +112,14 @@ func _compare(f: Dictionary, evs: Array, side: String, foe: String) -> String:
 				if hurt[ev.side] == 0 and fell[side] == "" and fell[foe] == "":   # (the brawl's own comes before anyone falls)
 					hurt[ev.side] = int(ev.amount)
 			"downed", "ko":
+				if int(ev.slot) != (from if ev.side == side else target):   # (another card: an effect's doing)
+					continue
 				if fell[ev.side] == "":
 					fell[ev.side] = "down" if ev.type == "downed" else "ko"
 			"leader_down":
 				fell[ev.side] = "leader_down"
 			"effect", "turn", "phase":   # (once the target is down: something else's doing)
-				if ev.type != "effect" or fell[foe] != "" and (f.result != "tie" or fell[side] != "") and not ("shield" in str(ev.text) or "stays standing" in str(ev.text) or "RECKLESS" in str(ev.text)):
+				if ev.type != "effect" or fell[foe] != "" and (f.mine == "" or fell[side] != "") and not ("shield" in str(ev.text) or "stays standing" in str(ev.text) or "RECKLESS" in str(ev.text)):
 					break
 	if hurt[foe] != f.hurt:
 		return "it took %d Morale" % hurt[foe]

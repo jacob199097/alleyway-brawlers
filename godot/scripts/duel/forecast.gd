@@ -1,6 +1,6 @@
 ## What an attack would do, worked out from what the attacking player can see and changing nothing: the numbers that would
 ## meet, who goes down, the Morale lost. It follows _atk_go, _atk_brawl and _atk_clash in duel_state.gd (change them together:
-## tests/forecast_test.tscn plays thousands of attacks and compares). What it can't know it says: `luck` (a coin or die has a
+## tests/forecast_test.gd plays thousands of attacks and compares). What it can't know it says: `luck` (a coin or die has a
 ## say), `maybe` (an effect goes off that could change things), `hidden` (face-down cards that could be an Ambush).
 extends RefCounted
 
@@ -61,10 +61,10 @@ static func of(d: DuelState, side: String, from: int, target: int, foe: String) 
 		out.result = "leader_down" if out.att >= out.def else "influence"
 	else:
 		_brawl(d, out, side, from, att, foe, target, def, bonus, pierce)
-	# RECKLESS: it goes down after, if it's still up
-	if not reckless.is_empty() and out.mine == "" and not d._stays_up(side, from, att):
-		out.mine = "down" if d._passive(side, from, att, "brittle").is_empty() else "ko"
 	out.win = out.hurt > 0 and int(d.sides[foe].morale) <= out.hurt
+	# RECKLESS: it goes down after, if it's still up (and the match isn't over)
+	if not out.win and not reckless.is_empty() and out.mine == "" and not d._stays_up(side, from, att):
+		out.mine = "down" if d._passive(side, from, att, "brittle").is_empty() else "ko"
 	return out
 
 
@@ -99,8 +99,9 @@ static func _brawl(d: DuelState, out: Dictionary, side: String, from: int, att: 
 		out.maybe = true
 	var a := int(att.attack)
 	var brace := d._passive(foe, target, def, "brace")
-	if not brace.is_empty() and int(def.get("brace_turn", -1)) != d.turn and not d._ignores(side, from, att, "brace"):
-		a -= maxi(1, int(brace.get("amount", 1)))
+	if not brace.is_empty() and int(def.get("brace_turn", -1)) != d.turn and not d._ignores(side, from, att, "brace") \
+			and att.get("mods", []).filter(func(m): return m.get("swap", false)).size() % 2 == 0:   # (ATK and DEF swapped: what it loses comes off the DEF it shows)
+		a = maxi(0, a - maxi(1, int(brace.get("amount", 1))))
 	match str(att.get("effectKey", "")):
 		"goldfang_attacker":
 			bonus += 500 if def.position == "def" and not def.downed else 0
@@ -130,7 +131,8 @@ static func _brawl(d: DuelState, out: Dictionary, side: String, from: int, att: 
 	if out.mine == "saved":
 		out.mine = ""
 	if over >= 0:   # (its last word may take the attacker with it, or save it)
-		for e in d._fx(def, "self_ko") + d._fx(def, "self_downed"):
+		var own: Array = def.effects if def.get("effects") is Array else []   # (SILENCED or not: that ends as it leaves the field)
+		for e in own.filter(func(x): return str(x.get("when", "")) == "self_ko") + d._fx(def, "self_ko") + d._fx(def, "self_downed"):
 			if str(e.get("target", "")) in ["attacker", "enemy", "enemies", "all"]:
 				out.maybe = true
 
