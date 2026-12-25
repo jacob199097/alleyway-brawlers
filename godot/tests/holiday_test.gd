@@ -67,7 +67,7 @@ func _ready() -> void:
 	_ok("its picture's own name again", Holiday.plain(still) == docks.image)
 	_ok("it snows", Holiday.place("docks", {"weather": "rain", "sky": "x"}) == {"weather": "snow", "sky": "x"})
 	var d := Holiday.dress(docks)
-	_ok("dressed: the arena's line", d.image == still and d.fx.any(func(e): return e.kind == "snow") and d.ground.kind == "snow")
+	_ok("dressed: the arena's line", d.image == still and d.fx.any(func(e): return e.kind == "snow") and d.ground.kind == "snow" and d.board.style == "snow")
 	_ok("the arena's own line isn't touched", docks.image != still and not docks.get("fx", []).any(func(e): return e.kind == "snow"))
 	_ok("the match's rules don't change", d.get("bonus") == docks.get("bonus") and d.get("weather") == docks.get("weather"))
 	_ok("snowballs", "snowball" in Holiday.loose("docks", ["a", "b", "c", "d"]) and "b" in Holiday.loose("docks", ["a", "b", "c", "d"]))

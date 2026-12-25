@@ -86,6 +86,9 @@ static func dress(arena: Dictionary) -> Dictionary:
 		a.ambience = ""
 	if d.get("ground") is Dictionary:
 		a.ground = d.ground
+	if d.has("board"):   # (paint can't be seen on snow: the slots are pressed into it, in the arena's colour)
+		var was: Dictionary = a.get("board", {})
+		a.board = {"style": d.board, "color": was.get("color", was.get("tint", "#cfdcff"))}
 	return a
 
 

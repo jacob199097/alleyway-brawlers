@@ -2154,6 +2154,12 @@ func _style_board(board: Dictionary) -> void:
 			sb.set_corner_radius_all(26)
 			sb.shadow_color = Color(col, 0.2 * a)
 			sb.shadow_size = 8
+		elif style == "snow":   # pressed into the snow: in its shade, a line of the arena's own colour round it (holiday.gd)
+			sb.bg_color = Color(0.05, 0.08, 0.20, 0.36 * a)
+			sb.border_color = Color(col.lightened(0.3), 0.95 * a)
+			sb.set_border_width_all(4)
+			sb.shadow_color = Color(0.03, 0.05, 0.16, 0.5 * a)
+			sb.shadow_size = 9
 		elif style == "neon":
 			sb.bg_color = Color(col, 0.03 * a)
 			sb.border_color = Color(col.lightened(0.35), 0.95 * a)

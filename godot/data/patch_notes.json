@@ -1,5 +1,11 @@
 [
     {
+        "version": "0.9.208",
+        "notes": [
+            "In the snow, card slots are pressed into the ground with a line in the arena's own colour, so you can always see where a card goes. Painted ones could hardly be seen."
+        ]
+    },
+    {
         "version": "0.9.207",
         "notes": [
             "Crew battles: every week your crew faces another. Three attacks each, against your rivals' own decks, up to three stars an attack. More stars wins, and everyone who fought is paid.",
