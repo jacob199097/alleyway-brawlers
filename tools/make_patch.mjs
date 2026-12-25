@@ -93,6 +93,14 @@ if (removed.length) {
     unlinkSync(out);
     process.exit(1);
 }
+// A scene or script written out while another patch was being made from the same folder can come out empty (0.9.207's Mac
+// one did, the Windows and Mac patches made at once): never let one out
+const empty = packed(out).filter(f => !f.removed && f.size === 0).map(f => f.path);
+if (empty.length) {
+    console.error(`\n${empty.length} file(s) came out empty, e.g. ${empty[0]}. Make the patches one after the other, and run this again.`);
+    unlinkSync(out);
+    process.exit(1);
+}
 console.log(`\nWrote ${out} (${Math.round(statSync(out).size / 1024)} KB), for ${label} builds ${patchBase} and newer.`);
 console.log(`Next: push, then  node tools/deploy.mjs --patch  (it copies the Windows, Mac and Android patches; or by hand):\n` +
     `  scp "${out}" jacob199097@192.168.0.200:/opt/Turf_War/downloads/\n` +
@@ -108,8 +116,12 @@ function projectFiles(dir, out = new Set()) {
     return out;
 }
 
-// The files a .pck marks as removed (Godot's PCK directory: path, offset, size, md5, flags; bit 2 = removed).
 function deletedFiles(file) {
+    return packed(file).filter(f => f.removed).map(f => f.path);
+}
+
+// What's in a .pck (Godot's PCK directory: path, offset, size, md5, flags; bit 2 = removed).
+function packed(file) {
     const b = readFileSync(file);
     let o = 4;
     const u32 = () => { const x = b.readUInt32LE(o); o += 4; return x; };
@@ -121,8 +133,10 @@ function deletedFiles(file) {
     for (let n = u32(); n > 0; n--) {
         const len = u32();
         const path = b.toString('utf8', o, o + len).replace(/\0+$/, '');
-        o += len + 8 + 8 + 16;
-        if (u32() & 2) out.push(path);
+        o += len + 8;
+        const size = u64();
+        o += 16;
+        out.push({ path, size, removed: (u32() & 2) !== 0 });
     }
     return out;
 }

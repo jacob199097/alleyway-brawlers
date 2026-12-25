@@ -177,7 +177,8 @@ A patch can't change project settings (`project.godot`), the autoload list, add 
 (use `preload` instead). New or changed art and audio in `assets/` do ship in patches (only what changed
 since the patchBase build). The Patch preset must export everything the full build does: a file it
 leaves out is written into the patch as deleted (0.9.7 to 0.9.8 lost the menu art that way), and
-`make_patch` refuses a patch that deletes files.
+`make_patch` refuses a patch that deletes files, or one with an empty file in it. Make the Windows and Mac patches one after the
+other, not at once: they write their scenes in the same place, and 0.9.207's Mac patch got an empty screen that way.
 
 **Full build.** Raise the version in both files and set `minimum` and `patchBase` to it. Export the
 "Windows Desktop" preset to `builds/windows_<version>/AlleywayBrawlers.exe` (keep it: `make_patch`
