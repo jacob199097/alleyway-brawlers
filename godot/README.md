@@ -127,7 +127,7 @@ Everything 3D is built by scripts in `tools/blender` (Blender 5.3; each file's t
 | `set_places.py`, `set_dress.py` | The arenas' places: buildings, trees, what they're built of (`make_sets.py`: how a set is made). |
 | `set_table.py`, `set_rim.py` | What's round the board: rails and what's piled along them, what moves, what can be touched (`s.touch`); each place's own big shapes and small clutter. |
 | `set_fine.py` | The last layer: hundreds of small things lying about, by what the camera can see of a finished set (it looks from the camera and puts each on a surface of the right kind, never under the cards): pipes, posters, bottles, tools, animals... An arena's list is the function with its name, a menu room's `room_<name>` (both marked `@own`). |
-| `render_arena.py` | Films an arena: its set through the game's camera, with Cycles (`film.py`: the surfaces, `develop.py`: ink and paint). Each arena's light and floor is its line in `LOOKS` (`nook`: how near a thing has to be to darken a corner; `rust`, `waves`, `coarse`: how worn, how rough the water, how big the grain and cracks). |
+| `render_arena.py` | Films an arena: its set through the game's camera, with Cycles (`film.py`: the surfaces, `develop.py`: ink and paint). Each arena's light and floor is its line in `LOOKS` (`nook`: how near a thing has to be to darken a corner; `rust`, `waves`, `coarse`: how worn, how rough the water, how big the grain and cracks; `ambient`: the colour of the light from everywhere; `mist`: its colour, how thick, how high it lies, lit by the lamps near it; `halo`: the glow round each lamp; `rim`, `outline`, `grain`: the ink's bright edge, its line and the paper's speckle, 1 being as they are everywhere; `streaks`: the sky in a car's windows). |
 | `set_life.py` | What makes a city lived in, life size: people of several sorts, cars, buses, boats, market stalls, benches, trees, roof gardens, billboards with the game's own faces (`Town`: finds room for each). For the turf map (`set_turf.py`, `OWN`: what each district has) and Story Mode's city (`make_city.py`, `LIFE`). |
 | `set_turf.py` | The turf map's city, every district the arena it is. |
 | `render_turf.py` | Films it (as `render_arena.py` does an arena), and says where its districts and streets are in the still picture. |
@@ -155,7 +155,7 @@ picture (8K) does for every zoom. `tests/arena_preview.tscn` takes pictures of a
 
 To film an arena again (after changing its set, or for a new one):
 1. `blender --background --factory-startup --python tools/blender/render_arena.py -- <folder> 0.45 look <id>`: one small picture
-   to judge it by. Then the same with `1.2 full` (some minutes each; 1.2 is what the arenas in the game are filmed at) for all its files.
+   to judge it by. Then the same with `1.35 full` (some minutes each; 1.35, 4752 × 2160, is what the arenas in the game are filmed at: sharp on a 4K screen) for all its files. Four at once fit a 16 GB graphics card.
 2. Copy `<id>*.webp`, `<id>_z.png` to `assets/film`, `set_<id>.glb` to `assets/models`, `<id>_flat.jpg` to `assets/arena_1v1_<id>.jpg`
    (the alley's is `arena_1v1.jpg`, the crossroads' `arena_ffa.jpg`).
 3. `node tools/arena_spots.mjs <folder> <id>` (the still one's flickering lights), `godot/tools/make_arena_thumbs.gd`, `tools/sync_assets`.
@@ -165,7 +165,7 @@ The turf map again (after `set_turf.py` or a new arena): `render_turf.py -- <fol
 `node tools/turf_places.mjs <folder>` (its districts' places, streets and lights, `data/turf_city.json`), the thumbs and `sync_assets`.
 
 Story Mode's city again (after `make_city.py`, or for a new clan's district): `render_city.py -- <folder> 1 full` (`0.3 look <view>` for a small one
-first), copy `city_*.webp` and `city_*_z.png` to `assets/city`, `story_city.json` to `data`, then `sync_assets`. A clan with no picture
+first; every view with the power on, then every one with it off, as making the materials takes longer than filming), copy `city_*.webp` and `city_*_z.png` to `assets/city`, `story_city.json` to `data`, then `sync_assets`. A clan with no picture
 of its own keeps the whole city's.
 
 A menu screen's backdrop is `assets/bg_<screen>.jpg` if there is one (`UI.background`), and it has depth if `assets/film/bg_<screen>_z.png`

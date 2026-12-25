@@ -8,7 +8,7 @@ import math
 import os
 
 import bpy
-from mathutils import Matrix, Vector
+from mathutils import Matrix, Vector, noise
 
 from make_sets import Glow, RX, RY, RZ, S, T, TAU, paint
 from set_dress import HALF, cloth, grid, slab
@@ -72,6 +72,15 @@ def sheet(s, m, rows, crop=(0.0, 0.0, 1.0, 1.0)):
 
 def pic(s, q, w, h, name, lit=0.05, how="card", crop=(0.0, 0.0, 1.0, 1.0)):
     sheet(s, print_of(name, lit, how), [[q @ Vector((x * w / 2, 0, z * h / 2)) for x in (-1, 1)] for z in (-1, 1)], crop)
+
+
+def on_cloth(s, q, name, size, down, w, h, folds=2, deep=0.07, seed=0.0, lit=0.05):
+    """An emblem on something hung with set_dress's cloth (the same w, h, folds, deep and seed): it takes its folds. down: how far down its middle is."""
+    def at(x, d):
+        u, v = x / w + 0.5, d / h
+        f = math.sin(u * folds * TAU + 1.6 * noise.noise(Vector((u * 3, v * 1.2, seed)))) * deep * (0.35 + 0.65 * v)
+        return q @ Vector((x, -f - deep * 0.8 * noise.noise(Vector((u * 2.3, v * 2.0, seed + 4))) - 0.012, -d))
+    sheet(s, print_of(name, lit, "cloth"), [[at(size * (i / 14 - 0.5), down - size * (j / 14 - 0.5)) for i in range(15)] for j in range(15)])
 
 
 def card(s, q, h=0.30, name=None, lit=0.05):

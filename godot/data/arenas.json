@@ -6,7 +6,7 @@
         "alive": {"rain": 0.3, "sheen": 0.16, "haze": 0.06, "neon": 0.5},
         "fx": [
             {"kind": "glow", "mode": "breathe", "r": 120, "strength": 0.18, "color": "#fe5f46", "points": [[432, 497]]},
-            {"kind": "glow", "mode": "breathe", "r": 120, "strength": 0.18, "color": "#1ffedb", "points": [[1448, 268]]},
+            {"kind": "glow", "mode": "breathe", "r": 120, "strength": 0.18, "color": "#1ffedb", "points": [[1391, 296]]},
             {"kind": "glow", "mode": "breathe", "r": 120, "strength": 0.18, "color": "#a13dfe", "points": [[352, 421], [1251, 336], [509, 752], [1096, 752]]},
             {"kind": "glow", "mode": "breathe", "r": 120, "strength": 0.18, "color": "#2c91fe", "points": [[502, 235], [1373, 558], [1307, 212]]},
             {"kind": "glow", "mode": "breathe", "r": 120, "strength": 0.18, "color": "#fe3dc1", "points": [[1178, 203], [310, 796], [157, 638]]},
@@ -23,8 +23,8 @@
         "fx": [
             {"kind": "glow", "mode": "breathe", "r": 120, "strength": 0.18, "color": "#fe2cb1", "points": [[1495, 206], [130, 513]]},
             {"kind": "glow", "mode": "breathe", "r": 120, "strength": 0.18, "color": "#b15ffe", "points": [[1402, 69], [1471, 335]]},
-            {"kind": "glow", "mode": "breathe", "r": 120, "strength": 0.18, "color": "#feb56a", "points": [[416, 145], [560, 204]]},
-            {"kind": "glow", "mode": "breathe", "r": 120, "strength": 0.18, "color": "#5f80fe", "points": [[194, 112], [266, 289], [354, 451], [412, 748]]},
+            {"kind": "glow", "mode": "breathe", "r": 120, "strength": 0.18, "color": "#feb56a", "points": [[416, 145]]},
+            {"kind": "glow", "mode": "breathe", "r": 120, "strength": 0.18, "color": "#5f80fe", "points": [[194, 112], [266, 289], [354, 451], [980, 752], [1366, 376]]},
             {"kind": "glow", "mode": "breathe", "r": 120, "strength": 0.18, "color": "#4ed9fe", "points": [[555, 426]]},
             {"kind": "glow", "mode": "breathe", "r": 120, "strength": 0.18, "color": "#fe3d5f", "points": [[1174, 426]]},
             {"kind": "rain", "amount": 230, "wind": 0.3, "alpha": 0.26},
@@ -39,6 +39,7 @@
         "fx": [
             {"kind": "flame", "r": 80, "color": "#ffa040", "strength": 0.4, "points": [[985, 760, 2]]},
             {"kind": "glow", "mode": "breathe", "r": 120, "strength": 0.18, "color": "#fedc9d", "points": [[912, 171], [179, 610], [414, 43], [1264, 40]]},
+            {"kind": "glow", "mode": "breathe", "r": 120, "strength": 0.18, "color": "#fe3523", "points": [[82, 433]]},
             {"kind": "glow", "mode": "breathe", "r": 120, "strength": 0.18, "color": "#fe913d", "points": [[98, 668]]},
             {"kind": "fog", "rect": [0, 0, 1536, 1024], "color": "#b8a58a", "density": 0.3, "frame": 1, "drift": [0.025, -0.01], "scale": 0.8},
             {"kind": "dust", "rect": [220, 110, 1100, 780], "color": "#ffe2b0"}
@@ -70,6 +71,7 @@
             {"kind": "glow", "mode": "breathe", "r": 120, "strength": 0.18, "color": "#fec991", "points": [[81, 44], [1307, 220], [1073, 76], [204, 509]]},
             {"kind": "glow", "mode": "breathe", "r": 120, "strength": 0.18, "color": "#fe802c", "points": [[1517, 758]]},
             {"kind": "glow", "mode": "breathe", "r": 120, "strength": 0.18, "color": "#a1c1fe", "points": [[649, 76], [155, 756]]},
+            {"kind": "glow", "mode": "breathe", "r": 120, "strength": 0.18, "color": "#5fa1fe", "points": [[747, 724], [1318, 700]]},
             {"kind": "embers", "rect": [60, 700, 320, 220], "color": "#ff9a3c"},
             {"kind": "embers", "rect": [1370, 230, 160, 160], "color": "#ff9a3c"},
             {"kind": "embers", "rect": [1200, 760, 160, 140], "color": "#ff9a3c"},
@@ -117,9 +119,9 @@
         "alive": {"rain": 0.12, "sheen": 0.12, "haze": 0.05, "neon": 0.35},
         "fx": [
             {"kind": "flame", "r": 80, "color": "#ffa040", "strength": 0.4, "points": [[403, 213, 2]]},
-            {"kind": "glow", "mode": "breathe", "r": 120, "strength": 0.18, "color": "#fec978", "points": [[167, 589], [1482, 546], [302, 67], [1393, 74], [58, 91], [412, 78], [227, 804], [980, 752], [1366, 376]]},
+            {"kind": "glow", "mode": "breathe", "r": 120, "strength": 0.18, "color": "#fec978", "points": [[167, 589], [1482, 546], [302, 67], [1393, 74], [58, 91], [1228, 160], [412, 78], [227, 804], [980, 752], [1366, 376]]},
             {"kind": "glow", "mode": "breathe", "r": 120, "strength": 0.18, "color": "#d1fe91", "points": [[12, 410]]},
-            {"kind": "glow", "mode": "breathe", "r": 120, "strength": 0.18, "color": "#80fe2c", "points": [[198, 437], [58, 844]]},
+            {"kind": "glow", "mode": "breathe", "r": 120, "strength": 0.18, "color": "#80fe2c", "points": [[198, 437]]},
             {"kind": "fog", "rect": [0, 0, 1536, 1024], "color": "#55604a", "density": 0.34, "frame": 1, "drift": [0.028, -0.006]},
             {"kind": "dust", "rect": [220, 160, 1100, 700], "color": "#e6f2c8"}
         ]},
@@ -182,7 +184,7 @@
         "alive": {"rain": 0.28, "sheen": 0.16, "haze": 0.04, "neon": 0.2},
         "fx": [
             {"kind": "flame", "r": 80, "color": "#ffa040", "strength": 0.4, "points": [[275, 289, 2]]},
-            {"kind": "glow", "mode": "breathe", "r": 120, "strength": 0.18, "color": "#feb15f", "points": [[138, 149], [299, 67], [1407, 73], [62, 374], [159, 645], [207, 351], [235, 174], [1521, 351], [247, 529], [1487, 529], [412, 748], [980, 752]]},
+            {"kind": "glow", "mode": "breathe", "r": 120, "strength": 0.18, "color": "#feb15f", "points": [[138, 149], [299, 67], [1407, 73], [62, 374], [159, 645], [207, 351], [235, 174], [1521, 351], [247, 529], [1487, 529], [980, 752], [412, 748]]},
             {"kind": "fog", "rect": [0, 0, 1536, 1024], "color": "#7d8fa3", "density": 0.42, "frame": 1, "drift": [0.03, 0.006]},
             {"kind": "rain", "amount": 140, "wind": 0.2, "alpha": 0.2}
         ]},
@@ -207,7 +209,7 @@
         "light": {"color": "#ffb070", "from": [0.7, -1], "amount": 0.4},
         "weather": ["sandstorm", "wind"],
         "bonus": {"title": "OPEN GROUND", "direct": 100},
-        "board": {"style": "paint", "tint": "#3a1606"},
+        "board": {"style": "paint", "tint": "#fff0d2"},
         "alive": {"rain": 0.0, "sheen": 0.0, "haze": 0.0, "neon": 0.1},
         "fx": [
             {"kind": "flame", "r": 80, "color": "#ffa040", "strength": 0.4, "points": [[1356, 269, 2]]},

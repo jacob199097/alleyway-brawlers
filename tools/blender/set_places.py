@@ -7,7 +7,7 @@ from mathutils import Matrix, Vector
 
 from make_sets import Glow, RX, RY, RZ, S, Set, T, TAU, paint
 import set_table
-from set_dress import dress, grid, mound, screen, watcher, wreck
+from set_dress import dress, grid, mound, screen, shop_door, shopfront, watcher, wreck
 
 SETS = {}
 HALF_ = math.pi / 2
@@ -222,7 +222,7 @@ def base(s):
     floodlight(s, 7.4, 6.2, 5.6, "ffe6a8", -0.6, 900, 3.0)
     s.lamp(-6, -3, 3.4, "d0ff90", 120, 0.4, 1.2, 8)
     # Concrete barriers, wire
-    for x, y, a in ((-4.6, 5.4, 0.1), (4.4, 5.8, -0.15), (-8.4, 1.0, 1.4), (8.6, 0.6, 1.7)):
+    for x, y, a in ((-4.6, 5.4, 0.1), (3.6, 5.95, -0.10), (-8.4, 1.0, 1.4), (8.6, 0.6, 1.7)):
         _barrier(s, x, y, a)
     s.box(S("plates", "7c8468"), -9.0, 9.6, 0, 3.2, 3.0, 0.3, bevel=0.03)
     tower(s, -9.2, 9.0)
@@ -1118,9 +1118,10 @@ def crossroads(s):
             s.box(paint("City|" + tint), bx, by, 4.1, 8.3, 8.9, 14, bevel=0)
             s.box(S("concrete", "7c7c84"), bx, by, 4.0, 8.8, 9.4, 0.3, bevel=0.03)
             wx = sx * 6.75
+            goods = "bottles" if sx < 0 else "pies"
             for k in range(3):
-                s.box(Glow(["ffc890", "ffb070", "ffd8a0"][k], 0.8), bx - 2.6 + 2.6 * k, by - 4.52, 0.8, 2.0, 0.04, 2.1, bevel=0)
-                s.box(Glow("ffc890", 0.7), wx, by - 3.0 + 2.6 * k, 0.8, 0.04, 2.0, 2.1, bevel=0)
+                shopfront(s, T(bx - 2.6 + 2.6 * k, by - 4.5, 0.8), 2.0, 2.1, goods, colour=["ffc890", "ffb070", "ffd8a0"][k], power=20)
+                shopfront(s, T(sx * 6.8, by - 3.0 + 2.6 * k, 0.8) @ RZ(sx * -HALF_), 2.0, 2.1, goods if k != 1 else "goods", power=20)
             for k in range(14):
                 s.box(S("canvas", "a02838" if k % 2 else "d0c8b8") if sx < 0 else S("canvas", "c07828" if k % 2 else "d8ccb0"), bx - 3.9 + 0.6 * k, by - 5.0, 3.1, 0.6, 1.1, 0.05, 0, 0, tilt=0.35)
             s.sign(col, bx - sx * 0.6, by - 4.75, 4.9, 4.6, 1.3, 0, words=words)
@@ -1133,7 +1134,7 @@ def crossroads(s):
             for w_, d_, ox, oy in ((7.9, 0.3, 0, 3.2), (0.3, 6.6, -sx * 3.8, 0)):
                 s.box(S("concrete", "7c7c88"), bx + ox, by + oy, 2.8, w_, d_, 0.45, bevel=0.03)
             for k in range(3):
-                s.box(Glow(col, 0.7), sx * 6.76, by + 2.0 - 2.0 * k, 0.8, 0.04, 1.5, 1.5, bevel=0)
+                shopfront(s, T(sx * 6.8, by + 2.0 - 2.0 * k, 0.8) @ RZ(sx * -HALF_), 1.5, 1.5, "goods" if sx < 0 else "games", colour=col, power=16)
             s.neon(col, [(sx * 6.7, -7.0, 2.6), (sx * 6.7, -13, 2.6)], 0.04, holder=False)
             s.neon(col, [(sx * 6.9, -6.5, 2.6), (sx * 13, -6.5, 2.6)], 0.04, holder=False)
             s.lamp(sx * 6.0, -6.4, 2.4, col, 260, 0.5, 2.6, 8)

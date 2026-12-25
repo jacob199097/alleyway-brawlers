@@ -153,7 +153,7 @@ def dress(lit):
     look = dict(LOOK) if lit else {**LOOK, "glow": 0.0, "lit": 0.0}
     for m in bpy.data.materials:
         p = m.name.split("|")
-        if p[0] in ("S", "Glow", "Water", "Glass", "Paint", "Shatter"):
+        if p[0] in ("S", "Glow", "Water", "Glass", "Paint", "Shatter", "Window"):
             film.make(m, look)
         elif p[0] == "Pic":
             film.printed(m, p[1], float(p[2]) if lit else 0.0, p[3], look)
@@ -208,10 +208,10 @@ def panes(who, k):
 
 
 def shoot(name, table, every, groups, smokes, out, k, only):
+    """The view with the power on, and what the game needs to know about it."""
     w, h = int(W * k), int(H * k)
     fine = 0.95 * H * k / 2160
     pic = lambda n: os.path.join(out, "city_%s%s" % (name, n))           # noqa: E731
-    dress(True)
     a = ra.shoot(name, w, h, 1.0, table, every, [], 40 if only == "look" else 110, out)
     if only == "look":
         develop.write(pic("_look.webp"), paint(a, max(fine, 0.6)), 92)
@@ -241,13 +241,16 @@ def shoot(name, table, every, groups, smokes, out, k, only):
              for p, size, n in smokes if seen(p + Vector((0, 0, 1.0)), 6.0)]
     far = np.clip(np.log(np.clip(a["Depth"], 60.0, 900.0) / 60.0) / math.log(15.0), 0, 1)
     marks = np.stack([far, np.clip(a["wet"], 0, 1), np.clip(panes(a["who"], k), 0, 1)], -1)
-    dress(False)
-    a = ra.shoot(name + "_dark", w // 2, h // 2, 1.0, table, every, [], 40 if only == "look" else 80, out)
-    develop.write(pic("_d_look.webp" if only == "look" else "_d.webp"), paint(a, max(fine / 2, 0.45)), 86)
     if only != "look":
         develop.write(pic("_w.webp"), np.concatenate(who, 0), 92)
         develop.write(pic("_z.png"), marks[1::3, 1::3])
     return {"spots": spots, "roads": roads, "smoke": puffs}
+
+
+def dark(name, table, every, out, k, only):
+    """The same view with the power off, half the size."""
+    a = ra.shoot(name + "_dark", int(W * k) // 2, int(H * k) // 2, 1.0, table, every, [], 40 if only == "look" else 80, out)
+    develop.write(os.path.join(out, "city_%s%s" % (name, "_d_look.webp" if only == "look" else "_d.webp")), paint(a, max(0.95 * H * k / 4320, 0.45)), 86)
 
 
 def main(out, k, only, names):
@@ -275,13 +278,19 @@ def main(out, k, only, names):
     f, seen = os.path.join(out, "story_city.json"), {"districts": [n for n in mids if n != "town"], "views": {}}
     if os.path.exists(f):
         seen = json.load(open(f))
-    for n, table in views(mids).items():
-        if names and n not in names:
-            continue
+    wanted = {n: table for n, table in views(mids).items() if not names or n in names}
+    for lit in (True, False):                                             # (all of them lit, then all of them dark: the materials take far longer to make than a view to film)
         t = time.time()
-        seen["views"][n] = shoot(n, table, every, mids, smokes, out, k, only)
-        json.dump(seen, open(f, "w"))
-        print("%s: done in %.1f s" % (n, time.time() - t), flush=True)
+        dress(lit)
+        print("power %s: %.1f s" % ("on" if lit else "off", time.time() - t), flush=True)
+        for n, table in wanted.items():
+            t = time.time()
+            if lit:
+                seen["views"][n] = shoot(n, table, every, mids, smokes, out, k, only)
+                json.dump(seen, open(f, "w"))
+            else:
+                dark(n, table, every, out, k, only)
+            print("%s: done in %.1f s" % (n, time.time() - t), flush=True)
 
 
 if __name__ == "__main__":

@@ -337,10 +337,11 @@ def wreck(s, x, y, z, turn, tint, crush=0.8, seed=0):
     r = random.Random(seed * 31 + 7)
     body, dark, st = paint("Paint|%.1f|%s" % (0.15 if crush < 0.2 else r.choice([0.5, 0.8, 1.0]), tint)), paint("Paint|0.0|0a0b0e"), S("plates", "8c8c90")
     other = paint("Paint|0.9|%s" % r.choice(["8c8a84", "7c4030", "46566a", "a08a50", "4c5c48", "c0b8a8"]))
-    glass = paint("Shatter|40545a") if crush > 0.2 else paint("Paint|0.0|0c1016")
+    clear = paint("Window|0a0d14")
+    glass = paint("Shatter|40545a") if crush > 0.2 else clear
     swaps = {n: crush > 0.2 and r.random() < 0.34 for n in ("hood", "boot", "doorL", "doorR", "wing")}
     bare = crush > 0.2 and r.random() < 0.35                               # (no bonnet: the engine's there to be seen)
-    panes = [glass if crush < 0.2 or r.random() < 0.6 else dark for _ in range(4)]
+    panes = [glass if crush < 0.2 or r.random() < 0.6 else clear if r.random() < 0.6 else dark for _ in range(4)]
     q = T(x, y, z) @ RZ(turn)
     TOP = [(-1, 0.60), (-0.97, 0.74), (-0.5, 0.86), (-0.26, 1.32), (-0.08, 1.42), (0.34, 1.41), (0.60, 0.98), (0.96, 0.92), (1, 0.64)]
 
@@ -687,23 +688,123 @@ def alley(s):
             cloth(s, S("canvas", s.r.choice(["b0a8a0", "4a5a7a", "7a3a3a", "8a8a70"])), T(-5 + 10 * t, a + 0.8 * t, z), 0.6, s.r.uniform(0.5, 0.95), 2, 0.05, 0.12, 0, i + a, 10, 6)
 
 
+def attic(s, q):
+    """A skylight with a room under it: a bed, a desk with its lamp on, a rug, books. (Smaller than life, to look a floor further down.)"""
+    for w, d, x, y in ((1.8, 0.1, 0, -0.55), (1.8, 0.1, 0, 0.55), (0.1, 1.0, -0.85, 0), (0.1, 1.0, 0.85, 0)):
+        slab(s, S("concrete", "7c7c80"), q, w, d, 0.36, (x, y, 0.18))
+    for i in range(11):
+        slab(s, S("planks", ["8c6848", "7c5a3e", "946e4c"][i % 3]), q, 1.62, 0.088, 0.012, (0, -0.46 + 0.092 * i, 0.012))
+    slab(s, S("carpet", "a03c4c"), q, 0.62, 0.46, 0.010, (0.06, -0.06, 0.022))
+    slab(s, S("carpet", "d8b878"), q, 0.50, 0.34, 0.010, (0.06, -0.06, 0.026))
+    b = q @ T(-0.55, 0.05, 0.02) @ RZ(0.06)                                  # the bed, not made
+    slab(s, S("planks", "5c4030"), b, 0.36, 0.74, 0.08, (0, 0, 0.04))
+    slab(s, S("canvas", "d8d4cc"), b, 0.33, 0.70, 0.06, (0, 0, 0.10))
+    slab(s, S("canvas", "f0ece4"), b, 0.24, 0.13, 0.05, (0.01, 0.26, 0.15))
+    grid(s, S("canvas", "3c5c94"), [[b @ Vector((-0.19 + 0.38 * i / 10, -0.37 + 0.48 * j / 8, 0.145 + 0.022 * noise.noise(Vector((i * 0.7, j * 0.8, 3.0))) - (0.06 if i in (0, 10) else 0))) for i in range(11)] for j in range(9)])
+    d = q @ T(0.58, 0.20, 0.02) @ RZ(-HALF)                                  # the desk
+    slab(s, S("planks", "6c4a34"), d, 0.50, 0.24, 0.02, (0, 0, 0.19))
+    for sx in (-1, 1):
+        slab(s, S("planks", "5c3e2c"), d, 0.10, 0.22, 0.18, (sx * 0.19, 0, 0.09))
+    slab(s, S("plaster", "e8e0cc"), d @ RZ(0.2), 0.12, 0.09, 0.004, (0.0, -0.03, 0.203))
+    s.turned(S("brass", "a08850"), 0, 0, 0, [(0, 0), (0.035, 0), (0.008, 0.01), (0.008, 0.10)], 12, d @ T(-0.16, 0.02, 0.20))
+    s.turned(Glow("ffc070", 1.5), 0, 0, 0, [(0.055, 0.0), (0.030, 0.055)], 16, d @ T(-0.16, 0.02, 0.28))
+    slab(s, S("canvas", "4c6c58"), q @ RZ(0.5), 0.13, 0.13, 0.12, (0.28, 0.02, 0.07))
+    for i in range(9):                                                       # books, along the wall and in heaps
+        slab(s, S("plaster", ["a83c34", "3c6c8c", "c89c40", "5c7c4c"][i % 4]), q @ T(0.02 + 0.055 * i, 0.44, 0.02), 0.045, 0.09, 0.13 + 0.02 * (i % 3), (0, 0, 0.07))
+    for i in range(4):
+        slab(s, S("plaster", ["3c6c8c", "a83c34", "c89c40", "5c7c4c"][i]), q @ T(-0.18, -0.33, 0.03 + 0.024 * i) @ RZ(0.3 * i), 0.13, 0.09, 0.022)
+    s.turned(S("grass", "7ca858"), 0, 0, 0, [(0, 0.05), (0.07, 0.09), (0.05, 0.16), (0, 0.19)], 9, q @ T(0.70, -0.36, 0.02))
+    s.turned(S("plaster", "b0603c"), 0, 0, 0, [(0, 0), (0.045, 0), (0.055, 0.07)], 12, q @ T(0.70, -0.36, 0.02))
+    p = q @ Vector((0.52, 0.30, 0.44))
+    s.lamp(p.x, p.y, p.z, "ffb860", 7, 0.05, 0)
+    p = q @ Vector((-0.25, -0.15, 0.62))
+    s.lamp(p.x, p.y, p.z, "ffc888", 7, 0.10, 0)
+
+
+def shopfront(s, q, w, h, kind="bottles", deep=0.36, colour="ffc890", power=13):
+    """A shop's window with its light on and what it sells in it: bottles, pies, games, goods. q: the middle of its foot, on the wall, facing -Y."""
+    r, fr, wd = s.r, S("plates", "3c342c"), S("planks", "6c4c34")
+    slab(s, S("plaster", {"bottles": "7c3c30", "pies": "a88050", "games": "3c4068"}.get(kind, "8c7858")), q, w, 0.02, h, (0, -0.012, h / 2))
+    slab(s, wd, q, w + 0.16, deep + 0.10, 0.09, (0, -deep / 2, -0.045))
+    slab(s, fr, q, w + 0.16, deep + 0.10, 0.09, (0, -deep / 2, h + 0.045))
+    for i in range(5 if w > 1.6 else 3):                                     # (posts in front, a rail across: panes)
+        n = 4 if w > 1.6 else 2
+        slab(s, fr, q, 0.055 if i % n else 0.085, 0.055, h, (-w / 2 + w * i / n, -deep, h / 2))
+    slab(s, fr, q, w, 0.045, 0.045, (0, -deep, h * 0.74))
+    for sx in (-1, 1):
+        slab(s, fr, q, 0.03, deep, h, (sx * (w / 2 + 0.015), -deep / 2, h / 2))
+    rows = [0.0, h * 0.36, h * 0.66]
+    for k, z in enumerate(rows):
+        dp = deep * (0.80 - 0.22 * k)
+        if k:
+            slab(s, wd, q, w * 0.98, dp, 0.03, (0, -dp / 2 - 0.02, z))
+        n = int(w / (0.13 if kind == "bottles" else 0.34 if kind == "pies" else 0.26))
+        for i in range(n):
+            at = q @ T((i + 0.5) / n * w * 0.92 - w * 0.46 + r.uniform(-0.01, 0.01), -dp * 0.62 - 0.02, z + 0.017)
+            if r.random() < 0.08:
+                continue
+            if kind == "bottles":
+                g, m = r.uniform(0.85, 1.15), S("plaster", r.choice(["2c6c40", "8c4c1c", "a88830", "304c7c", "7c2430", "b8b0a0"]))
+                s.turned(m, 0, 0, 0, [(a * g, b * g) for a, b in ((0, 0), (0.042, 0), (0.044, 0.17), (0.018, 0.24), (0.018, 0.32), (0, 0.32))], 12, at)
+                s.turned(S("plaster", r.choice(["d8c8a0", "c0402c", "d8d8d8"])), 0, 0, 0, [(0.046 * g, 0.06 * g), (0.046 * g, 0.13 * g)], 12, at)
+            elif kind == "pies":
+                if k == 0 or r.random() < 0.5:
+                    p = at @ T(0, 0, 0.13) @ RX(HALF - 0.55)
+                    s.turned(S("sand", "c89050"), 0, 0, 0, [(0, 0), (0.145, 0), (0.150, 0.02), (0.128, 0.024)], 22, p)
+                    s.turned(S("plaster", "d8a030"), 0, 0, 0, [(0, 0.022), (0.130, 0.020)], 22, p)
+                    for j in range(6):
+                        t = TAU * j / 6 + i
+                        s.turned(S("plaster", "a82c20"), 0, 0, 0, [(0, 0.008), (0.024, 0.0)], 9, p @ T(0.075 * math.cos(t), 0.075 * math.sin(t), 0.022))
+                else:
+                    for j in range(r.randint(2, 5)):
+                        slab(s, S("plaster", ["d8d0bc", "c8402c"][j % 2]), at @ RZ(r.uniform(-0.1, 0.1)), 0.28, 0.26, 0.036, (0, 0.02, 0.02 + 0.04 * j))
+            else:
+                c = r.choice(["c84038", "3c7ca8", "d0a038", "5c8c50", "8c5ca0", "d8d0c0"])
+                if i % 3 == 2:
+                    s.turned(S("plaster", c), 0, 0, 0, [(0, 0), (0.075, 0), (0.08, 0.12), (0.055, 0.16), (0.06, 0.19), (0, 0.19)], 14, at)
+                else:
+                    slab(s, S("plaster", c), at @ RZ(r.uniform(-0.2, 0.2)), 0.19, 0.12, 0.22, (0, 0, 0.11))
+                    slab(s, S("plaster", "e0d8c0"), at @ RZ(0.0), 0.11, 0.125, 0.07, (0, -0.004, 0.13))
+    slab(s, Glow(colour, 1.5), q, w * 0.86, 0.05, 0.03, (0, -deep + 0.09, h - 0.02))
+    for u in ((0.0,) if w < 1.7 else (-0.27, 0.27)):
+        p = q @ Vector((u * w, -deep * 0.72, h * 0.90))
+        s.lamp(p.x, p.y, p.z, colour, power, 0.06, 0)
+
+
+def shop_door(s, q, w=0.86, h=2.1, tint="5c2c28", word="OPEN", colour="40ff90"):
+    """A door with a light behind its glass and a sign in it."""
+    m, fr = S("plates", tint), S("plates", "2c2824")
+    slab(s, fr, q, w + 0.14, 0.10, h + 0.07, (0, -0.03, h / 2 + 0.035))
+    slab(s, m, q, w, 0.05, h, (0, -0.085, h / 2))
+    slab(s, S("plaster", "c89058"), q, w * 0.66, 0.02, h * 0.46, (0, -0.108, h * 0.66))
+    slab(s, Glow("ffb870", 0.22), q, w * 0.62, 0.02, h * 0.43, (0, -0.112, h * 0.66))
+    slab(s, m, q, 0.035, 0.03, h * 0.46, (0, -0.118, h * 0.66))
+    slab(s, m, q, w * 0.66, 0.03, 0.035, (0, -0.118, h * 0.60))
+    slab(s, S("brass", "a08850"), q, 0.03, 0.05, 0.26, (w * 0.40, -0.13, h * 0.46))
+    slab(s, S("brass", "8c7c60"), q, w * 0.8, 0.015, 0.20, (0, -0.115, 0.16))
+    text(s, Glow(colour, 2.2), word, q @ T(0, -0.135, h * 0.80), 0.15, 0.008, w * 0.5)
+
+
 @own
 def rooftop(s):
-    for x, y, a in ((-3.6, 4.0, 0.2), (2.6, 3.8, -0.3)):                     # skylights, one lit
+    for x, y, a in ((-3.05, 4.62, 0.2), (2.6, 3.8, -0.3)):                   # skylights, one lit
         lit = x < 0
         q = T(x, y, 0) @ RZ(a)
-        s.box(S("concrete", "7c7c80"), x, y, 0, 1.8, 1.2, 0.35, a, 0.02)
-        b = s.mesh(Glow("ffc070", 0.55) if lit else paint("Glass|202838"))
-        v = [b.verts.new(q @ Vector(p)) for p in ((-0.8, -0.5, 0.35), (0.8, -0.5, 0.35), (0.8, 0.5, 0.35), (-0.8, 0.5, 0.35), (-0.5, 0, 0.85), (0.5, 0, 0.85))]
-        for f in ((0, 1, 5, 4), (2, 3, 4, 5), (1, 2, 5), (3, 0, 4)):
-            b.faces.new([v[i] for i in f])
+        if lit:
+            attic(s, q)
+        else:
+            s.box(S("concrete", "7c7c80"), x, y, 0, 1.8, 1.2, 0.35, a, 0.02)
+            b = s.mesh(paint("Window|141a26"))
+            v = [b.verts.new(q @ Vector(p)) for p in ((-0.8, -0.5, 0.35), (0.8, -0.5, 0.35), (0.8, 0.5, 0.35), (-0.8, 0.5, 0.35), (-0.5, 0, 0.85), (0.5, 0, 0.85))]
+            for f in ((0, 1, 5, 4), (2, 3, 4, 5), (1, 2, 5), (3, 0, 4)):
+                b.faces.new([v[i] for i in f])
         fr = S("plates", "5a5a60")
         P = lambda *p: q @ Vector(p)                                         # noqa: E731
         for a_, b_ in (((-0.8, -0.5, 0.35), (-0.5, 0, 0.85)), ((0.8, -0.5, 0.35), (0.5, 0, 0.85)), ((0.8, 0.5, 0.35), (0.5, 0, 0.85)), ((-0.8, 0.5, 0.35), (-0.5, 0, 0.85)), ((-0.5, 0, 0.85), (0.5, 0, 0.85)),
                        ((-0.27, -0.5, 0.35), (-0.17, 0, 0.85)), ((0.27, -0.5, 0.35), (0.17, 0, 0.85))):
             s.tube(fr, [P(*a_), P(*b_)], 0.02, 5)
         if lit:
-            s.lamp(x, y, 1.2, "ffc070", 90, 0.4, 1.4, 5)
+            s.lamp(x, y, 1.25, "ffc070", 34, 0.4, 1.4, 5)
     for x, y in ((3.0, 7.2), (-6.9, -1.6)):                                  # turning ventilators
         s.turned(S("plates", "a0a0a4"), x, y, 0, [(0.2, 0), (0.2, 0.5), (0.24, 0.52)], 18)
         for i in range(16):
@@ -742,7 +843,12 @@ def rooftop(s):
     s.rubble(S("roofing", "a0a0a8"), -7.6, -5, 7.6, 7.6, 60, 0.02, 0.06)
     fusebox(s, T(-6.6, 3.78, 1.5))
     poster(s, T(-4.1, 3.77, 1.5) @ RY(0.05), 0.9, 3)
-    text(s, S("plaster", "40c0d0"), "UP HERE", T(-6.3, 3.77, 2.5) @ RY(-0.08), 0.42, 0.004, None, 0.014, "BarlowCondensed-ExtraBoldItalic.ttf")
+    q = T(-6.3, 3.66, 2.52) @ RY(-0.05)                                      # somebody's sign, on boards
+    for i in range(3):
+        slab(s, S("planks", ["5c4638", "4c3a30", "64503e"][i]), q, 1.72 - 0.06 * (i % 2), 0.035, 0.185, (0.02 * i, 0, 0.19 * (i - 1)))
+    for sx in (-0.62, 0.62):
+        slab(s, S("planks", "3c2e26"), q, 0.07, 0.05, 0.62, (sx, 0.03, 0))
+    text(s, S("plaster", "40c0d0"), "UP HERE", q @ T(0, -0.022, 0), 0.42, 0.004, 1.5, 0.014, "BarlowCondensed-ExtraBoldItalic.ttf")
 
 
 @own

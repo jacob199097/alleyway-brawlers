@@ -294,7 +294,7 @@ func _record_panel(p: Dictionary) -> Control:
 	h.add_child(dial)
 	dial.run(float(wins) / maxi(1, wins + losses), wins + losses > 0)
 	var pct := float(p.get("collection_pct", 0) if p.get("collection_pct") != null else 0)
-	var nums := [["WINS", str(wins), DeckRecord.WON], ["LOSSES", str(losses), DeckRecord.LOST], ["MATCHES", str(wins + losses + draws), Color.WHITE], ["COLLECTION", "%.1f%%" % pct, UI.GOLD]]
+	var nums := [["WINS", str(wins), DeckRecord.WON], ["LOSSES", str(losses), DeckRecord.LOST], ["MATCHES", str(wins + losses + draws), Color.WHITE], ["COLLECTION", ("%.1f%%" % pct).replace(".0%", "%"), UI.GOLD]]
 	for i in nums.size():
 		if i > 0:
 			var rule := ColorRect.new()
@@ -365,7 +365,7 @@ func _count_in(l: Label, text: String) -> void:
 	var to := float(num)
 	l.text = "0%" if pct else "0"
 	l.create_tween().tween_method(func(x: float):
-		l.text = ("%.1f%%" % x) if pct else str(int(round(x))), 0.0, to, 0.9).set_delay(0.25).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		l.text = ("%.1f%%" % x).replace(".0%", "%") if pct else str(int(round(x))), 0.0, to, 0.9).set_delay(0.25).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 
 func _tab(which: String) -> void:

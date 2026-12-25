@@ -166,6 +166,8 @@ def busy(s, w, y, h, seed=0, duct=0, fine=False, gaps=()):
                 else:
                     pw, ph = r.uniform(0.9, 1.3), r.uniform(0.7, 1.1)
                     slab(s, S("canvas", r.choice(["2c3c4a", "4a3028", "34403a", "3c2c4a"])), q, pw, 0.02, ph)
+                    who = r.choice(sorted(kit.FACES))                        # (an old painting of somebody)
+                    kit.pic(s, q @ T(0, -0.0125, 0), pw, ph, who, 0.06, "photo", kit.portrait(who, pw / ph, 3.6))
                     for a, b, c, d in ((0, ph / 2, pw + 0.14, 0.09), (0, -ph / 2, pw + 0.14, 0.09), (pw / 2, 0, 0.09, ph + 0.14), (-pw / 2, 0, 0.09, ph + 0.14)):
                         slab(s, S("brass", "b89860"), q, c, 0.06, d, (a, -0.02, b))
             elif k < 0.55:
@@ -225,7 +227,15 @@ def case(s, x, y, z, turn=0.0, tint="34343e", colour=None, k=1.0, ajar=1.95, pow
             slab(s, e, lid, 0.08, 0.08, 0.10, (sx * 0.42, -0.03 - 0.5 * sy, 0.05))
     if colour:
         slab(s, S("canvas", "141018"), q, 0.80, 0.46, 0.01, (0, 0, 0.202))
-        slab(s, Glow(colour, 0.24), lid, 0.78, 0.44, 0.006, (0, -0.28, -0.001))
+        slab(s, S("canvas", "1c1824"), lid, 0.80, 0.46, 0.008, (0, -0.28, 0.0))
+        for i in range(6):                                                   # (the lid's padded; light runs round it)
+            for j in range(3):
+                e_ = lid @ T(-0.325 + 0.13 * i, -0.28 + 0.13 * (j - 1), -0.006) @ RZ(HALF / 2)
+                s.turned(S("canvas", "241e30"), 0, 0, 0, [(0.080, 0.004), (0.066, -0.010), (0.030, -0.017), (0, -0.018)], 4, e_, False)
+        for a, b_, c_, d_ in ((0, -0.055, 0.78, 0.010), (0, -0.505, 0.78, 0.010), (-0.392, -0.28, 0.010, 0.45), (0.392, -0.28, 0.010, 0.45)):
+            slab(s, Glow(colour, 2.2), lid, c_, d_, 0.012, (a, b_, -0.008))
+        p = lid @ Vector((0, -0.28, -0.16 / k))
+        s.lamp(p.x, p.y, p.z, colour, power * k * 0.12, 0.10, 0)
         r = random.Random(x * 7 + y)
         if inside:
             inside(q)
@@ -294,14 +304,14 @@ def bench(s, x, y, w, turn=0.0, tint="8a5c3c"):
 
 
 def cup(s, x, y, z, h, metal, handles=True):
-    """A trophy."""
-    k = h / 1.0
+    """A trophy (metal: its colour, or a surface of its own)."""
+    k, metal = h / 1.0, S("brass", metal) if isinstance(metal, str) else metal
     s.box(S("marble", "2c2830"), x, y, z, 0.42 * k, 0.42 * k, 0.16 * k, 0, 0.012)
     z += 0.16 * k
-    s.turned(S("brass", metal), x, y, z, [(a * k, b * k) for a, b in ((0.0, 0), (0.17, 0.0), (0.17, 0.03), (0.09, 0.07), (0.04, 0.13), (0.035, 0.24), (0.07, 0.27), (0.07, 0.30), (0.05, 0.32), (0.14, 0.38), (0.21, 0.50), (0.245, 0.68), (0.25, 0.80),
+    s.turned(metal, x, y, z, [(a * k, b * k) for a, b in ((0.0, 0), (0.17, 0.0), (0.17, 0.03), (0.09, 0.07), (0.04, 0.13), (0.035, 0.24), (0.07, 0.27), (0.07, 0.30), (0.05, 0.32), (0.14, 0.38), (0.21, 0.50), (0.245, 0.68), (0.25, 0.80),
                                                                      (0.27, 0.82), (0.27, 0.84), (0.23, 0.84), (0.20, 0.60), (0.0, 0.42))], 36)
     for sx in (-1, 1) if handles else ():
-        s.tube(S("brass", metal), [(x + sx * a * k, y, z + b * k) for a, b in ((0.24, 0.76), (0.36, 0.78), (0.40, 0.66), (0.34, 0.52), (0.18, 0.44))], 0.020 * k, 8, 20)
+        s.tube(metal, [(x + sx * a * k, y, z + b * k) for a, b in ((0.24, 0.76), (0.36, 0.78), (0.40, 0.66), (0.34, 0.52), (0.18, 0.44))], 0.020 * k, 8, 20)
 
 
 def chair(s, x, y, turn, tint="5a1c24", tall=1.35):
@@ -548,9 +558,10 @@ def social(s):
         s.turned(brass, x, 3.9, 0, [(0, 0), (0.22, 0), (0.22, 0.02), (0.035, 0.05), (0.035, 0.72), (0.10, 0.76)], 20)
         s.turned(red, x, 3.9, 0.76, [(0.18, 0), (0.20, 0.03), (0.19, 0.09), (0, 0.11)], 22)
         s.ring(brass, x, 3.9, 0.30, 0.15, 0.011, RX(HALF), 20)
-    folks = [("2c2430", "1c1c24"), ("4a2c24", "20242c"), ("24343c", "1c1c20")]
-    for (x, y, a), (top, legs) in zip(((-3.85, 3.55, 0.0), (0.45, 3.5, 0.2), (1.2, 3.55, -0.3)), folks):       # some of the regulars, seen from behind
-        figure(s, T(x, y, 0) @ RZ(a + math.pi), lambda k, t=top, l=legs: {"skin": S("plaster", "8a6048"), "top": S("canvas", t), "legs": S("canvas", l), "shoes": S("canvas", "141214"), "hair": S("canvas", "18100c")}[k], (0.0, 0.0))
+    regulars = ("6a2c24", "2c4058", "4a4830", "4c3050", "28504c")            # some of the regulars, seen from behind, and who's serving
+    crowd(s, [(-3.85, 3.62, 0, math.pi), (0.45, 3.58, 0, math.pi + 0.2), (1.2, 3.62, 0, math.pi - 0.3)], 0.0, tops=regulars, patch=1.0)
+    crowd(s, [(-0.55, 5.75, 0, 0.15)], 0.0, tops=("30282c",), patch=0.0)
+    crowd(s, [(4.0, 3.7, 0, -1.9), (3.35, 3.35, 0, 1.1)], 0.0, tops=regulars, patch=1.0)
     # Booths down the right, a table in each
     for y in (1.2, -1.9):
         for sy in (-1, 1):
@@ -721,6 +732,13 @@ def leaderboard(s):
         s.lamp(x, 4.3, 6.6, c if x else "ffe0a8", 420, 0.25, 0)
         # what hangs over each: a long banner, a star for each place
         cloth(s, S("canvas", {"ffc030": "6a4a10", "a0c8ff": "34424e", "ff7a38": "5a2c18"}[c]), T(x, 10.4, 7.6), 1.9, 4.6, 2, 0.08, 0.18, 0, x, 30, 20)
+        gold = S("canvas", {"ffc030": "9c7424", "a0c8ff": "566a7c", "ff7a38": "8c4c2c"}[c])     # (sewn on, near the cloth's own colour: the top three's cards hang in front, and bits of it showed)
+        text(s, gold, {0: "I", -2.35: "II", 2.35: "III"}[x], T(x, 10.08, 5.75), 1.35, 0.01, 1.3)
+        for z_ in (4.86, 6.66):
+            slab(s, gold, T(x, 10.08, z_), 1.5, 0.01, 0.05)
+        for i in range(5):                                                   # (a star over the number)
+            a = TAU * i / 5
+            slab(s, gold, T(x, 10.08, 6.98) @ RY(a), 0.075, 0.012, 0.20, (0, 0, 0.09))
     # Lights on a truss
     for y, z in ((4.6, 7.7), (5.1, 7.7), (4.85, 8.1)):
         s.tube(steel, [(-9, y, z), (9, y, z)], 0.05, 8)
@@ -753,12 +771,10 @@ def leaderboard(s):
             for dx in (-0.28, 0.28):
                 s.turned(S("canvas", "141216"), 0, 0, 0, [(0, -0.06), (0.10, -0.05), (0.22, 0.02), (0.25, 0.03), (0.26, 0.0)], 24, q2 @ T(dx, -0.46, 0.5) @ RX(HALF))
     # The front rows, hands up
-    dark_ = {"skin": S("plaster", "4a3440"), "top": S("canvas", "1c1824"), "legs": S("canvas", "141218"), "shoes": S("canvas", "0c0a10"), "hair": S("canvas", "100c14")}
     for i in range(26):
         x = -8.4 + 16.8 * i / 25 + s.r.uniform(-0.2, 0.2)
         y = -2.6 - 2.2 * (1 - (abs(x) / 8.4) ** 1.4) * 0 + s.r.uniform(-0.9, 0.9) + (0.8 if abs(x) > 4 else -0.9)
-        up = (s.r.uniform(0.75, 1.1) if s.r.random() < 0.5 else 0.0, s.r.uniform(0.75, 1.1) if s.r.random() < 0.4 else 0.0) if abs(x) > 2.4 else (0.0, 0.0)
-        figure(s, T(x, y, -0.55 if abs(x) < 2.6 else -0.35 + 0.0 * i) @ RZ(math.pi + s.r.uniform(-0.3, 0.3)), lambda k: dark_[k], up)
+        crowd(s, [(x, y, -0.55 if abs(x) < 2.6 else -0.35, math.pi)], 0.45 if abs(x) > 2.4 else 0.0, dark=True, patch=0.6)
     for x, y in spots(s, 240, -7, -1, 7, 6.5, None):                          # confetti
         z = 0.012 if s.r.random() < 0.5 else s.r.uniform(0.6, 6.0)
         slab(s, S("plaster", s.r.choice(["f0c040", "ff4a90", "40b0ff", "e8e0d0"])), T(x, y, z + (0.5 if y > 3 and z < 0.1 else 0)) @ RZ(s.r.uniform(0, 3)) @ RX(s.r.uniform(-1, 1) if z > 0.1 else 0), 0.05, 0.03, 0.002)
@@ -922,8 +938,9 @@ def clan_select(s):
         for i in range(14):
             slab(s, S("planks", "6a4638"), T(sx * 7.22, -5.4 + 1.0 * i, 0.75), 0.05, 0.78, 1.0)
         s.box(S("planks", "7a5240"), sx * 7.2, -1.3, 1.36, 0.14, 17, 0.09, 0, 0.01)
-    # Along the sides: a fire each, long banners with nothing on them yet
+    # Along the sides: a fire each, everybody's banner
     s.fires = []
+    flags = 0
     for sx, wall_ in ((-1, wallL), (1, wallR)):
         x, y = sx * 7.0, 3.4
         s.box(S("marble", "6a6070"), x, y, 0, 0.8, 3.0, 0.16, 0, 0.02)
@@ -943,9 +960,11 @@ def clan_select(s):
             s.turned(Glow("ffc878", 5.0), x - sx * 0.05, y + dy, 2.24, [(0.018, 0), (0.024, 0.03), (0.012, 0.10), (0, 0.13)], 10)
         for y2 in (-0.6, -3.6, 6.4):
             cloth(s, S("canvas", s.r.choice(["3c2c54", "4a1c34", "24344a"])), wall_(sx * 7.1, y2, 4.9), 1.5, 3.4, 2, 0.07, 0.14, 0, y2 + sx, 26, 18)
+            kit.on_cloth(s, wall_(sx * 7.1, y2, 4.9), kit.MARKS[flags % len(kit.MARKS)], 1.02, 1.35, 1.5, 3.4, 2, 0.07, y2 + sx)
+            flags += 1
             s.tube(brass, [(sx * 7.0, y2 - 0.85, 4.92), (sx * 7.0, y2 + 0.85, 4.92)], 0.03, 8)
         # somebody's man by each door
-        figure(s, T(sx * 5.5, 6.6, 0) @ RZ(-sx * 0.5), lambda k: {"skin": S("plaster", "7a5848"), "top": S("canvas", "18161e"), "legs": S("canvas", "121016"), "shoes": S("canvas", "0a080c"), "hair": S("canvas", "120c0c")}[k], (0.0, 0.0), 1.08)
+        crowd(s, [(sx * 5.5, 6.5, 0, -sx * 0.5)], 0.0, (1.06, 1.12), ("12101a", "180e14"), patch=0.0, coats=0.0)
     s.ground(S("carpet", "4a1c3c"), -3.9, -10, 3.9, 7.4, 0.012)
     for sx in (-1, 1):
         s.box(S("brass", "a08850"), sx * 3.9, -1.3, 0.0, 0.05, 17, 0.02, 0, 0)
@@ -1238,7 +1257,7 @@ def neon_town(s, y0, y1, x0, x1, low, high, n, seed, z=-20, tint="4a4868"):
                 s.box(Glow(c, 1.7), x + r.uniform(-0.1, 0.1), y - d / 2 - 0.34, zz - 2.9 + j, ww * r.uniform(0.45, 0.8), 0.05, 0.5, bevel=0)
 
 
-def crowd(s, places, up=0.25, k=(0.92, 1.06), tops=("1c1826", "18202c", "2a1a1a", "1c2420", "261622", "2c2a32", "3a1c24", "1c2c3c"), dark=False):
+def crowd(s, places, up=0.25, k=(0.92, 1.06), tops=("1c1826", "18202c", "2a1a1a", "1c2420", "261622", "2c2a32", "3a1c24", "1c2c3c"), dark=False, patch=0.45, coats=0.45):
     """People: (x, y, z, which way they face), dressed for the night: coats, hoods, caps. dark: they stand against the light, shapes and an edge."""
     r = s.r
     for x, y, z, a in places:
@@ -1250,7 +1269,7 @@ def crowd(s, places, up=0.25, k=(0.92, 1.06), tops=("1c1826", "18202c", "2a1a1a"
             top = r.choice(["08080e", "0a0c12", "100a0e", "0c0a0a"])
             mats = {k_: S("canvas", c) for k_, c in {"skin": "20140e", "top": top, "legs": "07070a", "shoes": "050507", "hair": "060405"}.items()}
         arms = tuple(r.uniform(0.55, 1.05) if r.random() < up else r.uniform(0.0, 0.08) for _ in (0, 1))
-        coat = r.random() < 0.45
+        coat = r.random() < coats
         q = T(x, y, z) @ RZ(a + r.uniform(-0.25, 0.25)) @ Matrix.Scale(r.uniform(*k), 4)
         figure(s, q, lambda w, m=mats: m[w], arms, r.uniform(0.86, 0.98), 0.045 if coat else 0.030, r.uniform(0.42, 0.60) if coat else 0.88, who)
         # A jacket or a coat hanging off the shoulders
@@ -1267,6 +1286,14 @@ def crowd(s, places, up=0.25, k=(0.92, 1.06), tops=("1c1826", "18202c", "2a1a1a"
                 row.append(q @ Vector((rad * f * math.cos(a_), rad * f * math.sin(a_) * 0.86 - 0.006, zz)))
             rows.append(row + row[:1])
         grid(s, mats["top"], rows)
+        own = random.Random(x * 31.7 + y * 7.3)
+        if own.random() < patch and kit.MARKS:                               # (their crew's colours across the back)
+            def back(a_, zz):
+                v = (zz - 1.44) / (hem - 1.44)
+                rad = wide * (0.118 + 0.112 * min(1.0, v / 0.14) ** 0.6 + 0.004 * math.sin(v * 9) + (0.045 * v if coat else 0.012 * v))
+                f = 1 + 0.085 * v * math.sin(a_ * 7 + 2.4 * noise.noise(Vector((a_, v * 2, sd)))) + 0.10 * noise.noise(Vector((math.cos(a_) * 1.6, math.sin(a_) * 1.6 + v * 2.2, sd)))
+                return q @ Vector(((rad * f + 0.009) * math.cos(a_), (rad * f + 0.009) * math.sin(a_) * 0.86 - 0.006, zz))
+            kit.sheet(s, kit.print_of(own.choice(kit.MARKS), 0.05 if dark else 0.03, "cloth"), [[back(HALF - 0.62 + 1.24 * i / 10, 1.045 + 0.028 * j) for i in range(11)] for j in range(11)])
         w = r.random()
         if w < 0.24:                                                         # a hood up
             s.turned(mats["top"], 0, 0, 0, [(0.158, 1.39), (0.136, 1.46), (0.122, crown - 0.24), (0.120, crown - 0.14), (0.100, crown - 0.05), (0.055, crown + 0.005), (0, crown + 0.022)], 18, q @ T(0, 0.045, 0) @ Matrix.Diagonal((0.88, 1.04, 1, 1)))
@@ -1461,7 +1488,7 @@ def rooftop(s):
     s.wall(S("brick", "a08c88"), -13, -12, -13, 8.2, 0.95, 0.36, cap=cap)
     s.wall(S("brick", "a08c88"), 13, 8.2, 13, -12, 0.95, 0.36, cap=cap)
     for x, line_, c, a in ((-3.7, "WE RUN THIS", "e02c80", 0.02), (0.05, "UP HERE", "28b8d8", -0.03), (5.35, "NO KINGS", "8a50ff", 0.02)):
-        tag(s, line_, T(x, 8.01, 0.47), 0.62, c, lean=a)
+        tag(s, line_, T(x, 7.90, 0.47), 0.62, c, lean=a)
     # The town, in three rows, and the water with a bridge over it
     neon_town(s, 34, 60, -62, 62, -6, 13, 20, 11, -26)
     neon_town(s, 66, 105, -115, 115, 8, 40, 26, 12, -30)
@@ -1558,13 +1585,18 @@ def rooftop(s):
     for x, y, a, on in ((-3.4, 2.3, 0.12, True), (3.3, 2.6, -0.1, False)):
         q = T(x, y, 0) @ RZ(a)
         slab(s, S("concrete", "7c7c84"), q, 2.3, 1.6, 0.34, (0, 0, 0.17))
-        b = s.mesh(Glow("ffa050", 0.13) if on else paint("Glass|202838"))
+        b = s.mesh(S("canvas", "2c1c14") if on else paint("Window|141a26"))
         v = [b.verts.new(q @ Vector(p)) for p in ((-1.05, -0.7, 0.35), (1.05, -0.7, 0.35), (1.05, 0.7, 0.35), (-1.05, 0.7, 0.35), (-0.7, 0, 0.92), (0.7, 0, 0.92))]
         for f in ((0, 1, 5, 4), (2, 3, 4, 5), (1, 2, 5), (3, 0, 4)):
             b.faces.new([v[i] for i in f])
         for c, d in (((-1.05, -0.7, 0.35), (-0.7, 0, 0.92)), ((1.05, -0.7, 0.35), (0.7, 0, 0.92)), ((1.05, 0.7, 0.35), (0.7, 0, 0.92)), ((-1.05, 0.7, 0.35), (-0.7, 0, 0.92)), ((-0.7, 0, 0.92), (0.7, 0, 0.92)), *[((-1.05 + 0.35 * i, -0.7, 0.35), (-0.7 + 0.2333 * i, 0, 0.92)) for i in range(1, 6)], ((-0.93, -0.467, 0.54), (0.93, -0.467, 0.54)), ((-0.82, -0.233, 0.73), (0.82, -0.233, 0.73)), ((-1.05, -0.7, 0.35), (1.05, -0.7, 0.35))):
             s.tube(S("plates", "50505a"), [q @ Vector(c), q @ Vector(d)], 0.026, 6)
-        if on:
+        if on:                                                               # (lit from under, each pane its own: a blind, a plant, somebody's shelf in the way)
+            for i in range(6):
+                for j in range(3):
+                    P = lambda u, v: q @ Vector(((-1.05 + 0.35 * u) * (1 - v / 3) + (-0.7 + 0.2333 * u) * v / 3, -0.7 + 0.2333 * v - 0.004, 0.35 + 0.19 * v + 0.004))      # noqa: E731
+                    b = s.mesh(Glow("ffa050", [0.10, 0.16, 0.12, 0.20, 0.07, 0.14, 0.18][(i * 5 + j * 3) % 7]))
+                    b.faces.new([b.verts.new(P(*p)) for p in ((i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1))])
             s.lamp(x, y - 0.2, 1.3, "ffb860", 130, 0.5, 0)
     # Somebody's evening: bulbs on a line, crates to sit on, a brazier
     for a, b in (((-6.2, 3.0, 4.4), (-1.2, 7.9, 3.3)), ((-1.2, 7.9, 3.3), (4.4, 7.9, 3.4)), ((4.4, 7.9, 3.4), (6.3, 3.2, 3.5))):

@@ -27,7 +27,7 @@ FACE = RX(HALF)                               # (what's turned lies flat; this s
 
 
 def icon(**look):
-    """from_: where it's looked at from; spin: how the light's turned round."""
+    """from_: where it's looked at from; front: a soft lamp straight on, for what has a hollow side to us (how strong)."""
     def keep(fn):
         ICONS[fn.__name__], LOOKS[fn.__name__] = fn, look
         return fn
@@ -148,19 +148,20 @@ def pack(s):
             slab(s, S("plates", "7a34d8"), q @ T(-0.29 + 0.0387 * i, 0, z) @ RY(HALF / 2), 0.026, 0.008, 0.026)
 
 
-def cup(name, metal, gem):
-    @icon(from_=(0.8, -4.0, 0.9))
+def cup(name, metal, gem, kind="brass"):
+    @icon(from_=(0.8, -4.0, 0.9), front=170)
     def made(s):
-        rooms.cup(s, 0, 0, 0, 1.0, metal)
-        s.turned(S("brass", metal), 0, 0, 0, [(0.05, 0.02), (0.075, 0.0), (0.0, 0.03)], 5, T(0, -0.245, 0.86) @ FACE @ RZ(0.3))
-        slab(s, S("brass", metal), T(0, -0.214, 0.08), 0.26, 0.01, 0.09)
+        m = S(kind, metal)
+        rooms.cup(s, 0, 0, 0, 1.0, m)
+        solid(s, m, T(0, -0.262, 0.84), [((0.115 if i % 2 == 0 else 0.050) * math.sin(TAU * i / 10), (0.115 if i % 2 == 0 else 0.050) * math.cos(TAU * i / 10)) for i in range(10)], 0.05, 0.010)
+        slab(s, m, T(0, -0.214, 0.08), 0.26, 0.01, 0.09)
         text(s, S("plaster", "2a1c10"), gem, T(0, -0.221, 0.08), 0.10, 0.004)
     ICONS["cup_" + name], LOOKS["cup_" + name] = ICONS.pop("made"), LOOKS.pop("made")
 
 
 cup("gold", "f0bc48", "1")
-cup("silver", "c4ccdc", "2")
-cup("bronze", "c87c48", "3")
+cup("silver", "dce4f4", "2", "plates")                                   # (brass wears yellow)
+cup("bronze", "a05c40", "3")
 
 
 @icon(from_=(0.7, -4.0, 0.7))
@@ -572,6 +573,8 @@ def shot(name, out, px, quick):
     lamp("fill", at(3.0, -2.6, 0.2), mid, "7088ff", 70 * k, 1.2 * r, 3.4 * r)
     lamp("rim l", at(-2.6, 2.4, 1.4), mid, "ff3ca0" if not look.get("violet") else "c060ff", 210 * k, 0.8 * r, 3.0 * r)
     lamp("rim r", at(2.8, 2.2, 1.8), mid, "38c8ff" if not look.get("violet") else "e080ff", 210 * k, 0.8 * r, 3.0 * r)
+    if look.get("front"):
+        lamp("front", at(0.7, -3.2, 0.5), mid, "ffffff", look["front"] * k, 2.4 * r, 2.8 * r)
     ra.cycles(200)
     sc = bpy.context.scene
     v = bpy.context.view_layer

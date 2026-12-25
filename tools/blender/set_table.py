@@ -75,7 +75,11 @@ def track(rx=9.0, near=-4.75, far=9.0, corner=1.5, step=0.1):
     return [Vector(p) for p in pts]
 
 
-def frame(s, rail, tint, lamp, colour, items=(), gap=2.05, h=0.8, n=330, power=60, post=None, touch=None, rx=9.0, small=()):
+BREAKS = ((-3.75, 2.7), (-3.5, -3.55), (4.05, -3.45))      # (where the things that break stand: render_arena.py's PLACES)
+
+
+def frame(s, rail, tint, lamp, colour, items=(), gap=2.05, h=0.8, n=330, power=60, post=None, touch=None, rx=9.0, small=(), plain=0.0):
+    """plain: no lamp on a post this near a thing that breaks (it'd shine right into it)."""
     room = Room(s)
     line, posts, run = track(rx), [], 0.0
     for i, p in enumerate(line):
@@ -90,10 +94,11 @@ def frame(s, rail, tint, lamp, colour, items=(), gap=2.05, h=0.8, n=330, power=6
         a = math.atan2(d.y, d.x)
         if here[k]:
             POSTS[rail](s, p.x, p.y, a, h, tint, k)
-            if k % 2 == 1 or lamp == "all":
+            if (k % 2 == 1 or lamp == "all") and not any(math.hypot(p.x - a_, p.y - b_) < plain for a_, b_ in BREAKS):
                 LIGHTS[lamp if lamp != "all" else post](s, p.x, p.y, h, colour, k)
                 inn = Vector((-d.y, d.x)) * 0.55                          # (its light falls on our side)
-                s.lamp(p.x + inn.x, p.y + inn.y, h + 0.45, colour, power, 0.1, 1.8 if lit < 6 and abs(p.y - 1) > 1.5 else 0, 5)
+                near = any(math.hypot(p.x + inn.x - a_, p.y + inn.y - b_) < 0.75 for a_, b_ in BREAKS)
+                s.lamp(p.x + inn.x, p.y + inn.y, h + 0.45, colour, power * (0.15 if near else 1.0), 0.1, 1.8 if lit < 6 and abs(p.y - 1) > 1.5 else 0, 5)
                 lit += 1
                 if touch:
                     s.touch(touch, p.x, p.y, h + 0.2, 0.45)
@@ -665,7 +670,7 @@ def i_blossom(s, x, y):
 
 FRAMES = {
     "alley": dict(rx=4.55, rail="kerb", tint="5c5c68", lamp="beacon", colour="b050ff", touch="sparks", items=[(0.42, i_crate("8c7c6c")), (0.36, i_bags), (0.32, i_drum), (0.34, i_carton), (0.30, i_tyre), (0.22, i_junk), (0.16, i_bottles)]),
-    "rooftop": dict(rail="kerb", tint="4c4c60", lamp="beacon", colour="40a0ff", touch="sparks", items=[(0.45, i_box), (0.40, i_crate("8a8078")), (0.3, i_junk), (0.28, i_carton), (0.2, i_bottles)]),
+    "rooftop": dict(rail="kerb", tint="4c4c60", lamp="beacon", colour="40a0ff", touch="sparks", plain=0.9, items=[(0.45, i_box), (0.40, i_crate("8a8078")), (0.3, i_junk), (0.28, i_carton), (0.2, i_bottles)]),
     "crossroads": dict(rail="kerb", tint="585862", lamp="beacon", colour="ff50a8", power=22, touch="sparks", n=170, items=[(0.36, i_bags), (0.34, i_carton), (0.42, i_crate("5c5048")), (0.3, i_tyre), (0.36, i_bags), (0.2, i_bottles), (0.22, i_junk)]),
     "base": dict(rail="block", tint="6c7458", lamp="flood", colour="ffe0a0", power=80, touch="lamp", items=[(0.45, i_crate("7c8860")), (0.40, i_crate("4c5438")), (0.36, i_sack("68604c")), (0.3, i_tyre), (0.45, i_box), (0.2, i_grass("90a060")), (0.22, i_junk)]),
     "junkyard": dict(rail="block", tint="8a6450", lamp="brazier", colour="ff8a30", touch="fire", items=[(0.3, i_junk), (0.34, i_tyre), (0.34, i_drum), (0.24, i_junk), (0.4, i_crate("9a7a60")), (0.22, i_junk), (0.2, i_grass("b0a060"))]),
@@ -1011,7 +1016,7 @@ def alley(s):
     cartons(s, [(-4.7, -4.0), (-4.2, -5.2), (4.7, 2.4), (4.6, 2.9, 0.0)])
     pallet(s, 4.6, -5.4, 0.13, 0.3)
     drum(s, -4.8, 2.2, 0.8)
-    for y, z, w_, c, t in ((-1.2, 3.4, "OPEN LATE", "20e0c0", 0.4), (-4.4, 2.6, "GYM", "ff8a20", 0.6)):
+    for y, z, w_, c, t in ((-0.66, 2.80, "OPEN LATE", "20e0c0", 0.26), (-4.4, 2.6, "GYM", "ff8a20", 0.6)):
         text(s, Glow(c, 3.0), w_, T(4.86, y, z) @ RZ(-HALF), t, 0.02, None, 0.012)
         s.lamp(4.3, y, z, c, 110, 0.4, 2.0, 6)
     with s.moving("roll", 1.6, -4.9, -0.4, 3.1, HALF):                     # an extractor fan in the wall
@@ -1022,7 +1027,7 @@ def alley(s):
     s.touch("steam", -0.35, -3.7, 0.05, 0.6)
     s.touch("steam", 2.4, 4.6, 0.05, 0.6)
     s.touch("steam", -4.7, -2.3, 1.3, 0.8)
-    s.touch("sign", 4.86, -1.2, 3.4, 0.9)
+    s.touch("sign", 4.86, -0.7, 3.2, 0.9)
     s.touch("sign", 4.86, -4.4, 2.6, 0.7)
     s.touch("engine", 4.35, -2.4, 0.6, 0.8)
     s.touch("engine", 4.4, 0.9, 0.6, 0.8)

@@ -26,7 +26,7 @@ for (const f of readdirSync(backDir).filter(f => /^card_back(_[a-z0-9_]+)?\.png$
 // Sounds the build ships with (assets/sfx)
 const sfxDir = fileURLToPath(new URL('../../assets/sfx/', import.meta.url));
 const sfx = {};
-for (const f of (existsSync(sfxDir) ? readdirSync(sfxDir) : []).filter(f => /^[a-z0-9_]+\.(ogg|wav)$/.test(f)).sort()) {
+for (const f of (existsSync(sfxDir) ? readdirSync(sfxDir) : []).filter(f => /^[a-z0-9_]+\.(ogg|wav|mp3)$/.test(f)).sort()) {
     sfx[f] = sha256(readFileSync(sfxDir + f));
 }
 writeFileSync(fileURLToPath(new URL('../data/content.json', import.meta.url)),

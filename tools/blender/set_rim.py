@@ -4,12 +4,13 @@
 # Nothing goes where the cards lie (set_table.side says how far out they reach).
 import math
 
+import bmesh
 import bpy
 from mathutils import Matrix, Vector, noise
 
 from make_sets import Glow, RX, RY, RZ, S, T, TAU, paint
 from set_dress import (HALF, angel, bags, bottle, cable, cans, cartons, cloth, figure, fish, folk, fusebox, grass, grid, leaves, pallet, paper, poster,
-                       screen, slab, spots, tarp, text, tyres, vent, watcher, wreck, FONTS)
+                       screen, shop_door, shopfront, slab, spots, tarp, text, tyres, vent, watcher, wreck, FONTS)
 import set_table as st
 
 RIM = {}
@@ -193,7 +194,7 @@ def alley(s):
         tag(s, q, w, k, c, "0c0c14", b, i)
     for i, (y, z) in enumerate(((-1.9, 1.5), (0.1, 1.9), (0.75, 1.55), (3.2, 2.2), (5.9, 1.6), (-4.9, 1.9))):
         poster(s, L(y, z), 1.0, i + 3)
-        poster(s, R(y + 0.4, z + 0.2), 1.0, i + 20)
+        poster(s, R(y + 0.4, z + (0.2 if y > -4 else -0.45)), 1.0, i + 20)      # (the last one clear of the sign above it)
     # Tubes of light up the walls, as in every alley worth fighting in
     for x, y, z0, z1, c, p in ((-4.98, -4.4, 0.5, 2.1, "ff40c0", 70), (-4.98, -0.6, 0.5, 2.4, "20c0ff", 90), (-4.98, 3.6, 0.5, 2.6, "3090ff", 90), (4.98, -2.0, 0.5, 2.2, "20c0ff", 90), (4.98, 1.4, 0.5, 2.4, "c040ff", 80), (4.98, 4.4, 0.6, 2.6, "ff40c0", 80)):
         sx = -1 if x < 0 else 1
@@ -288,8 +289,10 @@ def crossroads(s):
             q = T(sx * 7.6, y, 0) @ RZ(0)
             slab(s, S("brick", "8c7468"), q, 4.4, 0.4, 3.4, (0, 0.6, 1.7))
             slab(s, S("canvas", c2), q @ T(0, 0.1, 2.2) @ RX(-0.5), 4.0, 1.1, 0.04)
-            slab(s, Glow("ffcf90", 0.8), q, 1.3, 0.06, 1.5, (-1.0, 0.4, 1.0))
-            slab(s, Glow("ffcf90", 0.8), q, 1.3, 0.06, 1.5, (0.6, 0.4, 1.0))
+            for u, wide in ((-1.28, 1.5), (1.36, 1.3)):
+                shopfront(s, q @ T(u, 0.4, 0.42), wide, 1.55, "bottles" if sx < 0 else "pies", 0.30)
+            shop_door(s, q @ T(0.08, 0.4, 0.02), 0.84, 1.98, "6c2028" if sx < 0 else "2c5c3c")
+            slab(s, S("concrete", "8c8c94"), q, 1.2, 0.5, 0.10, (0.08, 0.12, 0.05))
             text(s, Glow(col, 3.2), w, q @ T(0, 0.34, 2.85), 0.75, 0.03, 3.0, 0.02)
             s.lamp(sx * 7.0, y - 1.4, 1.8, col, 300, 0.5, 2.4, 8)
         for i in range(3):                                                   # stools and a table out in the wet
@@ -300,7 +303,7 @@ def crossroads(s):
     for x, y, a in ((-8.6, 2.0, 0.1), (8.0, 1.2, -0.1), (-7.4, -1.6, 0.2)):  # cabinets, painted
         s.box(S("plates", "5c6a70"), x, y, 0, 0.8, 0.5, 1.25, a, 0.03)
         tag(s, T(x, y - 0.26, 0.7) @ RZ(a), s.r.choice(["ZED", "KO", "7X"]), 0.5, s.r.choice(["ff40a0", "40d0ff"]), "101014", None, int(x * 9))
-    for x, y, c in ((-6.6, 3.6, "ff3050"), (6.6, 3.8, "ff9030"), (-6.0, -2.6, "a040ff"), (5.2, -2.2, "3090ff")):      # kerbs with light along them
+    for x, y, c in ((-6.6, 3.6, "ff3050"), (6.6, 3.8, "ff9030"), (-6.1, -1.0, "a040ff"), (6.2, -1.0, "3090ff")):      # kerbs with light along them, clear of the ring and the bikes
         for k in range(4):
             s.box(S("concrete", "8c8c94"), x, y + 0.9 * (k - 1.5), 0, 0.3, 0.86, 0.17, 0, 0.03)
         s.tube(Glow(c, 2.6), [(x, y - 1.7, 0.2), (x, y + 1.7, 0.2)], 0.022, 6)
@@ -315,8 +318,87 @@ def crossroads(s):
     s.rubble(S("asphalt", "7c7c84"), -9, -6, 9, 9, 300, 0.02, 0.07)
 
 
+def gunship(s, q, tint="66744a", star="d8d4b8"):
+    """A helicopter set down with its side door open: its nose is to q's -Y."""
+    body, dark, st_, gl = S("plates", tint), S("canvas", "101410"), S("plates", "4c5444"), paint("Window|0c1620")
+    P = lambda x, y, z: q @ Vector((x, y, z))                                # noqa: E731
+    cuts = [(-2.75, 0.16, 0.98, 1.18), (-2.6, 0.42, 0.78, 1.42), (-2.25, 0.72, 0.62, 1.72), (-1.75, 0.92, 0.55, 2.04), (-1.2, 1.02, 0.52, 2.26), (-0.6, 1.06, 0.50, 2.36), (0.1, 1.06, 0.50, 2.40),
+            (0.8, 1.04, 0.52, 2.40), (1.4, 0.92, 0.66, 2.36), (1.9, 0.68, 0.98, 2.26), (2.4, 0.42, 1.30, 2.14), (3.2, 0.30, 1.46, 2.06), (4.4, 0.22, 1.62, 2.02), (5.7, 0.14, 1.78, 2.02)]
+    n, rows = 28, []
+    fine_ = []
+    for (a, b_) in zip(cuts, cuts[1:]):
+        for j in range(4):
+            fine_.append([a[i] + (b_[i] - a[i]) * j / 4 for i in range(4)])
+    fine_.append(list(cuts[-1]))
+    for y, w, lo, hi in fine_:
+        mid, h = (lo + hi) / 2, (hi - lo) / 2
+        ring = []
+        for i in range(n):
+            t = TAU * i / n
+            c, d = math.cos(t), math.sin(t)
+            ring.append(P(w * math.copysign(abs(c) ** 0.62, c), y, mid + h * math.copysign(abs(d) ** 0.62, d)))
+        rows.append(ring)
+    parts = {}
+    for (y, *_), a, c in zip(fine_, rows, rows[1:]):
+        for i in range(n):
+            t = TAU * (i + 0.5) / n
+            up, out_ = math.sin(t), abs(math.cos(t))
+            m = body
+            if -2.45 < y < -1.15 and up > 0.10 and not (abs(math.cos(t)) < 0.12):
+                m = gl                                                       # the screen, a bar down its middle
+            elif -1.0 <= y < -0.45 and 0.05 < up < 0.85 and out_ > 0.5:
+                m = gl
+            elif -0.30 < y < 1.1 and -0.75 < up < 0.80 and out_ > 0.5:
+                m = dark                                                     # the open door
+            parts.setdefault(m, []).append((a[i], a[(i + 1) % n], c[(i + 1) % n], c[i]))
+    for m, faces in parts.items():
+        b = bmesh.new()
+        for fc in faces:
+            b.faces.new([b.verts.new(p) for p in fc])
+        bmesh.ops.remove_doubles(b, verts=b.verts, dist=0.0005)
+        s.pour(b, m, None, True)
+    # Its engine on top, the mast, two blades drooping; the fin and the small rotor on it
+    for y0, y1, w, z0, z1 in ((-0.5, 1.5, 0.9, 2.34, 2.78), (1.3, 2.3, 0.6, 2.2, 2.6)):
+        slab(s, body, q, w, y1 - y0, z1 - z0, (0, (y0 + y1) / 2, (z0 + z1) / 2))
+    for sx in (-1, 1):
+        s.tube(S("plates", "3c3834"), [P(sx * 0.32, 1.9, 2.5), P(sx * 0.42, 2.6, 2.62)], 0.15, 12)
+        for i in range(6):
+            slab(s, dark, q, 0.02, 0.04, 0.26, (sx * 0.455, -0.2 + 0.11 * i, 2.56))
+    s.tube(st_, [P(0, 0.2, 2.7), P(0, 0.2, 3.35)], 0.09, 12)
+    s.turned(st_, 0, 0, 0, [(0, 0), (0.24, 0), (0.24, 0.10), (0.12, 0.18), (0, 0.18)], 16, q @ T(0, 0.2, 3.22))
+    for e in (-1, 1):
+        grid(s, S("plates", "3a3e38"), [[q @ T(0, 0.2, 3.34) @ RZ(0.55) @ Vector((e * (0.2 + 4.0 * i / 12), v, -0.26 * (i / 12) ** 2 + 0.02 * v)) for v in (-0.17, 0.17)] for i in range(13)])
+        slab(s, S("plaster", "d0a020"), q @ T(0, 0.2, 3.34) @ RZ(0.55), 0.3, 0.35, 0.012, (e * 3.95, 0, -0.235))
+    b = bmesh.new()
+    pts = [(5.1, 1.95), (5.9, 1.9), (6.35, 3.2), (5.95, 3.25)]
+    for sx in (-0.05, 0.05):
+        b.faces.new([b.verts.new(P(sx, y, z)) for y, z in (pts if sx > 0 else pts[::-1])])
+    s.pour(b, body)
+    slab(s, body, q, 1.7, 0.42, 0.06, (0, 4.5, 1.9))
+    for k in range(2):
+        slab(s, S("plates", "3a3e38"), q @ T(0.16, 6.05, 2.95) @ RX(0.5 + HALF * k), 0.02, 1.35, 0.13)
+    s.turned(Glow("ff3020", 3.0), 0, 0, 0, [(0.05, 0), (0.05, 0.06), (0, 0.09)], 10, q @ T(0, 6.15, 3.26))
+    for sx, c in ((-1, "ff3020"), (1, "40ff60")):
+        s.turned(Glow(c, 3.0), 0, 0, 0, [(0.045, 0), (0.045, 0.05), (0, 0.08)], 10, q @ T(sx * 1.0, -1.0, 0.9) @ RY(sx * HALF))
+        s.tube(st_, [P(sx * 1.15, -2.2, 0.28), P(sx * 1.15, -1.9, 0.06), P(sx * 1.15, 1.6, 0.06)], 0.05, 9)      # skids
+        for y in (-1.1, 0.9):
+            s.tube(st_, [P(sx * 1.15, y, 0.06), P(sx * 0.95, y, 0.35), P(sx * 0.5, y, 0.62)], 0.045, 8)
+        s.tube(st_, [P(sx * 1.02, 1.05, 1.0), P(sx * 1.35, 1.0, 1.15)], 0.04, 7)                                   # a gun at the door
+        s.tube(dark, [P(sx * 1.25, 1.25, 1.18), P(sx * 1.55, 0.2, 1.10)], 0.035, 8)
+        slab(s, S("canvas", "8c6c48"), q, 0.10, 0.9, 0.36, (sx * 0.62, 0.45, 1.0))                                 # seats in there
+    for i in range(3):                                                       # what's painted on it
+        slab(s, S("plaster", star), q @ T(-0.262, 4.0, 1.83) @ RX(TAU * i / 6), 0.012, 0.44, 0.10)
+    text(s, S("plaster", star), "707", q @ T(-0.36, 2.95, 1.76) @ RZ(-HALF), 0.34, 0.01)
+    p = P(0, -3.6, 1.3)
+    s.turned(Glow("ffe8b0", 3.2), 0, 0, 0, [(0, 0), (0.12, 0), (0.13, -0.05)], 16, q @ T(0, -2.62, 0.74) @ RX(HALF + 0.5))
+    s.lamp(p.x, p.y, p.z, "ffe0a8", 170, 0.2, 0)
+    p = P(0, 0.4, 1.9)
+    s.lamp(p.x, p.y, p.z, "ff5038", 40, 0.15, 0)
+
+
 @own
 def base(s):
+    gunship(s, T(7.6, 7.5, 0) @ RZ(-0.80))
     od, st_, blk = S("plates", "6c7850"), S("plates", "5c6450"), S("canvas", "141612")
     # Wire on posts down both sides, floodlights at the corners, light sticks thrown about
     for sx in (-1, 1):

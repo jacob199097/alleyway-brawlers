@@ -1,5 +1,15 @@
 [
     {
+        "version": "0.9.205",
+        "notes": [
+            "Every place in the game is filmed again, from the arenas and the menus' rooms to the turf map and Story Mode's city: lamplight in the air, low mist, cleaner ink, and sharper arenas on a 4K screen.",
+            "New in the arenas: a helicopter at the Militia Outpost, a room under The Rooftop's skylight, and lit shops with real cards on the newsstands at the free-for-all's crossroads.",
+            "The Koi Garden's water is clear to the bottom, the Dust Bowl has its afternoon sun back (and card slots you can see on the sand), and car windows catch the sky.",
+            "In the menus: regulars and a barkeeper at the bar, clan colours on banners and jackets, and gold, silver and bronze trophies you can tell apart on the leaderboard.",
+            "A new install no longer downloads music it already has (13 MB)."
+        ]
+    },
+    {
         "version": "0.9.204",
         "notes": [
             "Fixed: a match could freeze once a character was SILENCED for as long as it stays on the field (by Omen, Viktor or Blackbeard's Curse)."

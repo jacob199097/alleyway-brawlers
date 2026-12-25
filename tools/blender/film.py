@@ -1,5 +1,5 @@
 # What the arenas' surfaces look like when they're filmed (render_arena.py): the named materials of make_sets.py ("S|brick|b8a49c",
-# "Glow|ff2a8a|2.6", "Water|...") made into Cycles ones. A surface is make_surfaces.py's pictures laid on from three
+# "Glow|ff2a8a|2.6", "Water|...", "Window|0a0d14": a car's glass) made into Cycles ones. A surface is make_surfaces.py's pictures laid on from three
 # sides, and on top of that what a game's own shader can't afford: corners rounded and worn bright, dirt in every nook,
 # rain standing in the hollows, moss, snow or sand lying on whatever faces up.
 import os
@@ -110,7 +110,9 @@ def tell(s, name, v):
 def picture(name, colour):
     f = os.path.join(PICS, name + ".webp")
     im = bpy.data.images.load(f, check_existing=True)
-    im.colorspace_settings.name = "sRGB" if colour else "Non-Color"
+    space = "sRGB" if colour else "Non-Color"
+    if im.colorspace_settings.name != space:                                # (said again, it's read again: seconds, over a whole city)
+        im.colorspace_settings.name = space
     return im
 
 
@@ -320,6 +322,28 @@ def shattered(m, tint, look):
     s.t.links.new(b.outputs[0], s.new("OutputMaterial").inputs[0])
 
 
+def window(m, tint, look):
+    """A car's glass: dark inside, the seats just to be made out, the sky across it in slanting bands."""
+    s = Nodes(m.node_tree)
+    s.n.clear()
+    geo = s.new("NewGeometry").outputs
+    at, up = geo["Position"], s.split(geo["Normal"])[2]
+    x, y, z = s.split(at)[:3]
+    t = s.add(s.add(s.mul(x, 0.95), s.mul(y, 0.62)), s.add(s.mul(z, 1.25), s.mul(s.noise(at, 1.2, 2), 0.10)))
+    f = s.math("FRACT", s.mul(t, 0.72))
+    band = lambda a, b_: s.mul(s.step(f, a, a + 0.015), s.step(f, b_, b_ - 0.015))                                  # noqa: E731
+    sky = s.math("MAXIMUM", band(0.20, 0.40), s.mul(band(0.45, 0.51), 0.7))
+    seats = s.step(s.noise(s.join(s.mul(x, 2.4), s.mul(y, 2.4), s.mul(z, 3.2)), 1.0, 2), 0.50, 0.58)
+    dust = s.step(s.noise(at, 5.0, 7, 0.7), 0.46, 0.80)
+    c = lin(tint)
+    b = s.new("BsdfPrincipled")
+    s.put(b.inputs["Base Color"], s.mix(s.mul(dust, 0.12), s.mix(s.mul(seats, 0.5), c, (0.020, 0.017, 0.016)), (0.30, 0.29, 0.28)))
+    s.put(b.inputs["Roughness"], s.add(0.04, s.mul(dust, 0.22)))
+    s.put(b.inputs["Emission Color"], (0.30, 0.42, 0.62))
+    s.put(b.inputs["Emission Strength"], s.mul(s.mul(sky, s.add(0.45, s.mul(s.step(up, 0.0, 0.9), 0.55))), look.get("streaks", 0.10)))
+    s.t.links.new(b.outputs[0], s.new("OutputMaterial").inputs[0])
+
+
 def fine_grain(s, kind, at, up, col, rough, look):
     """What a surface has when you come close: stone crazed and pitted, metal scratched and weeping rust, sand in ripples, a crust on snow.
     Not on the floor where the cards lie. -> its colour, how rough, and how high (in centimetres)"""
@@ -485,7 +509,10 @@ def pane(m, tint, look):
     s.n.clear()
     at = s.new("NewGeometry").outputs["Position"]
     b = s.new("BsdfPrincipled")
-    grime = s.step(s.noise(at, 1.4, 11, 0.76), 0.44, 0.74)
+    x, y, _ = s.split(at)[:3]
+    grime = s.mul(s.step(s.noise(at, 0.75, 11, 0.72), 0.40, 0.86), 0.62)
+    skew = s.join(s.add(s.mul(x, 1.4), s.mul(y, 0.6)), s.sub(s.mul(y, 30.0), s.mul(x, 11.0)), 0.0)
+    grime = s.sat(s.add(grime, s.mul(s.mul(s.step(s.noise(skew, 1.0, 5, 0.6), 0.66, 0.70), s.step(s.noise(at, 1.7, 4), 0.46, 0.60)), 0.35)))      # (scuffed)
     s.put(b.inputs["Base Color"], s.mix(grime, [0.25 + 0.75 * v for v in lin(tint)], s.vec("SCALE", lin(tint), 0.42)))
     s.put(b.inputs["Roughness"], s.mix(grime, 0.03, 0.4))
     s.put(b.inputs["Transmission Weight"], s.sub(0.97, s.mul(grime, 0.55)))
@@ -507,6 +534,16 @@ def turned(m, tint, look):
     col = s.vec("SCALE", lin(tint), s.add(0.55, s.mul(line, 0.7)))
     col = s.mix(s.mul(old, 0.4), col, s.vec("MULTIPLY", col, (0.34, 0.26, 0.2)))
     col = s.mix(s.mul(pit, 0.5), col, (0.05, 0.035, 0.02))
+    # (a dial cut into it: rings, and a mark for every minute round the outside, where no card lies)
+    cut_ = None
+    for where, wide in ((1.55, 0.010), (3.10, 0.010), (3.18, 0.006), (4.02, 0.012), (4.52, 0.012)):
+        e = s.step(s.math("ABSOLUTE", s.sub(r, where)), wide, wide * 0.4)
+        cut_ = e if cut_ is None else s.math("MAXIMUM", cut_, e)
+    for n, wide, a0, a1 in ((60, 0.014, 4.30, 4.50), (12, 0.034, 4.08, 4.50)):
+        t = s.mul(s.sub(s.math("FRACT", s.add(s.math("DIVIDE", s.mul(a, n), 6.283185), 0.5)), 0.5), 6.283185 / n)
+        e = s.mul(s.step(s.mul(s.math("ABSOLUTE", t), r), wide, wide * 0.5), s.mul(s.step(r, a0, a0 + 0.01), s.step(r, a1, a1 - 0.01)))
+        cut_ = s.math("MAXIMUM", cut_, e)
+    col = s.mix(s.mul(cut_, 0.72), col, (0.030, 0.018, 0.010))
     b = s.new("BsdfPrincipled")
     s.put(b.inputs["Base Color"], col)
     b.inputs["Metallic"].default_value = 0.9
@@ -514,6 +551,51 @@ def turned(m, tint, look):
     b.inputs["Anisotropic"].default_value = 0.75
     t = s.new("Tangent", direction_type="RADIAL", axis="Z")
     s.t.links.new(t.outputs[0], b.inputs["Tangent"])
+    s.t.links.new(b.outputs[0], s.new("OutputMaterial").inputs[0])
+
+
+def molten(s, at, p):
+    """Lava: plates of black crust adrift on it, red in the seams between them, yellow where it's open and running."""
+    x, y, z = s.split(at)[:3]
+    q = s.join(x, y, s.mul(z, 0.45))
+    q = s.vec("ADD", q, s.vec("SCALE", s.join(s.sub(s.noise(q, 0.9, 5), 0.5), s.sub(s.noise(s.vec("ADD", q, (7.0, 2.0, 0.0)), 0.9, 5), 0.5), 0.0), 1.5))
+    run = s.noise(q, 0.75, 6, 0.55, 0.9)
+    seam = None
+    for scale, wide, much in ((1.5, 0.15, 0.92), (3.9, 0.10, 0.60)):
+        e = s.mul(s.math("POWER", s.step(s.cells(q, scale, "DISTANCE_TO_EDGE"), wide, 0.0), 1.5), much)
+        seam = e if seam is None else s.math("MAXIMUM", seam, e)
+    open_ = s.step(run, 0.50, 0.70)
+    heat = s.sat(s.add(s.math("MAXIMUM", s.mul(seam, s.add(0.55, s.mul(run, 0.7))), s.mul(open_, s.add(0.62, s.mul(s.noise(q, 3.2, 6, 0.6, 1.4), 0.5)))), s.mul(s.step(run, 0.36, 0.52), 0.20)))
+    c = s.mix(s.step(heat, 0.10, 0.45), (0.30, 0.012, 0.002), (1.0, 0.09, 0.006))
+    c = s.mix(s.step(heat, 0.42, 0.78), c, (1.0, 0.27, 0.022))
+    c = s.mix(s.step(heat, 0.76, 1.0), c, (1.0, 0.55, 0.13))
+    b, f = s.new("BsdfPrincipled"), s.new("Bump")
+    crust = s.noise(at, 7.0, 8, 0.72)
+    s.put(b.inputs["Base Color"], s.vec("SCALE", (0.050, 0.034, 0.030), s.add(0.4, s.mul(crust, 1.4))))
+    b.inputs["Roughness"].default_value = 0.62
+    f.inputs["Strength"].default_value, f.inputs["Distance"].default_value = 0.9, 0.06
+    s.put(f.inputs["Height"], s.sub(crust, s.mul(heat, 1.6)))
+    s.put(b.inputs["Normal"], f.outputs[0])
+    s.put(b.inputs["Emission Color"], c)
+    s.put(b.inputs["Emission Strength"], s.mul(s.add(s.mul(heat, 0.9), s.mul(s.math("POWER", heat, 3.0), 2.6)), p))
+    tell(s, "hot", s.sat(s.mul(heat, 1.3)))
+    s.t.links.new(b.outputs[0], s.new("OutputMaterial").inputs[0])
+
+
+def looking_glass(s, at, c, p):
+    """A mirror: it gives back whatever's in front of it, bent a little, gone at the edges; something moves in it that isn't in the room."""
+    b, f = s.new("BsdfPrincipled"), s.new("Bump")
+    fox = s.step(s.noise(at, 2.3, 10, 0.74), 0.58, 0.72)
+    s.put(b.inputs["Base Color"], s.mix(s.mul(fox, 0.7), (0.80, 0.74, 0.96), (0.10, 0.07, 0.16)))
+    b.inputs["Metallic"].default_value = 1.0
+    s.put(b.inputs["Roughness"], s.add(0.025, s.mul(fox, 0.35)))
+    crack = s.mul(s.step(s.cells(s.vec("ADD", at, s.vec("SCALE", s.join(s.noise(at, 2.0, 3), 0.0, s.noise(at, 2.6, 3)), 0.5)), 0.85, "DISTANCE_TO_EDGE"), 0.012, 0.003), s.step(s.noise(at, 0.8, 3), 0.44, 0.52))
+    f.inputs["Strength"].default_value, f.inputs["Distance"].default_value = 0.25, 0.03
+    s.put(f.inputs["Height"], s.sub(s.noise(at, 1.3, 3, 0.4), s.mul(crack, 2.0)))
+    s.put(b.inputs["Normal"], f.outputs[0])
+    h = s.noise(at, 0.9, 7, 0.60, 1.8)
+    s.put(b.inputs["Emission Color"], s.mix(crack, s.mix(s.step(h, 0.5, 0.8), c, [min(1.0, v * 0.6 + 0.35) for v in c]), (0.85, 0.7, 1.0)))
+    s.put(b.inputs["Emission Strength"], s.add(s.mul(s.math("POWER", h, 4.0), p * 1.5), s.mul(crack, p * 1.6)))
     s.t.links.new(b.outputs[0], s.new("OutputMaterial").inputs[0])
 
 
@@ -525,13 +607,20 @@ def glow(m, colour, power, kind, look):
     e = s.new("Emission")
     p = power * look.get("glow", 2.2)
     if kind == "lava":
+        molten(s, at, p)
+        return
+    elif kind == "mirror":
+        looking_glass(s, at, c, p)
+        return
+    elif kind == "tank":                                       # (cloudy, darker at the top, strings of bubbles going up through it)
         x, y, z = s.split(at)[:3]
-        h = s.noise(s.join(s.mul(x, 1.5), s.mul(y, 1.5), s.mul(z, 0.6)), 1.4, 7, 0.62, 1.2)
-        s.put(e.inputs[0], s.mix(s.step(h, 0.45, 0.68), (1.0, 0.13, 0.01), (1.0, 0.55, 0.12)))
-        s.put(e.inputs[1], s.mul(s.step(h, 0.38, 0.62), p * 2.4))
-        tell(s, "hot", 1.0)
-    elif kind in ("tank", "portal", "mirror"):
-        h = s.noise(at, {"tank": 1.6, "portal": 0.9, "mirror": 1.1}[kind], 7, 0.62, 1.6)
+        h = s.noise(at, 1.5, 7, 0.62, 1.6)
+        ball = s.math("MAXIMUM", s.step(s.cells(s.join(x, y, s.mul(z, 0.9)), 5.5), 0.13, 0.09), s.step(s.cells(s.join(s.add(x, 3.0), y, z), 12.0), 0.16, 0.10))
+        ball = s.mul(ball, s.step(s.noise(s.join(s.mul(x, 2.0), s.mul(y, 2.0), s.mul(z, 0.25)), 1.0, 3), 0.48, 0.60))
+        s.put(e.inputs[0], s.mix(s.math("MAXIMUM", s.step(h, 0.50, 0.80), ball), c, [min(1.0, v * 0.6 + 0.26) for v in c]))
+        s.put(e.inputs[1], s.mul(s.add(s.add(0.10, s.mul(s.math("POWER", h, 3.0), 2.5)), s.mul(ball, 0.9)), p))
+    elif kind == "portal":
+        h = s.noise(at, 0.9, 7, 0.62, 1.6)
         s.put(e.inputs[0], s.mix(s.step(h, 0.45, 0.75), c, [min(1.0, v * 0.4 + 0.55) for v in c]))
         s.put(e.inputs[1], s.mul(s.math("POWER", h, 3.0), p * 4.0))
     else:
@@ -576,17 +665,47 @@ def front(m, tint, look):
     v = s.math("DIVIDE", z, high)
     fu, fv = s.math("FRACT", u), s.math("FRACT", v)
     inside = s.mul(s.mul(s.step(fu, 0.19, 0.2), s.step(fu, 0.81, 0.8)), s.mul(s.step(fv, 0.23, 0.24), s.step(fv, 0.87, 0.86)))
-    pane = s.mul(s.mul(inside, s.step(nz, 0.5, 0.4)), s.sub(1.0, s.step(s.math("ABSOLUTE", s.sub(fu, 0.5)), 0.03, 0.02)))
-    w = s.new("TexWhiteNoise", noise_dimensions="3D")
-    s.put(w.inputs[0], s.join(s.math("FLOOR", u), s.math("FLOOR", v), s.math("FLOOR", s.math("DIVIDE", s.add(x, y), 5.3 * wide))))
-    lit = s.mul(s.step(w.outputs[0], 0.66, 0.67), pane)
-    w2 = s.new("TexWhiteNoise", noise_dimensions="3D")
-    s.put(w2.inputs[0], s.join(s.math("FLOOR", v), s.math("FLOOR", u), 3.0))
-    b = s.new("BsdfPrincipled")
-    s.put(b.inputs["Base Color"], s.mix(pane, s.vec("SCALE", lin(tint), s.add(look.get("front", 0.12), s.mul(s.noise(geo.outputs["Position"], 0.6), look.get("front", 0.12) * 1.7))), (0.01, 0.012, 0.02)))
+    side = s.step(nz, 0.5, 0.4)
+    line = lambda c, where, w_: s.step(s.math("ABSOLUTE", s.sub(c, where)), w_, w_ * 0.6)                       # noqa: E731
+    bar = s.math("MAXIMUM", line(fu, 0.5, 0.020), line(fv, 0.60, 0.012))
+    glass_ = s.mul(inside, side)
+    pane = s.mul(glass_, s.inv(bar))
+    block = s.math("FLOOR", s.math("DIVIDE", s.add(x, y), 5.3 * wide))
+
+    def rnd(k):
+        w = s.new("TexWhiteNoise", noise_dimensions="3D")
+        s.put(w.inputs[0], s.join(s.math("FLOOR", u), s.math("FLOOR", v), s.add(s.mul(block, 7.0), k)))
+        return w.outputs[0]
+    r1, r2, r3, r4, r5 = (rnd(k) for k in (0.0, 1.0, 2.0, 3.0, 4.0))
+    lit = s.mul(s.step(r1, 0.62, 0.63), pane)
+    # Who's in: a blind part of the way down, curtains, the light on the ceiling, furniture, now and then somebody at the window
+    drop = s.sub(0.86, s.mul(s.mul(r3, s.step(r4, 0.45, 0.46)), 0.50))
+    blind = s.mul(s.step(fv, drop, s.add(drop, 0.012)), s.add(0.55, s.mul(s.step(s.math("FRACT", s.mul(v, 26.0)), 0.3, 0.6), 0.25)))
+    drape = s.mul(s.step(s.math("ABSOLUTE", s.sub(fu, 0.5)), s.add(0.15, s.mul(r5, 0.13)), s.add(0.17, s.mul(r5, 0.13))), s.add(0.35, s.mul(s.math("FRACT", s.mul(u, 24.0)), 0.25)))
+    room = s.mul(s.add(0.42, s.mul(s.step(fv, 0.25, 0.86), 0.75)), s.add(0.45, s.mul(s.step(s.noise(s.join(s.mul(u, 6.0), s.mul(v, 4.0), block), 1.0, 3), 0.62, 0.50), 0.55)))
+    much = s.mix(s.step(fv, drop, s.add(drop, 0.012)), room, blind)
+    much = s.mix(s.mul(s.step(s.math("ABSOLUTE", s.sub(fu, 0.5)), s.add(0.15, s.mul(r5, 0.13)), s.add(0.17, s.mul(r5, 0.13))), s.step(r3, 0.35, 0.36)), much, drape)
+    px, py = s.math("DIVIDE", s.sub(fu, s.add(0.36, s.mul(r2, 0.28))), 0.62), s.sub(fv, 0.24)
+    head = s.step(s.vec("LENGTH", s.join(px, s.mul(s.sub(py, 0.245), 1.25), 0.0), None, 1), 0.060, 0.052)
+    body = s.mul(s.step(s.math("ABSOLUTE", px), s.sub(0.125, s.mul(s.step(py, 0.12, 0.20), 0.06)), s.sub(0.115, s.mul(s.step(py, 0.12, 0.20), 0.06))), s.step(py, 0.195, 0.185))
+    much = s.mul(much, s.inv(s.mul(s.mul(s.math("MAXIMUM", head, body), s.step(r5, 0.80, 0.81)), 0.9)))
+    lamp = s.mix(s.step(r2, 0.66, 0.67), s.mix(r4, (1.0, 0.42, 0.12), (1.0, 0.62, 0.30)), s.mix(s.step(r4, 0.62, 0.63), (0.36, 0.60, 1.0), s.mix(s.step(r3, 0.5, 0.51), (1.0, 0.10, 0.45), (0.10, 0.85, 0.80))))
+    # The wall between: a sill under each, a course at every floor, dirt run down it
+    at_ = geo.outputs["Position"]
+    sill = s.mul(s.mul(s.step(fu, 0.15, 0.16), s.step(fu, 0.85, 0.84)), s.mul(s.step(fv, 0.17, 0.18), s.step(fv, 0.235, 0.225)))
+    proud = s.mul(s.math("MAXIMUM", sill, s.step(fv, 0.055, 0.045)), side)
+    runs = s.step(s.noise(s.join(s.mul(x, 2.2), s.mul(y, 2.2), s.mul(z, 0.16)), 1.0, 5), 0.48, 0.74)
+    k = look.get("front", 0.12)
+    col = s.vec("SCALE", lin(tint), s.mul(s.add(k, s.mul(s.noise(at_, 0.6, 6), k * 1.7)), s.sub(1.0, s.mul(runs, 0.5))))
+    col = s.vec("SCALE", col, s.add(1.0, s.mul(proud, 0.9)))
+    b, f = s.new("BsdfPrincipled"), s.new("Bump")
+    f.inputs["Strength"].default_value, f.inputs["Distance"].default_value = 0.8, 0.10
+    s.put(f.inputs["Height"], s.add(s.sub(proud, glass_), s.mul(s.noise(at_, 6.0, 5, 0.7), 0.15)))
+    s.put(b.inputs["Normal"], f.outputs[0])
+    s.put(b.inputs["Base Color"], s.mix(glass_, col, s.mix(bar, (0.010, 0.012, 0.020), (0.03, 0.028, 0.034))))
     s.put(b.inputs["Roughness"], s.mix(pane, 0.85, 0.1))
-    s.put(b.inputs["Emission Color"], s.mix(s.step(w2.outputs[0], 0.7, 0.71), (1.0, 0.5, 0.18), (0.25, 0.5, 1.0)))
-    s.put(b.inputs["Emission Strength"], s.mul(lit, s.mul(w2.outputs[0], look.get("lit", 3.0))))
+    s.put(b.inputs["Emission Color"], lamp)
+    s.put(b.inputs["Emission Strength"], s.mul(lit, s.mul(s.mul(much, s.add(0.35, s.mul(s.mul(r2, r2), 1.1))), look.get("lit", 3.0))))
     s.t.links.new(b.outputs[0], s.new("OutputMaterial").inputs[0])
 
 
@@ -700,12 +819,21 @@ def water(m, tint, look):
         s.put(b.inputs["Base Color"], s.mix(s.mul(lines, much), s.vec("SCALE", c, s.add(0.45, s.mul(swell, 1.1))), [min(1.0, v * 1.8 + 0.12) for v in c]))
         s.put(b.inputs["Emission Color"], [min(1.0, v * 1.8 + 0.12) for v in c])
         s.put(b.inputs["Emission Strength"], s.mul(lines, much * look.get("shine", 0.25)))
-    b.inputs["Roughness"].default_value, b.inputs["IOR"].default_value = 0.04, 1.33
+    b.inputs["Roughness"].default_value = 0.04
+    s.put(b.inputs["IOR"], s.sub(1.33, s.mul(s.new("NewGeometry").outputs["Backfacing"], 1.33 - 1 / 1.33)))       # (whichever way its sheet was laid: from below it's a mirror past a point)
     b.inputs["Transmission Weight"].default_value = look.get("clear", 0.0)
     tell(s, "wet", 1.0)
     s.put(b.inputs["Normal"], f.outputs[0])
     out = b.outputs[0]
-    if look.get("clear"):                                      # (light goes down through it, a little of its colour)
+    if look.get("clear"):                                      # (more of a mirror the flatter it's looked at; light goes down through it, a little of its colour)
+        g, x, geo = s.new("BsdfGlossy"), s.new("MixShader"), s.new("NewGeometry").outputs
+        g.inputs["Roughness"].default_value = 0.05
+        s.put(g.inputs["Normal"], f.outputs[0])
+        facing = s.math("ABSOLUTE", s.vec("DOT_PRODUCT", geo["Normal"], geo["Incoming"], 1))
+        s.put(x.inputs[0], s.add(0.03, s.mul(s.step(facing, 0.76, 0.36), 0.80)))
+        s.t.links.new(out, x.inputs[1])
+        s.t.links.new(g.outputs[0], x.inputs[2])
+        out = x.outputs[0]
         t, x = s.new("BsdfTransparent"), s.new("MixShader")
         s.put(t.inputs[0], [v ** 0.5 for v in c])
         s.put(x.inputs[0], s.new("LightPath").outputs["Is Shadow Ray"])
@@ -759,7 +887,7 @@ def printed(m, name, lit, how, look):
     s.t.links.new(b.outputs[0], s.new("OutputMaterial").inputs[0])
 
 
-KINDS = ("S", "Glow", "City", "Front", "Water", "Glass", "Sky", "Pane", "Turned", "Pic", "Paint", "Shatter")       # (what make() knows)
+KINDS = ("S", "Glow", "City", "Front", "Water", "Glass", "Sky", "Pane", "Turned", "Pic", "Paint", "Shatter", "Window")       # (what make() knows)
 
 
 def make(m, look):
@@ -788,5 +916,7 @@ def make(m, look):
         lacquer(m, float(p[1]), p[2], look)
     elif p[0] == "Shatter":
         shattered(m, p[1], look)
+    elif p[0] == "Window":
+        window(m, p[1], look)
     elif p[0] == "Pic":
         printed(m, p[1], float(p[2]), p[3], look)

@@ -1448,12 +1448,16 @@ def kiosk(s, x, y, a):
         grid(s, S("canvas", "a82c34" if (i // 4) % 2 else "d8ccb4"), [r[i:i + 5] for r in rows])
     for i in range(6):
         for j in range(3):
-            slab(s, S("plaster", s.r.choice(["d8d0b8", "c85040", "4c88a8", "d8a840", "a0608c"])), q @ T(-0.66 + 0.265 * i, -0.33 + 0.15 * j, 0.95 + 0.10 * j) @ RX(-0.9), 0.23, 0.012, 0.30)
+            c = q @ T(-0.66 + 0.265 * i, -0.33 + 0.15 * j, 0.95 + 0.10 * j) @ RX(-0.9)
+            slab(s, S("plaster", s.r.choice(["d8d0b8", "c85040", "4c88a8", "d8a840", "a0608c"])), c, 0.23, 0.012, 0.30)
+            who = s.r.choice(sorted(sc.FACES))                               # (somebody on the cover, the name across the top)
+            sc.pic(s, c @ T(0, -0.0075, -0.028), 0.21, 0.225, who, 0.0, "card", sc.portrait(who, 0.21 / 0.225, 2.6))
+            slab(s, S("plaster", s.r.choice(["e8d040", "e8e0d0", "d83c30", "40b0d0"])), c, 0.19, 0.004, 0.036, (0, -0.0075, 0.118))
     for i in range(9):
         slab(s, S("plaster", s.r.choice(["d8d0b8", "c85040", "4c88a8", "d8a840"])), q @ T(-0.68 + 0.17 * i, 0.30, 1.55), 0.15, 0.012, 0.21)
     p = q @ Vector((0, -0.2, 1.85))
     spun(s, Glow("ffd890", 3.0), T(*p), [(0, -0.05), (0.045, 0), (0, 0.05)], steps=12)
-    s.lamp(p.x, p.y, p.z - 0.1, "ffc880", 95, 0.1, 0)
+    s.lamp(p.x, p.y, p.z - 0.1, "ffc880", 34, 0.1, 0)
 
 
 @own
@@ -1843,7 +1847,7 @@ def sconce(s, q):
 
 @own
 def pit(s, e):
-    e.lamps([(-8.6, 3.4, 4.4, "ffb870", 260), (8.6, 3.0, 4.4, "ffb870", 260), (-8.2, -2.0, 3.0, "ff9860", 130), (8.0, -2.4, 3.0, "ff9860", 130), (0, 10.5, 4.0, "ffc080", 200)])
+    e.lamps([(-8.6, 3.4, 4.4, "ffb870", 260), (8.6, 3.0, 4.4, "ffb870", 260), (-6.4, -2.0, 2.4, "ff3828", 230), (6.6, -2.4, 2.4, "3070ff", 260), (-6.0, 6.6, 3.0, "3070ff", 240), (6.6, 6.8, 3.0, "ff3828", 220), (0, 10.5, 4.0, "ffc080", 200)])
     e.put(14, 0.22, [rag("a82c28"), rag("a89878"), newspaper, takeaway, boots])
     e.put(5, 0.30, bucket("7c8890", "7c98a8"), off=1.10)
     e.put(6, 0.24, gloves_, off=1.08)

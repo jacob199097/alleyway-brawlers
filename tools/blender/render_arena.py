@@ -122,7 +122,7 @@ PLACES = [[-3.75, -2.7, 0.5, 1.15], [-3.5, 3.55, 0.7, 1.0], [4.05, 3.45, -0.7, 1
 def under_cards(name, mid, size, look):
     """Which pieces lie or stand where the cards go: those are left out, but for the ground itself, grit and the place's own (look["keep"])."""
     p = name.split("|")
-    if look.get("town") or p[0] not in ("S", "Glow", "Glass", "Paint", "Shatter", "Pic") or p[1] in look.get("keep", ()):
+    if look.get("town") or p[0] not in ("S", "Glow", "Glass", "Paint", "Shatter", "Window", "Pic") or p[1] in look.get("keep", ()):
         return np.zeros(len(mid), bool)
     inside = np.hypot((mid[:, 0] - TABLE[0]) / TABLE[2], (mid[:, 1] - TABLE[1]) / TABLE[3]) < 1
     inside &= (mid[:, 2] < 2.5) & (size.max(1) < 8.6)
@@ -233,7 +233,7 @@ def light(about, look):
     n = film.Nodes(w.node_tree)
     n.n.clear()
     b = n.new("Background")
-    n.put(b.inputs[0], film.lin(about.get("ambient", "606080")))
+    n.put(b.inputs[0], film.lin(look.get("ambient", about.get("ambient", "606080"))))
     b.inputs[1].default_value = float(about.get("level", 0.5)) * look.get("sky", 0.22)
     n.t.links.new(b.outputs[0], n.new("OutputWorld").inputs[0])
     d = bpy.data.lights.new("key", "SUN")
@@ -294,6 +294,12 @@ def shoot(name, w, h, over, table, seen, hidden, samples, out):
     bpy.ops.render.render(write_still=True)
     got = develop.read(f)
     os.remove(f)
+    if not r.film_transparent:
+        c = bpy.context.scene.camera
+        ty = math.tan(c.data.angle_y / 2)
+        lamps = [(tuple(o.matrix_world.translation), tuple(v * o.data.energy for v in o.data.color)) for o in bpy.data.objects
+                 if o.type == "LIGHT" and o.data.type == "POINT" and not o.hide_render]
+        got["Eye"] = (np.array(c.matrix_world.translation, np.float32), np.array(c.matrix_world.to_3x3(), np.float32), ty * w / h, ty, lamps)     # (develop.air)
     print("  %s %.1f s" % (name, time.time() - t), flush=True)
     return got
 
@@ -612,25 +618,25 @@ def main():
 #   swap: a surface filmed as something else
 DEEP = [(0.9, 0.56, None, 0.55), (2.6, 0.62, None, 0.5)]
 LOOKS = {
-    "alley": {"ground": {"tint": (0.55, "28303c"), "lift": 3.2, "stains": DEEP, "cracks": [{"scale": 0.55, "wide": 0.014}, {"scale": 1.4, "wide": 0.010, "from": 0.5}]}, "sky": 0.16, "exposure": 1.05, "rich": 1.25},
+    "alley": {"ground": {"tint": (0.55, "28303c"), "lift": 3.2, "stains": DEEP, "cracks": [{"scale": 0.55, "wide": 0.014}, {"scale": 1.4, "wide": 0.010, "from": 0.5}]}, "sky": 0.16, "exposure": 1.05, "rich": 1.25, "mist": ("8088b0", 0.10, 0.7)},
     "rooftop": {"ground": {"tint": (0.45, "242838"), "lift": 3.4, "stains": DEEP}, "sky": 0.2, "rich": 1.25},
-    "crossroads": {"ground": {"tint": (0.5, "282834"), "lift": 3.2, "stains": DEEP, "cracks": [{"scale": 0.5, "wide": 0.014}]}, "keep": ("asphalt",), "sky": 0.24, "exposure": 1.15, "rich": 1.2},
+    "crossroads": {"ground": {"tint": (0.5, "282834"), "lift": 3.2, "stains": DEEP, "cracks": [{"scale": 0.5, "wide": 0.014}]}, "keep": ("asphalt",), "sky": 0.24, "exposure": 1.3, "rich": 1.2, "mist": ("8078b8", 0.08, 0.6)},
     "base": {"bare": True, "apron": ("soil", "98a084"), "ground": {"tint": (0.6, "4a4846"), "lift": 2.8, "stains": [(0.9, 0.56, None, 0.4), (2.6, 0.62, None, 0.4), (1.6, 0.60, "2c2418", 0.6)], "cracks": [{"scale": 0.45, "wide": 0.016}, {"scale": 1.3, "wide": 0.010, "from": 0.48}]}, "wet": 0.8, "sky": 0.16, "key": 0.4, "over": ("fff0dc", 330), "white": (0.97, 0.98, 1.12)},
     "junkyard": {"ground": {"tint": (0.75, "4c3c30"), "lift": 2.8, "stains": DEEP + [(1.3, 0.62, "100c0a", 0.8)], "cracks": [{"scale": 0.9, "wide": 0.012, "from": 0.5}]}, "wet": 0.4, "sky": 0.9, "key": 2.2, "over": ("ffe4cc", 600), "exposure": 1.2, "rich": 1.05, "white": (0.94, 1.0, 1.12)},
-    "docks": {"ground": {"stains": [(0.9, 0.56, None, 0.25), (2.6, 0.62, None, 0.35)]}, "wet": 0.85, "sky": 0.45, "key": 1.0, "over": ("b8c8e0", 380), "water": "2c7484", "waves": (1.0, 0.8), "white": (0.94, 1.0, 1.12)},
-    "crypt": {"swap": {"S|cobble|94909c": "S|concrete|6c6474"}, "ground": {"tint": (0.6, "443c48"), "lift": 2.8, "stains": DEEP, "cracks": [{"scale": 0.42, "wide": 0.026, "glow": "ff0c28", "power": 1.3, "core": 0.0, "lit": 0.46, "out": 0.4}, {"scale": 1.1, "wide": 0.014, "from": 0.46}]}, "sky": 0.14, "key": 0.3, "over": ("d8d0d8", 480), "rest": 0.38, "white": (1.12, 1.06, 0.74)},
-    "graveyard": {"litter": True, "ground": {"tint": (0.45, "4c5040"), "lift": 1.5, "stains": [(1.7, 0.47, "3c4824", 0.85), (3.2, 0.56, "4c3820", 0.7), (0.8, 0.58, None, 0.4)]}, "sky": 0.45, "key": 0.7, "over": ("b0b8d8", 330), "rich": 1.15},
+    "docks": {"ground": {"stains": [(0.9, 0.56, None, 0.25), (2.6, 0.62, None, 0.35)]}, "wet": 0.85, "sky": 0.45, "key": 1.0, "over": ("b8c8e0", 380), "water": "2c7484", "waves": (1.0, 0.8), "white": (0.94, 1.0, 1.12), "mist": ("90a8c0", 0.12, 0.8)},
+    "crypt": {"swap": {"S|cobble|94909c": "S|concrete|6c6474"}, "ground": {"tint": (0.6, "443c48"), "lift": 2.8, "stains": DEEP, "cracks": [{"scale": 0.42, "wide": 0.026, "glow": "ff0c28", "power": 1.3, "core": 0.0, "lit": 0.46, "out": 0.4}, {"scale": 1.1, "wide": 0.014, "from": 0.46}]}, "sky": 0.14, "key": 0.3, "over": ("d8d0d8", 480), "rest": 0.38, "white": (1.12, 1.06, 0.74), "mist": ("9080b0", 0.12, 0.6)},
+    "graveyard": {"litter": True, "ground": {"tint": (0.45, "4c5040"), "lift": 1.5, "stains": [(1.7, 0.47, "3c4824", 0.85), (3.2, 0.56, "4c3820", 0.7), (0.8, 0.58, None, 0.4)]}, "sky": 0.45, "key": 0.7, "over": ("b0b8d8", 330), "rich": 1.15, "mist": ("a0c0b0", 0.34, 0.7)},
     "clocktower": {"sky": 0.25, "key": 0.5, "over": ("ffd8a0", 420), "dim": {"ffe0a0": 0.4}, "white": (0.92, 1.0, 1.22), "rich": 1.0},
-    "frozen": {"ground": {"stains": [(0.7, 0.55, "1c4c78", 0.5)], "cracks": [{"scale": 0.32, "wide": 0.012, "from": 0.4, "ink": "b8e0f8"}, {"scale": 0.9, "wide": 0.006, "from": 0.5, "ink": "90c8e8"}], "drift": [{"on": "snow", "tint": "a8c0dc", "from": 1.02, "to": 1.22, "torn": 1.1, "scale": 1.1}, {"on": "snow", "tint": "98b4d4", "from": 0.94, "to": 0.98, "torn": 2.0, "scale": 4.0, "much": 0.7}]}, "sky": 0.4, "key": 0.35, "exposure": 0.8, "edge": 0.6, "white": (0.88, 0.98, 1.12)},
+    "frozen": {"ground": {"stains": [(0.7, 0.55, "1c4c78", 0.5)], "cracks": [{"scale": 0.32, "wide": 0.012, "from": 0.4, "ink": "b8e0f8"}, {"scale": 0.9, "wide": 0.006, "from": 0.5, "ink": "90c8e8"}], "drift": [{"on": "snow", "tint": "a8c0dc", "from": 1.02, "to": 1.22, "torn": 1.1, "scale": 1.1}, {"on": "snow", "tint": "98b4d4", "from": 0.94, "to": 0.98, "torn": 2.0, "scale": 4.0, "much": 0.7}]}, "sky": 0.4, "key": 0.35, "exposure": 0.8, "edge": 0.6, "white": (0.88, 0.98, 1.12), "mist": ("a8c8f0", 0.08, 0.5)},
     "casino": {"ground": {"tint": (0.75, "7a1420"), "lift": 3.2, "stains": [(0.8, 0.55, None, 0.35)], "fleck": 0.18}, "sky": 0.3, "key": 0.3, "over": ("ffdcc0", 420), "rich": 1.05},
-    "pit": {"swap": {"S|sand|a4968a": "S|concrete|8c8074"}, "ground": {"tint": (0.6, "746a5c"), "lift": 2.8, "stains": DEEP + [(1.5, 0.66, "48160f", 0.75)], "cracks": [{"scale": 0.6, "wide": 0.010, "from": 0.5}]}, "sky": 0.1, "key": 0.12, "over": ("fff4e4", 300), "exposure": 0.92, "rest": 0.62, "white": (0.93, 1.0, 1.18)},
-    "koi": {"drop": ("S|cobble|a09c94", "Water|1c4a48"), "swap": {"Water|1c4a49": "Water|c4ece8"}, "clear": 0.97, "glare": 0.45, "ripples": 1.5, "sky": 0.7, "key": 1.6, "over": ("f0fcff", 1300), "keep": ("canvas",)},
+    "pit": {"swap": {"S|sand|a4968a": "S|concrete|8c8074"}, "ground": {"tint": (0.6, "746a5c"), "lift": 2.8, "stains": DEEP + [(1.5, 0.66, "48160f", 0.75)], "cracks": [{"scale": 0.6, "wide": 0.010, "from": 0.5}]}, "sky": 0.1, "key": 0.12, "over": ("fff4e4", 300), "exposure": 0.92, "rest": 0.62, "white": (0.93, 1.0, 1.18), "mist": ("b0a088", 0.07, 1.6)},
+    "koi": {"drop": ("S|cobble|a09c94", "Water|1c4a48"), "swap": {"Water|1c4a49": "Water|c4ece8"}, "clear": 0.97, "glare": 0.45, "ripples": 0.9, "sky": 0.7, "key": 1.6, "over": ("f0fcff", 1300), "keep": ("canvas",)},
     "lab": {"swap": {"S|tiles|8ca09c": "Pane|90d0c8"}, "sky": 0.3, "key": 0.5, "wet": 0.3, "over": ("c8f0f0", 230), "white": (1.18, 0.88, 1.12)},
     "observatory": {"apron": ("marble", "5c5874"), "sky": 0.35, "key": 0.4, "gather": 0.42, "stars": 2.4, "oval": (0.0, 1.3, 4.5, 4.5), "rest": 0.5, "white": (0.95, 0.98, 1.08)},
     "mirror": {"swap": {"S|ice|8c60c0": "Sky|08061c|7020d8|f070ff"}, "gather": 0.40, "most": 0.35, "gloss": 0.28, "sky": 0.3, "key": 0.4, "stars": 1.1},
     "caldera": {"glow": 0.85, "swap": {"S|lava|bcbcbc": "S|rock|5c5250"}, "ground": {"tint": (0.65, "4a4444"), "lift": 3.2, "stains": DEEP, "cracks": [{"scale": 0.40, "wide": 0.018, "glow": "ff4808", "power": 1.9, "core": 0.05, "lit": 0.42, "out": 0.4, "from": 0.36}, {"scale": 1.0, "wide": 0.009, "from": 0.5}]}, "sky": 0.25, "key": 0.35, "over": ("ffe4d8", 520), "white": (0.94, 1.0, 1.12)},
-    "canyon": {"ground": {"tint": (0.35, "c89868"), "lift": 1.6, "stains": [(1.0, 0.58, None, 0.3)], "cracks": [{"scale": 0.8, "wide": 0.010, "from": 0.5}]}, "sky": 0.35, "key": 1.1, "rich": 0.86, "white": (0.92, 1.0, 1.2)},
-    "grove": {"litter": True, "soft": True, "glow": 1.5, "ground": {"stains": [(1.2, 0.50, "2c5838", 0.6), (0.8, 0.56, "3c3070", 0.5)]}, "sky": 0.5, "key": 0.7, "over": ("a8e8c8", 380), "rich": 1.15},
+    "canyon": {"ground": {"tint": (0.5, "b07850"), "lift": 1.1, "stains": [(1.0, 0.55, None, 0.45), (2.6, 0.60, None, 0.35)], "cracks": [{"scale": 0.8, "wide": 0.012, "from": 0.46}]}, "ambient": "7488c0", "sky": 0.9, "key": 5.5, "from": (-0.35, 0.62, -0.85), "exposure": 0.70, "rich": 1.0, "white": (0.94, 1.0, 1.16)},
+    "grove": {"litter": True, "soft": True, "glow": 1.5, "ground": {"stains": [(1.2, 0.50, "2c5838", 0.6), (0.8, 0.56, "3c3070", 0.5)]}, "sky": 0.5, "key": 0.7, "over": ("a8e8c8", 380), "rich": 1.15, "mist": ("5090a0", 0.12, 0.6)},
 }
 
 if __name__ == "__main__":
