@@ -316,7 +316,8 @@ func _paint_waiting() -> void:
 				l.visible = n > 0
 	if _waiting and is_instance_valid(_waiting):
 		var n := _waiting_at(_clan, _n)
-		_waiting.text = "⚑  %d PLAYER%s WAITING HERE: JOIN THEM!" % [n, "" if n == 1 else "S"] if n > 0 else ""
+		_waiting.text = " ⚑  %d WAITING: JOIN THEM! " % n
+		_waiting.visible = n > 0
 
 
 # ── A campaign ───────────────────────────────────────────────────────────────
@@ -483,41 +484,53 @@ func _build(fresh: bool) -> void:
 	art.pressed.connect(func(t): UI.card_zoom(self, t.card))
 	art.zoomed.connect(func(t): UI.card_zoom(self, t.card))
 	p.add_child(art)
-	var x := 330.0
+	var x := UI.low(330, 286)
 	var w := PANEL_W - x - 32.0
 	var v := VBoxContainer.new()
-	v.position = Vector2(x, UI.low(250, 216))
+	v.position = Vector2(x, UI.low(250, 212))
 	v.size = Vector2(w, 0)
-	v.add_theme_constant_override("separation", int(UI.low(5, 3)))
+	v.add_theme_constant_override("separation", int(UI.low(5, 1)))
+	v.name = "About"
 	p.add_child(v)
 	v.add_child(_line("MISSION %s  ·  %s" % [_code(state, _n), str(ArenaRoulette.find(str(ch.get("arena", ""))).get("name", "")).to_upper()], 20, col))
 	var h := _line(str(ch.get("title", "")).to_upper(), 48, Color.WHITE)
 	h.label_settings.font = UI.font_of("title")
 	v.add_child(h)
-	v.add_child(_line("AGAINST %s" % str(foe.get("name", info.get("name", ""))).to_upper(), 26, foe_col))
+	# Who, how they play, and what makes this fight its own
+	var vs := HBoxContainer.new()
+	vs.add_theme_constant_override("separation", 14)
+	vs.add_child(UI.label("AGAINST %s" % str(foe.get("name", info.get("name", ""))).to_upper(), 26, foe_col, true))
 	if str(foe.get("title", "")) != "":
-		v.add_child(_line(str(foe.title), 20, Color(0.85, 0.85, 0.95), false))
+		var t := UI.label(str(foe.title), 20, Color(0.85, 0.85, 0.95))
+		t.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		vs.add_child(t)
+	v.add_child(vs)
+	var style := _style_of(ch)
+	if style != "":
+		v.add_child(_line(style, 18, Color(0.9, 0.9, 1.0), false))
+	if ch.get("twist") is Dictionary:
+		v.add_child(_gap(UI.low(4, 1)))
+		var box := PanelContainer.new()
+		var edge := UI.box(Color(0.10, 0.08, 0.02, 0.82), Color(UI.GOLD, 0.7), 2, 10)
+		edge.content_margin_top = UI.low(8, 4)
+		edge.content_margin_bottom = UI.low(9, 5)
+		box.add_theme_stylebox_override("panel", edge)
+		var bv := VBoxContainer.new()
+		bv.add_theme_constant_override("separation", 1)
+		box.add_child(bv)
+		bv.add_child(_line("TWIST  ·  %s" % str(ch.twist.get("name", "")).to_upper(), 20, UI.GOLD))
+		bv.add_child(_line(str(ch.twist.get("text", "")), 18, Color.WHITE, false))
+		v.add_child(box)
+		v.add_child(_gap(UI.low(4, 1)))
 	var solo: Dictionary = now.get("solo", {}) if now.get("solo") is Dictionary else {}
 	var coop: Dictionary = now.get("coop", {}) if now.get("coop") is Dictionary else {}
-	v.add_child(_gap(4))
-	v.add_child(_line("ALONE: %s   ·   TOGETHER: %s" % [_tough(solo), _tough(coop)], 18, UI.MUTED))
+	v.add_child(_line("ALONE: %s" % _tough(solo), 18, UI.MUTED))
+	v.add_child(_line("TOGETHER: %s" % _tough(coop), 18, UI.MUTED))
 	var phases: Array = ch.get("phases", []) if ch.get("phases") is Array else []
 	if not phases.is_empty():
 		v.add_child(_line("ALONE, TURNS NASTIER: %s" % "  ·  ".join(phases.map(func(q): return str(q.get("label", "")).to_upper())), 18, foe_col.lightened(0.2)))
-	v.add_child(_gap(6))
-	# What it pays, once
 	var pay: Dictionary = now.get("reward", {}) if now.get("reward") is Dictionary else {}
 	var cleared := int(now.get("clears", 0)) > 0
-	var box := PanelContainer.new()
-	box.add_theme_stylebox_override("panel", UI.box(Color(0.02, 0.02, 0.05, 0.8), Color(UI.GOLD, 0.25 if cleared else 0.6), 2, 10))
-	var bv := VBoxContainer.new()
-	bv.add_theme_constant_override("separation", 2)
-	box.add_child(bv)
-	bv.add_child(_line("CLEARED  ✓" if cleared else "FIRST CLEAR", 18, UI.GREEN if cleared else UI.GOLD))
-	bv.add_child(_line("Wins from here pay like a CPU match" if cleared else "%d XP  ·  %s" % [int(pay.get("xp", 0)), UI.reward_text(pay.merged({"free_packs": int(pay.get("packs", 0))}))], 24, UI.MUTED if cleared else Color.WHITE, not cleared))
-	if not cleared and int(now.get("step", 0)) == (Cutscene.story().get("rewards", []) as Array).size():
-		bv.add_child(_line("…and their finisher turns gold when you win a match with them", 16, UI.MUTED, false))
-	v.add_child(box)
 	# The deck, the ways to play, and the cutscenes again
 	var open: bool = now.get("unlocked", false)
 	var decks := HBoxContainer.new()
@@ -531,12 +544,23 @@ func _build(fresh: bool) -> void:
 	for own in [false, true]:
 		var b := UI.button("MY OWN DECK" if own else "THE STORY'S DECK", func():
 			_own_deck = own
-			_build(false), Vector2(250, 52), col if own == _own_deck else Color(1, 1, 1, 0.25))
+			_build(false), Vector2(238, 52), col if own == _own_deck else Color(1, 1, 1, 0.25))
 		b.add_theme_font_size_override("font_size", 20)
 		b.tooltip_text = "Your active deck, if it's %s's" % str(CardDB.clan(_clan).get("name", "this clan")) if own else "%s's starter deck, lent for the fight" % str(CardDB.clan(_clan).get("name", "The clan"))
 		if own != _own_deck:
 			b.modulate = Color(1, 1, 1, 0.65)
 		decks.add_child(b)
+	# The comic before a fight, or straight to it
+	var comic: bool = Game.settings.get("story_comic", true)
+	var cb := UI.button("OPENING COMIC: %s" % ("ON" if comic else "OFF"), func():
+		Game.set_setting("story_comic", not comic)
+		_build(false), Vector2(300, 52), col if comic else Color(1, 1, 1, 0.25))
+	cb.add_theme_font_size_override("font_size", 20)
+	cb.tooltip_text = "On: a fight opens with its comic (SKIP goes straight to it).\nOff: fights start at once. With a partner, the comic is skipped when you both want that."
+	if not comic:
+		cb.modulate = Color(1, 1, 1, 0.75)
+	cb.position = Vector2(PANEL_W - 34 - 300, UI.low(658, 562))
+	p.add_child(cb)
 	var lock := "🔒  WIN MISSION %s FIRST" % " OR ".join((now.get("from", []) as Array).map(func(q): return _code(state, int(q))))
 	var ways := [["FIGHT ALONE" if open else lock, _solo, 392.0, UI.GREEN], ["QUICK MATCH", _quick_match, 300.0, UI.GOLD], ["INVITE A FRIEND", _invite, 300.0, UI.BLUE]]
 	var bx := 34.0
@@ -546,15 +570,25 @@ func _build(fresh: bool) -> void:
 		b.position = Vector2(bx, UI.low(734, 624))
 		p.add_child(b)
 		bx += way[2] + 11.0
-	_waiting = UI.label("", 18, UI.GOLD, true)
-	_waiting.position = Vector2(PANEL_W - 632, UI.low(670, 574))
-	_waiting.size = Vector2(600, 24)
-	_waiting.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_waiting = UI.label("", 17, Color(0.08, 0.05, 0.0), true)   # (someone's looking for a partner here: a tag on QUICK MATCH)
+	_waiting.add_theme_stylebox_override("normal", UI.box(UI.GOLD, Color.WHITE, 1, 5))
+	_waiting.position = Vector2(34 + 392 + 11 + 10, UI.low(734, 624) - 14)
+	_waiting.visible = false
 	p.add_child(_waiting)
+	# What it pays, once, and how you've done
+	var foot := VBoxContainer.new()
+	foot.add_theme_constant_override("separation", 1)
+	foot.position = Vector2(36, UI.low(832, 704))
+	foot.size = Vector2(490 if cleared else 1010, 0)
+	p.add_child(foot)
 	var tries := int(now.get("attempts", 0))
-	var rec := UI.label("Not fought yet" if tries == 0 else "%d win%s in %d fight%s" % [int(now.get("clears", 0)), "" if int(now.get("clears", 0)) == 1 else "s", tries, "" if tries == 1 else "s"], 16, UI.MUTED)
-	rec.position = Vector2(36, UI.low(848, 720))
-	p.add_child(rec)
+	var rec := "Not fought yet" if tries == 0 else "%d win%s in %d fight%s" % [int(now.get("clears", 0)), "" if int(now.get("clears", 0)) == 1 else "s", tries, "" if tries == 1 else "s"]
+	foot.add_child(_line("CLEARED  ✓" if cleared else "FIRST CLEAR:  %d XP  ·  %s" % [int(pay.get("xp", 0)), UI.reward_text(pay.merged({"free_packs": int(pay.get("packs", 0))}))], 22, UI.GREEN if cleared else UI.GOLD))
+	if cleared:
+		rec += "  ·  wins from here pay like a CPU match"
+	elif int(now.get("step", 0)) == (Cutscene.story().get("rewards", []) as Array).size():
+		rec += "  ·  winning this one makes their finisher gold when you win a match with them"
+	foot.add_child(_line(rec, 16, UI.MUTED, false))
 	if cleared:
 		var again := HBoxContainer.new()
 		again.add_theme_constant_override("separation", 10)
@@ -573,6 +607,13 @@ func _build(fresh: bool) -> void:
 			var t: Tween = n.create_tween().set_parallel()
 			t.tween_property(n, "modulate:a", 1.0, 0.3).set_delay(0.15)
 			t.tween_property(n, "position:x", to, 0.45).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT).set_delay(0.15)
+
+
+## How a mission's foe plays: the line on their deck (data/story.json "decks").
+func _style_of(ch: Dictionary) -> String:
+	var foe: Dictionary = ch.get("foe", {})
+	var decks: Dictionary = Cutscene.story().get("decks", {})
+	return str((decks.get(str(foe.get("deck", foe.get("who", ""))), {}) as Dictionary).get("style", ""))
 
 
 ## What a foe has: "9500 MORALE, +2 AUTHORITY, +1 CARD A TURN".
@@ -786,7 +827,8 @@ func _solo() -> void:
 	if not await _deck_ready():
 		_busy = false
 		return
-	await _play_cutscene("before")
+	if Game.settings.get("story_comic", true):
+		await Cutscene.play_chapter(self, _clan, _n, "before", {"fight": true})
 	if not is_inside_tree():
 		return
 	_spin = UI.spinner(self, Vector2(1330, UI.frame().y - 70), "STARTING…")

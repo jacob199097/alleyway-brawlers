@@ -32,29 +32,29 @@ export const bossLevel = (boss, n) => (boss?.levels || []).find(l => l.level ===
 
 export const BOSS_DECK = 60;
 
-/** The boss's deck at a level: its clan's starter topped up to BOSS_DECK cards (another copy of each
- *  of its cards, in the starter's order), with the level's "add" cards in place of its cheapest
- *  characters (lowest Authority, then ATK), so it stays the same size. */
+/** The boss's deck at a level: the level's own 40 cards (its clan's starter without them, or if one of them is gone from
+ *  the game) and those it brings only against two (more), topped up to BOSS_DECK with another copy of each in their order,
+ *  and in the Hideout every level its Strivers promote into. */
 export function bossSetup(boss, level) {
     const recipe = starterRecipe(boss.clan);
     if (!recipe) throw new Error(`No starter deck for ${boss.clan}`);
-    const deck = expand(recipe.deck);
-    for (let k = 0; deck.length < BOSS_DECK && k < recipe.deck.length * 3; k++) deck.push(recipe.deck[k % recipe.deck.length][0]);
     const lv = typeof level === 'object' ? level : bossLevel(boss, level);
-    const added = new Set();
-    for (const [id, n] of lv?.add || []) {
-        if (!CARD_CATALOG[id]) continue;
-        for (let i = 0; i < n; i++) {
-            const cheap = deck
-                .map((x, k) => ({ k, c: CARD_CATALOG[x] }))
-                .filter(x => x.c && x.c.cardType === 'gang_member' && !added.has(deck[x.k]))
-                .sort((a, b) => (a.c.authority - b.c.authority) || (a.c.attack - b.c.attack) || (a.k - b.k))[0];
-            if (cheap) deck.splice(cheap.k, 1);
-            deck.push(id);
-            added.add(id);
-        }
-    }
-    return { deck, hideout: expand(recipe.hideout), leader: boss.leader || recipe.leader };
+    const there = (cards) => cards?.every(([id]) => CARD_CATALOG[id]);
+    const own = there(lv?.deck) ? [...lv.deck, ...(there(lv.more) ? lv.more : [])] : null, cards = own || recipe.deck;
+    const deck = expand(cards);
+    for (let k = 0; deck.length < BOSS_DECK && k < cards.length * 3; k++) deck.push(cards[k % cards.length][0]);
+    const hideout = own ? expand([...new Set(own.flatMap(([id]) => prizeLine(id).slice(1)))].map(up => [up, 3])) : expand(recipe.hideout);
+    return { deck, hideout, leader: boss.leader || recipe.leader };
+}
+
+/** A mission's twist (Story Mode: lv.twist, godot/data/story.json) as match rules, for the foe in this seat: rules of its own
+ *  (rules, as a weekly challenge's), an effect for every card in place of the arena's (bonus) and what happens on a schedule
+ *  (events: DuelState._twist). */
+export function twistRules(lv, seat) {
+    const t = lv.twist;
+    if (!t) return {};
+    return { ...(t.rules || {}), ...(t.bonus ? { arena_bonus: { title: t.name.toUpperCase(), ...t.bonus } } : {}),
+        ...(t.events ? { twist: { seat, label: t.name.toUpperCase(), events: t.events } } : {}) };
 }
 
 /** The match rules: both players, then the boss, in turn order; the boss's Morale, its extra draw and
@@ -66,6 +66,7 @@ export function turfRules(boss, level) {
         teams: { p1: 'crew', p2: 'crew', boss: 'boss' },
         morale: { boss: lv.morale },
         leader_influence: { boss: lv.influence || 1 },   // (its leader's Influence, times this)
+        ...twistRules(lv, 'boss'),
         boss: { seat: 'boss', name: boss.name, draw: lv.draw || 0, authority: lv.authority || 0, phases: lv.phases || [] },
     };
 }
@@ -75,7 +76,8 @@ export function bossInfo(boss, level) {
     const lv = typeof level === 'object' ? level : bossLevel(boss, level);
     return {
         id: boss.id, clan: boss.clan, name: boss.name, short: boss.short || boss.name, title: boss.title, color: boss.color, arena: boss.arena,
-        portrait: boss.portrait, prize: boss.prize, lines: boss.lines,
+        portrait: boss.portrait, prize: boss.prize, lines: { ...boss.lines, ...(lv.intro ? { intro: lv.intro } : {}) }, style: lv.style || '',
+        twist: lv.twist ? { name: lv.twist.name, text: lv.twist.text } : null,
         level: lv.level, level_name: lv.name, morale: lv.morale, draw: lv.draw || 0, authority: lv.authority || 0, influence: lv.influence || 1,
         phases: (lv.phases || []).map(p => ({ below: p.below, label: p.label })),
     };

@@ -52,6 +52,7 @@ const DEFAULT_SETTINGS := {
 	"forecast": true,               # while you aim an attack, what it would do to each target (duel/forecast.gd)
 	"coach": true,                  # tips in a new player's first matches (scripts/duel/coach.gd)
 	"coach_seen": [],               # the ones this device has told
+	"story_comic": true,            # Story Mode: its comic before a fight (off: straight to it; together, both have to want that)
 	"play_of_match": true,          # your biggest turn, before the results (ui/play_of_match.gd)
 	"near_name": "",                # nearby play with no account signed in: what the others see (screens/nearby.gd)
 	"near_deck": "",                # and the deck last played there

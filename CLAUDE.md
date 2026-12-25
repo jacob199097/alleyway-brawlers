@@ -42,18 +42,23 @@
   which must stay the first autoload); see "Game versions and updates" in `docs/CARD_PIPELINE.md`.
   The Mac build (`tools/build_mac.mjs`) gets its own patch each update too: `make_patch.mjs <godot> --macos`.
 - Turf Defense (2 players vs a clan boss): bosses, levels, lines and rewards in `godot/data/bosses.json`
-  (the server reads it via `shared/turf.js`); matches `backend/socket/coopMatch.js`, rewards `backend/economy/turf.js`.
+  (the server reads it via `shared/turf.js`); matches `backend/socket/coopMatch.js`, rewards `backend/economy/turf.js`. Every level has its own deck.
 - Story Mode (six campaigns, alone or co-op): the whole story, its fights, decks, scenes, choices and rewards are data in
   `godot/data/story.json` (its `_about` explains the format; the server reads it via `shared/story.js`). A campaign is eight missions
   (number = `chapter` everywhere, `level` in co-op) and two endings: `step` 1-5 is how far in, `from` what leads there; the questions
   ("ask") at the end of missions 1, 3 and 7 pick the road, mission 5's the ending. Progress, the way gone, endings, percent and rewards:
   `backend/economy/story.js` (`story_progress`, `story_runs`, `story_endings`; choices come in by `POST /api/story/choice`). Matches
   `onlineMatch.js` alone / `coopMatch.js` with a partner (boss id `story-<clan>`); co-op has no phases, only far bigger numbers
-  (`tiers.coop`), and counts as each player's own clear, open to them yet or not. Screen `screens/story.gd` (the map of roads) over the city, filmed
+  and 20 more cards in the foe's deck (`more`), and counts as each player's own clear, open to them yet or not. Every mission is a fight of its own:
+  its foe's deck (`decks`), its `twist` (events both engines run, `_twist`; or an effect in the arena's place; shown by `turf_show.gd twist`), how
+  strong the foe is (`solo`, `coop`) and what they say (`lines`; during the match `duel/foe_talk.gd`, balloons by their plate, words only; the Turf
+  Defense bosses too; `tests/foe_talk_test.tscn` checks they fit). SKIP goes from the opening comic straight to the fight; together once both ask
+  (`coop:scene` / `coop:go`, `duel.gd _coop_comic`); the mission panel's OPENING COMIC: OFF (`story_comic`) asks by itself. Screen `screens/story.gd` (the map of roads) over the city, filmed
   (`ui/city_view.gd`, `tools/blender/make_city.py` + `render_city.py`, `assets/city`, `data/story_city.json`).
   Scenes are comic pages (`ui/cutscene.gd`, `comic_panel.gd`, `comic_balloon.gd`, `comic.gdshader`) drawn from the card art and the
   painted city; `godot/data/comic.json` has where each card's face is, places' pictures, lettered sounds. No filmed 3D cutscenes
-  (tried, removed on request: they didn't match the game's comic look). `node shared/story.test.mjs --odds 24 <clan> <solo|coop>` for balance.
+  (tried, removed on request: they didn't match the game's comic look). Balance, of the bosses too: `node tools/foe_odds.mjs [games] [solo|coop|turf|all] [clans]`
+  plays them all out and compares with how often each should be won (`WANT`; after card or rules changes too).
 - 3D models are built by the scripts in `tools/blender`, never edited by hand (list in `godot/README.md`, "3D models"), then sync_assets.
   Finishers, totems and arena props go by the clan's / arena's data; materials named "S|brick|tint", "Glow|colour|strength"... become the
   game's own shaders (`Stage3D.skin`). Phones get no sets (`LEFT_OUT` in build_android.mjs).

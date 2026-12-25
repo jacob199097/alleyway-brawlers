@@ -1880,11 +1880,37 @@ export class DuelState {
             const ph = phases[toInt(s.boss_phase ?? 0)];
             s.boss_phase = toInt(s.boss_phase ?? 0) + 1;
             this._emit('boss_phase', { side, phase: s.boss_phase, label: String(ph.label ?? '') });
-            const src = s.leader || { name: String(b.name ?? 'The boss'), uid: 'boss', effects: [] };
+            const src = s.leader || { name: String(b.name ?? 'The boss'), uid: -1, effects: [] };
             for (const e of (Array.isArray(ph.fx) ? ph.fx : [])) {
                 for (const foe of e.each_foe ? this.foesOf(side) : ['']) {
                     if (this.winner !== '') break;
                     this._doFx(side, NO_SLOT, src, e, foe ? { side: foe } : {});
+                }
+            }
+            this._recalc();
+        }
+    }
+
+    /** A Story Mode mission's twist (rules.twist: {seat, label, events}, godot/data/story.json): what happens at the start of
+     *  turns in that fight and no other. seat: the foe's. An event: turn_of whose turns it goes by ("foe", as when left out; "you":
+     *  any player's; "each"), first on that side's own turn number, then every that many (none: once), label, and fx (Card Forge
+     *  effects, as a boss's phases have) run as the foe ("as": "you": the first player still in; "active": whoever's turn it
+     *  is). On a player's turn what the foe does lands on that player; each_foe hits every player. */
+    _twist() {
+        const t = this.rules.twist, side = this.active, n = toInt(this.sides[side].turns);
+        if (!t || !this.sides[t.seat] || this.sides[t.seat].out) return;
+        for (const ev of (Array.isArray(t.events) ? t.events : [])) {
+            const whose = String(ev.turn_of ?? 'foe'), since = n - Math.max(1, toInt(ev.first)), every = toInt(ev.every);
+            if (whose !== 'each' && (whose === 'foe') !== (side === t.seat)) continue;
+            if (since < 0 || (every > 0 ? since % every !== 0 : since !== 0)) continue;
+            const label = String(ev.label ?? t.label ?? '');
+            this._emit('twist', { side, label });
+            const as = ev.as === 'active' ? side : ev.as === 'you' ? this.foesOf(t.seat)[0] : t.seat;
+            const src = { name: label, uid: -2, effects: [] };
+            for (const e of (Array.isArray(ev.fx) ? ev.fx : [])) {
+                for (const foe of e.each_foe ? this.foesOf(as) : [as === t.seat && side !== as ? side : '']) {
+                    if (this.winner !== '') return;
+                    this._doFx(as, NO_SLOT, src, e, foe ? { side: foe } : {});
                 }
             }
             this._recalc();
@@ -4066,6 +4092,8 @@ export class DuelState {
         this._statusTicks(this.active);
         if (this.winner !== '') return;
         this._arenaMorale(this.active);
+        if (this.winner !== '') return;
+        this._twist();
         if (this.winner !== '') return;
         for (const e of this.characters(this.active)) this._runFx(this.active, e.slot, e.card, 'turn_start');
         this._runLasting(this.active, 'turn_start');

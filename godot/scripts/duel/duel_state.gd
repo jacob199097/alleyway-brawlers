@@ -2179,12 +2179,44 @@ func _boss_phases(side: String) -> void:
 		var ph: Dictionary = phases[int(s.get("boss_phase", 0))]
 		s.boss_phase = int(s.get("boss_phase", 0)) + 1
 		_emit("boss_phase", {"side": side, "phase": s.boss_phase, "label": str(ph.get("label", ""))})
-		var src = s.leader if s.leader != null else {"name": str(b.get("name", "The boss")), "uid": "boss", "effects": []}
+		var src = s.leader if s.leader != null else {"name": str(b.get("name", "The boss")), "uid": -1, "effects": []}
 		for e in (ph.get("fx", []) if ph.get("fx") is Array else []):
 			for foe in (foes_of(side) if e.get("each_foe", false) else [""]):
 				if winner != "":
 					break
 				_do_fx(side, NO_SLOT, src, e, {"side": foe} if foe != "" else {})
+		_recalc()
+
+
+## A Story Mode mission's twist (rules.twist: {seat, label, events}, data/story.json): what happens at the start of
+## turns in that fight and no other. seat: the foe's. An event: turn_of whose turns it goes by ("foe", as when left out; "you":
+## any player's; "each"), first on that side's own turn number, then every that many (none: once), label, and fx (Card Forge
+## effects, as a boss's phases have) run as the foe ("as": "you": the first player still in; "active": whoever's turn it
+## is). On a player's turn what the foe does lands on that player; each_foe hits every player.
+func _twist() -> void:
+	var t = rules.get("twist")
+	var side: String = active
+	var n := int(sides[side].get("turns", 0))
+	if not t is Dictionary or not sides.has(str(t.get("seat", ""))) or sides[t.seat].get("out", 0):
+		return
+	var seat: String = t.seat
+	for ev in (t.get("events", []) if t.get("events") is Array else []):
+		var whose := str(ev.get("turn_of", "foe"))
+		var since := n - maxi(1, int(ev.get("first", 0)))
+		var every := int(ev.get("every", 0))
+		if whose != "each" and (whose == "foe") != (side == seat):
+			continue
+		if since < 0 or (since % every != 0 if every > 0 else since != 0):
+			continue
+		var label := str(ev.get("label", t.get("label", "")))
+		_emit("twist", {"side": side, "label": label})
+		var by := side if ev.get("as") == "active" else str(foes_of(seat)[0]) if ev.get("as") == "you" else seat
+		var src := {"name": label, "uid": -2, "effects": []}
+		for e in (ev.get("fx", []) if ev.get("fx") is Array else []):
+			for foe in (foes_of(by) if e.get("each_foe", false) else [side if by == seat and side != by else ""]):
+				if winner != "":
+					return
+				_do_fx(by, NO_SLOT, src, e, {"side": foe} if foe != "" else {})
 		_recalc()
 
 
@@ -4750,6 +4782,9 @@ func _begin_turn() -> void:
 	if winner != "":
 		return
 	_arena_morale(active)
+	if winner != "":
+		return
+	_twist()
 	if winner != "":
 		return
 	for e in characters(active):

@@ -10,6 +10,7 @@ import fs from 'fs';
 import { CARD_CATALOG } from './cards.js';
 import { clanList, starterRecipe } from './clans.js';
 import { cpuSetup } from './duel/DuelAI.js';
+import { twistRules } from './turf.js';
 
 export const STORY = JSON.parse(fs.readFileSync(new URL('../godot/data/story.json', import.meta.url), 'utf8'));
 // (a campaign needs its clan and every foe's clan to have a starter deck)
@@ -61,17 +62,17 @@ export const storyId = (clan) => PREFIX + clan;
 export function chapterFight(clan, n, mode = 'solo') {
     const c = findCampaign(clan), ch = findChapter(clan, n);
     if (!ch || !Number.isInteger(Number(n))) return null;
-    const [card, castName] = STORY.cast[ch.foe.who];
+    const [card, castName] = STORY.cast[ch.foe.who], cards = STORY.decks[ch.foe.deck || ch.foe.who] || {};
     const lv = {
         level: Number(n), name: ch.title, ...STORY.tiers[mode][ch.step - 1], ...(ch[mode] || {}),
         phases: mode === 'coop' ? [] : ch.phases || [],   // (together it's a straight fight, only far harder: the phases are Turf Defense's)
+        deck: cards.deck, more: mode === 'coop' ? cards.more : null, style: cards.style || '', twist: ch.twist || null,
     };
-    // (whoever it is fights in person: two of their own card in the deck)
-    if (!lv.add && CARD_CATALOG[card]?.cardType === 'gang_member') lv.add = [[card, 2]];
     const boss = {
         id: storyId(clan), story: clan, chapter: Number(n), clan: ch.foe.clan, arena: ch.arena,
         name: ch.foe.name || CARD_CATALOG[card]?.name || castName, short: castName, title: ch.foe.title || '',
         color: clanList().find(x => x.id === (CARD_CATALOG[card]?.clan || ch.foe.clan))?.color || '#ff4da0',
+        ...(cards.leader && CARD_CATALOG[cards.leader] ? { leader: cards.leader } : {}),
         portrait: card, lines: { intro: [], ...(ch.lines || {}) }, levels: [lv],
     };
     return { boss, lv, campaign: c, chapter: ch };
@@ -82,6 +83,7 @@ export function soloRules(boss, lv) {
     return {
         morale: { opponent: lv.morale },
         ...(lv.influence ? { leader_influence: { opponent: lv.influence } } : {}),
+        ...twistRules(lv, 'opponent'),
         boss: { seat: 'opponent', name: boss.name, draw: lv.draw || 0, authority: lv.authority || 0, phases: lv.phases || [] },
     };
 }

@@ -378,7 +378,7 @@ function createOnlineService(io, deps) {
         rules = challenge ? challenge.rules : rules || {};
         const where = pickArena(arena);
         const edge = challenge ? null : arenaBonus(where, mode);   // (Ranked arenas are only scenery; a weekly challenge keeps its own rules)
-        if (edge) rules = { ...rules, arena_bonus: edge };
+        if (edge && !rules.arena_bonus) rules = { ...rules, arena_bonus: edge };   // (a story mission's own effect takes its place)
         rules = { ...rules, weather: weatherPlan(where, mode, !!challenge) };
         const first = firstSeat || (Math.random() < 0.5 ? 'player' : 'opponent');
         const seed = 1 + Math.floor(Math.random() * 2147483646);
@@ -521,6 +521,7 @@ function createOnlineService(io, deps) {
         const { boss, lv } = match.story;
         const { levels, ...about } = boss;
         return { campaign: boss.story, chapter: boss.chapter, foe: { ...about, level: lv.level, level_name: lv.name, morale: lv.morale,
+            style: lv.style || '', twist: lv.twist ? { name: lv.twist.name, text: lv.twist.text } : null,
             draw: lv.draw || 0, authority: lv.authority || 0, phases: (lv.phases || []).map(p => ({ below: p.below, label: p.label })) } };
     }
 

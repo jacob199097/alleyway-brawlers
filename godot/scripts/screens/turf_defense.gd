@@ -376,8 +376,9 @@ func _build_detail(animate: bool) -> void:
 	title.position = Vector2(x + 2, UI.low(88, 70))
 	root.add_child(title)
 	var intro: Array = b.get("lines", {}).get("intro", []) if b.get("lines") is Dictionary else []
-	if not intro.is_empty():
-		var quote := UI.label("“%s”" % str(intro[0]), 19, Color(0.88, 0.86, 0.95))
+	var says := str(lv.get("intro", intro[0] if not intro.is_empty() else ""))   # (they've something new to say at each level)
+	if says != "":
+		var quote := UI.label("“%s”" % says, 19, Color(0.88, 0.86, 0.95))
 		quote.position = Vector2(x + 2, UI.low(122, 100))
 		quote.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		quote.size = Vector2(w, 30)
@@ -397,13 +398,14 @@ func _build_detail(animate: bool) -> void:
 	root.add_child(info)
 	var stats := UI.label(_stat_line(lv), 20, Color.WHITE, true)
 	info.add_child(stats)
+	if str(lv.get("style", "")) != "":   # (how this level's deck plays)
+		var style := UI.label(str(lv.style), 19, Color(0.92, 0.92, 1.0))
+		style.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		style.custom_minimum_size = Vector2(w, 0)
+		info.add_child(style)
 	var phases: Array = lv.get("phases", [])
-	var ph_head := UI.label("PHASES", 16, UI.MUTED, true)
-	info.add_child(ph_head)
-	var p1 := UI.label("1  ·  THE FIGHT BEGINS", 18, Color(1, 1, 1, 0.8), true)
-	info.add_child(p1)
 	for i in phases.size():
-		var row := UI.label("%d  ·  %s   (at %d Morale)" % [i + 2, str(phases[i].get("label", "")).to_upper(), int(phases[i].get("below", 0))], 18, col.lightened(0.35), true)
+		var row := UI.label("PHASE %d  ·  %s   (at %d Morale)" % [i + 2, str(phases[i].get("label", "")).to_upper(), int(phases[i].get("below", 0))], 18, col.lightened(0.35), true)
 		info.add_child(row)
 	# What beating it pays
 	var pay := _pay_box(lv, col)

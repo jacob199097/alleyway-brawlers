@@ -72,6 +72,10 @@ const last = (s, ev) => [...s.got].reverse().find(([e]) => e === ev)?.[1];
     const kinds = new Set(records.map(r => r[0]));
     check(kinds.has('match') && kinds.has('deck') && !kinds.has('influence') && !kinds.has('cpu'), 'your own deck keeps its records; no turf map influence');
 
+    // How it's told to the game: this fight's own twist, how the foe fights, what they say
+    check(st.story.foe.style && st.story.foe.twist?.name && st.story.foe.twist.text && !st.story.foe.twist.events, "the foe's style, and the mission's twist in words");
+    check(st.story.foe.lines.intro.length === 2 && st.story.foe.lines.chat.ko.length >= 3, 'and their lines');
+
     // ── With a friend ──
     records.length = 0; paid.length = 0;
     const coop = createCoopService(null, deps);
@@ -95,6 +99,49 @@ const last = (s, ev) => [...s.got].reverse().find(([e]) => e === ev)?.[1];
     check(await until(() => last(b, 'coop:over') && last(c, 'coop:over')), 'it ends for both');
     check(paid.length === 2 && paid.every(p => p.clan === 'pirates' && p.chapter === 2) && last(b, 'coop:over').rewards.karatEarned === 60, 'both are paid by the story');
     check(records.length === 0, `lent decks earn no records (${records.map(r => r[0])})`);
+
+    // ── The opening comic, skipped by both ──
+    /** A new mission for ben and cat → its start. secs: how long the first clock is. */
+    async function together(openingSecs, sceneQuietSecs = 60) {
+        Object.assign(deps, { openingSecs, sceneQuietSecs });
+        for (const s of [b, c]) s.got.length = 0;
+        await b.handlers['coop:invite']({ targetPlayerId: 'cat', boss: 'story-pirates', level: 1 });
+        await c.handlers['coop:invite_accept']({ fromPlayerId: 'ben' });
+        await until(() => last(b, 'coop:start') && last(c, 'coop:start'));
+        return last(b, 'coop:start');
+    }
+    const leave = async (id) => { for (const s of [b, c]) s.handlers['coop:concede']({ matchId: id }); await until(() => last(b, 'coop:over') && last(c, 'coop:over')); };
+    const say = (s, id, state) => s.handlers['coop:scene']({ matchId: id, state });
+    st = await together(100);
+    check(last(b, 'coop:update').clock > 90, 'the first clock waits for the comic');
+    say(b, st.matchId, 'read'); say(c, st.matchId, 'read');
+    say(b, st.matchId, 'skip');
+    check(last(c, 'coop:scene').ally === 'skip' && last(c, 'coop:scene').player === 'read' && !last(b, 'coop:go'), "one asks to skip: the other hears, and it isn't over");
+    say(b, st.matchId, 'read');
+    say(c, st.matchId, 'skip');
+    check(!last(c, 'coop:go'), 'taken back: still not over');
+    say(b, st.matchId, 'nonsense'); say(b, 'another match', 'skip');
+    check(!last(c, 'coop:go'), "nothing else counts");
+    say(b, st.matchId, 'skip');
+    check(last(b, 'coop:go')?.skipped && last(c, 'coop:go')?.skipped && last(b, 'coop:go').clock <= 5, `both asked: straight to the fight, on a turn's clock (${last(b, 'coop:go')?.clock})`);
+    say(b, st.matchId, 'skip');
+    check(b.got.filter(([e]) => e === 'coop:go').length === 1, 'only once');
+    await leave(st.matchId);
+    st = await together(100);
+    say(b, st.matchId, 'read'); say(c, st.matchId, 'done'); say(b, st.matchId, 'skip');
+    check(last(b, 'coop:go')?.skipped === true && last(c, 'coop:go')?.skipped === false, 'one has read it, the other skips the rest');
+    await leave(st.matchId);
+    st = await together(100, 0.2);
+    say(b, st.matchId, 'skip');
+    check(!last(b, 'coop:go'), "a partner whose game hasn't said anything yet is waited for");
+    check(await until(() => last(b, 'coop:go'), 2000), "but not for long (an older game never says)");
+    await leave(st.matchId);
+    st = await together(100);
+    say(b, st.matchId, 'read'); say(c, st.matchId, 'skip');
+    c.handlers['coop:concede']({ matchId: st.matchId });
+    b.handlers['coop:scene']({ matchId: st.matchId, state: 'skip' });
+    check(!!last(b, 'coop:go'), "a partner who gave up isn't waited for");
+    await leave(st.matchId);
     check(STORY.campaigns.length === 6, 'six campaigns');
     console.log(bad ? `${bad} problem(s)` : 'all good');
     process.exit(bad ? 1 : 0);

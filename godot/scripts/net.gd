@@ -188,7 +188,7 @@ static func normalize(v):
 func _on_global_event(name: String, data) -> void:
 	match name:
 		"mp:update", "mp:over", "mp:opponent", "mp:emote", "mp:arena", "mp:spectators", "ffa:update", "ffa:over", "ffa:out", \
-				"coop:update", "coop:over", "coop:emote", "coop:arena":
+				"coop:update", "coop:over", "coop:emote", "coop:arena", "coop:scene", "coop:go":
 			inbox.append([name, data])
 			if inbox.size() > 500:
 				inbox.pop_front()
@@ -317,6 +317,16 @@ func clear_corner_toasts() -> void:
 
 ## A pop-up sliding in at the bottom right (a friend online, a new message): the ones still up move
 ## up to make room. on_click: clicking it does that (and closes it); otherwise clicks pass through.
+const COMIC_SKIP := 62.0
+
+
+## A comic starts (ui/cutscene.gd): the pop-ups already in the corner make way for its SKIP.
+func clear_skip() -> void:
+	for t in _friend_toasts:
+		if is_instance_valid(t):
+			t.create_tween().tween_property(t, "position:y", t.position.y - COMIC_SKIP, 0.25)
+
+
 func corner_toast(p: Control, sound := "", on_click := Callable(), secs := 4.5) -> void:
 	if _banner_layer == null:
 		_banner_layer = CanvasLayer.new()
@@ -340,6 +350,8 @@ func corner_toast(p: Control, sound := "", on_click := Callable(), secs := 4.5) 
 			t.create_tween().tween_property(t, "position:y", t.position.y - h, 0.25).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	_friend_toasts.append(p)
 	var home := Vector2(1920 + Game.wide.margin.x - p.size.x - 24, UI.frame().y - p.size.y - 24)
+	if get_tree().get_first_node_in_group("cutscene"):   # (over a comic's SKIP, not on it)
+		home.y -= COMIC_SKIP
 	p.position = Vector2(1940 + Game.wide.margin.x, home.y)   # (a wide phone: from its screen's edge, widescreen.gd)
 	if sound != "":
 		Sfx.play(sound, 1.0, -8.0)

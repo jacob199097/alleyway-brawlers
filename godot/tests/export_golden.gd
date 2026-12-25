@@ -359,6 +359,14 @@ const WEATHER_FRONTS := [   # (rules.weather: fronts over turn ranges, each with
 		{"from": 5, "until": 8, "kind": "wind"},
 		{"from": 8, "until": 30, "kind": "sandstorm", "bonus": {"title": "SANDSTORM", "direct": 300, "boost": ["heal", "drain"], "amount": 150}}],
 ]
+# Story Mode missions' twists (rules.twist): what happens at the start of turns, by the foe, a player or whoever's turn it is
+const STORY_TWISTS := [
+	{"label": "LIVE WIRES", "events": [{"first": 2, "every": 2, "fx": [{"do": "shock", "target": "enemies", "amount": 200}]}, {"first": 2, "every": 2, "as": "you", "fx": [{"do": "shock", "target": "enemies", "amount": 200}]},
+		{"first": 1, "fx": [{"do": "call", "amount": 1, "max_auth": 3}]}]},
+	{"label": "THE TOLL", "events": [{"turn_of": "you", "first": 1, "every": 1, "fx": [{"do": "damage", "amount": 100}]}, {"first": 3, "every": 3, "label": "COURT", "fx": [{"do": "discard", "amount": 1, "each_foe": true}, {"do": "draw", "amount": 1}]}]},
+	{"label": "SPIN THE REELS", "events": [{"turn_of": "each", "as": "active", "first": 1, "every": 1, "fx": [{"do": "damage", "per": "roll", "amount": 50}]}, {"first": 2, "every": 3, "fx": [{"do": "silence", "target": "enemy", "until": "next_turn"}]}]},
+	{"label": "THIN ICE", "events": [{"turn_of": "each", "as": "active", "first": 3, "every": 3, "fx": [{"do": "down", "target": "enemy"}]}, {"turn_of": "each", "as": "active", "first": 2, "every": 2, "fx": [{"do": "mill_self", "amount": 1}]}]},
+]
 const TURF_RULES := {"order": ["p1", "p2", "boss"], "teams": {"p1": "crew", "p2": "crew", "boss": "boss"}, "morale": {"boss": 10000}, "leader_influence": {"boss": 2.0},
 	"boss": {"seat": "boss", "name": "Test Boss", "draw": 2, "authority": 1, "phases": [
 		{"below": 6600, "label": "ENRAGED", "fx": [{"do": "buff", "target": "allies", "atk": 400, "until": "forever"}, {"do": "heal", "amount": 500}]},
@@ -428,6 +436,10 @@ func _init() -> void:
 		var rules: Dictionary = TWIST_RULES[(g / 5) % TWIST_RULES.size()] if g % 5 == 2 else {}
 		if seats.has("boss"):
 			rules = TURF_RULES.duplicate(true)
+		if seats.has("boss") or seats.size() == 2 and g % 10 == 3:   # a Story Mode mission's twist, alone or together
+			rules = rules.duplicate(true)
+			rules.twist = STORY_TWISTS[(g / 5) % STORY_TWISTS.size()].duplicate(true)
+			rules.twist.seat = "boss" if seats.has("boss") else "opponent"
 		if g % 7 == 4:   # an arena's edge for a clan (data/arenas.json "bonus": every mode but Ranked)
 			rules = rules.duplicate(true)
 			rules.arena_bonus = ARENA_BONUSES[(g / 7) % ARENA_BONUSES.size()]

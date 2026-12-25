@@ -46,6 +46,7 @@ async function status(playerId) {
             prize_won: (clears[b.id]?.[1]?.clears || 0) > 0,
             levels: b.levels.map(l => ({
                 level: l.level, name: l.name, morale: l.morale, draw: l.draw || 0, authority: l.authority || 0,
+                style: l.style || '', intro: (l.intro || b.lines.intro || [])[0] || '',
                 phases: (l.phases || []).map(p => ({ below: p.below, label: p.label })),
                 first_clear: l.first_clear || {}, clear: l.clear || {},
                 unlocked: unlocked(clears, b.id, l.level),

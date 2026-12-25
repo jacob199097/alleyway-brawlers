@@ -3,7 +3,13 @@ extends RefCounted
 ## boss's entrance, its phase changes, what it says during the fight, its plate with the big Morale
 ## bar marked where each phase starts, and the intel panel listing its phases.
 ##   var show := TurfShow.new(duel, start.boss)   await show.intro(players)   await show.phase(ev)
+## Story Mode's foes use it too, alone or with a partner. What they say in between is foe_talk.gd's (talk), and a
+## mission's twist is announced here (twist).
 
+const FoeTalk := preload("res://scripts/duel/foe_talk.gd")
+const LOUD := preload("res://fonts/Bangers-Regular.ttf")
+const LETTERS := preload("res://fonts/ComicNeue-Bold.ttf")
+const INK := Color(0.03, 0.025, 0.05)
 const LETTERBOX := 118.0
 const TYPE_CPS := 46.0   # how fast its lines type out (characters a second)
 const GOLD := UI.GOLD
@@ -14,6 +20,7 @@ var d: Node2D          # the duel screen (duel.gd)
 var info: Dictionary   # the boss as the server sent it (shared/turf.js bossInfo)
 var color: Color
 var said := {}         # lines already said once (low, player_out)
+var talk: FoeTalk      # their lines during the fight
 var _plate := {}       # the boss plate's parts: ticks, phase tag
 var _intel: Control
 var _skip := false     # the player clicked to hurry a cutscene along
@@ -23,6 +30,9 @@ func _init(duel: Node2D, boss: Dictionary) -> void:
 	d = duel
 	info = boss
 	color = Color(str(boss.get("color", "#e63946")))
+	talk = FoeTalk.new()
+	talk.setup(d, info, color, "boss" if d._coop else "opponent")
+	d.add_child(talk)
 
 
 func boss_name() -> String:
@@ -140,6 +150,7 @@ func phase(ev: Dictionary) -> void:
 	var n := int(ev.get("phase", 1))
 	var label := str(ev.get("label", "")).to_upper()
 	update_phase(n)
+	talk.hush()
 	var root := _stage()
 	var bars := _letterbox(root)
 	var dim: ColorRect = root.get_child(0)
@@ -225,47 +236,74 @@ func farewell(won_by_crew: bool) -> void:
 	root.queue_free()
 
 
-## A line in the middle of the fight (low Morale, a player going down): a speech box by the boss's
-## plate that types out and fades, without stopping the match.
+## A line in the middle of the fight (low Morale, a player going down), once.
 func say(key: String) -> void:
-	if said.has(key):
-		return
 	var text := str(lines().get(key, ""))
-	if text == "":
+	if text == "" or said.has(key):
 		return
 	said[key] = true
-	var p: Control = d._panels.get("boss", d._panels.get("opponent", {})).get("root")   # (alone, in Story Mode: the opponent's plate)
-	var box := PanelContainer.new()
-	box.add_theme_stylebox_override("panel", d._box(Color(0.03, 0.02, 0.06, 0.95), color, 3, 12))
-	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 12)
-	box.add_child(row)
-	var face := UI.texture_rect(UI.card_crop(str(info.get("portrait", ""))), Vector2(56, 56), true)
-	row.add_child(face)
-	var l: Label = d._label(24, Color.WHITE, true)
-	l.text = "“%s”" % text
-	l.custom_minimum_size = Vector2(0, 56)
-	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	l.visible_ratio = 0.0
-	row.add_child(l)
-	d.overlay.add_child(box)
-	box.z_index = 40
-	box.reset_size()
-	var sz := box.get_combined_minimum_size()
-	var at := Vector2(1028 - sz.x / 2, 24)
-	if p:
-		at = Vector2(p.position.x + p.size.x / 2 - sz.x / 2, p.position.y + p.size.y + 6)
-	at.x = clampf(at.x, 20.0, 1900.0 - sz.x)
-	box.position = at
-	box.modulate.a = 0.0
-	Sfx.play("neon_buzz", 0.7, -8.0)
-	var t := box.create_tween()
-	t.tween_property(box, "modulate:a", 1.0, 0.2)
-	t.tween_property(l, "visible_ratio", 1.0, text.length() / TYPE_CPS)
-	t.tween_interval(2.4)
-	t.tween_property(box, "modulate:a", 0.0, 0.5)
-	t.tween_callback(box.queue_free)
+	talk.say(text)
+
+
+## A mission's twist: its name, or what it does this time, on the narrator's yellow slip across the middle.
+func twist(ev: Dictionary) -> void:
+	var about: Dictionary = info.get("twist", {}) if info.get("twist") is Dictionary else {}
+	var title := str(about.get("name", ""))
+	var words := str(ev.get("label", ""))
+	if words == "":
+		words = title
+	if words == "":
+		return
+	var slip := PanelContainer.new()
+	var s := StyleBoxFlat.new()
+	s.bg_color = Color("ffd84a")
+	s.border_color = INK
+	s.set_border_width_all(5)
+	s.skew = Vector2(0.14, 0)
+	s.shadow_color = Color(INK, 0.6)
+	s.shadow_size = 1
+	s.shadow_offset = Vector2(9, 10)
+	s.content_margin_left = 46
+	s.content_margin_right = 46
+	s.content_margin_top = 6
+	s.content_margin_bottom = 8
+	s.anti_aliasing = true
+	slip.add_theme_stylebox_override("panel", s)
+	slip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", -6)
+	slip.add_child(col)
+	for row in [[title.to_upper(), LETTERS, 24], [words.to_upper(), LOUD, 68]]:
+		if row[0] == words.to_upper() and row[2] == 24:
+			continue   # (the twist's own name isn't said twice)
+		var l := Label.new()
+		l.text = row[0]
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.add_theme_font_override("font", row[1])
+		l.add_theme_font_size_override("font_size", row[2])
+		l.add_theme_color_override("font_color", INK)
+		col.add_child(l)
+	slip.z_index = 45
+	d.overlay.add_child(slip)
+	slip.reset_size()
+	var sz := slip.get_combined_minimum_size()
+	slip.position = Vector2(1080.0, d.DIVIDER_Y) - sz / 2.0
+	slip.pivot_offset = sz / 2.0
+	slip.rotation = -0.03
+	slip.scale = Vector2.ONE * 1.7
+	slip.modulate.a = 0.0
+	Sfx.play("slam", 1.15, -4.0)
+	Sfx.play("effect", 0.7, -6.0)
+	var t := slip.create_tween()
+	t.set_parallel()
+	t.tween_property(slip, "modulate:a", 1.0, 0.08)
+	t.tween_property(slip, "scale", Vector2.ONE, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	t.chain().tween_property(slip, "scale", Vector2.ONE * 1.03, 0.85)
+	t.chain().tween_property(slip, "modulate:a", 0.0, 0.22)
+	t.tween_property(slip, "position:x", slip.position.x + 60.0, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	t.chain().tween_callback(slip.queue_free)
+	d.shake(7)
+	await d._wait(0.95)
 
 
 ## The music: the boss's clan's theme, its battle track once it's angry (duel.gd _music).
@@ -402,6 +440,17 @@ func update_phase(reached: int) -> void:
 	perks.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	perks.custom_minimum_size = Vector2(_intel.size.x, 0)
 	_intel.add_child(perks)
+	if info.get("twist") is Dictionary:   # (a Story Mode mission's: what makes this fight like no other)
+		var tw: Label = d._label(16, GOLD, true)
+		tw.text = "TWIST  ·  %s" % str(info.twist.get("name", "")).to_upper()
+		tw.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		tw.custom_minimum_size = Vector2(_intel.size.x, 0)
+		_intel.add_child(tw)
+		var what: Label = d._label(14, Color(1, 1, 1, 0.85))
+		what.text = str(info.twist.get("text", ""))
+		what.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		what.custom_minimum_size = Vector2(_intel.size.x, 0)
+		_intel.add_child(what)
 	var gap := Control.new()
 	gap.custom_minimum_size = Vector2(0, 6)
 	_intel.add_child(gap)

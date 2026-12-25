@@ -22,7 +22,11 @@
  * chapter, and deck 'mine' plays your own deck (that clan's) instead of the one the story lends (coop:queue,
  * coop:invite, coop:invite_accept). A friend you invite may help with a chapter that isn't open to them yet.
  *
- *   client → server  coop:queue {boss, level}, coop:leave, coop:action {matchId, action},
+ * It opens with a comic, each reading at their own pace, and the first clock waits for it. Either can ask to skip it
+ * (coop:scene {state: 'skip'}, or 'read' to take that back); once both have (or the other has read it: 'done'), it's
+ * over for them (coop:go) and the clock starts afresh.
+ *
+ *   client → server  coop:queue {boss, level}, coop:leave, coop:action {matchId, action}, coop:scene {matchId, state},
  *                    coop:emote {matchId, key}, coop:concede {matchId}, coop:quit, coop:resync
  *                    coop:invite {targetPlayerId, boss, level}, coop:invite_accept {fromPlayerId},
  *                    coop:invite_decline {fromPlayerId}
@@ -32,6 +36,7 @@
  *                    coop:looking {username, boss, level, boss_name, level_name} (to everyone else),
  *                    coop:start {matchId, mode: 'coop', resync, boss: bossInfo, players: {player, ally, boss}, view, clock},
  *                    coop:update {matchId, events, view, clock, away}, coop:emote {matchId, key},
+ *                    coop:scene {matchId, player, ally} (who's asked to skip), coop:go {matchId, clock, skipped},
  *                    coop:over {matchId, won, rewards, achievements, mastery, turns, boss}
  */
 
@@ -46,6 +51,7 @@ const veterans = require('../economy/veterans');   // (card mastery quests: what
 
 const TURN_SECS   = 90;
 const STORY_OPENING_SECS = 120;   // added to a story match's first clock, for its opening cutscene
+const SCENE_QUIET_SECS = 6;       // a partner whose game says nothing of the comic by then (an older one) isn't asked
 const AWAY_SECS   = 15;
 const AFK_FORFEIT = 8;
 const RECONNECT_SECS = 60;
@@ -119,7 +125,7 @@ function actionFrom(action, seat) {
  * @param {(m) => Promise<object|null>} [deps.recordInfluence]  turf map influence won in the boss's district
  * @param {(deckId, outcome) => Promise} [deps.recordDeck]
  * @param {(playerId, questId, amount) => Promise} [deps.incrementDailyQuest]
- * @param {number} [deps.turnSecs] [deps.awaySecs] [deps.reconnectSecs] [deps.botMoveMs] [deps.botEventMs]  (tests)
+ * @param {number} [deps.turnSecs] [deps.openingSecs] [deps.sceneQuietSecs] [deps.awaySecs] [deps.reconnectSecs] [deps.botMoveMs] [deps.botEventMs]  (tests)
  */
 function createCoopService(io, deps) {
     const sockets = new Map();
@@ -309,7 +315,7 @@ function createCoopService(io, deps) {
         const pick = (k) => Object.fromEntries(seats.map(s => [s, entries[s].setup[k]]));
         const seed = 1 + Math.floor(Math.random() * 2147483646);
         const edge = arenaBonus(boss.arena, 'coop');   // (the district's arena: its effect, as in Casual)
-        const state = new DuelState(pick('deck'), pick('hideout'), pick('leader'), 'p1', seed, { ...turfRules(boss, lv), ...(edge ? { arena_bonus: edge } : {}), weather: weatherPlan(boss.arena, 'coop') });
+        const state = new DuelState(pick('deck'), pick('hideout'), pick('leader'), 'p1', seed, { ...(edge ? { arena_bonus: edge } : {}), ...turfRules(boss, lv), weather: weatherPlan(boss.arena, 'coop') });
         const match = { id: randomUUID(), mode: 'coop', state, seats: {}, over: false, timer: null, startedAt: Date.now(),
             boss, lv, info: { ...bossInfo(boss, lv), ...(boss.story ? { story: boss.story, chapter: boss.chapter } : {}) } };
         for (const s of seats) {
@@ -381,6 +387,37 @@ function createCoopService(io, deps) {
             });
         }
         if (st.winner) finish(match);
+    }
+
+    // ── A story mission's opening comic: skipped once both want it over ──
+    const SCENES = ['read', 'skip', 'done'];
+
+    function scene(playerId, matchId, state) {
+        const match = byPlayer.get(playerId);
+        if (!match || match.id !== matchId || match.over || !match.boss.story || match.open || !SCENES.includes(state)) return;
+        const seat = seatOf(match, playerId);
+        match.scene = { ...match.scene, [seat]: state };
+        for (const s of ['p1', 'p2']) emitTo(match.seats[s].playerId, 'coop:scene', { matchId: match.id, player: match.scene[s] || 'read', ally: match.scene[partnerOf(s)] || 'read' });
+        letIn(match);
+    }
+
+    /** The fight is on for both, if nobody is still reading who'd rather not be hurried. */
+    function letIn(match) {
+        if (match.over || match.open) return;
+        const at = ['p1', 'p2'].map(s => match.seats[s].connected && !match.state.sides[s].out ? match.scene?.[s] || '' : 'done');
+        const quiet = Date.now() - match.startedAt >= secs('sceneQuietSecs', SCENE_QUIET_SECS) * 1000;
+        if (at.includes('') && at.includes('skip') && !quiet) {
+            match.sceneTimer ??= setTimeout(() => { match.sceneTimer = null; letIn(match); }, secs('sceneQuietSecs', SCENE_QUIET_SECS) * 1000 + 50);
+            return;
+        }
+        if (at.includes('read') || (at.includes('') && !(quiet && at.includes('skip')))) return;
+        match.open = true;
+        if (!match.moved) {   // (nobody has played yet: the first clock needn't wait any more)
+            match.moved = true;
+            if (!match.seats[toAct(match.state)].bot) armTimer(match);
+        }
+        const clock = Math.max(0, Math.round(((match.clockEnds || Date.now()) - Date.now()) / 1000)) || secs('turnSecs', TURN_SECS);
+        for (const s of ['p1', 'p2']) emitTo(match.seats[s].playerId, 'coop:go', { matchId: match.id, clock, skipped: match.scene?.[s] === 'skip' });
     }
 
     function armTimer(match) {
@@ -484,6 +521,7 @@ function createCoopService(io, deps) {
         if (match.over) return;
         match.over = true;
         clearTimeout(match.timer);
+        clearTimeout(match.sceneTimer);
         for (const s of Object.values(match.seats)) clearTimeout(s.grace);
         matches.delete(match.id);
         for (const seat of ['p1', 'p2']) {
@@ -504,6 +542,7 @@ function createCoopService(io, deps) {
         if (match.over || match.state.sides[seat].out) return;
         match.state.concede(seat, reason);
         broadcast(match, match.state.takeEvents());
+        if (match.scene) letIn(match);   // (nobody left to wait for)
     }
 
     // ── Sockets ──
@@ -525,6 +564,8 @@ function createCoopService(io, deps) {
         });
 
         socket.on('coop:action', ({ matchId, action } = {}) => act(me, matchId, action));
+
+        socket.on('coop:scene', ({ matchId, state } = {}) => scene(me, matchId, state));
 
         socket.on('coop:emote', ({ matchId, key } = {}) => {
             const match = byPlayer.get(me);
@@ -593,6 +634,7 @@ function createCoopService(io, deps) {
             const s = match.seats[seat];
             s.connected = false;
             if (match.state.sides[seat].out) return;
+            if (match.scene) letIn(match);   // (their partner isn't kept in the comic for them)
             if (awayNotGone(reason)) return;   // (the game minimized on a phone: its moves go on being played, the away rule decides)
             tellOthers(match, seat, { status: 'disconnected', graceSecs: secs('reconnectSecs', RECONNECT_SECS), name: s.profile?.username || '' });
             s.grace = setTimeout(() => goOut(match, seat, 'disconnect'), secs('reconnectSecs', RECONNECT_SECS) * 1000);

@@ -144,7 +144,7 @@ for (const boss of BOSSES) {
         const b = bossSetup(boss, lv);
         assert.equal(b.deck.length, 60, `${boss.id} ${lv.level}: 60 cards`);
         for (const id of [...b.deck, ...b.hideout, b.leader, boss.prize]) assert.ok(CARD_CATALOG[id], `${boss.id}: ${id} is a card`);
-        for (const [id, n] of lv.add || []) assert.ok(b.deck.filter(x => x === id).length >= n, `${boss.id} ${lv.level}: ${id} in the deck`);
+        for (const [id, n] of lv.deck) assert.ok(b.deck.filter(x => x === id).length >= n, `${boss.id} ${lv.level}: ${id} in the deck`);
         let won = 0;
         for (let g = 0; g < games; g++) {
             const p1 = cpuSetup(clans[g % 4]), p2 = cpuSetup(clans[(g + 1 + lv.level) % 4]);

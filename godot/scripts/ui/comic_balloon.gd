@@ -16,15 +16,16 @@ var kind := "say"
 var tail := Vector2.INF                 # where the tail points, in here (INF: none)
 var col := Color.WHITE                  # the speaker's clan
 var _text: RichTextLabel
-var _pad := Vector2(34, 24)
+var type := TYPE                        # its letters' size: a page's, or smaller over a match (duel/foe_talk.gd)
+var _k := 1.0                           # and how big the rest of it is beside a page's
 var _seed := 0
 var _count := 0
 
 
 ## How big a balloon for these words is, w wide inside.
-static func measure(words: String, w: float, shape := "say") -> Vector2:
-	var pad := padding(shape)
-	var s := LETTERS.get_multiline_string_size(words.to_upper(), HORIZONTAL_ALIGNMENT_CENTER, w, TYPE)
+static func measure(words: String, w: float, shape := "say", letters := TYPE) -> Vector2:
+	var pad := padding(shape) * letters / float(TYPE)
+	var s := LETTERS.get_multiline_string_size(words.to_upper(), HORIZONTAL_ALIGNMENT_CENTER, w, letters)
 	return Vector2(minf(w, s.x + 6.0), s.y + 4.0) + pad * 2.0
 
 
@@ -32,8 +33,10 @@ static func padding(shape: String) -> Vector2:
 	return {"tell": Vector2(20, 13), "machine": Vector2(26, 20), "shout": Vector2(56, 42)}.get(shape, Vector2(38, 27))
 
 
-static func make(words: String, shape: String, who: String, colour: Color, rect: Rect2, mouth := Vector2.INF) -> Control:
+static func make(words: String, shape: String, who: String, colour: Color, rect: Rect2, mouth := Vector2.INF, letters := TYPE) -> Control:
 	var b := Self.new()
+	b.type = letters
+	b._k = letters / float(TYPE)
 	b.kind = shape
 	b.col = colour
 	b.position = rect.position
@@ -42,7 +45,7 @@ static func make(words: String, shape: String, who: String, colour: Color, rect:
 	b.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b._seed = hash(words) % 1000
 	b.tail = mouth - rect.position if mouth != Vector2.INF else mouth
-	var pad := padding(shape)
+	var pad := padding(shape) * b._k
 	var t := RichTextLabel.new()
 	t.bbcode_enabled = true
 	t.scroll_active = false
@@ -53,7 +56,7 @@ static func make(words: String, shape: String, who: String, colour: Color, rect:
 	t.size = rect.size - pad * 2.0 + Vector2(12, 12)
 	t.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	t.add_theme_font_override("normal_font", LETTERS)
-	t.add_theme_font_size_override("normal_font_size", TYPE)
+	t.add_theme_font_size_override("normal_font_size", letters)
 	t.add_theme_constant_override("line_separation", 0)
 	t.add_theme_color_override("default_color", Color("e9dcff") if shape == "void" else Color("0b3b55") if shape == "machine" else INK)
 	t.text = ("%s" if shape == "tell" else "[center]%s[/center]") % _stress(words, shape)
@@ -62,7 +65,7 @@ static func make(words: String, shape: String, who: String, colour: Color, rect:
 	b._text = t
 	b._count = words.length()
 	if who != "":
-		b.add_child(_tag(who, colour, rect.size, shape))
+		b.add_child(_tag(who, colour, shape, b._k))
 	return b
 
 
@@ -78,12 +81,12 @@ static func _stress(words: String, shape: String) -> String:
 
 
 ## Whose it is, on a slip across its top edge.
-static func _tag(who: String, colour: Color, size: Vector2, shape: String) -> Control:
+static func _tag(who: String, colour: Color, shape: String, k := 1.0) -> Control:
 	var l := Label.new()
 	l.text = " %s " % who.to_upper()
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	l.add_theme_font_override("font", LOUD)
-	l.add_theme_font_size_override("font_size", 25)
+	l.add_theme_font_size_override("font_size", roundi(25 * k))
 	l.add_theme_color_override("font_color", Color.WHITE if colour.get_luminance() < 0.62 else INK)
 	var s := StyleBoxFlat.new()
 	s.bg_color = colour
@@ -96,7 +99,7 @@ static func _tag(who: String, colour: Color, size: Vector2, shape: String) -> Co
 	s.content_margin_bottom = 1
 	s.anti_aliasing = true
 	l.add_theme_stylebox_override("normal", s)
-	l.position = Vector2(30 if shape != "machine" else 14, -17 if shape != "shout" else 2)
+	l.position = Vector2(30 if shape != "machine" else 14, -17 if shape != "shout" else 2) * k
 	l.rotation = -0.025
 	return l
 
@@ -169,12 +172,12 @@ func _tail_shape(grow: float) -> PackedVector2Array:
 	# It leaves the balloon on the side the speaker is, and stops short of the mouth
 	var root := c + Vector2(clampf(way.x, -size.x * 0.26, size.x * 0.26), clampf(way.y, -size.y * 0.22, size.y * 0.22))
 	var dir := (tail - root).normalized()
-	var tip := root + dir * minf((tail - root).length() * 0.80, (size * 0.5 * dir.abs()).length() + 120.0)
-	var side := dir.orthogonal() * (17.0 + grow)
+	var tip := root + dir * minf((tail - root).length() * 0.80, (size * 0.5 * dir.abs()).length() + 120.0 * _k)
+	var side := dir.orthogonal() * (17.0 * _k + grow)
 	if kind == "machine":
 		var m := root.lerp(tip, 0.72)
 		return PackedVector2Array([root + side, m + side * 0.35 + dir.orthogonal() * 10.0, tip + dir * grow * 2.0, m - side * 0.5, root - side])
-	var bend := dir.orthogonal() * (14.0 if _seed % 2 == 0 else -14.0)
+	var bend := dir.orthogonal() * (14.0 if _seed % 2 == 0 else -14.0) * _k
 	var out := PackedVector2Array()
 	for i in 9:
 		var t := i / 8.0

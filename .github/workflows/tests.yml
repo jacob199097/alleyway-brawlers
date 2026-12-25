@@ -307,6 +307,8 @@ jobs:
         run: timeout 600 ~/godot/godot --headless --path godot res://tests/tutorial_smoke.tscn
       - name: The coach's tips in the first matches
         run: timeout 300 ~/godot/godot --headless --path godot res://tests/coach_test.tscn
+      - name: What the foes say in a match fits its balloon, and comes when it should
+        run: timeout 300 ~/godot/godot --headless --path godot res://tests/foe_talk_test.tscn
       - name: Touch controls (Android)
         run: timeout 300 ~/godot/godot --headless --path godot res://tests/touch_smoke.tscn -- --touch
       - name: Touch controls on a 20:9 phone screen (no black bars)

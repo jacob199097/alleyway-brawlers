@@ -28,7 +28,7 @@ download screen) and checks its version (see `docs/CARD_PIPELINE.md`).
 | Clan select | Choose your starting clan on first login. The server seeds your starter inventory and deck. |
 | Main menu | The player bar shows your level, XP, currencies and unread mail. It also has quests (with Claim buttons), Fight, Deck Editor, Card Library, Shop, Profile and Social. **Esc** opens Settings. |
 | Fight mode | Casual, Ranked (from level 5), VS CPU or Free-for-all. Every mode uses your saved active deck, which must have 40 cards. **How to Play** starts the tutorial. |
-| Story Mode | Six campaigns of eight missions and two endings (`scripts/screens/story.gd`), chosen on a 3D map of the city whose districts light up as you go. Questions in the story pick the road: five missions a time through. Each mission opens and ends with comic pages, and is played alone or with a partner. The server keeps every mission and ending, and the percentage done. |
+| Story Mode | Six campaigns of eight missions and two endings (`scripts/screens/story.gd`), chosen on a 3D map of the city whose districts light up as you go. Questions in the story pick the road: five missions a time through. Each mission opens and ends with comic pages (skippable; together, once both of you ask), has a foe with their own deck, lines and twist, and is played alone or with a partner. The server keeps every mission and ending, and the percentage done. |
 | Tutorial | A guided first duel (`scripts/duel/tutorial.gd`): six short lessons, each learned by playing it (the first character, brawling, blocks and leaders, a Hustle, an Ambush, your own leader awakening), then the match is yours to finish. It picks cards from the player's own clan where it can, simple enough for each lesson, evens out the scripted damage so every clan's match works, and switches effects off except the two it teaches. The main menu offers it once to new players; the server pays for finishing it once (a pack). What it leaves out comes up in the first matches as the coach's tips (`scripts/duel/coach.gd`: one a turn at most, each once, until level 8, off in Settings → Gameplay). |
 | Rock-paper-scissors | Decides who goes first. The winner picks. |
 | Duel | Uses your deck, leader and promoted forms, and opens a server match session. |
@@ -96,6 +96,7 @@ Right-click any card to zoom it.
 | `scripts/duel/puzzle.gd` | The Daily Puzzle on the table: the server's board, one turn to win it in, tries, the hint, what it paid. The boards are `shared/puzzles.json` (`tools/make_puzzles.mjs`). |
 | `scripts/ui/live_art.gd` | Animated cards: the picture as a relief with its own fire, water, lamps... in it (`shaders/card_live.gdshader`, `data/live_art.json`). |
 | `scripts/duel/totem.gd` | The clans' 3D totems (`assets/models/*.glb`, made by `tools/blender/make_totems.py`): behind the leaders in the opening, awakenings, Legendary entrances, and the finisher that ends a 1v1. |
+| `scripts/duel/turf_show.gd`, `foe_talk.gd` | A Turf Defense boss or a Story Mode foe in the match: entrance, phases, a mission's twist, last words; and what they say while you play, in comic balloons by their plate (`tests/foe_talk_test.tscn`). |
 | `scripts/ui/cutscene.gd` | Story Mode's scenes as comic pages, from `data/story.json`: panels (`comic_panel.gd`, `shaders/comic.gdshader`) from the card art and the painted city, balloons (`comic_balloon.gd`), questions. `data/comic.json` has each card's face, places' pictures and lettered sounds. |
 | `scripts/duel/weight_fx.gd` | How heavy a card is, and what it throws up where it lands (an arena's `ground`). |
 | `scripts/duel/card_bits.gd` | A card's picture cut into pieces that fly, fall or sink. |
@@ -206,6 +207,7 @@ godot --headless --fixed-fps 60 --path godot res://tests/ui_smoke.tscn   # click
 godot --path godot -- --autoplay                                         # the CPU plays both sides
 godot --headless --fixed-fps 60 --path godot res://tests/tutorial_smoke.tscn  # plays the whole tutorial (-- --clan=<id>: as that clan's player)
 godot --headless --path godot res://tests/coach_test.tscn                     # the coach's tips in the first matches
+godot --headless --path godot res://tests/foe_talk_test.tscn                  # what Story Mode's foes and the bosses say: every line fits, and comes when it should
 godot --headless --path godot --script res://tests/forecast_test.gd      # the attack forecast against what the attacks really do
 godot --headless --path godot res://tests/puzzle_test.tscn               # every Daily Puzzle's answer wins on the game's rules
 ```

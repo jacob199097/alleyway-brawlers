@@ -249,6 +249,7 @@ var _weather_planned := false
 var _dealt := {}           # side -> cards dealt into its opening hand so far (_ev_draw: each a step higher)
 var _pride := {}           # side -> its player's showcase (game card ids: backend/economy/showcase.js), for the opening
 var _story := {}          # Story Mode: {clan, chapter} (data/story.json)
+var _scene := {}          # Story Mode together: the opening comic (ally: what your partner says of it; go: it's over; skipped)
 var _foe: TurfShow = null # Story Mode alone: who you're up against (their lines and phases)
 const Cutscene := preload("res://scripts/ui/cutscene.gd")
 var _rivalry := {}         # your record against this opponent (backend/economy/rivalry.js): the opening shows it
@@ -457,7 +458,10 @@ func _ready() -> void:
 		var opp: Dictionary = online_start.get("opponent", {})
 		var opp_title = opp.get("title")
 		if opp.get("bot", false) or str(opp.get("avatar_url", "")) == "cpu":   # (a CPU: who it is, no level or "ONLINE")
-			_build_panel("opponent", $HUD/UI/OppPanel, str(opp.get("username", "CPU")).to_upper().left(18),
+			var called := str(opp.get("username", "CPU"))
+			if called.length() > 16 and online_start.get("story") is Dictionary:   # (Story Mode's foes: "Ashen", not all of "Ashen, Lord of Cinder")
+				called = str((online_start.story.get("foe", {}) as Dictionary).get("short", called))
+			_build_panel("opponent", $HUD/UI/OppPanel, called.to_upper().left(18),
 				str(opp.get("avatar_url")) if opp.get("avatar_url") else "cpu", "PLAYED BY THE CPU" if GhostLook.is_ghost(opp) else str(opp.get("subtitle", "CPU OPPONENT")).to_upper(), 0, int(opp.get("stars", 0)))
 			if GhostLook.is_ghost(opp):   # (another player's deck, played by the CPU: backend/economy/ghosts.js)
 				GhostLook.on(_panels.opponent.pic)
@@ -1016,21 +1020,11 @@ func _setup_online(start: Dictionary) -> void:
 		Game.alert()
 	if start.get("challenge") is Dictionary and not start.get("resync", false):   # this week's twist
 		_tip_panel("WEEKLY CHALLENGE  ·  %s" % str(start.challenge.get("name", "")).to_upper(), str(start.challenge.get("text", "")), RED)
-	# The arena's effect, for both sides (backend/utils/arenas.js; every mode but Ranked): told at the start
-	var edge: String = ArenaRoulette.bonus_text(start.arenaBonus) if start.get("arenaBonus") is Dictionary and not start.get("resync", false) else ""
-	var edge_title: String = "ARENA  ·  %s" % str(start.arenaBonus.get("title", "")) if edge != "" else ""
 	if start.get("contract") is Dictionary:   # their contract (backend/economy/contracts.js): what it asks, in the corner while it lasts
 		_contract_tag(start.contract)
-		if not start.get("resync", false):
-			var ct: Dictionary = start.contract
-			var left := int(ct.get("matches_left", 1))
-			_tip_panel("CONTRACT  ·  %d KARAT" % int(ct.get("payout", 0)), "%s%s.\n%s%s" % [str(ct.get("text", "")),
-				" (and win)" if ct.get("win", false) else "",
-				"Do it in this match to get paid." if left <= 1 else "Do it in this match or the next %d to get paid." % (left - 1),
-				"\n\n%s: %s" % [edge_title, edge] if edge != "" else ""], GOLD)
-			edge = ""
-	if edge != "":
-		_tip_panel(edge_title, edge + " (Both sides.)", GOLD)
+	_twist_button()
+	if not (_coop and not start.get("resync", false)):   # (Turf Defense's come after its entrance: _coop_intro)
+		_start_tips(start)
 	Net.opened.connect(_on_net_opened)
 	Net.closed.connect(_on_net_closed)
 	if int(start.get("opponentGone", 0)) > 0:   # (back in a match whose opponent has dropped)
@@ -1039,8 +1033,55 @@ func _setup_online(start: Dictionary) -> void:
 		_coop_intro(start)
 		return
 	if not start.get("resync", false):
+		if _foe:
+			_foe.talk.greet = (_foe.lines().get("intro", []) as Array).duplicate()
 		_match_intro(str(start.arenaBonus.get("title", "")) if start.get("arenaBonus") is Dictionary else "")
 	_after_events()
+
+
+## What to know as the match starts, in one note: your contract, a Story Mode mission's twist, and the arena's effect, for
+## both sides (backend/utils/arenas.js; every mode but Ranked).
+func _start_tips(start: Dictionary) -> void:
+	if start.get("resync", false):
+		return
+	var told: Array = []   # [heading, words, colour]
+	if start.get("contract") is Dictionary:
+		var ct: Dictionary = start.contract
+		var left := int(ct.get("matches_left", 1))
+		told.append(["CONTRACT  ·  %d KARAT" % int(ct.get("payout", 0)), "%s%s.\n%s" % [str(ct.get("text", "")), " (and win)" if ct.get("win", false) else "",
+			"Do it in this match to get paid." if left <= 1 else "Do it in this match or the next %d to get paid." % (left - 1)], GOLD])
+	var twist := _twist_of()
+	if not twist.is_empty():
+		told.append(["TWIST  ·  %s" % str(twist.get("name", "")).to_upper(), str(twist.get("text", "")), GOLD])
+	if start.get("arenaBonus") is Dictionary and str(start.arenaBonus.get("title", "")) != str(twist.get("name", "-")):   # (a twist of its own takes the arena's place)
+		var edge: String = ArenaRoulette.bonus_text(start.arenaBonus)
+		if edge != "":
+			told.append(["ARENA  ·  %s" % str(start.arenaBonus.get("title", "")), edge + " (Both sides.)", GOLD])
+	if told.is_empty():
+		return
+	var words := str(told[0][1])
+	for more in told.slice(1):
+		words += "\n\n%s: %s" % [more[0], more[1]]
+	_tip_panel(told[0][0], words, told[0][2])
+
+
+## What makes this Story Mode mission's fight its own: {name, text}, or {}.
+func _twist_of() -> Dictionary:
+	var show := _turf if _turf else _foe
+	return show.info.twist if show and show.info.get("twist") is Dictionary else {}
+
+
+## TWIST, over LOG: reads it out again. (With a partner it's in the boss's panel: turf_show.gd.)
+func _twist_button() -> void:
+	var twist := _twist_of()
+	if twist.is_empty() or _coop:
+		return
+	var phone := Game.mobile()
+	var b := UI.button("TWIST", func(): _tip_panel("TWIST  ·  %s" % str(twist.get("name", "")).to_upper(), str(twist.get("text", "")), GOLD), Vector2(136, 64) if phone else Vector2(100, 48), GOLD)
+	b.position = Vector2(404, 920) if phone else Vector2(440, 948)
+	b.tooltip_text = "%s: %s" % [str(twist.get("name", "")), str(twist.get("text", ""))]
+	ui.add_child(b)
+	ui.move_child(b, overlay.get_index())
 
 
 # ── Spectating (a friend's match, live) ─────────────────────────────────────
@@ -1065,6 +1106,21 @@ func _stop_watching() -> void:
 ## Only watching: a replay or a friend's match. Nothing can be played.
 func _watching() -> bool:
 	return _spectating or not _replay.is_empty()
+
+
+## Whose turn, in the turn box: smaller for a long name, so it stays inside.
+func _say_turn(words: String) -> void:
+	var l: Label = _ui.turn_who
+	l.text = words
+	l.label_settings.font_size = UI.type_size(20)
+	_fit(l, ($HUD/UI/TurnBox as Panel).size.x - l.position.x - 12.0)
+
+
+## A line of text smaller, if it takes that to keep it to so many pixels.
+func _fit(l: Label, room: float) -> void:
+	var w := l.get_minimum_size().x
+	if w > room:
+		l.label_settings.font_size = maxi(11, int(l.label_settings.font_size * room / w))
 
 
 ## "YOUR TURN", or the player's name for a spectator (FFA: whose turn it is).
@@ -1648,7 +1704,7 @@ func _build_from_view() -> void:
 		p.bar.size.x = p.bar.get_parent().size.x * clampf(float(s.morale) / _max_morale(side), 0.0, 1.0)
 	_ui.turn_num.text = "TURN %d" % duel.turn
 	CardView.turn_now = int(duel.turn)
-	_ui.turn_who.text = _turn_text(duel.active == "player")
+	_say_turn(_turn_text(duel.active == "player"))
 	_set_phase_ui(duel.phase, str(duel.active))
 	_refresh_guards()
 
@@ -1688,6 +1744,18 @@ func _on_net_event(name: String, data) -> void:
 			_show_emote("opponent", str(data.get("key", "")))
 		"mp:arena", "coop:arena":
 			_arena_said(data)
+		"coop:scene":   # (what your partner wants of the opening comic)
+			_scene.ally = str(data.get("ally", "read"))
+			var film = get_tree().get_first_node_in_group("cutscene")
+			if film:
+				film.partner(_scene.ally)
+		"coop:go":      # (and it's over)
+			_scene.go = true
+			_scene.skipped = data.get("skipped", false)
+			_clock_left = float(data.get("clock", ONLINE_TURN_SECS))
+			var film = get_tree().get_first_node_in_group("cutscene")
+			if film and _scene.skipped:
+				film.over()
 		"coop:emote":
 			_show_emote("ally", str(data.get("key", "")))
 		"mp:spectators":
@@ -2900,6 +2968,8 @@ func _play(ev: Dictionary) -> void:
 	_log_event(ev)
 	if _hype:
 		_hype.feed(ev)
+	if _turf or _foe:   # (they may have something to say about it)
+		(_turf if _turf else _foe).talk.hear(ev)
 	match ev.type:
 		"draw":
 			await _ev_draw(ev)
@@ -3025,6 +3095,8 @@ func _play(ev: Dictionary) -> void:
 			await _ev_leader_down(ev)
 		"eliminated":
 			await _ev_eliminated(ev)
+		"twist":
+			await _ev_twist(ev)
 		"boss_phase":
 			await _ev_boss_phase(ev)
 		"recycle":
@@ -3117,7 +3189,7 @@ func _ev_turn(ev: Dictionary) -> void:
 	var punch: Tween = _ui.turn_num.create_tween().set_parallel()
 	punch.tween_property(_ui.turn_num, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	punch.tween_property(_ui.turn_num, "modulate", Color.WHITE, 0.5)
-	_ui.turn_who.text = _turn_text(mine, ev.side)
+	_say_turn(_turn_text(mine, ev.side))
 	_ui.turn_who.label_settings.font_color = BLUE if mine else _side_color(ev.side)
 	_phase_side = str(ev.side)
 	_ui.phase_track.queue_redraw()
@@ -9498,6 +9570,7 @@ func _build_panel(side: String, p: Panel, display_name: String, avatar: String, 
 		n.label_settings.font_size = 26 if display_name.length() <= 12 else 21 if display_name.length() <= 15 else 18
 		n.position.y = 14
 	p.add_child(n)
+	_fit(n, p.size.x - n.position.x - 12.0)
 	var sub := _label(14, accent)
 	sub.text = subtitle
 	sub.position = Vector2(92, 46)
@@ -9507,6 +9580,12 @@ func _build_panel(side: String, p: Panel, display_name: String, avatar: String, 
 		p.add_child(emblem)
 		sub.position.x = 120
 	p.add_child(sub)
+	var room := p.size.x - sub.position.x - 12.0
+	if sub.get_minimum_size().x > room:   # (a long title, a Story Mode foe's: on two lines)
+		sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		sub.label_settings.line_spacing = -4.0
+		sub.size = Vector2(room, 0)
+		sub.position.y = 40
 	var cap := _label(13, Color(0.55, 0.57, 0.7))
 	cap.text = "MORALE"
 	cap.position = Vector2(14, 92)
@@ -11863,11 +11942,49 @@ func _build_coop_plates(players: Dictionary) -> void:
 ## The boss's entrance before the first move (the match's opening events wait for it).
 func _coop_intro(start: Dictionary) -> void:
 	_playing = true
+	var players: Dictionary = start.get("players", {}) if start.get("players") is Dictionary else {}
 	if not _story.is_empty():   # (the chapter's opening, for both of you: the server's first clock waits for it)
-		await Cutscene.play_chapter(self, _story.clan, _story.chapter, "before")
-	await _turf.intro(start.get("players", {}) if start.get("players") is Dictionary else {})
+		await _coop_comic(players)
+	if not is_inside_tree():
+		return
+	if _scene.get("skipped", false):   # (you both wanted to get on with it: no entrance either, they say their piece as you play)
+		_turf.music(0)
+		_turf.talk.greet = (_turf.lines().get("intro", []) as Array).duplicate()
+		_sweep_banner("TOGETHER!", GOLD)
+	else:
+		await _turf.intro(players)
+	_start_tips(start)
 	_playing = false
 	_pump()
+
+
+## The mission's opening comic, which each of you reads at your own pace. SKIP asks to skip it, and it's over once you
+## both have, or your partner has read it (backend/socket/coopMatch.js: coop:scene, coop:go). "OPENING COMIC: OFF" in
+## Story Mode asks at once.
+func _coop_comic(players: Dictionary) -> void:
+	var tell := func(state: String): Net.send("coop:scene", {"matchId": _match_id, "state": state})
+	var asked: bool = not Game.settings.get("story_comic", true)
+	tell.call("skip" if asked else "read")
+	var until := Time.get_ticks_msec() + (900 if asked else 0)
+	while not _scene.has("go") and Time.get_ticks_msec() < until and is_inside_tree():   # (both off: not a page of it)
+		await get_tree().process_frame
+	if _scene.has("go") or not is_inside_tree():
+		return
+	var ally: Dictionary = players.get("ally", {}) if players.get("ally") is Dictionary else {}
+	await Cutscene.play_chapter(self, _story.clan, _story.chapter, "before", {"fight": true, "asked": asked,
+		"partner": str(ally.get("username", _names.get("ally", ""))), "partner_state": str(_scene.get("ally", "read")),
+		"vote": func(yes: bool): tell.call("skip" if yes else "read")})
+	if is_inside_tree() and not _scene.has("go"):
+		tell.call("done")
+
+
+func _ev_twist(ev: Dictionary) -> void:
+	var show := _turf if _turf else _foe
+	if show == null:
+		return
+	var what := str(ev.get("label", ""))
+	_log("%s%s" % [str((show.info.twist as Dictionary).get("name", "Twist")) if show.info.get("twist") is Dictionary else "Twist", "" if what == "" else ": " + what], str(ev.get("side", "")))
+	await show.twist(ev)
 
 
 func _ev_boss_phase(ev: Dictionary) -> void:

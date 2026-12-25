@@ -5,7 +5,8 @@ extends Node
 ## pages: every page of a cutscene, once it's full, and every question (add more scenes after a "+").
 ## watch: a menu of every cutscene, to sit and watch them (no server needed; Escape skips one, and closes the menu).
 ## screens and match need tests/mock_server.mjs running (STORY_CLEARED=arsonists:1-2-3-4-5,militia:1-6 for some progress);
-## match plays a mission alone to its result (add --autoplay: the CPU plays your side too).
+## match plays a mission alone to its result (add --autoplay: the CPU plays your side too; --talk: a picture of every line
+## its foe says and of its twist; --skip: together, both ask to skip the opening comic; --no-comic: OPENING COMIC: OFF; --mobile: a phone's shape).
 
 const City := preload("res://scripts/ui/city_view.gd")
 const Cutscene := preload("res://scripts/ui/cutscene.gd")
@@ -94,6 +95,10 @@ func _film(menu: Control, clan: String, scenes: Array) -> void:
 
 func _sign_in(server: String, who := "shots") -> void:
 	Game.settings.server_url = server
+	Game.settings.story_comic = not "--no-comic" in OS.get_cmdline_user_args()
+	if "--mobile" in OS.get_cmdline_user_args():   # (a phone's shape: its window as asked for, not the whole screen)
+		get_window().mode = Window.MODE_WINDOWED
+		get_window().size = Vector2i(2400, 1080)
 	var holder := Node.new()   # (screen changes free the current scene; this one stays)
 	get_tree().root.add_child.call_deferred(holder)
 	await get_tree().process_frame
@@ -116,9 +121,6 @@ func _shot(name: String) -> void:
 
 func _screens(server: String) -> void:
 	await _sign_in(server)
-	if "--mobile" in OS.get_cmdline_user_args():   # (a phone's shape: its window as asked for, not the whole screen)
-		get_window().mode = Window.MODE_WINDOWED
-		get_window().size = Vector2i(2400, 1080)
 	Game.go("fight_mode")
 	await _wait(3.0)
 	await _shot("1_fight_mode")
@@ -152,6 +154,8 @@ func _match(server: String, clan: String, n: int, who := "") -> void:
 	var s := get_tree().current_scene
 	s._select(clan, n)
 	await _wait(1.5)
+	var args := OS.get_cmdline_user_args()
+	var heard := {}
 	if who != "":
 		s._quick_match()
 	else:
@@ -165,6 +169,15 @@ func _match(server: String, clan: String, n: int, who := "") -> void:
 		await get_tree().process_frame
 		var scene := get_tree().current_scene
 		var film = get_tree().get_first_node_in_group("cutscene")
+		if film and "--skip" in args and was != "duel" and film._vote.is_valid():
+			await _wait(2.0 if who == "ann" else 5.0)
+			if is_instance_valid(film) and not film._asked:
+				await _shot("1_before_asking")
+				film._skip()
+				await _wait(0.6)
+				if is_instance_valid(film):
+					await _shot("1_asked_to_skip")
+			continue
 		if film:                                      # (watch a few seconds, then on)
 			await _wait(2.5)
 			if is_instance_valid(film):
@@ -198,10 +211,28 @@ func _match(server: String, clan: String, n: int, who := "") -> void:
 			var play = Game.match_result.get("play", {})   # (its Play of the Match: duel.gd _note_play)
 			print("play of the match: turn ", play.get("turn"), ", ", play.get("damage"), " Morale, ", play.get("kos"), " KOs, ", play.get("hits", []).size(), " blows, by ", play.hits.map(func(h): return h.card.get("name")) if play.has("hits") else "")
 			return
+		elif was == "duel" and "--talk" in args and str(scene.showing).begins_with("twist") and heard.get("twists", 0) < 2:
+			heard.twists = int(heard.get("twists", 0)) + 1
+			await _wait(0.12)
+			await _shot("5_twist_%d" % heard.twists)
+			while is_instance_valid(scene) and str(scene.showing).begins_with("twist"):
+				await get_tree().process_frame
+		elif was == "duel" and "--talk" in args and _line_up(scene) and not heard.has(_line_up(scene)):
+			var up := _line_up(scene)
+			heard[up] = true
+			var talk = (scene._turf if scene._turf else scene._foe).talk
+			await _wait(1.0)
+			await _shot("4_talk_%02d_%s" % [heard.size(), talk._last_kind])
 		elif was == "duel" and scene._turf_phase >= 1 and shots == 0:
 			shots = 1
 			await _shot("3_phase")
 	print("match: no result in time")
+
+
+## The line their foe is saying, or "".
+func _line_up(scene: Node) -> String:
+	var show = scene._turf if scene._turf else scene._foe
+	return str(show.talk._now.get_meta("balloon")._text.text) if show and show.talk._now else ""
 
 
 func _frames(n: int) -> void:

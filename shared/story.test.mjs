@@ -1,12 +1,13 @@
 // Story Mode (godot/data/story.json through shared/story.js): every mission's cast, arena, words, pictures and
 // questions are real, every road goes from the first mission to an ending, and every fight plays through to a winner, alone and with a friend.
-//   node shared/story.test.mjs            (all of it)
-//   node shared/story.test.mjs --odds 40  (instead: how often a Hard CPU with the lent deck wins each chapter, for tuning)
+//   node shared/story.test.mjs
+// Each foe's deck is legal and its own, each mission has its own twist, and what they say names cards they play.
+//   (how hard each fight is: node tools/foe_odds.mjs)
 import assert from 'node:assert';
 import fs from 'node:fs';
 import { CARD_CATALOG } from './cards.js';
 import { clanList } from './clans.js';
-import { bossSetup, turfRules } from './turf.js';
+import { BOSSES, bossSetup, prizeCardIds, turfRules } from './turf.js';
 import { DuelState, choose } from './duel/DuelAI.js';
 import { STORY, CAMPAIGNS, STEPS, chapterFight, soloRules, storyDeck, isStory, storyId, isOpen, isLast, leadsTo, wayTo, percent, choices } from './story.js';
 
@@ -27,20 +28,6 @@ function play(clan, n, mode, seed, level = 'hard') {
         for (const e of st.takeEvents()) if (e.type === 'boss_phase') phases.push(e.phase);
     }
     return { won: st.winner !== '' && !['opponent', 'boss'].includes(st.winner), winner: st.winner, turns: st.turn, phases };
-}
-
-const odds = process.argv.indexOf('--odds');
-if (odds > 0) {
-    const games = Number(process.argv[odds + 1]) || 40, only = process.argv[odds + 2], modes = process.argv[odds + 3] ? [process.argv[odds + 3]] : ['solo', 'coop'];
-    for (const c of CAMPAIGNS.filter(x => !only || only.split(',').includes(x.clan))) for (const mode of modes) {
-        const row = c.chapters.map((_, i) => {
-            let won = 0, turns = 0;
-            for (let g = 0; g < games; g++) { const r = play(c.clan, i + 1, mode, 1000 + g * 77 + i); won += r.won ? 1 : 0; turns += r.turns; }
-            return `${String(Math.round(100 * won / games)).padStart(3)}% (${Math.round(turns / games)}t)`;
-        });
-        console.log(c.clan.padEnd(11), mode, row.join('  '));
-    }
-    process.exit(0);
 }
 
 // The data
@@ -104,6 +91,62 @@ for (const c of CAMPAIGNS) {
         }
     }
 }
+// The foes' decks: 40 cards of their own clan (and Neutral), as anyone could build them; together, 20 more
+const prizes = prizeCardIds(), known = {};
+const count = d => d.reduce((n, [, k]) => n + k, 0);
+function legal(at, clan, deck, more = []) {
+    assert.equal(count(deck), 40, `${at}: 40 cards`);
+    if (more.length) assert.equal(count(more), 20, `${at}: 20 more together`);
+    for (const list of [deck, more]) for (const [id, n] of list) {
+        const c = CARD_CATALOG[id];
+        assert.ok(c, `${at}: ${id} is a card`);
+        assert.ok(c.clan === clan || c.clan === 'neutral', `${at}: ${c.name} is ${clan}'s or Neutral`);
+        assert.ok(c.cardType !== 'leader' && (c.level || 1) === 1 && !c.token, `${at}: ${c.name} goes in a deck`);
+        assert.ok(n >= 1 && n <= 3 && list.filter(x => x[0] === id).length === 1, `${at}: up to 3 of ${c.name}`);
+        assert.ok(list === more || !prizes.has(id) || STORY.cast[at]?.[0] === id, `${at}: ${c.name} is a boss's prize`);   // (but their own card; together they bring everything)
+    }
+    known[at] = Object.fromEntries(deck);
+}
+const twists = new Set();
+/** What a foe says during the fight ("chat"): each kind of line there, short enough for its balloon, about cards they have. */
+function talks(at, chat, cards) {
+    for (const k of ['me', 'lose', 'finish']) assert.ok(typeof chat?.[k] === 'string', `${at}: "${k}"`);
+    for (const k of ['ko', 'lost', 'hit', 'hurt', 'win', 'idle']) assert.ok(chat[k]?.length >= 2, `${at}: "${k}" lines`);
+    for (const id of Object.keys(chat.cards)) assert.ok(cards.has(id), `${at}: a line about ${CARD_CATALOG[id]?.name || id}, which isn't in the deck`);
+    const all = Object.values(chat).flatMap(v => typeof v === 'string' ? [v] : Object.values(v));
+    assert.equal(new Set(all).size, all.length, `${at}: says something twice`);
+    for (const l of all) assert.ok(l.length >= 2 && l.length <= 95, `${at}: too long for a balloon: "${l}"`);
+}
+for (const c of CAMPAIGNS) for (const [i, ch] of c.chapters.entries()) {
+    const at = `${c.clan} ${i + 1}`, key = ch.foe.deck || ch.foe.who, d = STORY.decks[key];
+    assert.ok(d?.style && !known[key], `${at}: a deck of its own (${key}), and a line on how it plays`);
+    legal(key, ch.foe.clan, d.deck, d.more);
+    assert.ok(ch.twist?.name && ch.twist.text && !twists.has(ch.twist.name) && ch.twist.name !== ch.title, `${at}: a twist of its own`);
+    assert.ok(ch.twist.events?.length || ch.twist.bonus || ch.twist.rules, `${at}: its twist does something`);
+    twists.add(ch.twist.name);
+    assert.equal(ch.lines.intro.length, 2, `${at}: two lines to open with`);
+    assert.ok(ch.lines.chat.twist?.length, `${at}: something to say of its twist`);
+    for (const mode of ['solo', 'coop']) assert.ok(ch[mode]?.morale >= 1000 && ch[mode].ai, `${at}: how strong they are ${mode}`);
+    // (their Strivers are in it at every level: a line can be about the third)
+    const setup = bossSetup(chapterFight(c.clan, i + 1, 'coop').boss, chapterFight(c.clan, i + 1, 'coop').lv);
+    talks(at, ch.lines.chat, new Set([...setup.deck, ...setup.hideout, setup.leader]));
+}
+for (const b of BOSSES) {
+    const cards = new Set();
+    for (const l of b.levels) {
+        legal(`${b.id}${l.level}`, b.clan, l.deck);
+        assert.ok(l.style, `${b.id} ${l.level}: a line on how it plays`);
+        const s = bossSetup(b, l);
+        for (const id of [...s.deck, ...s.hideout, s.leader]) cards.add(id);
+    }
+    talks(b.id, b.lines.chat, cards);
+}
+// No two of them bring much the same deck
+const keys = Object.keys(known);
+for (const [i, a] of keys.entries()) for (const b of keys.slice(i + 1)) {
+    const same = Object.entries(known[a]).reduce((n, [id, k]) => n + Math.min(k, known[b][id] || 0), 0);
+    assert.ok(same <= 32, `${a} and ${b}: ${same} of 40 cards the same`);
+}
 // The roads, and how much of it is done
 const none = new Set();
 assert.deepEqual([1, 2, 5, 6].map(n => isOpen('pirates', n, none)), [true, false, false, false]);
@@ -134,4 +177,4 @@ const st = new DuelState({ player: storyDeck('arsonists').deck, opponent: bossSe
 st.start();
 assert.ok(st.noAttacksYet(), 'no attacks on turn 1 of a 1v1 chapter');
 assert.equal(st.sides.opponent.morale, lv.morale);
-console.log(`story: all good (${CAMPAIGNS.length} campaigns, ${phases} phases seen)`);
+console.log(`story: all good (${CAMPAIGNS.length} campaigns, ${keys.length} foes' decks, ${twists.size} twists, ${phases} phases seen)`);

@@ -35,11 +35,16 @@ func _ready() -> void:
 	var rules := {"order": ["player", "ally", "boss"], "teams": {"player": "crew", "ally": "crew", "boss": "boss"},
 		"morale": {"boss": int(_lv.morale)},
 		"boss": {"seat": "boss", "name": _boss.name, "draw": int(_lv.get("draw", 0)), "authority": int(_lv.get("authority", 0)), "phases": _lv.get("phases", [])}}
-	_st = DuelState.new({"player": setup.decks.player, "ally": setup.decks.player.duplicate(), "boss": setup.decks.opponent},
+	var theirs: Array = []   # (the level's own deck, so what the boss says of its cards comes up)
+	for pair in _lv.deck:
+		for i in int(pair[1]):
+			theirs.append(str(pair[0]))
+	_st = DuelState.new({"player": setup.decks.player, "ally": setup.decks.player.duplicate(), "boss": theirs},
 		{"player": setup.hideouts.player, "ally": setup.hideouts.player.duplicate(), "boss": setup.hideouts.opponent},
 		{"player": setup.leaders.player, "ally": setup.leaders.player, "boss": str(_boss.leader)}, "player", 4242, rules)
 	var info := {"id": _boss.id, "clan": _boss.clan, "name": _boss.name, "short": _boss.get("short", _boss.name), "title": _boss.title,
-		"color": _boss.color, "arena": _boss.arena, "portrait": _boss.portrait, "prize": _boss.prize, "lines": _boss.lines,
+		"color": _boss.color, "arena": _boss.arena, "portrait": _boss.portrait, "prize": _boss.prize, "style": _lv.get("style", ""),
+		"lines": _boss.lines.merged({"intro": _lv.intro}, true) if _lv.has("intro") else _boss.lines,
 		"level": int(_lv.level), "level_name": _lv.name, "morale": int(_lv.morale), "draw": int(_lv.get("draw", 0)),
 		"authority": int(_lv.get("authority", 0)), "phases": (_lv.get("phases", []) as Array).map(func(p): return {"below": p.below, "label": p.label})}
 	var players := {"player": {"username": "Jacob", "level": 12, "avatar_url": ""}, "ally": {"username": "Friend", "level": 9, "avatar_url": ""},
@@ -67,6 +72,9 @@ func _process(delta: float) -> void:
 			_shot("90_post_match", 3.5)
 		return
 	_t += delta
+	var talk = scene._turf.talk if scene.get("_turf") else null   # (each line the boss says, once it's lettered)
+	if talk and talk._now and talk._t - talk._born > 0.9 and _shots.size() < 40:
+		_shot("30_says_%s_%02d" % [talk._last_kind, talk._said.size()], 0.0)
 	_shot("01_intro_name", 2.2)
 	_shot("02_intro_line", 4.6)
 	_shot("03_intro_crew", 10.0)

@@ -8,6 +8,8 @@ extends Control
 ## the lettering, again for the next); SKIP goes to the next question that matters, or the end.
 ##   var pick = await Cutscene.play(host, lines, {"clan": "pirates", "heading": "NIGHT 4 · DEAD WATER", "title": "The Easiest Prize"})
 ## pick: the mission (int) or ending (String) chosen, or null.
+## Together (Story Mode's co-op, duel.gd _coop_comic) nobody is hurried: SKIP asks to skip, and it's over once both have
+## (about.vote is told what you ask; partner() and over() are told what your partner and the server say).
 ## (No class_name: a patch can't add one. Use preload.)
 
 signal finished
@@ -59,6 +61,13 @@ var _inside := {}                       # place -> how many of its pictures have
 var _seen := {}                         # who -> how often they've been drawn
 var _pages := 0
 var _ask_on := {}                       # the question being asked: {n, at, chosen, mark}
+var _skip_btn: Button
+var _skip_note: Label
+var _to_fight := false                  # it opens a fight, which SKIP goes straight to
+var _vote := Callable()                 # together: told whether you've asked to skip
+var _asked := false                     # you have
+var _with := ""                         # who's reading it with you
+var _with_state := "read"               # and what they've said: read (still reading), skip, done
 
 
 static func _json(path: String) -> Dictionary:
@@ -139,7 +148,9 @@ static func way_to(clan: String, n: int) -> Array:
 
 
 ## Play lines over host and wait for the end. about: clan (whose campaign), heading and title (a cover at the start),
-## foe (who's on the cover), place (the arena it opens in, if the lines don't say).
+## foe (who's on the cover), place (the arena it opens in, if the lines don't say), fight (it opens one: SKIP says so),
+## vote and partner (read together: a Callable told true / false as you ask to skip, and your partner's name), asked
+## (you want it skipped before it's begun).
 static func play(host: Node, lines: Array, about := {}):
 	if lines.is_empty() or DisplayServer.get_name() == "headless" and not about.get("test", false):
 		return null
@@ -152,6 +163,11 @@ static func play(host: Node, lines: Array, about := {}):
 	c._foe = str(about.get("foe", ""))
 	c._dark = about.get("dark", false)
 	c._way = about.get("way", [])
+	c._to_fight = about.get("fight", false)
+	c._vote = about.get("vote", Callable())
+	c._with = str(about.get("partner", ""))
+	c._asked = about.get("asked", false)
+	c._with_state = str(about.get("partner_state", "read"))
 	var layer := CanvasLayer.new()
 	layer.layer = 60
 	host.add_child(layer)
@@ -164,15 +180,16 @@ static func play(host: Node, lines: Array, about := {}):
 	return pick
 
 
-## A mission's cutscene: before its fight or after it. What was decided in it comes back (see play).
-static func play_chapter(host: Node, clan: String, n: int, part: String):
+## A mission's cutscene: before its fight or after it. What was decided in it comes back (see play). more: the rest of
+## play's about.
+static func play_chapter(host: Node, clan: String, n: int, part: String, more := {}):
 	var ch := chapter(clan, n)
 	var c := campaign(clan)
 	if not ch.get(part) is Array:
 		return null
 	return await play(host, ch[part], {"clan": clan, "way": way_to(clan, n), "place": str(ch.get("arena", "")), "title": str(ch.get("title", "")) if part == "before" else "",
 		"foe": card_of(str(ch.get("foe", {}).get("who", ""))), "dark": int(c.get("night", 1)) > 1 or n > 1 or part == "after",
-		"heading": "NIGHT %d  ·  %s" % [int(c.get("night", 1)), str(c.get("title", "")).to_upper()]})
+		"heading": "NIGHT %d  ·  %s" % [int(c.get("night", 1)), str(c.get("title", "")).to_upper()]}.merged(more))
 
 
 func _init() -> void:
@@ -205,12 +222,32 @@ func _ready() -> void:
 	_more.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_more.visible = false
 	add_child(_more)
-	var skip := UI.button("SKIP  ▶▶", _skip, Vector2(150, 46), Color(1, 1, 1, 0.55))
-	skip.focus_mode = Control.FOCUS_NONE
-	skip.position = Vector2(1760, 1026) + Vector2(0, _m.y)
-	skip.modulate.a = 0.85
-	skip.z_index = 4
-	add_child(skip)
+	var wide := 330.0 if _to_fight else 150.0
+	_skip_btn = UI.button("SKIP  ▶▶", _skip, Vector2(wide, 46), Color(1, 1, 1, 0.55))
+	_skip_btn.focus_mode = Control.FOCUS_NONE
+	_skip_btn.position = Vector2(1910 - wide, 1026) + Vector2(0, _m.y)
+	_skip_btn.modulate.a = 0.9
+	_skip_btn.z_index = 4
+	add_child(_skip_btn)
+	_skip_note = Label.new()            # (what your partner wants, beside it)
+	_skip_note.add_theme_font_override("font", LOUD)
+	_skip_note.add_theme_font_size_override("font_size", 27)
+	_skip_note.add_theme_color_override("font_color", INK)
+	var slip := StyleBoxFlat.new()
+	slip.bg_color = UI.GOLD
+	slip.border_color = INK
+	slip.set_border_width_all(3)
+	slip.skew = Vector2(0.16, 0)
+	slip.content_margin_left = 16
+	slip.content_margin_right = 16
+	slip.anti_aliasing = true
+	_skip_note.add_theme_stylebox_override("normal", slip)
+	_skip_note.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_skip_note.z_index = 4
+	_skip_note.visible = false
+	add_child(_skip_note)
+	_paint_skip()
+	Net.clear_skip()
 	modulate.a = 0.0
 	create_tween().tween_property(self, "modulate:a", 1.0, 0.3)
 
@@ -264,8 +301,57 @@ func _press() -> void:
 		_go = true
 
 
-## To the next question that changes the story, or the end.
+## What SKIP says: straight to the fight, or, together, who has asked for it.
+func _paint_skip() -> void:
+	if _skip_btn == null:
+		return
+	var alone := not _vote.is_valid() or _with_state == "done"   # (a partner who's read it isn't waiting for more)
+	_skip_btn.text = "SKIP  ▶▶" if not _to_fight else "KEEP READING" if _asked and not alone else "SKIP TO THE FIGHT  ▶▶"
+	var who := _with.to_upper() if _with != "" else "YOUR PARTNER"
+	var note := ""
+	if _vote.is_valid():
+		if _asked and not alone:
+			note = "SKIP 1/2  ·  WAITING FOR %s" % who
+		elif _with_state == "skip":
+			note = "%s WANTS TO SKIP  ·  1/2" % who
+		elif _with_state == "done":
+			note = "%s IS READY" % who
+	var fresh := note != "" and note != _skip_note.text
+	_skip_note.text = note
+	_skip_note.visible = note != ""
+	if note == "":
+		return
+	_skip_note.reset_size()
+	var sz := _skip_note.get_combined_minimum_size()
+	_skip_note.position = Vector2(_skip_btn.position.x - sz.x - 14.0, _skip_btn.position.y + (46.0 - sz.y) / 2.0)
+	if fresh:
+		_skip_note.pivot_offset = sz * Vector2(1.0, 0.5)
+		_skip_note.scale = Vector2.ONE * 1.25
+		_skip_note.create_tween().tween_property(_skip_note, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+## Together: what your partner has said of it (read, skip or done).
+func partner(state: String) -> void:
+	if state == _with_state or _done:
+		return
+	_with_state = state
+	if state == "skip":
+		Sfx.play("turn_theirs", 1.2, -6.0)
+	_paint_skip()
+
+
+## Together: you've both had enough of it.
+func over() -> void:
+	_end()
+
+
+## To the next question that changes the story, or the end. Together: asks for that (and again: takes it back).
 func _skip() -> void:
+	if _vote.is_valid():
+		_asked = not _asked
+		_paint_skip()
+		_vote.call(_asked)
+		return
 	if not _ask_on.is_empty() and _ask_on.matters:
 		return   # (this is it)
 	_skipping = true
@@ -575,7 +661,7 @@ func _place_name(id: String) -> String:
 	return own if own != "" else str(ArenaRoulette.find(id).get("name", ""))
 
 
-func _loud(words: String) -> bool:
+static func _loud(words: String) -> bool:
 	return words.ends_with("!") and words.length() < 90 or words == words.to_upper() and words.length() > 3
 
 
