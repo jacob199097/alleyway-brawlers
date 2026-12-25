@@ -35,6 +35,8 @@ const { incrementDailyQuest, recordDailyWin } = require('./routes/quests');
 const achievements = require('./economy/achievements');
 const veterans = require('./economy/veterans');
 const territory = require('./economy/territory');
+const ghosts = require('./economy/ghosts');
+const deckRecords = require('./economy/deckRecords');
 const { migrate } = require('./db/migrate');
 
 // ── REST routes ───────────────────────────────────────────────────────────────
@@ -161,13 +163,14 @@ const online = createOnlineService(io, {
     recordVeterans: veterans.record,
     recordInfluence: territory.record,
     districtGang: territory.gangOf,
+    ghosts: ghosts.candidates,   // (nobody in the queue: whose decks could stand in: economy/ghosts.js)
+    recordGhost: ghosts.record,
     incrementDailyQuest,
     recordDailyWin,
     saveReplay,
     recordMatch: achievements.recordMatch,
     masteryProgress: require('./economy/mastery').progress,
-    recordDeck: (deckId, outcome) => pool.query(
-        'UPDATE decks SET games = games + 1, wins = wins + $2 WHERE id = $1', [deckId, outcome === 'win' ? 1 : 0]),
+    recordDeck: deckRecords.record,
     recordStats: (row) => pool.query(
         'INSERT INTO match_stats (id, mode, version, data) VALUES ($1, $2, $3, $4) ON CONFLICT (id) DO NOTHING',
         [row.id, row.mode, row.version, JSON.stringify(row.data)]),
@@ -188,8 +191,7 @@ ffa = createFfaService(io, {
     resolveFfa: resolveFfaMatch,
     recordMatch: achievements.recordMatch,
     masteryProgress: require('./economy/mastery').progress,
-    recordDeck: (deckId, outcome) => pool.query(
-        'UPDATE decks SET games = games + 1, wins = wins + $2 WHERE id = $1', [deckId, outcome === 'win' ? 1 : 0]),
+    recordDeck: deckRecords.record,
     incrementDailyQuest,
     recordDailyWin,
 });
@@ -213,8 +215,7 @@ coop = createCoopService(io, {
     areFriends,
     recordMatch: achievements.recordMatch,
     masteryProgress: require('./economy/mastery').progress,
-    recordDeck: (deckId, outcome) => pool.query(
-        'UPDATE decks SET games = games + 1, wins = wins + $2 WHERE id = $1', [deckId, outcome === 'win' ? 1 : 0]),
+    recordDeck: deckRecords.record,
     incrementDailyQuest,
 });
 app.locals.coop = coop;   // routes/turf.js: who's waiting for a partner

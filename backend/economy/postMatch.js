@@ -75,6 +75,12 @@ function calcRank(rankPoints) {
     return { tier, points: clamped };
 }
 
+/** The rank after the one these points give, and where this one began: {tier, min, from}; null at the top. For the profile's bar. */
+function rankNext(rankPoints) {
+    const i = RANK_TIERS.findIndex(t => t.tier === calcRank(rankPoints).tier);
+    return RANK_TIERS[i + 1] ? { ...RANK_TIERS[i + 1], from: RANK_TIERS[i].min } : null;
+}
+
 /** A Ranked game for the season (economy/seasons.js): counted, and its Rank Points kept if the most yet. */
 async function seasonGame(client, playerId, rankPoints) {
     await client.query(
@@ -329,12 +335,14 @@ const CPU_REWARD_SCALE = { easy: 0.4, normal: 0.65, hard: 0.85 };
 // A turf map fight pays by its gang's star rating (economy/territory.js GANG_STARS). The 5 star gang
 // is the one exception to the rule above: the hardest CPU in the game, it pays a little over an online win.
 const TURF_STAR_REWARD_SCALE = [null, 0.4, 0.65, 0.85, 0.95, 1.1];
+// Another player's deck played by the CPU because nobody was in the queue (economy/ghosts.js)
+const GHOST_REWARD_SCALE = 0.95;
 
 /** The share of an online match's pay this CPU match gives. */
-const cpuShare = ({ difficulty = 'normal', ranked = false, stars = null } = {}) =>
-    TURF_STAR_REWARD_SCALE[stars] ?? CPU_REWARD_SCALE[ranked ? 'hard' : difficulty] ?? CPU_REWARD_SCALE.normal;
+const cpuShare = ({ difficulty = 'normal', ranked = false, stars = null, ghost = false } = {}) =>
+    ghost ? GHOST_REWARD_SCALE : TURF_STAR_REWARD_SCALE[stars] ?? CPU_REWARD_SCALE[ranked ? 'hard' : difficulty] ?? CPU_REWARD_SCALE.normal;
 
-async function resolveCpuMatch({ playerId, outcome, ranked = false, difficulty = 'normal', second = false, stars = null }) {
+async function resolveCpuMatch({ playerId, outcome, ranked = false, difficulty = 'normal', second = false, stars = null, ghost = false }) {
     const { rows: [{ rewarded_today }] } = await pool.query(
         `SELECT COUNT(*)::int AS rewarded_today FROM solo_matches
          WHERE  player_id = $1 AND rewarded AND completed_at >= date_trunc('day', NOW())`,
@@ -350,7 +358,7 @@ async function resolveCpuMatch({ playerId, outcome, ranked = false, difficulty =
         return { outcome, karatEarned: 0, xpEarned: 0, firstWinBonus: false, leveledUp: false,
             rankChanged: false, rankPointDelta: 0, dailyCapReached: true };
     }
-    return resolveSoloMatch({ playerId, outcome, matchMeta: { ranked, second, rewardScale: cpuShare({ difficulty, ranked, stars }) } });
+    return resolveSoloMatch({ playerId, outcome, matchMeta: { ranked, second, rewardScale: cpuShare({ difficulty, ranked, stars, ghost }) } });
 }
 
 /**
@@ -368,4 +376,4 @@ async function resolveFfaMatch({ playerId, place, humans }) {
     return { ...await resolveSoloMatch({ playerId, outcome, matchMeta: meta }), place };
 }
 
-module.exports = { resolveMatch, resolveSoloMatch, resolveCpuMatch, cpuShare, resolveFfaMatch, calcLevel, calcRank, levelRewards, LEVEL_THRESHOLDS, AVATAR_EVERY, FIRST_WIN_BONUS_XP, RANK_TIERS };
+module.exports = { resolveMatch, resolveSoloMatch, resolveCpuMatch, cpuShare, resolveFfaMatch, calcLevel, calcRank, rankNext, levelRewards, LEVEL_THRESHOLDS, AVATAR_EVERY, FIRST_WIN_BONUS_XP, RANK_TIERS };

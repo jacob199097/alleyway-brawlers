@@ -1,5 +1,18 @@
 [
     {
+        "version": "0.9.201",
+        "notes": [
+            "Ghost matches: when nobody's in the queue, take on another player's real deck, played by the CPU. It pays nearly as much as a person, and never touches Rank Points.",
+            "Your ghost fights too: your active deck stands in for you while you're away, and the main menu tells you how it did. You can rest it on your profile, under DECKS.",
+            "Deck records: every deck shows how often it wins, its last ten matches, and how it does against each clan. Press RECORD in the Deck Builder, or DECKS on your profile.",
+            "A new profile: your picture's card across the top, how far to the next rank, your win rate on a dial, and a lit case for the three cards you show off.",
+            "What's New has a page of its own. Click the version number on the main menu to read the last few again.",
+            "Comic dots in the corners of every big panel, open tabs that stay lit, and pictures beside your messages and achievements.",
+            "Card names are easier to read as a pack opens, and so are the names as a match begins.",
+            "On phones, Settings scrolls, so CLOSE is always on the screen."
+        ]
+    },
+    {
         "version": "0.9.200",
         "notes": [
             "The attack forecast is right in a few rare cases it got wrong: BRACE against a card with its ATK and DEF swapped, a RECKLESS attack that wins the match, and a SILENCED card whose effect goes off when it's KO'd."

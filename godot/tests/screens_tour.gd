@@ -14,6 +14,7 @@ const WarmUp := preload("res://scripts/ui/warm_up.gd")
 ## tutorial, its results and the menu after it (MOCK_CLAN=<id>: as that clan's player).
 ## --hitches: no pictures: CPU against CPU, and every slow frame with what was being shown (a cold start: with its own APPDATA).
 ## --forecast: the attack forecast's tags, in a few turns of real matches.
+## --ghosts: nobody in the queue: the ghosts offered, one picked and its match; the menu's news of your own; the decks' records.
 ## --puzzle: the Daily Puzzle: the menus' ways in, a try that fails, the hint, and it solved (the mock server's PUZZLE_DAY, PUZZLE_STREAK).
 ## --coach: a first match with the coach's tips on, and the crowd's Karat after it.
 ## --site: the pictures on the website (tools/site_shots.mjs turns them into website/shots).
@@ -67,6 +68,51 @@ func _shot(name: String, wait := 1.6) -> void:
 	elif img:   # (headless: no picture)
 		img.save_png("%s/%s.png" % [_out, name])
 	print("shot ", name)
+
+
+func _ghosted() -> void:
+	Game.set_setting("tutorial_offered", true)
+	Game.go("main_menu")
+	await _shot("g1_news", 3.0)
+	for d in _screen().find_children("*", "Button", true, false):   # (the daily reward, patch notes: out of the way)
+		if d is Button and d.text.begins_with("CLAIM DAY"):
+			d.pressed.emit()
+	await _shot("g1_news_b", 4.5)
+	Game.start_now = "decks"
+	Game.go("profile")
+	await _shot("g2_profile", 2.6)
+	var decks = _screen()._views.get("decks")
+	for b in decks.find_children("*", "Button", true, false):
+		if b.text == "RECORD":
+			b.pressed.emit()
+			break
+	await _shot("g3_record", 2.2)
+	Game.go("deck_builder")
+	await get_tree().create_timer(1.0).timeout
+	var db = _screen()
+	while not db._record.visible:
+		await get_tree().process_frame
+	db._record.pressed.emit()
+	await _shot("g4_builder", 1.8)
+	UI.dialog_open(db).get_meta("cancel").call()
+	await _shot("g4_builder_b", 0.8)
+	for ranked in [true, false]:
+		Game.queue_ranked = ranked
+		Game.go("matchmaking")
+		await _shot("g5_offer%s" % ("_ranked" if ranked else ""), 3.6)
+	var mm = _screen()
+	mm._rival_is(mm._tray.get_meta("list")[1])
+	await _shot("g6_peek", 0.9)
+	mm._rival_is({})
+	mm._fight_ghost(mm._tray.get_meta("list")[0], mm._tray.get_meta("plates")[0])
+	await _shot("g7_picked", 0.4)
+	for i in 40:
+		await get_tree().create_timer(0.1).timeout
+		if _screen() and _screen().get("_intro_on") == true:
+			break
+	await _shot("g8_intro", 1.1)
+	await _shot("g8_intro_b", 1.2)
+	await _shot("g9_match", 6.0)
 
 
 ## The screens that list every clan, with 8 made-up clans added to the real ones.
@@ -1205,6 +1251,49 @@ func _hitches() -> void:
 		print("MATCH %d: %d frames, %d slow, %.0f s, turn %d" % [round + 1, frames, slow, (Time.get_ticks_msec() - start) / 1000.0, scr.duel.turn if is_instance_valid(scr) else 0])
 
 
+## Matches one after another until the time's up; one that stops moving is said so.
+func _soak(secs: float, first: int) -> void:
+	seed(first * 7919 + 1)
+	var starters: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/starters.json"))
+	var arenas = JSON.parse_string(FileAccess.get_file_as_string("res://data/arenas.json"))
+	var ids: Array = (arenas if arenas is Array else arenas.arenas).map(func(a): return str(a.id))
+	Game.settings.play_of_match = false
+	Game.settings.anim_speed = 4.0
+	var began := Time.get_ticks_msec()
+	var n := first
+	while Time.get_ticks_msec() - began < secs * 1000.0:
+		var clan: String = starters.keys()[n % starters.size()]
+		var arena: String = ids[(n * 5 + first) % ids.size()]
+		n += 1
+		var s: Dictionary = starters[clan]
+		var cards := func(rows: Array) -> Array:
+			var out: Array = []
+			for r in rows:
+				for i in int(r[1]):
+					out.append({"id": str(r[0])})
+			return out
+		Game.duel_setup = {"deck": cards.call(s.deck), "hideout": cards.call(s.hideout), "leader": str(s.leader), "name": clan, "arena": arena, "first": "player" if n % 2 else "opponent"}
+		Game.go("duel")
+		await get_tree().create_timer(1.5, true, false, true).timeout
+		await _until(func(): return _screen() and _screen().get("duel") != null)
+		var scr := _screen()
+		scr.ai_sides = ["player", "opponent"]
+		var turn := -1
+		var since := Time.get_ticks_msec()
+		while is_instance_valid(scr) and scr.is_inside_tree() and scr.duel.winner == "" and Time.get_ticks_msec() - began < secs * 1000.0:
+			await get_tree().process_frame
+			if not is_instance_valid(scr):
+				break
+			if scr.duel.turn != turn:
+				turn = scr.duel.turn
+				since = Time.get_ticks_msec()
+			elif Time.get_ticks_msec() - since > 25000:
+				print("STUCK: %s in %s, turn %d, showing %s, waiting %s" % [clan, arena, turn, scr.showing, scr.duel.pending if "pending" in scr.duel else "?"])
+				break
+		print("SOAK: %s in %s, turn %d, winner '%s', %.0f s" % [clan, arena, turn, scr.duel.winner if is_instance_valid(scr) else "?", (Time.get_ticks_msec() - began) / 1000.0])
+		await get_tree().create_timer(1.0, true, false, true).timeout
+
+
 ## A first match with the coach's tips on (a picture of each), then what goes with them.
 func _coached() -> void:
 	_quick = true
@@ -1404,6 +1493,10 @@ func _run() -> void:
 		return
 	if "--forecast" in OS.get_cmdline_user_args():   # (what an attack would do, on its targets)
 		await _forecasts()
+		get_tree().quit()
+		return
+	if "--ghosts" in OS.get_cmdline_user_args():   # (GHOST_SECS=1 for the mock server)
+		await _ghosted()
 		get_tree().quit()
 		return
 	if "--puzzle" in OS.get_cmdline_user_args():
@@ -1932,6 +2025,56 @@ func _run() -> void:
 			d._menu.queue_free()
 		d._toggle_log()
 		await _shot("dfx_log", 0.5)
+		get_tree().quit()
+		return
+	if "--looks" in OS.get_cmdline_user_args():   # (0.9.201's: the profile's pages, a friend's, What's New, the panels; with --phone --mobile, a phone's)
+		Game.go("profile")
+		await _shot("lk_profile_empty", 2.6)
+		await Api.request("PUT", "/api/profile/showcase", {"cards": CardDB.all().keys().filter(func(id): return int(CardDB.get_card(id).get("rarity", 1)) >= 5).slice(0, 3)})
+		Game.go("profile")
+		await _shot("lk_profile", 2.8)
+		_screen()._tab("mastery")
+		await _shot("lk_mastery", 1.4)
+		_screen()._tab("decks")
+		await _shot("lk_decks", 1.4)
+		Game.view_player_id = "00000000-0000-0000-0000-000000000001"
+		Game.go("profile")
+		await _shot("lk_friend", 2.8)
+		get_tree().quit()
+		return
+	if _arg("--soak=", "") != "":   # (--soak=<seconds>: CPU against CPU at four times the speed, a clan's starter against every card there is, arena
+		await _soak(float(_arg("--soak=", "60")), int(_arg("--seed=", "0")))   # after arena: what's in the log afterwards is a bug)
+		get_tree().quit()
+		return
+	if "--packs" in OS.get_cmdline_user_args():   # (a pack, sealed to done, for each of the first two clans)
+		for i in 2:
+			Game.go("shop")
+			await get_tree().create_timer(1.2).timeout
+			var c: Dictionary = CardDB.clans()[i]
+			_screen()._buy({"id": c.id, "label": c.name, "image": "%s_booster.png" % c.id, "color": c.color}, "karat")
+			await get_tree().create_timer(1.8).timeout
+			_screen()._opening.tear_now()
+			await get_tree().create_timer(3.4).timeout
+			_screen()._opening.reveal_all()
+			await _shot("pk_done_%d" % i, 9.0)
+		get_tree().quit()
+		return
+	if "--panels" in OS.get_cmdline_user_args():   # (What's New, Settings, How to Play and the screens made of big panels)
+		Game.go("main_menu")
+		await get_tree().create_timer(1.6).timeout
+		_screen()._show_patch_notes("0.9.196", str(ProjectSettings.get_setting("application/config/version", "")))
+		await _shot("lk_whats_new", 2.6)
+		UI.pop_close(UI.dialog_open(_screen()))
+		load("res://scripts/screens/settings_panel.gd").open(_screen())
+		await _shot("lk_settings", 1.4)
+		_screen().get_child(-1)._show("gameplay")
+		await _shot("lk_settings_gameplay", 0.8)
+		_screen().get_child(-1).close()
+		load("res://scripts/ui/how_to_play.gd").open(_screen())
+		await _shot("lk_how_to", 1.4)
+		for s in ["achievements", "mailbox", "social", "deck_builder"]:
+			Game.go(s)
+			await _shot("lk_" + s, 2.6)
 		get_tree().quit()
 		return
 	if "--menus" in OS.get_cmdline_user_args():   # (the menu screens only: profile, leaderboard, mailbox, social club, card library)

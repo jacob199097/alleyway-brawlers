@@ -134,6 +134,13 @@ jobs:
           DB_PORT: 5432
           DB_USER: postgres
           DB_PASS: postgres
+      - name: Ghost matches and deck records (whose ghosts are offered, a real opponent first, the pay, the owner's news, each clan's count)
+        run: node backend/economy/ghosts.test.cjs
+        env:
+          DB_HOST: localhost
+          DB_PORT: 5432
+          DB_USER: postgres
+          DB_PASS: postgres
       - name: Profile showcase
         run: node backend/economy/showcase.test.cjs
         env:

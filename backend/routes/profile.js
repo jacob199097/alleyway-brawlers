@@ -10,6 +10,7 @@ const veterans        = require('../economy/veterans');
 const seasons         = require('../economy/seasons');   // (a season border's rank)
 const showcase        = require('../economy/showcase');
 const crews           = require('../economy/crews');
+const ghosts          = require('../economy/ghosts');
 
 // ── GET /api/profile/me ───────────────────────────────────────────────────────
 router.get('/me', requireAuth, async (req, res) => {
@@ -34,9 +35,11 @@ router.get('/me', requireAuth, async (req, res) => {
         // Whether today's first-win bonus is still there (decided as economy/postMatch.js does)
         const { first_win_date: fw, ...me } = rows[0];
         const firstWinReady = (fw ? fw.toISOString().slice(0, 10) : null) !== new Date().toISOString().slice(0, 10);
-        res.json({ ...me, first_win_ready: firstWinReady, first_win_xp: require('../economy/postMatch').FIRST_WIN_BONUS_XP, title: await achievements.titleText(me.title_id, req.playerId),
+        res.json({ ...me, first_win_ready: firstWinReady, first_win_xp: require('../economy/postMatch').FIRST_WIN_BONUS_XP,
+            rank_next: require('../economy/postMatch').rankNext(me.rank_points), title: await achievements.titleText(me.title_id, req.playerId),
             border_tier: await seasons.borderTier(req.playerId, me.border).catch(() => null),
             crew: await crews.badge(req.playerId).catch(() => null),
+            ghost: await ghosts.mine(req.playerId).catch(() => null),
             most_played: await mastery.mostPlayed(req.playerId).catch(() => null), showcase: await showcase.get(req.playerId).catch(() => []) });
     } catch (err) {
         res.status(500).json({ error: err.message });
@@ -85,7 +88,7 @@ router.get('/player/:id', requireAuth, async (req, res) => {
         const best = Object.entries(vet.cards).sort((a, b) => b[1].xp - a[1].xp).slice(0, 5)
             .map(([cardId, v]) => ({ id: cardId, plays: v.plays, wins: v.wins, tier: v.tier }));
         res.json({ ...rows[0], title: await achievements.titleText(rows[0].title_id, id), border_tier: await seasons.borderTier(id, rows[0].border).catch(() => null),
-            mastery: ms, best_cards: best, crew: await crews.badge(id).catch(() => null),
+            rank_next: require('../economy/postMatch').rankNext(rows[0].rank_points), mastery: ms, best_cards: best, crew: await crews.badge(id).catch(() => null),
             most_played: await mastery.mostPlayed(id).catch(() => null), showcase: await showcase.get(id).catch(() => []) });
     } catch (err) {
         res.status(500).json({ error: err.message });
@@ -134,6 +137,25 @@ router.put('/showcase', requireAuth, async (req, res) => {
         res.json({ showcase: await showcase.set(req.playerId, (req.body || {}).cards) });
     } catch (err) {
         if (err instanceof showcase.ShowcaseError) return res.status(400).json({ error: err.message });
+        res.status(500).json({ error: 'Something went wrong. Try again.' });
+    }
+});
+
+// ── PUT /api/profile/ghost — let your deck stand in when nobody's in the queue, or not: { on } → { ghost } ────
+router.put('/ghost', requireAuth, async (req, res) => {
+    try {
+        res.json({ ghost: await ghosts.allow(req.playerId, (req.body || {}).on) });
+    } catch (err) {
+        res.status(500).json({ error: 'Something went wrong. Try again.' });
+    }
+});
+
+// ── POST /api/profile/ghost/told — the game has shown how it did: { wins, losses } ────────────────────
+router.post('/ghost/told', requireAuth, async (req, res) => {
+    try {
+        await ghosts.told(req.playerId, req.body || {});
+        res.json({ success: true });
+    } catch (err) {
         res.status(500).json({ error: 'Something went wrong. Try again.' });
     }
 });

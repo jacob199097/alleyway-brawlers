@@ -135,7 +135,7 @@ func _build_header() -> void:
 	_neon_flicker(title)
 	var live := HBoxContainer.new()
 	live.add_theme_constant_override("separation", 10)
-	live.position = Vector2(44, UI.low(98, 62))
+	live.position = Vector2(44, UI.low(98, 70))
 	add_child(live)
 	_live_dot = ColorRect.new()
 	_live_dot.color = UI.RED

@@ -76,6 +76,11 @@
   `tools/make_puzzles.mjs` (after card or rules changes: `--check` drops the ones that no longer work, then run it to fill up); rules and which day gets
   which `shared/puzzles.js`; tries, pay, the days in a row, the hint `backend/economy/puzzle.js` (numbers at its top), which plays the winning moves over.
   Both engines lay a board out with `loadBoard` / `load_board` (cards made in the same order: the moves name them by uid). In the game `duel/puzzle.gd`.
+- Ghost matches (nobody in the 1v1 queue: another player's active deck, played by the CPU): `backend/economy/ghosts.js` (whose, how soon, how many: at its
+  top), offered and played in `onlineMatch.js` (`offerGhosts`, `startGhost`, mode `cpu_ghost`: a hard CPU, no Rank Points, `GHOST_REWARD_SCALE`), the tray in
+  `screens/matchmaking.gd`, the look `ui/ghost_look.gd` + `ghost.gdshader`. Owners can rest theirs (`players.ghost_on`, the profile's DECKS).
+- Deck records (won, lost, the last ten, and against each clan, players apart from CPUs): `backend/economy/deckRecords.js`, table `deck_matchups`; shown by
+  `ui/deck_record.gd`. Editing a deck keeps its record; only the player starts it again.
 - Rivalries (two players' record in the 1v1 opening, a little more XP at stake): `backend/economy/rivalry.js`, from the matches table.
 - Ranked seasons: `backend/economy/seasons.js` (numbers in `season_settings.js`, each season's prize card (Kingpin and Legend) in
   `shared/seasons.js`), `godot/scripts/ui/seasons.gd`. Rewards go by the highest rank reached, claimed in the game; a new
@@ -100,7 +105,8 @@
   `arena_lobby`, too), with the game's own cards, packs and card backs in them (`set_cards.py`, by listing `assets`; people's portraits by `comic.json`'s
   faces). A painting standing in for one gets its depth from `tools/live_art/make_rooms.py`. The TURF MAP sign's city: `tools/make_turf_sign.py` (a new district: run it again). Icons: `assets/icons` (`render_icons.py`), shown for
   the emoji in `UI.SIGNS` at the start of a button or heading, or with `UI.icon` / `sign_line` / `purse`: don't put bare emoji in the interface.
-- UI conventions: panels open/close with `UI.pop_open` / `UI.pop_close`; wait for an animation with `await UI.ended(tween)`, never
+- UI conventions: big panels carry the comic's dots in a corner (`Plate.dots`, `assets/ui_dots.png` from `tools/make_dots.py`; glass draws its own); a row of
+  tabs is made with `UI.tab`; `UI.about(words)` picks the picture for a message, a note or an achievement; What's New is `ui/whats_new.gd`. Panels open/close with `UI.pop_open` / `UI.pop_close`; wait for an animation with `await UI.ended(tween)`, never
   `await tween.finished` (it froze matches: a tween that's over already, or cut short, never says so); text sizes snap to `UI.TYPE_SCALE` (two faces:
   Barlow Condensed display, Barlow body, `UI.font_of`); phone haptics via `Game.buzz` (Android, vibrate permission since 0.9.172).
 - Profile showcase (3 cards a player picks, on their profile and under their leader in the VS screen): `backend/economy/showcase.js`

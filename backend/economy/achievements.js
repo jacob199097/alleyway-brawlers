@@ -183,10 +183,10 @@ async function recordMatch(m) {
         await bump(pool, id, 'promotes', m.promotes || 0);
         await bump(pool, id, 'awakens', m.awakens || 0);
         if (win) {
-            const cpu = String(m.mode || '').startsWith('cpu');   // (cpu, cpu_ranked, cpu_challenge)
+            const cpu = String(m.mode || '').startsWith('cpu');   // (cpu, cpu_ranked, cpu_challenge, cpu_ghost)
             if (!cpu) await bump(pool, id, 'wins_online');
             if (m.mode === 'ranked' || m.mode === 'cpu_ranked') await bump(pool, id, 'wins_ranked');
-            if (m.mode === 'cpu_ranked' || (m.mode === 'cpu' && m.difficulty === 'hard')) await bump(pool, id, 'wins_hard_cpu');
+            if (m.mode === 'cpu_ranked' || (['cpu', 'cpu_ghost'].includes(m.mode) && m.difficulty === 'hard')) await bump(pool, id, 'wins_hard_cpu');
             if (m.morale >= START_MORALE) await bump(pool, id, 'flawless');
             if (m.morale > 0 && m.morale <= CLUTCH_MORALE) await bump(pool, id, 'clutch');
             if (m.clan && /^[a-z0-9_]+$/.test(m.clan)) await bump(pool, id, `wins_clan_${m.clan}`);

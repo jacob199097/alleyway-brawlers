@@ -156,7 +156,7 @@ async function matchPlayed(playerId, id) {
     return c || null;
 }
 
-/** Whether a match counts toward a contract: Casual, Ranked, or a CPU on Normal or harder; not a weekly challenge. */
+/** Whether a match counts toward a contract: Casual, Ranked, or a CPU on Normal or harder (ghosts too); not a weekly challenge. */
 function eligible(mode, level = null, challenge = null) {
     if (challenge || !MODES.includes(mode)) return false;
     return mode !== 'cpu' || CPU_LEVELS.includes(level || 'normal');

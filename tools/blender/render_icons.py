@@ -386,6 +386,50 @@ def puzzle(s):
     s.turned(Glow("ff4a90", 2.8), 0, 0, 0, [(0, -0.062), (0.044, -0.044), (0.062, 0), (0.044, 0.044), (0, 0.062)], 28, T(0, -0.135, 0))
 
 
+@icon(from_=(0.9, -4.0, 0.7))
+def ghost(s):
+    """A brawler's ghost: a sheet with its hem in the wind, a red bandana tied over its mouth (another player's deck, played by the CPU)."""
+    q = T(0, 0, 0.02) @ RY(0.10)
+    rows, around = 44, 96
+
+    def on(i, j, out=0.0):
+        t, a = i / rows, TAU * j / around
+        r = 0.345 * math.sin(min(1.0, t / 0.34) * HALF) ** 0.62 + 0.13 * max(0.0, t - 0.34) ** 1.3
+        wave = max(0.0, t - 0.42) ** 1.5
+        r += wave * (0.17 * math.cos(6 * a + 2.2 * t) + 0.05 * math.cos(11 * a + 1.0)) + out
+        z = 0.60 - 1.08 * t - 0.10 * wave * math.cos(6 * a + 0.9)
+        return Vector((r * math.cos(a) * 1.04 + 0.16 * wave * math.sin(3 * t), r * math.sin(a) * 0.92, z))
+    b = bmesh.new()
+    top = b.verts.new((0, 0, 0.602))
+    ring = [[b.verts.new(on(i, j)) for j in range(around)] for i in range(1, rows + 1)]
+    for j in range(around):
+        k = (j + 1) % around
+        b.faces.new((top, ring[0][k], ring[0][j]))
+        for u, v in zip(ring, ring[1:]):
+            b.faces.new((u[j], u[k], v[k], v[j]))
+    s.pour(b, S("plaster", "bdf5ee"), q)
+    front = -0.335
+    for x, h in ((-0.125, 0.100), (0.135, 0.112)):                             # (its eyes: two dark hollows, a cold light far in)
+        s.turned(S("tiles", "06141c"), 0, 0, 0, [(0.078, 0), (0.066, 0.018), (0, 0.026)], 30, q @ T(x, front + 0.035, 0.265) @ RZ(0.42 * x) @ Matrix.Diagonal((1, 1, h / 0.078, 1)) @ FACE)
+        s.turned(Glow("58ffe8", 3.2), 0, 0, 0, [(0.024, 0), (0.018, 0.012), (0, 0.016)], 18, q @ T(x + 0.012, front + 0.006, 0.250) @ FACE)
+    red, r = S("plaster", "d01c30"), []                                        # (the bandana: a band round it, its corner hanging, the knot's two ends behind)
+    c = bmesh.new()
+    for i in range(7):
+        z = 0.150 - 0.030 * i
+        t = (0.60 - z) / 1.08
+        r.append([c.verts.new(on(t * rows, j, 0.020 + 0.010 * math.sin(i * 1.9 + j * 0.5)) + Vector((0, 0, -0.045 * max(0.0, math.cos(TAU * j / around + HALF)) ** 2 * i / 2))) for j in range(around)])
+    for u, v in zip(r, r[1:]):
+        for j in range(around):
+            k = (j + 1) % around
+            c.faces.new((u[j], u[k], v[k], v[j]))
+    s.pour(c, red, q)
+    for dx, dz in ((0.16, 0.10), (0.20, -0.06)):
+        solid(s, red, q @ T(0.36, -0.02, 0.075) @ RZ(-0.35), [(0.0, 0.03), (0.03 + dx, dz + 0.06), (0.05 + dx, dz - 0.05), (0.0, -0.03)], 0.030, 0.008)
+    s.turned(red, 0, 0, 0, [(0, -0.05), (0.045, -0.03), (0.055, 0.0), (0.045, 0.03), (0, 0.05)], 16, q @ T(0.375, -0.02, 0.080))
+    for x, z in ((-0.17, 0.045), (0.02, 0.005), (0.20, 0.055), (-0.07, 0.085), (0.12, 0.095)):
+        s.turned(S("plaster", "f4e8d8"), 0, 0, 0, [(0.017, 0), (0.012, 0.007), (0, 0.009)], 12, q @ T(x, front - 0.030 + 0.30 * x * x, z) @ FACE)
+
+
 # ── Rock, paper, scissors: a brawler's glove ─────────────────────────────────
 
 def digit(s, m, pts, r0, r1, bands=(0.36, 0.68), band=None):

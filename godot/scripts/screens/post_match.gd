@@ -73,6 +73,8 @@ func _ready() -> void:
 	# The two buttons, under the title (the artwork leaves room for them)
 	var near: bool = d.get("near", false)   # (nearby play: back to the party, scripts/near)
 	var again := "nearby" if near else "turf_defense" if d.get("coop", false) else "ffa_lobby" if d.get("ffa", false) else "fight_mode"
+	if str(d.get("mode", "")) == "cpu_ghost":   # (back to the queue: somebody may be there by now)
+		again = "matchmaking"
 	var story: Dictionary = d.get("story", {}) if d.get("story") is Dictionary else {}
 	if not story.is_empty():   # (on to the next mission, or this one again)
 		again = "story"

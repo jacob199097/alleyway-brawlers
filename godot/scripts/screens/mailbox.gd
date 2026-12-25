@@ -74,12 +74,17 @@ func _render_list() -> void:
 		var selected: bool = m.id == _open_id
 		b.add_theme_stylebox_override("normal", UI.box(Color("1d2742") if unread else Color("14141e"),
 			UI.GOLD if selected else UI.BLUE if unread else Color("334466"), 2, 8))
+		var pic := UI.icon(_about(m), 52)   # (what it's about)
+		if pic:
+			pic.position = Vector2(26, 20)
+			pic.modulate = Color.WHITE if unread or selected else Color(0.62, 0.65, 0.8)
+			b.add_child(pic)
 		var sender := UI.label(str(m.get("sender", "System")), 18, Color("aaccff"), true)
-		sender.position = Vector2(30, 10)
+		sender.position = Vector2(96, 10)
 		b.add_child(sender)
 		var subject := UI.label(str(m.get("subject", "(no subject)")), 24, Color.WHITE if unread else Color(0.8, 0.8, 0.85), true)
-		subject.position = Vector2(30, 42)
-		subject.size = Vector2(600, 34)
+		subject.position = Vector2(96, 42)
+		subject.size = Vector2(540, 34)
 		subject.clip_text = true
 		b.add_child(subject)
 		var date := UI.label(_date(str(m.get("created_at", "")), false), 16, UI.MUTED)
@@ -89,7 +94,7 @@ func _render_list() -> void:
 			var dot := ColorRect.new()
 			dot.color = UI.BLUE
 			dot.size = Vector2(10, 10)
-			dot.position = Vector2(12, 42)
+			dot.position = Vector2(8, 41)
 			b.add_child(dot)
 		b.pressed.connect(func():
 			Sfx.play("click")
@@ -109,7 +114,7 @@ func _open(m: Dictionary) -> void:
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 20)
 	_body.add_child(head)
-	head.add_child(_seal())
+	head.add_child(_seal(_about(m)))
 	var titles := VBoxContainer.new()
 	titles.add_theme_constant_override("separation", 4)
 	titles.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -139,8 +144,13 @@ func _open(m: Dictionary) -> void:
 	Sfx.play("flip", 1.2, -8.0)
 
 
-## An envelope in a gold ring, at the head of the open letter.
-func _seal() -> Control:
+## What a message is about, as the name of a picture.
+static func _about(m: Dictionary) -> String:
+	return UI.about("%s %s %s" % [m.get("subject", ""), m.get("sender", ""), m.get("body", "")], "chat")
+
+
+## What it's about in a gold ring, at the head of the open letter.
+func _seal(about: String) -> Control:
 	var c := Control.new()
 	c.custom_minimum_size = Vector2(76, 76)
 	c.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
@@ -148,10 +158,11 @@ func _seal() -> Control:
 		var mid := c.size / 2.0
 		c.draw_circle(mid, 36.0, Color(0.05, 0.06, 0.14, 0.95))
 		c.draw_arc(mid, 36.0, 0.0, TAU, 48, UI.GOLD, 2.5, true)
-		c.draw_arc(mid, 30.0, 0.0, TAU, 48, Color(UI.GOLD, 0.3), 1.0, true)
-		var env := Rect2(mid - Vector2(19, 13), Vector2(38, 26))
-		c.draw_rect(env, UI.GOLD, false, 2.0)
-		c.draw_polyline(PackedVector2Array([env.position, mid + Vector2(0, 3), env.position + Vector2(env.size.x, 0)]), UI.GOLD, 2.0, true))
+		c.draw_arc(mid, 30.0, 0.0, TAU, 48, Color(UI.GOLD, 0.3), 1.0, true))
+	var pic := UI.icon(about, 48)
+	if pic:
+		pic.position = Vector2(14, 14)
+		c.add_child(pic)
 	return c
 
 

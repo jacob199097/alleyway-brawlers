@@ -17,7 +17,7 @@ const MATCHES = 3;        // eligible matches a contract lasts
 const OFFERS = 3;         // contracts on sale each day (the same for everyone; new ones at 00:00 UTC)
 // Eligible matches: Casual, Ranked, and CPU matches on Normal or harder (not a weekly challenge's twist)
 const CPU_LEVELS = ['normal', 'hard'];
-const MODES = ['casual', 'ranked', 'cpu_ranked', 'cpu'];
+const MODES = ['casual', 'ranked', 'cpu_ranked', 'cpu', 'cpu_ghost'];
 
 const enemy = (ev, me) => ev.side && ev.side !== me;
 const GOALS = {

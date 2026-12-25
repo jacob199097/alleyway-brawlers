@@ -175,7 +175,7 @@ func _spacer() -> Control:
 func _chip(group: String, value: String, text: String) -> Button:
 	var b := Button.new()
 	b.text = text
-	b.toggle_mode = true
+	UI.tab(b)
 	b.custom_minimum_size = Vector2(0, 58)
 	b.add_theme_font_size_override("font_size", 21)
 	b.pressed.connect(func():

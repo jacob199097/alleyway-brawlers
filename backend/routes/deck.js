@@ -4,12 +4,14 @@ const router          = require('express').Router();
 const { requireAuth } = require('./middleware');
 const { pool }        = require('../db/pool');
 const { deckHideout } = require('../utils/deckHideout');
+const records         = require('../economy/deckRecords');
 
 // ── GET /api/deck — list all decks for the player ────────────────────────────
 router.get('/', requireAuth, async (req, res) => {
     try {
         const { rows } = await pool.query(
-            `SELECT d.id, d.name, d.is_active, d.updated_at, d.games, d.wins,
+            `SELECT d.id, d.name, d.is_active, d.updated_at, d.games, d.wins, d.draws, d.recent, d.record_since,
+                    (SELECT art_url FROM cards WHERE id = d.leader_card_id) AS leader,
                     COALESCE(SUM(dc.copies), 0)::int AS card_count
              FROM   decks d
              LEFT JOIN deck_cards dc ON dc.deck_id = d.id
@@ -18,7 +20,20 @@ router.get('/', requireAuth, async (req, res) => {
              ORDER  BY d.is_active DESC, d.updated_at DESC`,
             [req.playerId]
         );
-        res.json(rows);
+        const against = await records.matchups(req.playerId);   // (each deck against each clan: economy/deckRecords.js)
+        res.json(rows.map(d => ({ ...d, matchups: against.get(d.id) || [] })));
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+// ── POST /api/deck/:id/record/reset — start its record again (a deck that's been rebuilt) ─────────
+router.post('/:id/record/reset', requireAuth, async (req, res) => {
+    const deck = await _getDeckOrFail(req.params.id, req.playerId, res);
+    if (!deck) return;
+    try {
+        await records.reset(req.playerId, deck.id);
+        res.json({ success: true });
     } catch (err) {
         res.status(500).json({ error: err.message });
     }

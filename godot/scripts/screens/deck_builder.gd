@@ -11,6 +11,7 @@ extends Screen
 const TILE := Vector2(150, 212)
 const COLS := 7
 const Keywords := preload("res://scripts/keywords.gd")
+const DeckRecord := preload("res://scripts/ui/deck_record.gd")
 const CODE_PREFIX := "AWB1:"
 const KINDS := [["all", "ANY TYPE"], ["gang_member", "ALL UNITS"], ["striver", "STRIVERS"], ["brawler", "BRAWLERS"],
 	["heavy", "HEAVIES"], ["effect", "ALL EFFECTS"], ["hustle", "HUSTLES"], ["ambush", "AMBUSHES"]]
@@ -37,7 +38,7 @@ var _grid: GridContainer
 var _list: VBoxContainer
 var _count: Label
 var _deck_name: Label
-var _record: Label      # the deck's games and wins
+var _record: Button     # the deck's record: how often it wins (opens all of it: ui/deck_record.gd)
 var _leader_box: HBoxContainer
 var _stats: VBoxContainer       # the Authority curve, the deck's make-up and anything worth fixing
 var _chips := {}
@@ -151,17 +152,20 @@ func _build_header() -> void:
 	sel.add_child(UI.button("★ ACTIVE", _set_active, Vector2(150, 52), UI.GOLD))
 	sel.add_child(UI.button("+ NEW", _new_deck, Vector2(120, 52), UI.GREEN))
 	# The deck's record, in the top row left of the card count (clear of the leader panel)
-	_record = UI.label("", 18, UI.MUTED)
-	_record.size = Vector2(310, 24)
-	_record.position = Vector2(1226, UI.low(40, 30))
-	_record.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_record = UI.button("RECORD", func():
+		if not _decks.is_empty():
+			DeckRecord.open(self, _decks[_deck_idx], _show_record), Vector2(300, 48), UI.STEEL)
+	_record.position = Vector2(1232, UI.low(24, 14))
+	_record.add_theme_font_size_override("font_size", 18)
+	_record.tooltip_text = "How this deck does, and against which clans"
+	_record.visible = false
 	add_child(_record)
 
 
 func _chip(group: String, value: String, text: String) -> Button:
 	var b := Button.new()
 	b.text = text
-	b.toggle_mode = true
+	UI.tab(b)
 	b.custom_minimum_size = Vector2(96, 52)
 	b.add_theme_font_size_override("font_size", 18)
 	b.pressed.connect(func():
@@ -269,8 +273,7 @@ func _load_deck() -> void:
 	var d: Dictionary = _decks[_deck_idx]
 	_deck_id = d.id
 	_deck_name.text = str(d.get("name", "Deck")).left(18) + ("  ★" if d.get("is_active", false) else "")
-	var g := int(d.get("games", 0))
-	_record.text = "No games yet" if g == 0 else "%d game%s · %d%% won" % [g, "" if g == 1 else "s", roundi(100.0 * int(d.get("wins", 0)) / g)]
+	_show_record()
 	var r := await Api.request("GET", "/api/deck/%s" % d.id)
 	if not r.ok:
 		UI.toast(self, r.error, UI.RED)
@@ -286,6 +289,12 @@ func _load_deck() -> void:
 	_leader = r.data.get("leader")
 	_dirty = false
 	_render_all()
+
+
+func _show_record() -> void:
+	var d: Dictionary = _decks[_deck_idx]
+	_record.visible = true
+	_record.text = "RECORD  ·  " + ("NO MATCHES YET" if int(d.get("games", 0)) == 0 else "%s  ·  %d%%" % [DeckRecord.score(d), DeckRecord.percent(d)])
 
 
 func _cycle(dir: int) -> void:

@@ -71,8 +71,20 @@ func _ready() -> void:
 		_tabs[t[0]] = b
 	_body = VBoxContainer.new()
 	_body.add_theme_constant_override("separation", 22)
-	_body.custom_minimum_size = Vector2(1100, 580)   # (room for the longest tab, so the panel and CLOSE stay put between tabs)
-	col.add_child(_body)
+	if UI.cut() > 0.0:   # (a phone's lower frame: a tab longer than it scrolls, and CLOSE stays on the screen)
+		var scroll := ScrollContainer.new()
+		scroll.custom_minimum_size = Vector2(1140, 560)
+		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		col.add_child(scroll)
+		var room := MarginContainer.new()
+		room.add_theme_constant_override("margin_left", 20)
+		room.add_theme_constant_override("margin_bottom", 12)
+		scroll.add_child(room)
+		_body.custom_minimum_size = Vector2(1080, 0)
+		room.add_child(_body)
+	else:
+		_body.custom_minimum_size = Vector2(1100, 580)   # (room for the longest tab, so the panel and CLOSE stay put between tabs)
+		col.add_child(_body)
 	var bottom := HBoxContainer.new()
 	bottom.alignment = BoxContainer.ALIGNMENT_CENTER
 	bottom.add_theme_constant_override("separation", 30)
@@ -141,7 +153,8 @@ func _show(tab: String) -> void:
 						Game.buzz(60, 0.8))
 			if Game.mobile():   # 30 fps and solid panels (Game.battery_saver), else 60 fps
 				_cycle("Battery Saver", [true, false], ["ON (30 FPS)", "OFF (60 FPS)"], "battery_saver")
-			var note := UI.label("Turn alerts flash the game in the taskbar, with a sound, when it's your move and the game isn't in front. Colour-blind help, text size and photosensitive mode are on the Accessibility tab.", 20, UI.MUTED)
+			var note := UI.label(("Turn alerts sound when it's your move and the game isn't in front." if Game.mobile() else "Turn alerts flash the game in the taskbar, with a sound, when it's your move and the game isn't in front.")
+				+ " Colour-blind help, text size and photosensitive mode are on the Accessibility tab.", 20, UI.MUTED)
 			note.autowrap_mode = TextServer.AUTOWRAP_WORD
 			note.custom_minimum_size = Vector2(1000, 0)
 			_body.add_child(note)
@@ -198,6 +211,11 @@ func _row(text: String) -> HBoxContainer:
 	l.custom_minimum_size = Vector2(420, 0)
 	row.add_child(l)
 	_body.add_child(row)
+	row.draw.connect(func():   # (a fine line under each, fading out to the right, and its mark at the front)
+		var y := row.size.y + _body.get_theme_constant("separation") / 2.0
+		var c := Color(UI.STEEL, 0.34)
+		row.draw_polygon(PackedVector2Array([Vector2(0, y - 0.75), Vector2(1100, y - 0.75), Vector2(1100, y + 0.75), Vector2(0, y + 0.75)]), PackedColorArray([c, Color(c, 0.0), Color(c, 0.0), c]))
+		row.draw_colored_polygon(PackedVector2Array([Vector2(-18, row.size.y / 2 - 9), Vector2(-9, row.size.y / 2), Vector2(-18, row.size.y / 2 + 9)]), Color(UI.BLUE, 0.75)))
 	return row
 
 

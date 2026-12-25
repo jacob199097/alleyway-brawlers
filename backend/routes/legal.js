@@ -14,7 +14,7 @@
 const router = require('express').Router();
 
 const GAME = 'AlleyWay Brawlers';
-const UPDATED = '24 December 2026';
+const UPDATED = '25 December 2026';
 
 const contact = () => process.env.CONTACT_EMAIL || process.env.SMTP_USER || '';
 const contactLink = () => contact()
@@ -66,7 +66,8 @@ Questions: ${contactLink()}.</p>
   to suggest a username. A Steam account doesn't need an email address or password with us.</li>
  <li><b>Your game:</b> your cards (and which you own animated) and packs, decks, Karat, Contraband and Dust, level and XP, rank, wins and losses,
   achievements, quests, daily rewards, the Daily Puzzles you tried and solved (how many tries and moves it took), the contracts you buy (and whether you completed them), clan mastery, the Story Mode missions you have tried and cleared (and how many times), the way you went through each campaign and the endings you have seen, your chosen clan, title, profile picture and its season border, card back and the three cards you showcase, and
-  when you last played. For each card you have played: how many matches you played it in and how many of those you
+  when you last played. How each of your decks has done (its matches, wins and draws, its last 10 results, and how it did against
+  each clan), whether you let your ghost be used, and how many matches it won and lost. For each card you have played: how many matches you played it in and how many of those you
   won, and what it did in them for its mastery quests (characters it KO'd or Downed, its direct damage, the times its effects were used, it PROMOTED or Awakened): its card XP and veteran frame. On the turf map: the influence you won for a clan in each district each week, and the
   weekly rewards you claimed.</li>
  <li><b>Crews:</b> if you join or start a crew: its name, tag and badge, your place in it and when you joined, invites and
@@ -127,7 +128,9 @@ phone number, contacts or location.</p>
 <p>Your username, profile picture (and its season border), title, level, rank and win record (on the leaderboard and your profile; your opponent also
 sees your username, picture, level, rank and mastery of the clan you're playing, and how many matches each of you has won against the other, as a match begins; your finisher is gold if you finished that clan's Story Mode campaign), the
 cards you play in a match with their veteran frames, card XP and animated art, the cards you showcase (on your profile and in the match intro), replays of matches you played against them, and your username on the cards you sell in the auction house (bidders'
-names aren't shown). On the turf
+names aren't shown). When a player has nobody to play, the game may offer them your ghost: your active deck, played by the
+computer, shown with your username, picture, level, rank, title, crew and showcase and always marked as a ghost. You can turn this off on your
+profile (Decks). On the turf
 map, the player who won the most influence in a district for the clan holding it is shown by username. Your crew's name and
 badge show on your profile and as a match begins, and anyone can see a crew's name, how many members it has and its influence that week; its members also see each other's
 username, picture, level, profile, whether they're online and the influence each won for the crew that week, and the players a crew invites or who ask to join it are shown to its boss and captains. Direct messages are seen only by the

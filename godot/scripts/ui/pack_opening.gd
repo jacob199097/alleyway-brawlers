@@ -1031,6 +1031,7 @@ func _after_reveal(k: Dictionary) -> void:
 		own.position = rl.position + Vector2(0, 26)
 		own.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		labels.append(own)
+	labels.push_front(_shade(Rect2(name.position + Vector2(-30, -8), Vector2(440, 82 + (22 if labels.size() > 2 else 0)))))
 	for l in labels:
 		l.modulate.a = 0.0
 		_ui.add_child(l)
@@ -1038,6 +1039,20 @@ func _after_reveal(k: Dictionary) -> void:
 	k.labels = labels
 	if k.c.get("isNew", false):
 		_new_badge(k)
+
+
+## A dark band that fades out at both ends, for words over the table (lit by any clan's colour).
+func _shade(at: Rect2) -> TextureRect:
+	var t := TextureRect.new()
+	t.texture = _gradient_tex("shade", GradientTexture2D.FILL_LINEAR, Vector2(0, 0.5), Vector2(1, 0.5), 128, 4,
+		[[0.0, 0.0], [0.22, 0.78], [0.78, 0.78], [1.0, 0.0]])
+	t.self_modulate = Color(0.01, 0.01, 0.03)
+	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	t.stretch_mode = TextureRect.STRETCH_SCALE
+	t.position = at.position
+	t.size = at.size
+	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return t
 
 
 ## A gold NEW! ribbon pops onto the card's corner.
@@ -1119,6 +1134,7 @@ func _summary() -> void:
 func _collection_bar(before: int, after: int, total: int, fresh: int, y: float) -> void:
 	var w := 760.0
 	var x := 960.0 - w / 2
+	_bottom.add_child(_shade(Rect2(x - 220, y - 10, w + 440, 68)))
 	var head := UI.label("%s COLLECTION" % str(pack.get("label", "")).to_upper(), 20, _clan_col.lightened(0.3), true)
 	head.position = Vector2(x, y)
 	_bottom.add_child(head)

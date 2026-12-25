@@ -241,6 +241,15 @@ func _r_airdrop() -> AudioStream:
 		return jet + sin(st.ph2) * pass_ * 0.12)
 
 
+## A ghost (screens/matchmaking.gd, the match's opening): a breath drawn in, two notes sliding against each other in it, and gone.
+func _r_ghost() -> AudioStream:
+	return _render(1.25, func(t, st):
+		var swell := pow(sin(PI * minf(t / 1.25, 1.0)), 1.6)
+		var bend := lerpf(392.0, 523.0, smoothstep(0.0, 0.7, t)) - 90.0 * smoothstep(0.75, 1.25, t) + 7.0 * sin(TAU * 5.2 * t)
+		st.ph2 += TAU * bend * 1.012 / RATE
+		return (_sweep(st, bend) + sin(st.ph2) * 0.8 + sin(st.ph2 * 2.0) * 0.16) * swell * 0.17 + _noise(st, 0.10 + 0.16 * swell) * swell * 0.55)
+
+
 func _r_whoosh() -> AudioStream:
 	return _render(0.26, func(t, st): return _noise(st, lerpf(0.02, 0.45, t / 0.26)) * sin(PI * t / 0.26) * 0.8)
 

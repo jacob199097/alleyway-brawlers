@@ -189,6 +189,14 @@ static func tint_button(b: Button, accent: Color, on := false) -> void:
 	b.add_theme_color_override("font_color", Color.WHITE if on else TEXT)
 
 
+## Makes a button one of a row where one is open: it stays lit while it's the one (its pressed state).
+static func tab(b: Button, accent := BLUE) -> Button:
+	b.toggle_mode = true
+	b.add_theme_stylebox_override("pressed", button_box(accent, "normal", true))
+	b.add_theme_color_override("font_pressed_color", Color.WHITE)
+	return b
+
+
 ## Hover and press feel for any button: it grows a touch and ticks on hover, squashes on
 ## press, and springs back on release.
 static func juice(b: BaseButton) -> void:
@@ -305,7 +313,24 @@ static func button(text: String, on_press: Callable, size := Vector2(240, 56), a
 ## The game's pictures of things: a coin, a lock, a trophy ... (made in Blender: tools/blender/render_icons.py -> assets/icons).
 ## Words that begin with one of these signs get its picture instead of it: on buttons, in dialogs' headings, in a sign_line.
 const SIGNS := {"⚔": "clash", "🏆": "cup_gold", "🎁": "pack", "👑": "crown", "👤": "person", "💬": "chat", "👥": "crew", "🔒": "lock",
-	"🗺": "turf", "📖": "story", "📜": "contract", "🛡": "shield", "⚡": "bolt", "★": "star", "🪙": "karat", "💼": "contraband", "💎": "dust", "🧩": "puzzle"}
+	"🗺": "turf", "📖": "story", "📜": "contract", "🛡": "shield", "⚡": "bolt", "★": "star", "🪙": "karat", "💼": "contraband", "💎": "dust", "🧩": "puzzle", "👻": "ghost"}
+
+
+## What some words are about (the first of these that's in them): the picture for a note, a message, an achievement.
+const ABOUT := [["ghost", "ghost"], ["puzzle", "puzzle"], ["story", "story"], ["campaign", "story"], ["mission", "story"], ["turf", "turf"], ["crew", "crew"],
+	["friend", "person"], ["profile", "person"], ["chat", "chat"], ["message", "chat"], ["contract", "contract"], ["quest", "contract"], ["season", "crown"],
+	["leader", "crown"], ["legendary", "crown"], ["achievement", "cup_gold"], ["ranked", "cup_gold"], ["win ", "cup_gold"], ["won ", "cup_gold"], ["pack", "pack"],
+	["dust", "dust"], ["craft", "dust"], ["scrap", "dust"], ["contraband", "contraband"], ["karat", "karats"], ["auction", "karats"], ["sold", "karats"],
+	["veteran", "star"], ["animated", "star"], ["level", "star"], ["shield", "shield"], ["fix", "shield"], ["deck", "clash"], ["attack", "clash"],
+	["match", "clash"], ["arena", "clash"], ["ko", "clash"], ["card", "pack"]]
+
+
+static func about(text: String, otherwise := "bolt") -> String:
+	var low := " %s " % text.to_lower()
+	for a in ABOUT:
+		if low.contains(a[0]):
+			return a[1]
+	return otherwise
 
 
 ## A picture of one of them, this big (null if there's none).
@@ -614,8 +639,10 @@ static func active_deck_plate(parent: Control, at: Vector2) -> void:
 	row.add_child(col)
 	col.add_child(label("ACTIVE DECK", 16, GOLD, true))
 	col.add_child(label(str(d.get("name", "Deck")).left(22), 28, Color.WHITE, true))
-	var games := int(d.get("games", 0))
-	col.add_child(label(("%d cards" % int(d.get("card_count", 0))) + ("   ·   %d W / %d L" % [int(d.get("wins", 0)), games - int(d.get("wins", 0))] if games > 0 else ""), 18, MUTED))
+	var rec := load("res://scripts/ui/deck_record.gd")
+	col.add_child(label(("%d cards" % int(d.get("card_count", 0))) + ("   ·   %d%% won" % rec.percent(d) if int(d.get("games", 0)) > 0 else ""), 18, MUTED))
+	if str(d.get("recent", "")) != "":
+		col.add_child(rec.pips(d, 18.0))
 
 
 ## card: the card shown (its own animated art, art_anim_fx); {} for a back or a card without one.
@@ -730,8 +757,10 @@ static func glass(p: Control, tint := Color(0.03, 0.03, 0.08, 0.58), blur := 9.0
 			p.add_theme_stylebox_override("panel", solid)
 		return p
 	var radius := 12.0
+	var edge := STEEL
 	var sb := p.get_theme_stylebox("panel")
 	if sb is Plate:
+		edge = Color((sb as Plate).border_color, 1.0)
 		var g: Plate = sb.duplicate()
 		g.draw_center = false   # (the glass is the fill; a glow then draws only round the edge)
 		if g.shadow_color.v < 0.2:   # (a plain drop shadow isn't wanted under glass)
@@ -750,6 +779,7 @@ static func glass(p: Control, tint := Color(0.03, 0.03, 0.08, 0.58), blur := 9.0
 	var fit := func():
 		m.set_shader_parameter("rect_size", p.size)
 		m.set_shader_parameter("cut", Plate.cut_for(radius, p.size))   # (the plate's cut corners)
+		m.set_shader_parameter("ink", Color(edge.lightened(0.15), 0.085 if p.size.x >= Plate.DOTS_FROM.x and p.size.y >= Plate.DOTS_FROM.y else 0.0))
 		frost.queue_redraw()
 	p.resized.connect(fit)
 	p.tree_entered.connect(fit)   # (a size given before it joined the screen says nothing by itself)

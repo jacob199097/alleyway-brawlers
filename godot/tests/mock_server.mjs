@@ -82,8 +82,8 @@ function loginAs(email) {
         const name = email.split('@')[0];
         players.set(token, {
             id: randomUUID(), username: name.charAt(0).toUpperCase() + name.slice(1), email, karat: 1200,
-            contraband: 300, level: 6, xp: 3300, rank: 'enforcer', rank_points: 240, last_played_at: new Date(Date.now() - 3 * 3600e3).toISOString(), wins: 12, losses: 7, draws: 0,
-            avatar_url: null, profile_bio: 'Running these streets.', first_win_ready: true, chosen_clan: pickableClans()[0]?.id ?? null,
+            contraband: 300, level: 6, xp: 3300, rank: 'enforcer', rank_points: 640, rank_next: { tier: 'underboss', min: 1000, from: 500 }, most_played: { clan: pickableClans()[2]?.id, name: pickableClans()[2]?.name, level: 4 }, last_played_at: new Date(Date.now() - 3 * 3600e3).toISOString(), wins: 12, losses: 7, draws: 0,
+            avatar_url: null, profile_bio: 'Running these streets.', first_win_ready: true, ghost: { on: true, wins: 12, losses: 8, news: { wins: 3, losses: 1 } }, chosen_clan: pickableClans()[0]?.id ?? null,
             created_at: new Date().toISOString(), collection_pct: 100, token, dust: 1850, title: null, title_id: null, card_back: null, free_packs: 2,
         });
     }
@@ -144,7 +144,12 @@ if (process.env.MOCK_NEW) Object.assign(player, { level: 1, xp: 0, wins: 0, loss
 const matches = new Map();
 
 function deckSummary(d) {
-    return { id: d.id, name: d.name, is_active: d.is_active, updated_at: d.updated_at, games: d.games ?? 12, wins: d.wins ?? 7,
+    const all = pickableClans().map(c => c.id), n = decks.indexOf(d);   // (made-up records: the first deck met every clan but one, the second one clan, the rest nothing yet)
+    const met = d.reset || n > 1 ? [] : all.filter((c, i) => (n ? i === 1 : i !== 3)).flatMap((clan, i) => [
+        { clan, kind: 'players', games: [5, 3, 8, 4, 2, 3][i] ?? 2, wins: [4, 0, 5, 2, 1, 3][i] ?? 1, draws: i === 2 ? 1 : 0 }, { clan, kind: 'cpu', games: 3 + i, wins: [3, 1, 4, 5, 4, 2][i] ?? 2, draws: 0 }]);
+    const sum = (k) => met.reduce((s, m) => s + m[k], 0);
+    return { id: d.id, name: d.name, is_active: d.is_active, updated_at: d.updated_at, games: d.games ?? sum('games'), wins: d.wins ?? sum('wins'), draws: d.draws ?? sum('draws'),
+        recent: met.length ? (n ? 'LWWDW' : 'WLLWWLDWWW') : '', record_since: null, matchups: met, leader: d.leader_card_id ? byId.get(d.leader_card_id)?.art_url : null,
         card_count: [...d.cards.values()].reduce((s, n) => s + n, 0) };
 }
 
@@ -346,7 +351,7 @@ const routes = {
         rows.forEach((r, i) => { r.place = i + 1; });
         return [200, { top: rows, me: rows.find(r => r.id === player.id), total: rows.length }];
     },
-    'GET /api/profile/player/:id': (_b, id) => [200, { id, username: 'AlleyCat', level: 9, xp: 400, rank: 'enforcer', rank_points: 820, last_played_at: new Date(Date.now() - 2 * 86400e3).toISOString(),
+    'GET /api/profile/player/:id': (_b, id) => [200, { id, username: 'AlleyCat', level: 9, xp: 400, rank: 'enforcer', rank_points: 820, rank_next: { tier: 'underboss', min: 1000, from: 500 }, showcase: cards.filter(c => c.rarity >= 5).slice(3, 6).map(c => c.art_url), most_played: { clan: pickableClans()[1]?.id, name: pickableClans()[1]?.name, level: 7 }, last_played_at: new Date(Date.now() - 2 * 86400e3).toISOString(),
         wins: 41, losses: 22, draws: 2, avatar_url: 'level:5', profile_bio: 'Never lost on my home turf.', chosen_clan: pickableClans()[0]?.id ?? null,
         created_at: '2026-09-02T10:00:00Z', title: 'Collector', achievements: 7, collection_pct: 38.5, is_online: true }],
     'GET /api/profile/inventory': () => [200, cards.map(c => ({ ...c, quantity: inventory.get(c.id) })).filter(c => c.quantity > 0)
@@ -357,6 +362,10 @@ const routes = {
         decks.push(d);
         return [201, { id: d.id, name: d.name, is_active: false }];
     },
+    'PUT /api/profile/showcase': (b) => { player.showcase = b.cards; return [200, { showcase: b.cards }]; },
+    'PUT /api/profile/ghost': (b) => { player.ghost = { ...player.ghost, on: b.on === true }; return [200, { ghost: player.ghost }]; },
+    'POST /api/profile/ghost/told': () => { player.ghost.news = { wins: 0, losses: 0 }; return [200, { success: true }]; },
+    'POST /api/deck/:id/record/reset': (_b, id) => { decks.find(x => x.id === id).reset = true; return [200, { success: true }]; },
     'GET /api/deck/:id': (_b, id) => {
         const d = decks.find(x => x.id === id);
         if (!d) return [404, { error: 'Deck not found.' }];
@@ -517,6 +526,10 @@ io.use((socket, next) => {
 });
 
 const spec = (c) => ({ id: c.art_url, name: c.name, authority: c.authority, attack: c.attack ?? 0, defense: c.defense ?? 0, rarity: c.rarity });
+const GHOSTS = [{ name: 'Brickhouse', level: 14, avatar: 'level:10', title: 'Turf Brawler', border: 'enforcer', mastery: 6, won: 12, lost: 8 },
+    { name: 'NeonSaint', level: 9, avatar: 'level:15', title: 'Corner Hustler', border: null, mastery: 3, won: 4, lost: 5 },
+    { name: 'TheQuietOne', level: 22, avatar: 'level:20', title: 'Alley Legend', border: 'kingpin', mastery: 9, won: 0, lost: 0 }];
+const { cpuSetup: ghostSetup } = await import('../../shared/duel/DuelAI.js');
 let ffa = null;   // the free-for-all lobby and matches (backend/socket/ffaMatch.js)
 // Story Mode (backend/economy/story.js), with progress in memory. STORY_CLEARED=<clan>:<missions won, in order, by a dash>,... starts
 // some of it played (pirates:1-6-7)
@@ -568,7 +581,12 @@ const serviceDeps = {
         const st = match.state;
         console.log(`ACT t${st.turn} ${seat} ${JSON.stringify(action)} ${ok ? 'ok' : 'REFUSED'} morale ${st.sides.player.morale}/${st.sides.opponent.morale}`);
     },
-    async loadSetup() {
+    ghostSecs: Number(process.env.GHOST_SECS || 12),   // (ghosts: three made-up players', with the CPU's own decks)
+    ghosts: async () => GHOSTS.map((g, i) => ({ id: 'ghost-' + i, wins: g.won, losses: g.lost })),
+    masteryLevel: async (id) => GHOSTS[String(id).split('-')[1]]?.mastery ?? 3,
+    recordGhost: async (id, outcome) => console.log('GHOST', id, outcome),
+    async loadSetup(id) {
+        if (String(id).startsWith('ghost-')) { const c = pickableClans().map(c => c.id); return ghostSetup(c[(Number(id.slice(6)) * 2 + 1) % c.length]); }
         const d = decks.find(x => x.is_active) || decks[0];
         const deck = [];
         for (const [cid, copies] of d.cards) for (let i = 0; i < copies; i++) deck.push(spec(byId.get(cid)));
@@ -587,6 +605,7 @@ const serviceDeps = {
         return { deck, hideout, leader: d.leader_card_id ? byId.get(d.leader_card_id).art_url : '' };
     },
     async loadProfile(playerId) {
+        if (String(playerId).startsWith('ghost-')) { const g = GHOSTS[playerId.slice(6)]; return { username: g.name, level: g.level, avatar_url: g.avatar, title: g.title, border_tier: g.border, rank: 'enforcer', showcase: [] }; }
         const p = byPlayerId(playerId);
         return { username: p.username, level: p.level, avatar_url: p.avatar_url, title: p.title, card_back: p.card_back };
     },

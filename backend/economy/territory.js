@@ -20,7 +20,7 @@ const CLAIM_WEEKS = 4;
 /** Influence a match is worth, by mode and outcome; CPU ones only when they paid rewards. */
 const POINTS = {
     online: { win: 3, draw: 2, loss: 1 },          // casual, ranked, friendly
-    cpu_hard: { win: 2, draw: 1, loss: 0 },         // Ranked (hard CPU), the weekly challenge, Hard VS CPU
+    cpu_hard: { win: 2, draw: 1, loss: 0 },         // Ranked (hard CPU), the weekly challenge, Hard VS CPU, ghosts
     cpu: { win: 1, draw: 0, loss: 0 },              // Easy and Normal VS CPU
     coop: { win: 3, draw: 1, loss: 1 },             // Turf Defense, each player
 };
@@ -95,7 +95,7 @@ function pointsFor({ mode, outcome, difficulty = null, stars = null }) {
     let table = POINTS.online;
     if (GANG_STARS[stars]) table = GANG_STARS[stars].points;
     else if (mode === 'cpu_coop' || mode === 'coop') table = POINTS.coop;
-    else if (mode === 'cpu_ranked' || mode === 'cpu_challenge' || (mode === 'cpu' && difficulty === 'hard')) table = POINTS.cpu_hard;
+    else if (mode === 'cpu_ranked' || mode === 'cpu_challenge' || (['cpu', 'cpu_ghost'].includes(mode) && difficulty === 'hard')) table = POINTS.cpu_hard;
     else if (String(mode).startsWith('cpu')) table = POINTS.cpu;
     return table[outcome] ?? 0;
 }

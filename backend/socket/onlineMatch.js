@@ -18,11 +18,13 @@
  *   client → server  mp:queue {ranked}, mp:cancel, mp:cpu {difficulty}, mp:challenge {targetPlayerId}, mp:accept {fromPlayerId},
  *                    mp:decline {fromPlayerId}, mp:action {matchId, action}, mp:concede {matchId},
  *                    mp:resync, mp:rematch, mp:rematch_decline, mp:spectate {targetPlayerId}, mp:unspectate,
- *                    mp:arena {matchId, do, ...} (only for show, passed on to the other player: arenaPlay.js)
+ *                    mp:arena {matchId, do, ...} (only for show, passed on to the other player: arenaPlay.js),
+ *                    mp:ghost {id} (one of the ghosts offered, while still in the queue)
  *   server → client  mp:queued, mp:cancelled, mp:error {message}, mp:challenge {fromPlayerId, fromUsername},
  *                    mp:declined {byUsername}, mp:start {matchId, you, opponent, view, resync, clock},
  *                    mp:update {matchId, events, view, clock, away}, mp:opponent {status, graceSecs?},
  *                    mp:over {matchId, result, reason, rewards, series}, mp:none (resync with no match),
+ *                    mp:ghosts {ghosts} (nobody in the queue for a while: other players' decks, played by the CPU: economy/ghosts.js),
  *                    mp:rematch_offer {fromUsername, ranked, game}, mp:rematch_sent, mp:rematch_declined {message}
  *   clock = seconds the player who acts next has before a safe move is played for them;
  *   away = that player was auto-played last time (so they get AWAY_SECS).
@@ -42,6 +44,7 @@ const rivalry = require('../economy/rivalry');   // (two players' record against
 const contracts = require('../economy/contracts');   // (judging them; the database parts come in through deps)
 const veterans = require('../economy/veterans');   // (card mastery quests: what each card did, counted from the events)
 const hype = require('../economy/hype');           // (Crowd Hype: counted from the same events)
+const ghosts = require('../economy/ghosts');       // (its numbers; whose ghosts comes in through deps)
 
 const TURN_SECS        = 90;    // a player who doesn't act for this long is auto-played
 // Once auto-played, a player who still isn't acting gets AWAY_SECS per move, and loses after
@@ -235,7 +238,10 @@ function forSeat(v, seat) {
  * @param {(m) => Promise<object|null>} [deps.recordInfluence]  turf map influence won in the match's district
  * @param {(district) => object|null} [deps.districtGang]  the gang running a district ({name, district, seed}): a turf map fight's CPU
  *        m = {playerId, outcome, mode, difficulty, clan, kos, promotes, awakens, morale}
- * @param {(deckId, outcome) => Promise} [deps.recordDeck]  a deck's games and wins
+ * @param {(deckId, outcome, {foe, mode}) => Promise} [deps.recordDeck]  a deck's record (foe: the clan it met, if it was a clan's deck)
+ * @param {(playerId, level) => Promise<Array>} [deps.ghosts]  whose ghosts could meet a player (economy/ghosts.js) → [{id, wins, losses}]
+ * @param {(ownerId, outcome) => Promise} [deps.recordGhost]  how a ghost's match went, for its owner
+ * @param {number} [deps.ghostSecs]  how long the queue is empty before ghosts are offered (tests)
  * @param {(playerId, tracker, {pays, cpu}) => Promise} [deps.settleHype]  a match's Crowd Hype (economy/hype.js) → {letter, karat}
  * @param {(row) => Promise} [deps.recordStats]  a finished match for the balance dashboard (match_stats)
  * @param {(playerId, week) => Promise<object|null>} [deps.claimChallenge]  a won weekly challenge → its banner (first win only)
@@ -362,8 +368,7 @@ function createOnlineService(io, deps) {
         emitTo(stay.playerId, 'mp:rps_cancel', { requeued: requeue,
             message: requeue ? 'Your opponent left. Finding you another match…' : 'Your opponent left before the match started.' });
         if (requeue) {
-            queue.push(stay);
-            emitTo(stay.playerId, 'mp:queued', { position: queue.filter(e => e.mode === stay.mode).length, ranked: stay.mode === 'ranked' });
+            enqueue(stay);
         }
     }
 
@@ -386,12 +391,13 @@ function createOnlineService(io, deps) {
         const botLevel = [a, b].find(e => e.bot)?.level || null;
         const counts = contracts.eligible(mode, botLevel, challenge);
         for (const e of [a, b]) {
-            if (e.bot || e.setup.lent) continue;   // (a lent story deck: none of these cards are the player's)
-            e.vets = await deps.veteranTiers?.(e.playerId, deckIds(e.setup))?.catch?.(() => ({})) ?? {};
-            e.vetXp = await deps.veteranXp?.(e.playerId, deckIds(e.setup))?.catch?.(() => ({})) ?? {};
-            e.vetKos = await deps.veteranKos?.(e.playerId, deckIds(e.setup))?.catch?.(() => ({})) ?? {};
-            e.anim = await deps.animatedCards?.(e.playerId, deckIds(e.setup))?.catch?.(() => []) ?? [];   // (their animated cards: both see them move)
-            const c = counts ? await deps.activeContract?.(e.playerId)?.catch?.(() => null) ?? null : null;
+            if (e.bot && !e.ghost || e.setup.lent) continue;   // (a lent story deck: none of these cards are the player's)
+            const owner = e.ghost || e.playerId;   // (a ghost's cards look as they do on the player whose deck it is)
+            e.vets = await deps.veteranTiers?.(owner, deckIds(e.setup))?.catch?.(() => ({})) ?? {};
+            e.vetXp = await deps.veteranXp?.(owner, deckIds(e.setup))?.catch?.(() => ({})) ?? {};
+            e.vetKos = await deps.veteranKos?.(owner, deckIds(e.setup))?.catch?.(() => ({})) ?? {};
+            e.anim = await deps.animatedCards?.(owner, deckIds(e.setup))?.catch?.(() => []) ?? [];   // (their animated cards: both see them move)
+            const c = counts && !e.bot ? await deps.activeContract?.(e.playerId)?.catch?.(() => null) ?? null : null;
             e.contract = c ? contracts.tracker(c) : null;
         }
         const match = {
@@ -426,7 +432,7 @@ function createOnlineService(io, deps) {
             clan: seat.profile.clan || null, clan_level: seat.profile.clan_level || null,
             title: seat.profile.title || null, card_back: seat.profile.card_back || null, vets: seat.vets || {}, vet_xp: seat.vetXp || {}, vet_kos: veterans.kosNow(seat.vetKos, seat.vet), anim: seat.anim || [],
             showcase: seat.profile.showcase || [], champion: seat.profile.champion || [], crew: seat.profile.crew || null, border_tier: seat.profile.border_tier || null,
-            ...(seat.profile.bot ? { bot: true, subtitle: seat.profile.subtitle || 'CPU OPPONENT', ...(seat.profile.stars ? { stars: seat.profile.stars } : {}) } : {}) };   // (a CPU: who it is; a turf gang's stars)
+            ...(seat.profile.bot ? { bot: true, subtitle: seat.profile.subtitle || 'CPU OPPONENT', ...(seat.profile.stars ? { stars: seat.profile.stars } : {}), ...(seat.ghost ? { ghost: true } : {}) } : {}) };   // (a CPU: who it is; a turf gang's stars; a player's ghost)
     }
 
     // Each player meets every clan's CPU, in a random order, before any comes round again
@@ -670,7 +676,7 @@ function createOnlineService(io, deps) {
                 }) || null : await deps.resolveCpuMatch?.({
                     playerId: human.playerId,
                     outcome: !winnerSeat ? 'draw' : winner === human ? 'win' : 'loss',
-                    ranked: match.mode === 'cpu_ranked', turns: match.state.turn, difficulty: bot.level || 'normal', stars: bot.stars || null,
+                    ranked: match.mode === 'cpu_ranked', turns: match.state.turn, difficulty: bot.level || 'normal', stars: bot.stars || null, ghost: !!bot.ghost,
                 }) || null;
                 if (human.cardsPlayed > 0) deps.incrementDailyQuest?.(human.playerId, 'daily_play_10', Math.min(40, human.cardsPlayed))?.catch?.(() => {});
             } catch (err) {
@@ -707,20 +713,24 @@ function createOnlineService(io, deps) {
             if (s.bot || !deps.settleHype) continue;
             const r = rewards[s.playerId];
             hypes[s.playerId] = await Promise.resolve(deps.settleHype(s.playerId, s.hype, { pays: !match.story && !!r && !r.dailyCapReached,
-                cpu: bot ? { difficulty: bot.level || 'normal', ranked: match.mode === 'cpu_ranked', stars: bot.stars || null } : null }))
+                cpu: bot ? { difficulty: bot.level || 'normal', ranked: match.mode === 'cpu_ranked', stars: bot.stars || null, ghost: !!bot.ghost } : null }))
                 .catch(err => { console.error('[Online] Hype failed:', seat, err.message); return null; });
             if (r?.newKarat !== undefined) r.newKarat += hypes[s.playerId]?.karat || 0;
         }
         // Each deck's record, and the match for the balance dashboard
         for (const seat of ['player', 'opponent']) {
             const s = match.seats[seat];
-            if (!s.bot && s.setup?.deckId) deps.recordDeck?.(s.setup.deckId, !winnerSeat ? 'draw' : winnerSeat === seat ? 'win' : 'loss')?.catch?.(() => {});
+            const outcome = !winnerSeat ? 'draw' : winnerSeat === seat ? 'win' : 'loss';
+            if (s.ghost) deps.recordGhost?.(s.ghost, outcome)?.catch?.(() => {});
+            if (s.bot || !s.setup?.deckId) continue;
+            const foe = match.story ? null : await deckClan(match.seats[other(seat)].setup);   // (a story foe isn't a clan's deck: only the totals)
+            deps.recordDeck?.(s.setup.deckId, outcome, { foe, mode: match.mode })?.catch?.(err => console.error('[Online] Deck record failed:', err.message));
         }
         try {
             const side = async (seat) => {
                 const s = match.seats[seat];
                 return { bot: !!s.bot, level: s.level || null, clan: await deckClan(s.setup), leader: s.setup?.leader || '',
-                    deck: [...new Set((s.setup?.deck || []).map(x => x.id))], drawn: [...s.drawn], played: [...s.played],
+                    deck: [...new Set((s.setup?.deck || []).map(x => x?.id ?? x))], drawn: [...s.drawn], played: [...s.played],
                     won: winnerSeat === seat };
             };
             await deps.recordStats?.({ id: match.id, mode: match.mode, version: GAME_VERSION,
@@ -871,8 +881,48 @@ function createOnlineService(io, deps) {
 
     function leaveQueue(playerId) {
         const i = queue.findIndex(e => e.playerId === playerId);
-        if (i >= 0) queue.splice(i, 1);
+        if (i >= 0) clearTimeout(queue.splice(i, 1)[0].ghostTimer);
         return i >= 0;
+    }
+
+    /** Into the queue, and told so. With nobody there for a while, they're offered ghosts (and go on waiting). */
+    function enqueue(entry) {
+        queue.push(entry);
+        emitTo(entry.playerId, 'mp:queued', { position: queue.filter(e => e.mode === entry.mode).length, ranked: entry.mode === 'ranked' });
+        entry.ghosts = null;
+        clearTimeout(entry.ghostTimer);
+        if (deps.ghosts) entry.ghostTimer = setTimeout(() => offerGhosts(entry).catch(err => console.error('[Online] Ghosts failed:', err.message)),
+            (deps.ghostSecs ?? ghosts.AFTER_SECS) * 1000);
+    }
+
+    // ── Ghosts (economy/ghosts.js): other players' decks, played by the CPU ──
+    /** Up to three of them to pick from, of different clans where there are any. */
+    async function offerGhosts(entry) {
+        const found = [], more = [];
+        for (const who of await deps.ghosts(entry.playerId, entry.profile.level)) {
+            if (found.length >= ghosts.OFFERED || !queue.includes(entry)) break;
+            const g = await prepare(who.id).then(x => ({ ...x, wins: Number(who.wins) || 0, losses: Number(who.losses) || 0 }), () => null);   // (a deck that can't be played: the next)
+            if (g) (found.some(f => f.profile.clan === g.profile.clan) ? more : found).push(g);
+        }
+        found.push(...more.slice(0, ghosts.OFFERED - found.length));
+        if (!found.length || !queue.includes(entry)) return;   // (they've left, or found somebody)
+        entry.ghosts = found;
+        emitTo(entry.playerId, 'mp:ghosts', { ranked: entry.mode === 'ranked', ghosts: found.map(g => ({
+            id: g.playerId, username: g.profile.username, level: g.profile.level, avatar_url: g.profile.avatar_url,
+            title: g.profile.title || null, border_tier: g.profile.border_tier || null, rank: g.profile.rank || null,
+            clan: g.profile.clan || null, clan_level: g.profile.clan_level || null, leader: g.setup.leader || null,
+            wins: g.wins, losses: g.losses })) });
+    }
+
+    /** One of the ghosts they were offered: out of the queue and at it. */
+    async function startGhost(me, id) {
+        const entry = queue.find(e => e.playerId === me);
+        const g = entry?.ghosts?.find(x => x.playerId === id);
+        if (!g) throw new Error('That ghost has gone. Search again for others.');
+        leaveQueue(me);
+        const { playerId, setup, profile } = g;
+        await startMatch(entry, { playerId: `cpu:${randomUUID()}`, bot: true, ghost: playerId, level: ghosts.levelFor(entry.profile.level), setup,
+            profile: { ...profile, username: `${profile.username}'s ghost`, bot: true, subtitle: 'GHOST  ·  PLAYED BY THE CPU' } }, 'cpu_ghost');
     }
 
     function register(socket, playerData) {
@@ -902,8 +952,7 @@ function createOnlineService(io, deps) {
                 leaveQueue(rival.playerId);
                 startRps(rival, entry, mode);
             } else {
-                queue.push(entry);
-                socket.emit('mp:queued', { position: waiting(), ranked: mode === 'ranked' });
+                enqueue(entry);
             }
         });
 
@@ -930,6 +979,16 @@ function createOnlineService(io, deps) {
                 const level = ranked === true ? 'hard' : gang?.ai || (['easy', 'normal', 'hard'].includes(difficulty) ? difficulty : 'normal');
                 const rules = gang ? { ...(gang.morale ? { morale: { opponent: gang.morale } } : {}), ...(gang.edge ? { edge: { opponent: gang.edge } } : {}) } : null;
                 await startMatch(entry, await cpuSeat(ranked === true, level, me, gang), ranked === true ? 'cpu_ranked' : 'cpu', null, null, arena, rules);
+            } catch (err) {
+                socket.emit('mp:error', { message: err.message || 'Could not start the match.' });
+            }
+        });
+
+        // One of the ghosts offered while nobody's in the queue (mp:ghosts)
+        socket.on('mp:ghost', async ({ id } = {}) => {
+            if (busy(me)) return;   // (somebody real turned up as they picked: that match is on)
+            try {
+                await startGhost(me, id);
             } catch (err) {
                 socket.emit('mp:error', { message: err.message || 'Could not start the match.' });
             }
@@ -1152,7 +1211,7 @@ async function deckClan(setup) {
     const { getCard } = await engine;
     const count = {};
     for (const spec of setup?.deck || []) {
-        const clan = getCard(spec.id)?.clan;
+        const clan = getCard(spec?.id ?? spec)?.clan;   // (a CPU's deck is just the ids)
         if (clan && clan !== 'neutral') count[clan] = (count[clan] || 0) + 1;   // (Neutral cards aren't a clan)
     }
     return Object.keys(count).sort((a, b) => count[b] - count[a])[0] || null;

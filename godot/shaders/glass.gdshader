@@ -9,6 +9,7 @@ uniform float cut = 0.0;                                    // a cut plate (UI.b
 uniform float blur = 9.0;                                   // px
 uniform vec4 tint : source_color = vec4(0.03, 0.03, 0.08, 0.6);
 uniform float sheen = 0.05;
+uniform vec4 ink : source_color = vec4(0.6, 0.7, 1.0, 0.0); // the comic's dots in its bottom-right corner (as ui/plate.gd's), its alpha how strongly
 
 varying vec2 local;
 
@@ -44,5 +45,16 @@ void fragment() {
 	}
 	vec3 col = mix(acc / wsum, tint.rgb, tint.a);
 	col += sheen * smoothstep(0.4, 0.0, local.y / max(rect_size.y, 1.0));
+	if (ink.a > 0.0) {
+		vec2 reach = min(vec2(720.0, 450.0), rect_size * vec2(0.8, 0.85));
+		float pitch = 11.0 * clamp(min(rect_size.x / 900.0, rect_size.y / 560.0), 0.62, 1.0);
+		vec2 q = rect_size - local;
+		vec2 g = (floor(vec2(q.x + q.y, q.x - q.y) * 0.70711 / pitch) + 0.5) * pitch;
+		vec2 c = vec2(g.x + g.y, g.x - g.y) * 0.70711;
+		float v = pow(clamp(1.0 - (c.x / reach.x + c.y / reach.y), 0.0, 1.0), 0.8);
+		float aa = max(fwidth(local.x), 0.35);
+		float dot_ = clamp((v * pitch * 0.52 - length(q - c)) / aa + 0.5, 0.0, 1.0) * clamp(v * 6.0, 0.0, 1.0);
+		col += ink.rgb * ink.a * dot_;
+	}
 	COLOR = vec4(col, mask);
 }

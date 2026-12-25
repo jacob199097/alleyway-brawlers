@@ -7,7 +7,7 @@ const DIR := "res://shaders/"
 ## The dearest first. (A new shader for a match: its name here)
 const SHADERS := ["card_live", "card", "status", "mat_alive", "arena_glow", "arena_fog", "arena_warp", "arena_beam", "fx_fire", "fx_smoke",
 	"fx_comet", "fx_rift", "fx_runes", "fx_beam", "fx_vortex", "spin_disc", "neon_glow", "season_border", "glass", "post", "comic",
-	"wipe", "shine", "backdrop", "room", "pack_foil", "pack_stage"]
+	"wipe", "shine", "backdrop", "room", "pack_foil", "pack_stage", "ghost"]
 
 var done := false
 var _left: Array = []

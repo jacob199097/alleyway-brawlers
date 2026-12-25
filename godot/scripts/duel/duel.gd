@@ -88,6 +88,7 @@ const AttackArrow := preload("res://scripts/duel/attack_arrow.gd")
 const Tutorial := preload("res://scripts/duel/tutorial.gd")
 const Puzzle := preload("res://scripts/duel/puzzle.gd")
 const Keywords := preload("res://scripts/keywords.gd")
+const GhostLook := preload("res://scripts/ui/ghost_look.gd")   # (another player's deck, played by the CPU)
 const Weight := preload("res://scripts/duel/weight_fx.gd")   # (how hard a card lands, and on what)
 const ArenaRoulette := preload("res://scripts/ui/arena_roulette.gd")
 const Plate := preload("res://scripts/ui/plate.gd")
@@ -457,7 +458,9 @@ func _ready() -> void:
 		var opp_title = opp.get("title")
 		if opp.get("bot", false) or str(opp.get("avatar_url", "")) == "cpu":   # (a CPU: who it is, no level or "ONLINE")
 			_build_panel("opponent", $HUD/UI/OppPanel, str(opp.get("username", "CPU")).to_upper().left(18),
-				str(opp.get("avatar_url")) if opp.get("avatar_url") else "cpu", str(opp.get("subtitle", "CPU OPPONENT")).to_upper(), 0, int(opp.get("stars", 0)))
+				str(opp.get("avatar_url")) if opp.get("avatar_url") else "cpu", "PLAYED BY THE CPU" if GhostLook.is_ghost(opp) else str(opp.get("subtitle", "CPU OPPONENT")).to_upper(), 0, int(opp.get("stars", 0)))
+			if GhostLook.is_ghost(opp):   # (another player's deck, played by the CPU: backend/economy/ghosts.js)
+				GhostLook.on(_panels.opponent.pic)
 		else:
 			_build_panel("opponent", $HUD/UI/OppPanel, str(opp.get("username", "RIVAL")).to_upper().left(12),
 				str(opp.get("avatar_url")) if opp.get("avatar_url") else "",
@@ -640,6 +643,14 @@ func _match_intro(effect_title := "") -> void:
 		v.z_index = 430
 		v.position = spots[side] + Vector2(-1200.0 if left else 1200.0, 0.0)
 		v.move_to(spots[side], 2.6, 0.0, 0.45, Tween.TRANS_BACK)
+		if GhostLook.is_ghost(_intro_profile(side)):   # (a ghost's leader: half there, in its own cold light)
+			band.modulate = Color(GhostLook.TINT, 0.0)
+			Sfx.play("ghost", 0.9, -2.0)
+			var haunt := v.create_tween()
+			haunt.tween_property(v, "modulate", Color(0.62, 1.0, 0.98, 0.45), 0.0)
+			haunt.tween_property(v, "modulate", Color(0.72, 1.0, 0.98, 0.9), 0.9).set_trans(Tween.TRANS_SINE)
+			haunt.tween_property(v, "modulate", Color(0.62, 1.0, 0.98, 0.6), 0.5).set_trans(Tween.TRANS_SINE)
+			haunt.tween_property(v, "modulate", Color.WHITE, 1.0).set_trans(Tween.TRANS_SINE)
 		# Its name, its clan (emblem and name) and whose it is, under it
 		var box := VBoxContainer.new()
 		box.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -657,6 +668,7 @@ func _match_intro(effect_title := "") -> void:
 		clan_row.alignment = BoxContainer.ALIGNMENT_CENTER
 		clan_row.add_theme_constant_override("separation", 10)
 		clan_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_intro_band(clan_row)
 		var em := UI.texture_rect(UI.clan_emblem(str(v.card.get("clan", ""))), Vector2(40, 40))
 		clan_row.add_child(em)
 		var clan_l := _label(26, col.lightened(0.3), true)
@@ -879,12 +891,22 @@ func _intro_rivalry(layer: Node, at: Vector2) -> Control:
 	return box
 
 
+## Their leader's totem stands behind these words: a dark band, fading out at both ends, keeps them readable.
+static func _intro_band(row: Control) -> void:
+	var dark := GradientTexture2D.new()
+	dark.gradient = Gradient.new()
+	dark.gradient.offsets = PackedFloat32Array([0.0, 0.2, 0.8, 1.0])
+	dark.gradient.colors = PackedColorArray([Color(0.01, 0.01, 0.03, 0.0), Color(0.01, 0.01, 0.03, 0.82), Color(0.01, 0.01, 0.03, 0.82), Color(0.01, 0.01, 0.03, 0.0)])
+	row.draw.connect(func(): row.draw_texture_rect(dark, Rect2(Vector2(0, -6), row.size + Vector2(0, 12)), false))
+
+
 func _intro_plate(side: String, prof: Dictionary, col: Color) -> Control:
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 14)
 	row.size = Vector2(620, 0)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_intro_band(row)
 	var frame := PanelContainer.new()
 	var fb := UI.box(Color(0, 0, 0, 0.5), col, 3, 10)
 	for m in ["content_margin_left", "content_margin_right", "content_margin_top", "content_margin_bottom"]:
@@ -893,6 +915,8 @@ func _intro_plate(side: String, prof: Dictionary, col: Color) -> Control:
 	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var pic := UI.texture_rect(UI.avatar(prof.get("avatar_url")), Vector2(84, 84), true)
 	UI.season_border(pic, prof.get("border_tier"), 84.0)   # (their season border)
+	if GhostLook.is_ghost(prof):
+		GhostLook.on(pic)
 	frame.add_child(pic)
 	row.add_child(frame)
 	var info := VBoxContainer.new()
@@ -910,6 +934,11 @@ func _intro_plate(side: String, prof: Dictionary, col: Color) -> Control:
 	if prof.get("bot", false):
 		var what := _label(20, Color(0.85, 0.87, 0.95), true)
 		what.text = str(prof.get("subtitle", "CPU OPPONENT")).to_upper()
+		if GhostLook.is_ghost(prof):
+			what.label_settings.font_color = GhostLook.TINT
+			var g := UI.icon("ghost", 30)
+			if g:
+				line.add_child(g)
 		line.add_child(what)
 		return row
 	var level := int(prof.get("level", 1))
@@ -9513,7 +9542,7 @@ func _build_panel(side: String, p: Panel, display_name: String, avatar: String, 
 	flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	p.add_child(flash)
 	_panels[side] = {"root": p, "morale": morale, "bar": bar, "auth": auth, "piles": piles,
-		"flash": flash, "shown": float(DuelState.START_MORALE), "base": p.position}
+		"flash": flash, "shown": float(DuelState.START_MORALE), "base": p.position, "pic": av}
 
 
 func _set_morale(side: String, value: int) -> void:

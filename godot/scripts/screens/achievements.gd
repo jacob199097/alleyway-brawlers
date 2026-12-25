@@ -32,7 +32,7 @@ func _ready() -> void:
 	for f in [["all", "ALL"], ["todo", "TO DO"], ["done", "UNLOCKED"]]:
 		var b := Button.new()
 		b.text = f[1]
-		b.toggle_mode = true
+		UI.tab(b)
 		b.custom_minimum_size = Vector2(150, 50)
 		b.add_theme_font_size_override("font_size", 18)
 		var key: String = f[0]
@@ -114,11 +114,21 @@ func _row(a: Dictionary) -> Control:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 18)
 	p.add_child(row)
-	var icon := UI.achievement_icon(got, 60, UI.GOLD if got else Color(0.45, 0.47, 0.6))
-	icon.custom_minimum_size = Vector2(64, 0)
-	if icon is Label:
-		icon.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	row.add_child(icon)
+	# What it's about (its clan's emblem, or a picture by its words), dim until it's done, with a lock or a trophy on its corner
+	var emblem: Texture2D = UI.clan_emblem(str(a.clan)) if a.get("clan") is String else null
+	var icon: Control = UI.texture_rect(emblem, Vector2(60, 60)) if emblem else UI.icon(UI.about("%s %s" % [a.get("desc", ""), a.get("name", "")], "star"), 60)
+	if icon == null:
+		icon = UI.achievement_icon(got, 60, UI.GOLD if got else Color(0.45, 0.47, 0.6))
+	else:
+		icon.modulate = Color.WHITE if got else Color(0.46, 0.49, 0.66)
+		var mark := UI.achievement_icon(got, 32, UI.GOLD)
+		mark.modulate = Color.WHITE if got else Color(1.9, 1.9, 1.8)   # (its picture's dimmed: the lock isn't)
+		mark.position = Vector2(38, 36)
+		icon.add_child(mark)
+	var at := CenterContainer.new()
+	at.custom_minimum_size = Vector2(72, 0)
+	at.add_child(icon)
+	row.add_child(at)
 	if got:   # (a trophy that catches the light now and then)
 		var shine := icon.create_tween().set_loops()
 		shine.tween_interval(randf_range(2.0, 6.0))

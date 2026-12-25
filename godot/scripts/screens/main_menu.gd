@@ -13,6 +13,7 @@ var _first_known := false      # the server has answered GET /api/quests (or can
 var _shop_sign: Control
 var _pack_tag: PanelContainer  # "2 FREE PACKS" on the shop's sign
 const Puzzle := preload("res://scripts/duel/puzzle.gd")
+const WhatsNew := preload("res://scripts/ui/whats_new.gd")
 
 
 func _low() -> bool:
@@ -47,6 +48,7 @@ func _ready() -> void:
 		await load("res://scripts/ui/seasons.gd").claim_waiting(self)   # (a finished season's reward)
 		if not is_inside_tree():
 			return
+		_ghost_news()
 	_patch_notes(returning)
 	if Game.offline:
 		var l := UI.label("OFFLINE  ·  vs CPU, or friends nearby (PLAY, then NEARBY)  ·  nothing is saved", 22, UI.PURPLE, true)
@@ -54,6 +56,40 @@ func _ready() -> void:
 		l.position = Vector2(0, UI.frame().y - 40)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		add_child(l)
+
+
+## What your ghost got up to while you were away (backend/economy/ghosts.js): said once, in the corner.
+func _ghost_news() -> void:
+	var g = Game.player.get("ghost")
+	var news: Dictionary = g.get("news", {}) if g is Dictionary and g.get("news") is Dictionary else {}
+	var won := int(news.get("wins", 0))
+	var lost := int(news.get("losses", 0))
+	if won + lost == 0:
+		return
+	g.news = {"wins": 0, "losses": 0}
+	Api.request("POST", "/api/profile/ghost/told", {"wins": won, "losses": lost})
+	var look := preload("res://scripts/ui/ghost_look.gd")
+	var p := UI.panel(look.TINT, Color(0.02, 0.06, 0.09, 0.97))
+	p.custom_minimum_size = Vector2(460, 0)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 16)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.add_child(row)
+	var pic := UI.icon("ghost", 72)
+	if pic:
+		row.add_child(pic)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 2)
+	col.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(col)
+	col.add_child(UI.label("WHILE YOU WERE AWAY", 18, look.TINT, true))
+	var what := "Your ghost won all %d of its fights" % won if lost == 0 and won > 1 else "Your ghost fought and won" if lost == 0 else "Your ghost fought and lost" if won == 0 and lost == 1 \
+		else "Your ghost lost all %d of its fights" % lost if won == 0 else "Your ghost won %d of %d fights" % [won, won + lost]
+	col.add_child(UI.label(what, 24, Color.WHITE, true))
+	Net.corner_toast(p, "ghost", func():
+		Game.start_now = "decks"   # (profile.gd: straight to its DECKS)
+		Game.go("profile"), 8.0)
 
 
 ## First visit: the guided first duel, suggested once. True if they went to play it (or this screen's gone).
@@ -249,58 +285,13 @@ func _patch_notes(returning: bool) -> void:
 		_show_patch_notes(seen, mine)
 
 
-## The notes for every version after `seen` up to `mine` ("" seen: just `mine`).
+## The notes for every version after `seen` up to `mine` ("" seen: just `mine`): ui/whats_new.gd.
 func _show_patch_notes(seen: String, mine: String) -> void:
-	var all = JSON.parse_string(FileAccess.get_file_as_string("res://data/patch_notes.json"))
-	if not all is Array:
-		return
-	var lines: Array = []
-	for entry in all:
-		var v := str(entry.get("version", ""))
-		if _newer(v, mine) or (seen != "" and not _newer(v, seen)):
-			continue   # not out yet, or seen already
-		if seen == "" and v != mine:
-			continue   # first time we track it: just this version
-		lines.append("[b][color=#f4d35e]%s[/color][/b]" % v)
-		for n in entry.get("notes", []):
-			lines.append("•  " + str(n))
-		lines.append("")
-	if lines.is_empty():
+	var versions: Array = WhatsNew.since(seen, mine)
+	if versions.is_empty():
 		return
 	await get_tree().create_timer(0.7).timeout
-	var dlg := UI.dialog(self, "WHAT'S NEW", "", [["GOT IT", func(): pass, UI.GREEN]], UI.BLUE)
-	var col: VBoxContainer = dlg.get_child(0).get_child(0)
-	var text := RichTextLabel.new()
-	text.bbcode_enabled = true
-	text.fit_content = true
-	text.custom_minimum_size = Vector2(1000, 0)
-	text.add_theme_font_size_override("normal_font_size", UI.text_size(21))
-	text.add_theme_font_size_override("bold_font_size", UI.text_size(24))
-	text.text = "
-".join(lines)
-	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(1020, minf(620.0 - UI.cut(), 34.0 * lines.size()))
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.add_child(text)
-	col.add_child(scroll)
-	col.move_child(scroll, 1)
-	await get_tree().process_frame
-	var p: Control = dlg.get_child(0)
-	p.reset_size()
-	p.position = (UI.frame() - p.size) / 2
-	p.pivot_offset = p.size / 2
-
-
-## a > b, for versions like "0.6.1".
-static func _newer(a: String, b: String) -> bool:
-	var x := a.split(".")
-	var y := b.split(".")
-	for i in maxi(x.size(), y.size()):
-		var p := int(x[i]) if i < x.size() else 0
-		var q := int(y[i]) if i < y.size() else 0
-		if p != q:
-			return p > q
-	return false
+	WhatsNew.open(self, versions)
 
 
 func _unhandled_input(e: InputEvent) -> void:
@@ -314,13 +305,24 @@ static func _bar(x: float, y: float) -> Vector2:
 	return Vector2(x, y) * BAR_SCALE
 
 
-## The game's version, small in the bottom-left corner: the signs and messages have the other (what to quote when something goes wrong).
+## The game's version, small in the bottom-left corner: the signs and messages have the other (what to quote when something goes
+## wrong). Clicked, it shows what the last few versions brought.
 func _version_label() -> void:
-	var v := UI.label("v" + str(ProjectSettings.get_setting("application/config/version", "")), 18, Color(1, 1, 1, 0.45))
-	v.size = Vector2(300, 24)
-	v.position = Vector2(20, UI.frame().y - 32)
-	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(v)
+	var b := Button.new()
+	b.flat = true
+	b.text = "v%s  ·  WHAT'S NEW" % str(ProjectSettings.get_setting("application/config/version", ""))
+	b.add_theme_font_size_override("font_size", 18)
+	b.add_theme_color_override("font_color", Color(1, 1, 1, 0.5))
+	b.add_theme_color_override("font_hover_color", UI.GOLD)
+	for state in ["normal", "hover", "pressed", "focus"]:
+		b.add_theme_stylebox_override(state, StyleBoxEmpty.new())
+	b.position = Vector2(20, UI.frame().y - 42)
+	b.size = Vector2(190, 34)
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	b.pressed.connect(func():
+		Sfx.play("click")
+		WhatsNew.open(self, WhatsNew.latest()))
+	add_child(b)
 
 
 func _build_bar(p: Dictionary) -> void:

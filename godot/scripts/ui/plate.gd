@@ -21,6 +21,14 @@ extends StyleBox
 @export var depth := 1.0: set = _set_depth
 ## The bright chips on the cuts and the lit top edge (off for bars and small marks)
 @export var trim := true: set = _set_trim
+## How strongly the comic's dots are printed into a big panel's bottom-right corner, in its edge's colour (0: none)
+@export var dots := 1.0: set = _set_dots
+
+const DOTS := "res://assets/ui_dots.png"   # (tools/make_dots.py)
+const DOTS_SIZE := Vector2(720, 450)
+const DOTS_FROM := Vector2(300, 190)       # (a panel smaller than this has none)
+static var _dots_tex: Texture2D
+static var _dots_asked := false
 
 ## StyleBoxFlat's name for the radius (glass() reads it)
 var corner_radius_top_left: int:
@@ -39,6 +47,7 @@ func _set_center(v: bool) -> void: draw_center = v; emit_changed()
 func _set_bar(v: float) -> void: bar = v; emit_changed()
 func _set_depth(v: float) -> void: depth = v; emit_changed()
 func _set_trim(v: bool) -> void: trim = v; emit_changed()
+func _set_dots(v: float) -> void: dots = v; emit_changed()
 
 
 func set_border_width_all(w: float) -> void:
@@ -117,6 +126,8 @@ func _draw(item: RID, rect: Rect2) -> void:
 		rs.canvas_item_add_polygon(item, pts, cols)
 	var m := minf(rect.size.x, rect.size.y)
 	var big := cut_for(radius, rect.size)
+	if dots > 0.0 and trim and bar <= 0.0 and big > 0.0 and draw_center and bg_color.a > 0.5 and rect.size.x >= DOTS_FROM.x and rect.size.y >= DOTS_FROM.y:
+		_print_dots(item, rect, pts)
 	var bw := border_width if border_color.a > 0.0 else 0.0
 	var detail := trim and big > 0.0 and m >= 34.0
 	# The bar along the bottom (buttons)
@@ -147,6 +158,25 @@ func _draw(item: RID, rect: Rect2) -> void:
 		var e := rect.end
 		rs.canvas_item_add_line(item, Vector2(p.x + i, p.y + big + i * 0.4), Vector2(p.x + big + i * 0.4, p.y + i), chip, w, true)
 		rs.canvas_item_add_line(item, Vector2(e.x - i, e.y - big - i * 0.4), Vector2(e.x - big - i * 0.4, e.y - i), chip, w, true)
+
+
+## The dots in a big panel's bottom-right corner: how a comic shades a flat colour.
+func _print_dots(item: RID, rect: Rect2, outline: PackedVector2Array) -> void:
+	if not _dots_asked:
+		_dots_asked = true
+		_dots_tex = load(DOTS) if ResourceLoader.exists(DOTS) else null
+	if _dots_tex == null:
+		return
+	var k := clampf(minf(rect.size.x / 900.0, rect.size.y / 560.0), 0.62, 1.0)
+	var at := Rect2(rect.end - DOTS_SIZE * k, DOTS_SIZE * k)
+	var ink := Color(border_color.lightened(0.15), 0.085 * dots)
+	var near := at.intersection(rect)
+	var frame := PackedVector2Array([near.position, Vector2(near.end.x, near.position.y), near.end, Vector2(near.position.x, near.end.y)])
+	for part in Geometry2D.intersect_polygons(outline, frame):
+		var uvs := PackedVector2Array()
+		for p in part:
+			uvs.append((p - at.position) / at.size)
+		RenderingServer.canvas_item_add_polygon(item, part, PackedColorArray([ink]), uvs, _dots_tex.get_rid())
 
 
 ## A band between two outlines of the same shape, one colour at the inner edge and one at the outer.
