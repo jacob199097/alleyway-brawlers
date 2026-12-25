@@ -300,7 +300,7 @@ func _arena_play(s: Dictionary, data: Dictionary) -> Dictionary:
 	var out := {"do": what}
 	if what == "poke":
 		var n = data.get("n")
-		if not str(data.get("on", "")) in ["mark", "part", "prop"] or not (n is int or n is float) or not (n >= 0 and n < 200):
+		if not str(data.get("on", "")) in ["mark", "part", "prop", "folk"] or not (n is int or n is float) or not (n >= 0 and n < 200):
 			return {}
 		out.on = str(data.on)
 		out.n = int(n)

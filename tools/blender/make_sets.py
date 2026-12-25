@@ -98,6 +98,7 @@ class Set:
         self.roads, self.names = [], {}    # its streets and its districts, for the game: [which way, x, y, z], name -> (x, y)
         self.touches = []                  # [what, x, y, z, how big]: what a player can poke in a match (arena_3d.gd TOUCH)
         self.lives = []                    # lights that come and go, and steam (godot/scripts/duel/arena_folk.gd): [kind, x, y, z, colour, how big (cm), a number of its own]
+        self.signs = None                  # a list, if what lies and hangs about is to keep off its signs (set_fine.py): [where, half as wide, half as high]
         self.under, self.table = self.bm, ""   # (what stands there without a match's own things)
 
     def mesh(self, m):

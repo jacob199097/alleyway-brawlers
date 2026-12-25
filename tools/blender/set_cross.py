@@ -363,8 +363,8 @@ def walk_light(s, x, y, turn, col, z0=UP):
     spun(s, m, q, [(0.13, 0), (0.12, 0.10), (0.050, 0.16), (0.045, 1.25), (0, 1.25)], steps=16)
     box(s, m, q, 0.30, 0.22, 0.60, (0, 0, 1.12), 0.02)
     slab(s, S("plaster", "0c0c10"), q, 0.25, 0.012, 0.54, (0, -0.112, 1.42))
-    for z, c, k in ((1.55, "ff3828", "ff3020"), (1.29, "40ff90", "30ff80")):
-        g = Glow(c, 0.30)
+    for z, c, k in ((1.55, "4c1410", "ff3020"), (1.29, "103c26", "30ff80")):
+        g = Glow(c, 0.05)
         spun(s, g, q, [(0, 0.004), (0.026, 0.004), (0.026, 0)], (0, -0.119, z + 0.075), RX(HALF), 12)
         slab(s, g, q, 0.060, 0.004, 0.075, (0, -0.121, z + 0.010))
         for e in (-1, 1):
@@ -476,12 +476,12 @@ def crossroads(s):                                                    # noqa: F8
     w, dk = S("plaster", "6e6e76"), S("asphalt", "5c5c64")
     c = (0.0, 0.8)
     for r_, z in ((0.62, 0.012), (0.80, 0.004)):
-        s.turned(S("plates", "808088"), *c, 0, [(0, z + 0.012), (r_ - 0.03, z + 0.012), (r_, z)], 40)
+        s.turned(paint("S|plates|808088|clean"), *c, 0, [(0, z + 0.012), (r_ - 0.03, z + 0.012), (r_, z)], 40)
     for k in range(4):
-        f.ring(S("plates", "505058"), 0.14 + 0.13 * k, 0.05, c, up=0.034)
+        f.ring(paint("S|plates|505058|clean"), 0.14 + 0.13 * k, 0.05, c, up=0.034)
     for k in range(8):
         a = TAU * k / 8
-        f.band(S("plates", "505058"), [(c[0] + 0.1 * math.cos(a), c[1] + 0.1 * math.sin(a)), (c[0] + 0.58 * math.cos(a), c[1] + 0.58 * math.sin(a))], 0.035, 0.034)
+        f.band(paint("S|plates|505058|clean"), [(c[0] + 0.1 * math.cos(a), c[1] + 0.1 * math.sin(a)), (c[0] + 0.58 * math.cos(a), c[1] + 0.58 * math.sin(a))], 0.035, 0.034)
     for i in range(8):
         for x in (-5.45, 5.45):
             f.band(w, [(x - 0.55, -2.55 + 0.85 * i), (x + 0.55, -2.55 + 0.85 * i)], 0.42, worn=0.35)

@@ -4,11 +4,14 @@ extends Control
 ## the eye to the middle. Built by UI.background(). The alley in winter (scripts/holiday.gd): snow for the rain. A picture with a map of itself (assets/film/<picture>_z.png:
 ## tools/blender/render_rooms.py for the filmed rooms, tools/live_art/make_rooms.py for the painted ones) has
 ## depth: near things slide past far ones, wet floors shiver, lamps breathe (room.gdshader). And somebody goes about in it now and then, or spars all
-## the time (tools/blender/clips.py: film/<picture>_p.webp, every frame of them; data/clips.json, where each goes).
+## the time (tools/blender/clips.py: film/<picture>_p.webp, every frame of them; data/clips.json, where each goes). Others stay there: they serve, mend, sort,
+## watch (film/<picture>_q.webp; the same file's `stay`, which knows where its fires and its steam are too: those are drawn by room.gdshader, on phones as well).
 
+const Watchers := preload("res://scripts/ui/watchers.gd")
 const Holiday := preload("res://scripts/holiday.gd")
 const PARALLAX := 22.0   # px the art shifts toward the mouse at the screen edge
 const OVERSCAN := 1.07   # art is drawn slightly larger so the drift never shows an edge
+const MANY := 34         # (as many as room.gdshader has room for)
 const LEAN := Vector2(0.030, 0.018)   # how far the nearest things slide against the farthest, the mouse at an edge (of the picture)
 
 var _art: TextureRect
@@ -20,6 +23,14 @@ var _sheet := ""            # (their frames' picture, loading off to one side)
 var _doing := -1            # which of them is going on
 var _since := 0.0           # for how long; below 0: how long until
 var _shown := -1
+var _stay: Array = []       # who's there all the time (scripts/ui/watchers.gd), the farthest first
+var _stay_sheet := ""       # (their frames' picture, on its way)
+var _stay_on := Vector2.ONE # how big that is
+var _stay_at: Array = []    # ... and where each of them is now, in the picture and on the sheet
+var _stay_from: Array = []
+var _crowd := 0             # how many of them watch something
+var _next_up := 2.0         # when one of those gets carried away
+var _r := RandomNumberGenerator.new()
 var _rain_p: CPUParticles2D
 var _embers_p: CPUParticles2D
 var _t := 0.0
@@ -39,10 +50,12 @@ func setup(texture: Texture2D, dim: float, rain := true) -> Control:
 	_art.pivot_offset = _art.size / 2
 	_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_art)
-	var film := "film/" + texture.resource_path.get_file().get_basename() if texture and not Game.battery_saver() else ""
+	var picture := texture.resource_path.get_file().get_basename() if texture else ""
+	var film := "film/" + picture if picture != "" and not Game.battery_saver() else ""
+	var stays: Dictionary = _known(picture).get("stay", {})
 	var map: Texture2D = UI.tex(film + "_z.png") if film != "" else null
 	var stirs: Texture2D = UI.tex(film + "_s.png") if film != "" else null   # what sways in it (tools/blender/sways.py): phones have this one only
-	if map or stirs:
+	if map or stirs or stays.has("fires"):
 		_room = ShaderMaterial.new()
 		_room.shader = preload("res://shaders/room.gdshader")
 		_deep = map != null
@@ -55,8 +68,9 @@ func setup(texture: Texture2D, dim: float, rain := true) -> Control:
 			_room.set_shader_parameter("sway_kinds", stirs)
 			_room.set_shader_parameter("swaying", true)
 		_art.material = _room
+		_burn(stays)
 		if map and not Game.mobile() and not Game.settings.get("photosensitive", false):
-			_people(texture.resource_path.get_file().get_basename())
+			_people(picture)
 	var veil := ColorRect.new()
 	veil.color = Color(0, 0, 0, dim)
 	veil.size = size
@@ -93,23 +107,117 @@ func fill_frame(m: Vector2) -> void:
 static var _all := {}   # data/clips.json
 
 
-func _people(picture: String) -> void:
+static func _known(picture: String) -> Dictionary:
 	if _all.is_empty():
 		var got = JSON.parse_string(FileAccess.get_file_as_string("res://data/clips.json")) if FileAccess.file_exists("res://data/clips.json") else null
 		_all = got if got is Dictionary else {"": {}}
+	return _all.get(picture, {})
+
+
+## What burns there and what steams.
+func _burn(stays: Dictionary) -> void:
+	var fires: Array = stays.get("fires", []).slice(0, 8)
+	if not fires.is_empty():
+		var at := []
+		var hues := []
+		var order := []
+		for f in fires:
+			var far := clampf(log(clampf(float(f.far) - 0.35, 1.5, 45.0) / 1.5) / log(30.0), 0.0, 1.0)   # (as the picture's map has it: render_rooms.py depth_map)
+			at.append(Vector4(f.at[0], f.at[1], f.tall, far - 0.004))
+			hues.append(Color(str(f.tint)))
+			order.append(0)
+		_room.set_shader_parameter("flames", load("res://assets/live/fx.webp"))
+		_room.set_shader_parameter("fire_at", at)
+		_room.set_shader_parameter("fire_tint", hues)
+		_room.set_shader_parameter("fire_order", order)
+		_room.set_shader_parameter("fire_n", fires.size())
+	var steam: Array = stays.get("steam", []).slice(0, 4)
+	if not steam.is_empty() and not Game.battery_saver():
+		_room.set_shader_parameter("steam_at", steam.map(func(q): return Vector4(q[0], q[1], q[2], q[3])))
+		_room.set_shader_parameter("steam_n", steam.size())
+
+
+func _people(picture: String) -> void:
+	_about = _known(picture)
 	var path := "res://assets/film/%s_p.webp" % picture
-	if not _all.has(picture) or not ResourceLoader.exists(path):
-		return
-	_about = _all[picture]
-	_clips = _about.clips
-	_sheet = path
-	ResourceLoader.load_threaded_request(path)
+	if not _about.get("clips", []).is_empty() and ResourceLoader.exists(path):
+		_clips = _about.clips
+		_sheet = path
+		ResourceLoader.load_threaded_request(path)
+	var others := path.replace("_p.webp", "_q.webp")
+	if _about.get("stay", {}).has("who") and ResourceLoader.exists(others):
+		_stay_sheet = others
+		ResourceLoader.load_threaded_request(others)
 
 
 func _exit_tree() -> void:
-	if _sheet != "":   # (asked for, and not taken yet)
-		ResourceLoader.load_threaded_get(_sheet)
-		_sheet = ""
+	for path in [_sheet, _stay_sheet]:
+		if path != "":   # (asked for, and not taken yet)
+			ResourceLoader.load_threaded_get(path)
+	_sheet = ""
+	_stay_sheet = ""
+
+
+## Those who stay: here they are.
+func _settle() -> void:
+	var sheet = ResourceLoader.load_threaded_get(_stay_sheet)
+	_stay_sheet = ""
+	if not sheet is Texture2D:
+		return
+	_r.randomize()
+	var stays: Dictionary = _about.stay
+	_stay_on = Vector2(stays.sheet[0], stays.sheet[1])
+	for c in stays.who.slice(0, MANY):
+		var w := Watchers.fresh(c.frames, int(c.get("calm", 0)), _r)
+		w.round = c.kind == "round"
+		w.far = float(c.far)
+		w.foot = float(c.frames[0][1]) + float(c.frames[0][3])
+		if w.round:
+			w.f = _r.randf() * c.frames.size()
+			w.rate = float(stays.fps) * _r.randf_range(0.92, 1.06)
+		else:
+			_crowd += 1
+		_stay.append(w)
+		_stay_at.append(Vector4.ZERO)
+		_stay_from.append(Vector4.ZERO)
+	_room.set_shader_parameter("stay", sheet)
+	_room.set_shader_parameter("fire_order", stays.get("fires", []).slice(0, 8).map(func(f): return _stay.filter(func(w): return w.far >= float(f.far)).size()))
+	_stay_on_with(0.0)
+	_room.set_shader_parameter("stay_n", _stay.size())
+
+
+## ... and go on with what they do.
+func _stay_on_with(delta: float) -> void:
+	var moved := false
+	var of := Vector4(_about.of[0], _about.of[1], _about.of[0], _about.of[1])
+	var on := Vector4(_stay_on.x, _stay_on.y, _stay_on.x, _stay_on.y)
+	for i in _stay.size():
+		var w: Dictionary = _stay[i]
+		var f := 0
+		if w.round:
+			w.f = fmod(w.f + delta * w.rate, w.frames.size())
+			f = int(w.f)
+		else:
+			f = Watchers.step(w, delta, 0.3, _r)
+		if f == w.shown:
+			continue
+		w.shown = f
+		moved = true
+		var q: Array = w.frames[f]
+		_stay_at[i] = Vector4(q[0], q[1], q[2], q[3]) / of
+		_stay_from[i] = Vector4(q[4], q[5], q[6], q[7]) / on
+	if moved:
+		_room.set_shader_parameter("stay_at", _stay_at)
+		_room.set_shader_parameter("stay_from", _stay_from)
+	_next_up -= delta
+	if _crowd > 0 and _next_up <= 0.0:   # (a handful in a room now and then; a crowd all the time, and all at once when there's something to see)
+		var lot := _stay.filter(func(w): return not w.round)
+		var much := 0.45 if _crowd > 8 and _r.randf() < 0.22 else 0.0
+		_next_up = _r.randf_range(5.0, 12.0) / clampf(_crowd / 5.0, 1.0, 6.0) + much * 3.0
+		Watchers.rouse(lot[_r.randi() % lot.size()], 0.0, _r.randf_range(0.5, 1.4), _r)
+		for w in lot:
+			if _r.randf() < much:
+				Watchers.rouse(w, _r.randf_range(0.0, 0.3), _r.randf_range(0.6, 1.6), _r)
 
 
 func _go_about(delta: float) -> void:
@@ -141,6 +249,10 @@ func _go_about(delta: float) -> void:
 		var on := Vector4(_about.sheet[0], _about.sheet[1], _about.sheet[0], _about.sheet[1])
 		_room.set_shader_parameter("clip_at", Vector4(f[0], f[1], f[2], f[3]) / of)
 		_room.set_shader_parameter("clip_from", Vector4(f[4], f[5], f[6], f[7]) / on)
+		var before := 0   # (they pass behind whoever stands nearer to us)
+		while before < _stay.size() and _stay[before].foot <= f[1] + f[3] + 6.0:
+			before += 1
+		_room.set_shader_parameter("clip_order", before)
 
 
 ## The next of them, after a while: never two at once.
@@ -156,6 +268,11 @@ func _process(delta: float) -> void:
 	_t += delta
 	if not _clips.is_empty():
 		_go_about(delta)
+	if _stay_sheet != "":
+		if ResourceLoader.load_threaded_get_status(_stay_sheet) != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			_settle()
+	elif not _stay.is_empty():
+		_stay_on_with(delta)
 	var m := (Game.pad.pointer(self) / size - Vector2(0.5, 0.5)).clamp(Vector2(-0.5, -0.5), Vector2(0.5, 0.5))
 	var sway := Vector2(sin(_t * 0.11), cos(_t * 0.07))
 	if _deep:   # (the picture's own depth does most of the moving)

@@ -80,6 +80,8 @@ def words(s, colour, line, q, size, power=60, strength=2.6, thick=0.014, back="1
     text(s, S("plates", "2c2c34"), line, q @ T(0, -0.03, 0), size, 0.02, None, thick * 0.8)
     if back:
         slab(s, S("plates", back), q, len(line) * size * 0.56 + 0.3, 0.05, size * 1.5, (0, 0.0, 0))
+        if s.signs is not None:
+            s.signs.append((q.inverted(), len(line) * size * 0.28 + 0.15, size * 0.75))
     p = q @ Vector((0, -0.6, 0))
     s.lamp(p.x, p.y, p.z, colour, power, 0.3, 0)
 
@@ -564,10 +566,10 @@ def social(s):
         s.turned(brass, x, 3.9, 0, [(0, 0), (0.22, 0), (0.22, 0.02), (0.035, 0.05), (0.035, 0.72), (0.10, 0.76)], 20)
         s.turned(red, x, 3.9, 0.76, [(0.18, 0), (0.20, 0.03), (0.19, 0.09), (0, 0.11)], 22)
         s.ring(brass, x, 3.9, 0.30, 0.15, 0.011, RX(HALF), 20)
-    regulars = ("6a2c24", "2c4058", "4a4830", "4c3050", "28504c")            # some of the regulars, seen from behind, and who's serving
-    crowd(s, [(-3.85, 3.62, 0, math.pi), (0.45, 3.58, 0, math.pi + 0.2), (1.2, 3.62, 0, math.pi - 0.3)], 0.0, tops=regulars, patch=1.0)
-    crowd(s, [(-0.55, 5.75, 0, 0.15)], 0.0, tops=("30282c",), patch=0.0)
-    crowd(s, [(4.0, 3.7, 0, -1.9), (3.35, 3.35, 0, 1.1)], 0.0, tops=regulars, patch=1.0)
+    regulars = ("6a2c24", "2c4058", "4a4830", "4c3050", "28504c")            # (the regulars, and who's serving: clips.py STAY)
+    away(s, [(-3.85, 3.62, 0, math.pi), (0.45, 3.58, 0, math.pi + 0.2), (1.2, 3.62, 0, math.pi - 0.3)], 0.0, tops=regulars, patch=1.0)
+    away(s, [(-0.55, 5.75, 0, 0.15)], 0.0, tops=("30282c",), patch=0.0)
+    away(s, [(4.0, 3.7, 0, -1.9), (3.35, 3.35, 0, 1.1)], 0.0, tops=regulars, patch=1.0)
     # Booths down the right, a table in each
     for y in (1.2, -1.9):
         for sy in (-1, 1):
@@ -776,11 +778,11 @@ def leaderboard(s):
             slab(s, dark, q2, 1.2, 0.9, 1.0, (0, 0, 0.5))
             for dx in (-0.28, 0.28):
                 s.turned(S("canvas", "141216"), 0, 0, 0, [(0, -0.06), (0.10, -0.05), (0.22, 0.02), (0.25, 0.03), (0.26, 0.0)], 24, q2 @ T(dx, -0.46, 0.5) @ RX(HALF))
-    # The front rows, hands up
+    # (the front rows, hands up: clips.py)
     for i in range(26):
         x = -8.4 + 16.8 * i / 25 + s.r.uniform(-0.2, 0.2)
         y = -2.6 - 2.2 * (1 - (abs(x) / 8.4) ** 1.4) * 0 + s.r.uniform(-0.9, 0.9) + (0.8 if abs(x) > 4 else -0.9)
-        crowd(s, [(x, y, -0.55 if abs(x) < 2.6 else -0.35, math.pi)], 0.45 if abs(x) > 2.4 else 0.0, dark=True, patch=0.6)
+        away(s, [(x, y, -0.55 if abs(x) < 2.6 else -0.35, math.pi)], 0.45 if abs(x) > 2.4 else 0.0, dark=True, patch=0.6)
     for x, y in spots(s, 240, -7, -1, 7, 6.5, None):                          # confetti
         z = 0.012 if s.r.random() < 0.5 else s.r.uniform(0.6, 6.0)
         slab(s, S("plaster", s.r.choice(["f0c040", "ff4a90", "40b0ff", "e8e0d0"])), T(x, y, z + (0.5 if y > 3 and z < 0.1 else 0)) @ RZ(s.r.uniform(0, 3)) @ RX(s.r.uniform(-1, 1) if z > 0.1 else 0), 0.05, 0.03, 0.002)
@@ -969,8 +971,7 @@ def clan_select(s):
             kit.on_cloth(s, wall_(sx * 7.1, y2, 4.9), kit.MARKS[flags % len(kit.MARKS)], 1.02, 1.35, 1.5, 3.4, 2, 0.07, y2 + sx)
             flags += 1
             s.tube(brass, [(sx * 7.0, y2 - 0.85, 4.92), (sx * 7.0, y2 + 0.85, 4.92)], 0.03, 8)
-        # somebody's man by each door
-        crowd(s, [(sx * 5.5, 6.5, 0, -sx * 0.5)], 0.0, (1.06, 1.12), ("12101a", "180e14"), patch=0.0, coats=0.0)
+        away(s, [(sx * 5.5, 6.5, 0, -sx * 0.5)], 0.0, (1.06, 1.12), ("12101a", "180e14"), patch=0.0, coats=0.0)
     s.ground(S("carpet", "4a1c3c"), -3.9, -10, 3.9, 7.4, 0.012)
     for sx in (-1, 1):
         s.box(S("brass", "a08850"), sx * 3.9, -1.3, 0.0, 0.05, 17, 0.02, 0, 0)
@@ -1312,6 +1313,13 @@ def crowd(s, places, up=0.25, k=(0.92, 1.06), tops=("1c1826", "18202c", "2a1a1a"
         sways.done(s, was, "person", 0.055)
 
 
+def away(s, *of, **how):
+    """Still figures who stood here before clips.py's people did: only their dice are thrown, so all that's built after them stays where it was."""
+    gone = Set("away", 1)
+    gone.r = s.r
+    crowd(gone, *of, **how)
+
+
 @room(file="menu_background", eye=(1.15, -8.2, 1.55), at=(-3.05, 4.0, 2.45), fov=50.0, sky=0.10, lamps=3.0, fill=("6070c8", 60), wet=0.9, exposure=1.5, glow=1.8, rich=1.24, edge=0.24, window=(1.0, 1.65), front=0.10, lit=2.4,
       haze=(0.085, 0.026, 0.115), clear_to=17.0, thick=0.018)
 def alley(s):
@@ -1450,7 +1458,7 @@ def alley(s):
     tyres(s, 3.45, 14.5, 4, 1.1)
     bike(s, -2.75, 0.9, 1.25, "a82830", 1.15)
     drum_fire(s, -2.55, 14.6, 1.05, 1.0, 150)
-    crowd(s, [(-3.2, 14.9, 0, HALF - 0.2), (-2.6, 15.7, 0, 0.1)], 0.0)
+    away(s, [(-3.2, 14.9, 0, HALF - 0.2), (-2.6, 15.7, 0, 0.1)], 0.0)
     bottle(s, 2.6, -3.1, 0.70, "2c5030", False, 1.2)
     bottle(s, 2.45, -2.95, 0.70, "6a3a14", False, 1.15)
     s.crate(-2.95, -1.25, 0, 0.78, 0.28, "a08468")                          # the cat
@@ -1617,7 +1625,7 @@ def rooftop(s):
             s.crate(x, y, 0, k, a, "9a7c60")
     bottle(s, 3.70, -0.95, 0.55, "6a3a14", False, 1.2)
     bottle(s, 3.87, -1.10, 0.55, "2c5030", False, 1.2)
-    crowd(s, [(1.35, 7.35, 0, math.pi + 0.15), (1.95, 7.4, 0, math.pi - 0.3)], 0.0)      # two of them looking at it all
+    away(s, [(1.35, 7.35, 0, math.pi + 0.15), (1.95, 7.4, 0, math.pi - 0.3)], 0.0)
     for i in range(7):                                                       # pigeons along the edge
         x = s.r.uniform(-5.4, 6.0)
         p = T(x, 8.15, 1.12) @ RZ(s.r.uniform(0, TAU))
@@ -1723,11 +1731,13 @@ def yard(s):
         a = math.pi * (-0.20 + 1.40 * (i + s.r.uniform(-0.25, 0.25)) / 33)
         d = 4.35 + s.r.uniform(-0.15, 0.35) + (i % 2) * 0.75
         ring_.append((d * 1.10 * math.cos(a), 3.4 + d * math.sin(a), 0, a - HALF))
-    crowd(s, ring_, 0.30, dark=True)
+    away(s, ring_, 0.30, dark=True)                                          # (who's round it, and on the gallery's rail: clips.py ringside())
     crowd(s, [(s.r.uniform(-5.6, 5.6), s.r.uniform(9.4, 11.0), 0, 0.0) for _ in range(12)], 0.3, dark=True)
-    crowd(s, [(7.0 + s.r.uniform(-0.15, 0.5), y, 3.07, -HALF) for y in (-0.9, -0.1, 1.5, 2.4, 3.1, 4.9, 6.0, 7.2)], 0.4, dark=True)
-    crowd(s, [(-7.2, y, 0, HALF) for y in (0.2, 1.1, 2.6, 4.4, 5.2, 7.3)], 0.2, dark=True)
-    crowd(s, [(-5.3, -0.7, 0, HALF), (5.05, -0.5, 0, -HALF)], 0.12, (0.98, 1.06), dark=True)
+    for y, stays in ((-0.9, False), (-0.1, False), (1.5, False), (2.4, True), (3.1, False), (4.9, False), (6.0, True), (7.2, True)):
+        (crowd if stays else away)(s, [(7.0 + s.r.uniform(-0.15, 0.5), y, 3.07, -HALF)], 0.4, dark=True)
+    for y, stays in ((0.2, False), (1.1, False), (2.6, True), (4.4, False), (5.2, False), (7.3, True)):
+        (crowd if stays else away)(s, [(-7.2, y, 0, HALF)], 0.2, dark=True)
+    away(s, [(-5.3, -0.7, 0, HALF), (5.05, -0.5, 0, -HALF)], 0.12, (0.98, 1.06), dark=True)
     # Fires, signs, what they've brought
     drum_fire(s, -5.55, 1.3, 1.15, 1.15, 210)
     drum_fire(s, 5.65, 1.2, 1.15, 1.15, 210)
@@ -1838,9 +1848,11 @@ def shop(s):
     for x, y, z, c, p in ((-2.0, 27, 4.0, "ff2a9a", 520), (2.2, 28, 4.0, "28c8ff", 520), (0.0, 16, 6.0, "8a60ff", 160), (0.4, 34, 5.0, "ff7ac0", 420)):
         s.lamp(x, y, z, c, p, 0.8, 0)
     who = [(-2.6, 14.0, 0, 0.3), (-1.9, 14.3, 0, -0.2), (2.4, 16.5, 0, 0.1), (0.7, 21, 0, 0.0), (-0.6, 24, 0, 3.0), (3.2, 12.6, 0, -1.2)]
-    crowd(s, who, 0.0, dark=True)
+    away(s, who, 0.0, dark=True)                                             # (clips.py has them)
+    gone = Set("away", 1)
+    gone.r = s.r
     for (x, y, _, a), t in zip(who[:4], ("1c1624", "2a1018", "10182a", "1a1a20")):
-        kit.umbrella(s, x + 0.12, y - 0.08, 1.12, 1.0, t)
+        kit.umbrella(gone, x + 0.12, y - 0.08, 1.12, 1.0, t)
     # The tarpaulin: its underside, full of rain, dripping off the far edge
     rows = []
     for j in range(61):
@@ -1917,6 +1929,7 @@ def shop(s):
     for i, (line_, c, z) in enumerate((("TODAY", "d8d0c0", 0.30), ("FRESH OFF", "c8c0b0", 0.21), ("THE BOAT", "c8c0b0", 0.21), ("NO REFUNDS", "c87078", 0.21), ("NO QUESTIONS", "c8c0b0", 0.17))):
         text(s, S("plaster", c), line_, b @ T(0, -0.022, 2.38 - 0.33 * i) @ RY(0.02 * (i % 2)), z, 0.002, 1.08)
     slab(s, S("plaster", "c8c0b0"), b, 0.5, 0.002, 0.012, (0, -0.020, 2.19))
+    s.signs = [((b @ T(0, 0, 1.75)).inverted(), 0.80, 1.00)]
     # In front of it: crates with a tray on them, packs standing in that
     s.crate(-2.62, -3.55, 0, 0.72, 0.22, "9a7c60")
     s.crate(-3.40, -3.25, 0, 0.84, -0.12, "8a7058")
@@ -2219,6 +2232,7 @@ def deck_builder(s):
 def auction_house(s):
     """A warehouse after hours: a stage, a gavel, whoever's got the money, and no lot with a paper to it."""
     w, y, h = 8.0, 10.0, 6.8
+    s.signs = []
     night(s, "4a1c70", "070a1c", "7a30a0", lift=-0.05)
     s.ground(S("asphalt", "605e78"), -9, -12, 9, 10.4, 0, 0.02, 1.2)
     s.wall(S("brick", "7a6468"), -w, y, w, y, h, 0.35, 0, [(0.9, 3.9, 14.2, 2.2)])
@@ -2306,7 +2320,7 @@ def auction_house(s):
                     s.tube(brass, [q @ Vector((sx * 0.21, 0.24, 0)), q @ Vector((sx * 0.20, 0.20, 0.46)), q @ Vector((sx * 0.20, 0.27, 0.98))], 0.015, 6)
                 kit.pillow(s, S("canvas", "6a1824"), q @ T(0, 0, 0.48), 0.46, 0.46, 0.09, 0.35, 20, 8)
                 kit.pillow(s, S("canvas", "6a1824"), q @ T(0, 0.255, 0.84) @ RX(-0.12), 0.40, 0.06, 0.32, 0.35, 20, 8)
-    crowd(s, [(x, 8.7 + s.r.uniform(-0.3, 0.3), 0, 0.3) for x in (-5.9, -5.2, -3.7, -1.5, -0.7)], 0.0, dark=True)
+    away(s, [(x, 8.7 + s.r.uniform(-0.3, 0.3), 0, 0.3) for x in (-5.9, -5.2, -3.7, -1.5, -0.7)], 0.0, dark=True)
     # A gallery down the left: the ones who'd rather not be seen bidding
     gz = 3.05
     for i in range(20):
@@ -2315,7 +2329,7 @@ def auction_house(s):
     for i in range(6):
         s.box(steel, -w + 1.78, -5.0 + 2.9 * i, 0, 0.14, 0.14, gz, 0, 0.008)
     s.rail(S("plates", "7c7a84"), [(-w + 1.80, -5.2, gz + 0.07), (-w + 1.80, 9.6, gz + 0.07)], 1.02, 0.42, 0.024, 2, 0.014)
-    crowd(s, [(-w + 1.25 + s.r.uniform(-0.2, 0.15), yy, gz + 0.07, HALF) for yy in (0.3, 1.1, 2.6, 3.9, 4.6, 6.3, 7.2, 8.4)], 0.25, dark=True)
+    away(s, [(-w + 1.25 + s.r.uniform(-0.2, 0.15), yy, gz + 0.07, HALF) for yy in (0.3, 1.1, 2.6, 3.9, 4.6, 6.3, 7.2, 8.4)], 0.25, dark=True)
     for yy in (1.6, 5.4, 8.8):
         s.lamp(-w + 0.6, yy, gz + 1.9, "a050ff", 60, 0.3, 0)
     # A cage under it, lots with their numbers on
@@ -2644,18 +2658,22 @@ def shot(name, out, k, how):
         clips.film(name, name_, season, table, objs, look, out, w, h, k * H / 1600, how == "clipslook")
         print("%s: done in %.1f s" % (name, time.time() - t0), flush=True)
         return
+    if how in ("stay", "staylook"):
+        clips.stay(name, name_, season, table, objs, look, out, w, h, k * H / 1600, getattr(s, "fires", []), how == "staylook")
+        print("%s: done in %.1f s" % (name, time.time() - t0), flush=True)
+        return
     a = ra.shoot(name, w, h, 1.0, table, objs, [], {"look": 64, "map": 4}.get(how, 110), out)
     if how == "map":
         depth_map(a, name_, out)
         return
     pic = develop.develop(a, look, k * H / 1600)
-    fires = []
+    fires = []                                                               # (burnt into the small picture only: the game has its own there, room.gdshader)
     at = ra.view(None, 1.0, w, h)
     ty = math.tan(bpy.context.scene.camera.data.angle_y / 2)
     for i, (x, y, z, tall, c) in enumerate(getattr(s, "fires", [])):
         u, d, far = at((x, y, z))
         fires.append((u * w, d * h, far, tall * 1.5 / far / ty / 2 * h, film_rgb(c), (i * 11) % 48))
-    if fires:
+    if fires and how == "look":
         sheet = develop.read_picture(os.path.join(ra.ROOT, "assets", "live", "fx.webp"))[..., 0]
         pic = develop.burn(pic, a["Depth"], sorted(fires, key=lambda f: -f[2]), sheet)
     # (the ink's lines reach round from the far edge: its first and last rows are taken from beside them)

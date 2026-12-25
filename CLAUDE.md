@@ -54,7 +54,8 @@
   strong the foe is (`solo`, `coop`) and what they say (`lines`; during the match `duel/foe_talk.gd`, balloons by their plate, words only; the Turf
   Defense bosses too; `tests/foe_talk_test.tscn` checks they fit). SKIP goes from the opening comic straight to the fight; together once both ask
   (`coop:scene` / `coop:go`, `duel.gd _coop_comic`); the mission panel's OPENING COMIC: OFF (`story_comic`) asks by itself. Screen `screens/story.gd` (the map of roads) over the city, filmed
-  (`ui/city_view.gd`, `tools/blender/make_city.py` + `render_city.py`, `assets/city`, `data/story_city.json`).
+  (`ui/city_view.gd`, `tools/blender/make_city.py` + `render_city.py`, `assets/city`, `data/story_city.json`); its traffic, train, boats, walkers, gulls and
+  searchlights are the game's (`ui/city_life.gd`, their looks and ways `tools/blender/city_traffic.py`).
   Scenes are comic pages (`ui/cutscene.gd`, `comic_panel.gd`, `comic_balloon.gd`, `comic.gdshader`) drawn from the card art and the
   painted city; `godot/data/comic.json` has where each card's face is, places' pictures, lettered sounds. No filmed 3D cutscenes
   (tried, removed on request: they didn't match the game's comic look). Balance, of the bosses too: `node tools/foe_odds.mjs [games] [solo|coop|turf|all] [clans]`
@@ -70,6 +71,9 @@
   `godot/README.md`, "3D models". The turf map is a 3D city, filmed too (`ui/turf_3d.gd`, `set_turf.py`, `render_turf.py`, `tools/turf_places.mjs`). A new arena: its set, its `LOOKS` line,
   filmed, and a district in `set_turf.py` + `stage.json` `turf.districts` (until then the turf map falls back to its painting).
   `tests/arena_preview.tscn` photographs them (`throw`: the loose things).
+- People in the arenas (a crowd that reacts to the match and to Crowd Hype, some at work, some passing, cars at the FFA crossroads): `godot/scripts/duel/arena_folk.gd`, a line each in
+  `tools/blender/clips.py` `ARENAS` (their moves: `cast.py`), filmed by `render_arena.py` "folk", frames `assets/film/<id>_p.webp` / `_q.webp`, places `godot/data/clips.json`
+  ("The arenas' people" in `godot/README.md`). Only for show; clicks on them are passed on like the scenery's (`arenaPlay.js` "folk"). Nobody stands where cards go (3.4 m either side of the middle).
 - The arenas' loose things (1v1: chips, cans, skulls... to pick up and throw; the other player sees it, scenery clicks too): `godot/scripts/duel/arena_loose.gd`,
   `godot/data/loose.json` (a new arena: its line there), models `tools/blender/make_loose.py`, passed on by `backend/socket/arenaPlay.js` (`mp:arena`; the same
   checks in `near_match.gd`). Only for show: it never touches a match's rules, and muting a rival stops theirs.
@@ -109,7 +113,7 @@
   sit behind their frame's window (card.gdshader `parallax`, `UI.card_material(..., face)`). The 1v1 board has a slight table
   perspective (`duel.gd _depth`: the far rows smaller and closer together; cards size to their home slot, `CardView.depth_at`).
 - Menu backdrops: `assets/bg_<screen>.jpg` (+ `assets/film/bg_<screen>_z.png`, its depth) by `UI.background` / `living_bg.gd` / `room.gdshader`; every one is
-  filmed by `tools/blender/render_rooms.py` (people go about in them: `tools/blender/clips.py`, `data/clips.json`; what sways, in the arenas too: `sways.py`, `assets/film/*_s.png`,
+  filmed by `tools/blender/render_rooms.py` (people go about and work in them, fires and steam move: `tools/blender/clips.py` `CLIPS`, `STAY`, `STEAM`, `data/clips.json`; what sways, in the arenas too: `sways.py`, `assets/film/*_s.png`,
   `sway.gdshaderinc`; see "People in the rooms" in `godot/README.md`) (the main menu's alley, `menu_background`; the battle modes' rooftop, `arena_rooftop`; the waiting rooms' yard,
   `arena_lobby`, too), with the game's own cards, packs and card backs in them (`set_cards.py`, by listing `assets`; people's portraits by `comic.json`'s
   faces). A painting standing in for one gets its depth from `tools/live_art/make_rooms.py`. The TURF MAP sign's city: `tools/make_turf_sign.py` (a new district: run it again). Icons: `assets/icons` (`render_icons.py`), shown for

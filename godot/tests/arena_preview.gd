@@ -69,7 +69,14 @@ func _ready() -> void:
 				n = Arena.open(id, _props_of(id))
 				add_child(n)
 			await _frames(75)
+			var live: Node = n.folk if "folk" in n else null
+			if live and "--drive" in args:   # (whatever drives by, now)
+				for w in live._who:
+					if w.kind == "drive":
+						w.wait = 0.02
 			for i in 8:
+				if live and "--cheer" in args and i == 1:
+					live.celebrate(1.0)
 				await _frames(10)
 				await RenderingServer.frame_post_draw
 				get_viewport().get_texture().get_image().save_jpg("%s/alive_%s_%d.jpg" % [_out, id.get_basename(), i], 0.92)
@@ -195,13 +202,14 @@ func _online(mode: String) -> void:
 		Game.go("turf_defense")
 	else:
 		Game.go("ffa_lobby")
-		await tree.create_timer(2.0).timeout
-		tree.current_scene._toggle_ready()
-	var waited := 0.0
-	while (tree.current_scene == null or tree.current_scene.name != "Duel") and waited < 40.0:
+	var from := Time.get_ticks_msec()     # (by the clock: a busy computer's game may run slower than the server)
+	var asked := mode == "coop"
+	while (tree.current_scene == null or tree.current_scene.name != "Duel") and Time.get_ticks_msec() - from < 60000:
 		await tree.create_timer(0.25).timeout
-		waited += 0.25
-	if tree.current_scene.name != "Duel":
+		if not asked and Time.get_ticks_msec() - from > 3000 and tree.current_scene and tree.current_scene.has_method("_toggle_ready"):
+			asked = true
+			tree.current_scene._toggle_ready()
+	if tree.current_scene == null or tree.current_scene.name != "Duel":
 		push_error("no %s match began" % mode)
 		return
 	for i in 2:

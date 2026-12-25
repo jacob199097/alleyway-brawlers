@@ -22,8 +22,8 @@ uniform float behind = 1.0;     // 0: there's no picture of what's behind (the t
 uniform float flare = 0.0;      // the lamps, all of them
 uniform float still = 0.0;      // 1: nothing breathes or ripples (photosensitive)
 uniform float rain = 0.0;       // rings on the water
-uniform vec4 burst[4];          // a blow, a lamp touched: where, how bright
-uniform vec3 burst_col[4];
+uniform vec4 burst[8];          // a blow, a lamp touched, what lights up by itself: where, how bright
+uniform vec3 burst_col[8];
 const vec2 BESIDE = vec2(0.0010, 0.0022);
 varying vec3 stood;
 varying vec3 now;
@@ -88,7 +88,7 @@ void fragment() {
 	float breathe = still > 0.5 ? 0.0 : (lump(vec2(TIME * 1.3, uv.x * 5.0)) - 0.5) * 0.10;
 	c += l * (breathe * 0.6 + flare * 0.7) * (1.0 - hidden);
 	c *= 1.0 + m.b * (still > 0.5 ? 0.0 : 0.5 * (lump(stood.xz * 1.3 + vec2(TIME * 0.25, TIME * 0.1)) - 0.45));
-	for (int i = 0; i < 4; i++) {
+	for (int i = 0; i < 8; i++) {
 		if (burst[i].w > 0.001) {
 			vec3 d = now - burst[i].xyz;
 			float k = burst[i].w / (1.0 + dot(d, d) * 0.9);

@@ -75,7 +75,7 @@ const LIGHTER = [
 ];
 
 // What a phone's build leaves out: the 3D arenas, the arenas' props and the turf map (phones show the same as stills).
-const LEFT_OUT = /^assets\/(film\/(?!(menu_background|arena_lobby|arena_rooftop|bg_\w+)_s\.png)|models\/(set_|prop_)|surfaces\/[^/]+\.)/;
+const LEFT_OUT = /^assets\/(city\/city_[a-z]+_p\.|film\/(?!(menu_background|arena_lobby|arena_rooftop|bg_\w+)_s\.png)|models\/(set_|prop_)|surfaces\/[^/]+\.)/;
 
 const signing = debug || prepare ? null : releaseKey();
 const PUSH = join(ROOT, 'android', 'alleyway_push');

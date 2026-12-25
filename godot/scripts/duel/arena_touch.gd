@@ -140,7 +140,7 @@ func ground_at(at: Vector2) -> Vector3:
 	return ray[0] + ray[1] * (-(ray[0] as Vector3).y / minf((ray[1] as Vector3).y, -0.05))
 
 
-## What's under the pointer: ["prop", which], ["mark", which], ["part", which] or [].
+## What's under the pointer: ["prop", which], ["mark", which], ["part", which], ["folk", which] or [].
 func under(at: Vector2) -> Array:
 	var ray := _ray(at)
 	var best := 1.0
@@ -164,6 +164,10 @@ func under(at: Vector2) -> Array:
 			if o < best:
 				best = o
 				out = ["part", q]
+	if _arena.folk and (out.is_empty() or out[0] != "prop"):
+		var who: Array = _arena.folk.under(ray)
+		if who and (who[0] < best or out[0] == "mark"):       # (somebody's in front of what they stand at)
+			out = ["folk", who[1]]
 	return out
 
 
@@ -214,6 +218,9 @@ func poke(at: Vector2) -> Array:
 		"mark":
 			_touch(what[1], at)
 			return what
+		"folk":
+			_greet(what[1], at)
+			return what
 	_play(what[1], at)
 	return ["part", _parts.find(what[1])]
 
@@ -228,9 +235,19 @@ func answer(on: String, n: int) -> void:
 		"mark":
 			if n < _marks.size():
 				_touch(n, _on_screen(_marks[n][1]))
+		"folk":
+			if _arena.folk:
+				_greet(n, Vector2.INF)
 		"part":
 			if n < _parts.size():
 				_play(_parts[n], _on_screen(_parts[n][0][0].global_transform * (_parts[n][1] as Vector3)))
+
+
+## Somebody there was clicked: they're up and shouting (arena_folk.gd).
+func _greet(n: int, at: Vector2) -> void:
+	if not _arena.folk.touch(n):
+		return
+	Sfx.play_at("amb_crowd", at if at != Vector2.INF else _on_screen(_arena.folk.middle(n)), self, -12.0, randf_range(1.1, 1.3))
 
 
 func _play(part: Array, at: Vector2) -> void:

@@ -198,7 +198,7 @@ function createFfaService(io, deps) {
         });
         const first = seats[Math.floor(Math.random() * seats.length)];
         const seed = 1 + Math.floor(Math.random() * 2147483646);
-        const arena = ARENAS[Math.floor(Math.random() * ARENAS.length)];
+        const arena = deps.arena || ARENAS[Math.floor(Math.random() * ARENAS.length)];   // (deps.arena: tests pick)
         const edge = arenaBonus(arena, 'ffa');
         const state = new DuelState(decks, hideouts, leaders, first, seed, { ...(edge ? { arena_bonus: edge } : {}), weather: weatherPlan(arena, 'ffa') });
         const match = { id: randomUUID(), mode: 'ffa', state, seats: {}, over: false, timer: null, startedAt: Date.now(),

@@ -5845,6 +5845,7 @@ func _on_hype_up(r: int) -> void:
 	_burst(at, col.lightened(0.2), 10 + 6 * r, 200 + 50 * r, 0.7, -200.0)
 	if r >= 3:
 		_arena_react(0.3 + 0.14 * r)
+	_heat_music()
 	if r == 5:
 		Sfx.play("legendary", 1.1, -4.0)
 		_post_pulse("aberration", 6.0, 0.4)
@@ -7740,6 +7741,8 @@ func _ev_game_over(ev: Dictionary) -> void:
 	_cancel_interaction()
 	var won: bool = ev.winner == "player" or (_coop and ev.winner != "boss" and ev.winner != "")   # (Turf Defense: you win with your ally)
 	_end_reason = str(ev.get("reason", "morale"))
+	if _arena3d and _arena3d.folk:
+		_arena3d.folk.celebrate(0.95 if won else 0.6)
 	if _end_reason == "deck_out" and not _ffa:
 		var loser := "opponent" if won else "player"
 		_stamp(pile_pos(loser, "deck"), "DECKED OUT", RED)
@@ -8421,9 +8424,6 @@ func _hit_layers(amount: float) -> void:
 func _heat_music() -> void:
 	if duel == null or _mode == "over":
 		return
-	if not Game.settings.get("adaptive_music", true):
-		Game.sound.calm(0.5)
-		return
 	var low := 1.0
 	var awake := false
 	for side in _sides:
@@ -8433,6 +8433,11 @@ func _heat_music() -> void:
 		if str(duel.sides[side].get("leader_state", "")) == "awake":
 			awake = true
 	var heat := clampf(0.25 + clampf((0.7 - low) / 0.55, 0.0, 1.0) * 0.55 + (0.25 if awake else 0.0), 0.0, 1.0)
+	if _arena3d and _arena3d.folk:   # (those watching grow restless with it, and with what the crowd thinks of it all)
+		_arena3d.folk.mood = maxf(heat - 0.25, _hype._rank * 0.17 if _hype else 0.0)
+	if not Game.settings.get("adaptive_music", true):
+		Game.sound.calm(0.5)
+		return
 	Game.sound.layer("drone", clampf((heat - 0.4) / 0.45, 0.0, 1.0) * 0.85)
 	Game.sound.layer("pulse", 0.7 if low <= 0.25 else 0.0)
 

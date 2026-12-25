@@ -913,6 +913,7 @@ STANCE = {
     "cup": {"armR": 26, "elbowR": 82, "raiseR": 10, "twistR": 22, "armL": -10, "elbowL": 44, "raiseL": 14, "twistL": 22},
     "clap": {**both(arm=44, elbow=72, twist=30, **{"raise": 6})},
     "book": {**both(arm=26, elbow=84, twist=24, **{"raise": 4}), "head": (0, 24, 0)},
+    "brolly": {"armR": 34, "elbowR": 96, "raiseR": -6, "twistR": 8, "armL": -10, "elbowL": 44, "raiseL": 14, "twistL": 22},      # (with carry="umbrella")
     "behind": both(arm=-28, elbow=36, twist=60, **{"raise": 10}),
     "sit": {**both(thigh=84, knee=80, out=9, arm=34, elbow=42, twist=16, **{"raise": 10}), "chest": (0, 10, 0), "head": (0, -4, 0), "up": 0.0},
     "crouch": {"thighL": 104, "kneeL": 112, "thighR": 40, "kneeR": 118, "footR": -34, "footL": 8, **both(out=8, arm=44, elbow=50, **{"raise": 8}), "chest": (0, 24, 0), "head": (0, -16, 0)},
@@ -1059,6 +1060,55 @@ def work(what, n, seed=0):
             u = float(ease(k, 0.05, 0.35)) - float(ease(k, 0.55, 0.85))
             p = {"armR": 52 - 20 * u, "elbowR": 30 + 40 * u, "raiseR": 6, "twistR": 26, "armL": 40 + 24 * u, "elbowL": 34 + 34 * u, "raiseL": 4, "twistL": 10 + 26 * u, "chest": (22 * u - 8, 40 - 22 * u, 0), "head": (0, 6, 0),
                  "thighL": 34 - 10 * u, "kneeL": 40 - 14 * u, "thighR": -6, "kneeR": 18, "footR": -12}
+        elif what == "wipe":                                                  # (a glass, a cup: round and round, held up to the light, round again)
+            up = float(ease(math.sin(a), 0.80, 0.97))
+            p = {"armL": 34 + 46 * up, "elbowL": 86 - 20 * up, "raiseL": 6, "twistL": 30 - 6 * up, "armR": 36 + 5 * math.sin(a * 6) * (1 - up) + 34 * up, "elbowR": 88 + 9 * math.cos(a * 6) * (1 - up) - 6 * up, "raiseR": 6, "twistR": 40 - 10 * up,
+                 "head": (10 * math.sin(b) * (1 - up), 17 - 26 * up, 4 * up), "chest": (4 * math.sin(a), 5 - 5 * up, 2 * math.sin(b)), "hips": (0, 0, 3 * math.sin(a)), "outL": 5, "outR": 5}
+        elif what == "wrench":                                                # (down by an engine: a turn, a look, a turn)
+            k = math.sin(a * 4) * float(ease(math.sin(a + 0.5), -0.5, 0.1))
+            p = {**STANCE["crouch"], "armR": 62 + 14 * k, "elbowR": 40 - 16 * k, "raiseR": 10, "twistR": 10 + 10 * k, "armL": 56, "elbowL": 44, "raiseL": 6, "twistL": 16, "chest": (6 * k, 26, 0), "head": (14 * float(ease(math.sin(b), 0.4, 0.9)), -2 + 6 * math.sin(a), 6)}
+        elif what == "sort":                                                  # (what's in one hand goes into the boxes in front of them, one here, one there)
+            k = (t * 3) % 1.0
+            g, u = ((128, 16, 18), (92, 22, -10), (112, 14, 4))[int(t * 3) % 3], float(ease(k, 0.22, 0.52)) - float(ease(k, 0.68, 0.96))
+            p = {"armL": 32, "elbowL": 88, "raiseL": 4, "twistL": 34, "armR": 36 + (g[0] - 36) * u, "elbowR": 92 + (g[1] - 92) * u, "raiseR": 5 + 10 * u, "twistR": 42 + (g[2] - 42) * u, "chest": (6 * u * (1 if g[2] > 0 else -1), 5 - 7 * u, 2 * math.sin(a)),
+                 "head": (8 * u * (1 if g[2] > 0 else -1), 20 - 32 * u, 0), "hips": (0, 0, 3 * math.sin(a)), "footL": -10 * u if g[0] > 120 else 0, "footR": -10 * u if g[0] > 120 else 0, "outL": 5, "outR": 5}
+        elif what in ("sip", "sipsit"):                                       # (at a bar, on a sofa: a drink now and then, a look round)
+            k = float(ease(math.sin(a), 0.45, 0.92))
+            p = {**(STANCE["sit"] if what == "sipsit" else {"outL": 6, "outR": 6, "hips": (0, 0, 4 * math.sin(b))}), "armR": 34 + 40 * k, "elbowR": 74 + 52 * k, "raiseR": 10 + 8 * k, "twistR": 24, "armL": 36 if what == "sipsit" else -10, "elbowL": 52, "raiseL": 10, "twistL": 20,
+                 "chest": (5 * math.sin(a + 2), 6 - 8 * k, 2 * math.sin(b)), "head": (24 * float(ease(math.sin(a + 3.4), 0.2, 0.8)) - 8 * math.sin(a), 4 - 14 * k, 3 * math.sin(b))}
+        elif what == "talksit":
+            p = {**STANCE["sit"], "armR": 42 + 18 * math.sin(a * 2 + o), "elbowR": 66 + 20 * math.sin(a * 3), "raiseR": 12 + 8 * math.sin(a), "twistR": 14 + 12 * math.sin(a * 2), "armL": 34, "elbowL": 52 + 16 * max(0.0, math.sin(b)), "raiseL": 10, "twistL": 18,
+                 "chest": (8 * math.sin(a), 8 + 3 * math.sin(a * 2), 3 * math.sin(a)), "head": (-8 * math.sin(a), 4 * math.sin(a * 3), 5 * math.sin(b))}
+        elif what == "readsit":
+            p = {**STANCE["sit"], "armR": 34, "elbowR": 78, "raiseR": 6, "twistR": 26 - 16 * float(ease(math.sin(a), 0.93, 0.995)), "armL": 34, "elbowL": 78, "raiseL": 6, "twistL": 26, "chest": (2 * math.sin(a), 2 + math.sin(b), 0), "head": (10 * math.sin(a), 22 + 3 * math.sin(a * 2), 0)}
+        elif what == "wrap":                                                  # (hands, before a fight: sat down, the tape going round)
+            p = {**STANCE["sit"], "armL": 38, "elbowL": 74, "raiseL": 8, "twistL": 34, "armR": 40 + 9 * math.sin(a * 4), "elbowR": 76 + 11 * math.cos(a * 4), "raiseR": 10, "twistR": 30 + 8 * math.sin(a * 4 + 1), "chest": (3 * math.sin(a), 24 + 2 * math.sin(b), 0),
+                 "head": (0, 12 - 26 * float(ease(math.sin(a), 0.75, 0.97)), 0)}
+        elif what == "gavel":                                                 # (who'll give more? you, sir? going once... sold)
+            k = float(ease(t, 0.70, 0.78)) - float(ease(t, 0.80, 0.83)) if t < 0.84 else 0.0
+            j = float(ease(t, 0.05, 0.14)) - float(ease(t, 0.52, 0.64))
+            sweep = -26 + 52 * float(ease(t, 0.16, 0.48))
+            p = {"armR": 44 + 62 * k, "elbowR": 62 + 24 * k, "raiseR": 10, "twistR": 14, "armL": 40 + 44 * j, "elbowL": 56 - 44 * j, "raiseL": 10 + 14 * j, "twistL": 12 - 14 * j, "chest": (sweep * 0.5 * j, 9 - 6 * j - 8 * k, 0), "head": (sweep * j, -2 + 8 * k, 4 * math.sin(a * 3)), "outL": 4, "outR": 4}
+        elif what == "bid":                                                   # (sat in the rows: an arm goes up, and thinks better of it)
+            k = float(ease(t, 0.30, 0.42)) - float(ease(t, 0.62, 0.76))
+            p = {**STANCE["sit"], "armR": 34 + 126 * k, "elbowR": 54 - 36 * k, "raiseR": 10 + 10 * k, "chest": (4 * math.sin(a), 8 - 7 * k, 2 * math.sin(b)), "head": (12 * math.sin(a), -2 - 4 * k, 3 * math.sin(b))}
+        elif what == "stamp":                                                 # (letters on a desk: one, ink, thump)
+            k = (t * 3) % 1.0
+            u = float(ease(k, 0.05, 0.40)) - float(ease(k, 0.46, 0.60))
+            p = {"armR": 40 + 30 * u, "elbowR": 58 + 40 * u, "raiseR": 8, "twistR": 22 - 20 * u, "armL": 40 + 5 * math.sin(a * 3), "elbowL": 62 - 14 * math.sin(a * 3), "raiseL": 8, "twistL": 24 + 14 * math.sin(a * 3), "chest": (4 * math.sin(a * 3), 22 - 4 * u, 0), "head": (-6 * math.sin(a * 3), 16, 0)}
+        elif what == "count":                                                 # (notes from one hand to the other)
+            k = abs(math.sin(a * 6))
+            p = {"armL": 34, "elbowL": 82, "raiseL": 6, "twistL": 32, "armR": 38 + 5 * k, "elbowR": 84 - 12 * k, "raiseR": 6, "twistR": 42 - 18 * k, "chest": (3 * math.sin(a), 12, 2 * math.sin(b)), "head": (6 * math.sin(a), 22 - 18 * float(ease(math.sin(b), 0.85, 0.99)), 0), "outL": 5, "outR": 5}
+        elif what == "warm":                                                  # (hands to a fire, rubbed, and held out again)
+            k = float(ease(math.sin(a), 0.1, 0.7))
+            p = {**both(arm=52 - 8 * k, elbow=36 + 40 * k, twist=8 + 26 * k, **{"raise": 10 - 5 * k}), "chest": (4 * math.sin(a), 12, 2 * math.sin(b)), "head": (12 * math.sin(b), 12 + 3 * math.sin(a), 0), "hips": (0, 0, 4 * math.sin(a)), "outL": 6, "outR": 6}
+            p["armR"] += 7 * k * math.sin(a * 6)
+            p["armL"] -= 7 * k * math.sin(a * 6)
+        elif what == "stoke":                                                 # (down by the hearth with a poker)
+            k = max(0.0, math.sin(a * 3)) * (t < 0.67)
+            p = {**STANCE["crouch"], "armR": 54 + 18 * k, "elbowR": 46 - 32 * k, "raiseR": 6, "twistR": 8, "armL": 34, "elbowL": 60, "raiseL": 10, "twistL": 24, "chest": (4 * k, 22 + 6 * k, 0), "head": (0, -8 + 4 * k, 3 * math.sin(a))}
+        elif what == "box":                                                   # (a boxer keeping warm)
+            p = boxer(f, n, [(round(n * k), b_) for k, b_ in ((0.06, "jab"), (0.14, "jab"), (0.24, "cross"), (0.48, "jab"), (0.56, "body"), (0.66, "hook"), (0.76, "cross"))], [(round(n * 0.36), 1), (round(n * 0.90), -1)])
         else:
             raise KeyError(what)
         out.append(p)

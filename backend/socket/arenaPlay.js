@@ -3,13 +3,13 @@
 // player: this says what may be passed on, cleaned up, and how often. Nearby matches do the same in near_match.gd.
 //   {do: 'hold', i, p}      thing i (0-3 the player's own, 4-7 the other's) is carried here: p = [across, along, up]
 //   {do: 'throw', i, p, v}  it's let go here, going this fast
-//   {do: 'poke', on, n}     part n of the scenery was clicked (on: mark, part or prop)
+//   {do: 'poke', on, n}     part n of the scenery was clicked (on: mark, part, prop or folk)
 const THINGS = 8;
 const FAR = 1200;             // (board places are within this)
 const FASTEST = 4000;
 const GAPS = { hold: 50, throw: 120, poke: 180 };      // ms between two of a kind
 const MOST = 6000;            // in one match
-const ON = ['mark', 'part', 'prop'];
+const ON = ['mark', 'part', 'prop', 'folk'];
 
 const three = (a, most) => Array.isArray(a) && a.length === 3 && a.every((x) => Number.isFinite(x) && Math.abs(x) <= most)
     ? a.map((x) => Math.round(x * 100) / 100) : null;

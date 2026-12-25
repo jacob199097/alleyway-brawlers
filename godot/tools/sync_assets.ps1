@@ -62,15 +62,15 @@ foreach ($dir in 'surfaces', 'surfaces\small') {
     }
 }
 # What's been filmed: the arenas, the turf map and the rooms behind the menus (film), Story Mode's city (city). Pictures seen big, a
-# little smaller than they are; _z.png and _s.png are numbers, not colours; _p.webp the people going about in them, frame by frame
+# little smaller than they are; _z.png and _s.png are numbers, not colours; _p.webp and _q.webp the people in them, frame by frame (the rooms' as they are,
+# the arenas', which the board shows a little smaller, with mipmaps)
 foreach ($dir in 'film', 'city') {
     $film = Join-Path $dst $dir
     New-Item -ItemType Directory -Force $film | Out-Null
     foreach ($f in Get-ChildItem (Join-Path $src "$dir\*") -Include *.webp, *.png -ErrorAction SilentlyContinue) {
         Copy-Item $f.FullName $film -Force
         $imp = Join-Path $film "$($f.Name).import"
-        $mode, $mips = if ($f.Name -like '*_z.png' -or $f.Name -like '*_s.png') { 0, 'false' } elseif ($f.Name -like '*_p.webp') { 1, 'false' } else { 1, 'true' }
-        $q = if ($f.Name -like '*_p.webp') { '0.8' } else { '0.92' }
+        $mode, $mips, $q = if ($f.Name -match '_[zs]\.png$') { 0, 'false', '0.92' } elseif ($f.Name -match '^(bg|menu|arena|city)_.*_[pq]\.webp$') { 1, 'false', '0.8' } elseif ($f.Name -match '_[pq]\.webp$') { 1, 'true', '0.8' } else { 1, 'true', '0.92' }
         if (-not (Test-Path $imp)) {
             [IO.File]::WriteAllText($imp, "[remap]`n`nimporter=`"texture`"`ntype=`"CompressedTexture2D`"`n`n[params]`n`ncompress/mode=$mode`ncompress/lossy_quality=$q`nmipmaps/generate=$mips`ndetect_3d/compress_to=0`n")
         }

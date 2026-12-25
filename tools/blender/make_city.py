@@ -14,6 +14,7 @@ import bpy                                  # noqa: E402
 import bmesh                                # noqa: E402
 from mathutils import Matrix, Vector, noise  # noqa: E402
 import set_dress                            # noqa: E402
+import sways                                # noqa: E402
 import set_life as sl                       # noqa: E402
 from make_sets import Glow, RX, RY, RZ, S, Set, T, TAU, paint  # noqa: E402
 import set_places as sp                     # noqa: E402
@@ -36,6 +37,7 @@ class District(Set):
     def __init__(self, name, place, seed):
         super().__init__(name, seed)
         self.place, self.moves, self.smokes = place, [], []
+        self.beams, self.rings, self.loose = [], [], []      # what the game draws (searchlights, lights running round), what stirs (set_life.py)
         self.nook = 9.0
         self.fine = 9.0 if LITE else 4.5   # the longest edge that keeps light of its own
         self.neon_of = NEON[name]
@@ -68,12 +70,16 @@ class District(Set):
                     for loop, (a, b) in zip(face.loops, ((i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1))):
                         loop[uv].uv = (u0 + 1 + cols * a / nx, v0 + 1 + rows * b / nz)
 
-    def moving(self, x, y, z, speed, build, tilt=None):
-        """What build() makes, round (0, 0, 0), turns for ever."""
+    def moving(self, x, y, z, speed, build, tilt=None, tag=""):
+        """What build() makes, round (0, 0, 0), turns for ever. tag: what render_city.py knows it by."""
         keep, self.bm = self.bm, {}
         build()
-        self.moves.append((T(x, y, z) @ (tilt or Matrix()), speed, self.bm))
+        self.moves.append((T(x, y, z) @ (tilt or Matrix()), speed, self.bm, tag))
         self.bm = keep
+
+    def beam(self, x, y, z, lean, long_, wide, tint, speed, ways=1):
+        """A searchlight, going round: the game draws it. lean: from straight up; wide: at its far end; ways: how many at once."""
+        self.beams.append({"at": (x, y, z), "lean": lean, "long": long_, "wide": wide, "tint": tint, "speed": speed, "ways": ways})
 
     def smoke(self, x, y, z, size):
         self.smokes.append((x, y, z, size))
@@ -315,7 +321,7 @@ class District(Set):
                     bm.faces.new([bm.verts.new(p) for p in (at(a, r0, z), at(a, r1, z), at(c1, r1, z), at(c1, r0, z))])
                 if not LITE and self.r.random() < 0.3:
                     p = at((a + c) / 2, COAST[self.r.randint(0, 1)] * 1.0, 0.07)
-                    self.car(T(p.x, p.y - (1.3 if p.y > 36 else -1.3), 0.07) @ RZ((a + c) / 2 - math.pi / 2), self.r.choice(("7a3030", "3a4a6a", "8a8a8c", "30302f", "8a7a40")), False)
+                    self.r.choice("abcde")                             # (there was a car standing here: there's traffic now, and the rest stays as it was)
         self.pour(b, m, smooth=True)
         for f in self.bm[m.name].faces:
             if f.normal.z < 0:
@@ -401,7 +407,7 @@ class District(Set):
 
     def objects(self):
         out, lit = [], []
-        for matrix, speed, bms in [(None, 0, self.bm)] + self.moves:
+        for matrix, speed, bms, tag in [(None, 0, self.bm, "")] + self.moves:
             for name, bm in bms.items():
                 kind = name.split("|")[0]
                 bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4])
@@ -419,9 +425,17 @@ class District(Set):
                 o = bpy.data.objects.new("D_%s_%d" % (self.name, len(out)) if matrix is None else "Move_%s_%d_%d" % (self.name, round(speed * 1000), len(out)), me)
                 o.matrix_world = self.place @ (matrix or Matrix())
                 bpy.context.collection.objects.link(o)
+                o["tag"] = tag
                 out.append(o)
                 if matrix is None and kind in ("S", "Front"):
                     lit.append(o)
+        for m, me in self.loose:
+            me.materials.append(m)
+            o = bpy.data.objects.new("D_%s_%d" % (self.name, len(out)), me)
+            o.matrix_world = self.place
+            bpy.context.collection.objects.link(o)
+            out.append(o)
+        self.loose = []
         for i, (x, y, z, size) in enumerate(self.smokes):
             self.mark("Smoke_%s_%d_%d" % (self.name, round(size * 10), i), x, y, z)
         self.mark("At_" + self.name, 0, 0, 0)
@@ -575,10 +589,8 @@ def militia(d):
         d.lamp(p.x * 1.12, 1 + (p.y - 1) * 1.12, 9.5, "e8ffb0", 3400, 0.8, 0)
         d.lamp(p.x * 0.86, 1 + (p.y - 1) * 0.86, 9.5, "e8ffb0", 2200, 0.8, 0)
         if i in (2, 6, 8):                                            # searchlights, going round
-            def beam():
-                d.turned(paint("Beam|dcffb0"), 0, 0, 0, [(0.3, 0), (5.5, 62)], 18, RY(1.05))
-                d.cube(st, Matrix(), 0, 0, -0.6, 1.1, 1.1, 1.1)
-            d.moving(p.x, p.y, 13.4, 0.22 * (1 if i % 4 else -1), beam)
+            d.cube(st, T(p.x, p.y, 13.4), 0, 0, -0.6, 1.1, 1.1, 1.1)
+            d.beam(p.x, p.y, 13.6, 0.85, 120, 9.0, "dcffb0", 0.22 * (1 if i % 4 else -1))
     # The gate, facing out
     for x in (-7.2, 7.2):
         d.cube(wall, T(x, 28, 0), 0, 0, 0, 3.4, 4.0, 8.5)
@@ -719,7 +731,7 @@ def wildcard(d):
             d.cube(Glow("fff0c0", 3), RZ(a + TAU / 40), 5.45, 0, 0.0, 0.3, 0.3, 0.3)
         for k in range(4):
             d.cube(gold, RZ(math.pi / 2 * k), 0.9, 0, 0.1, 1.8, 0.2, 0.2)
-    d.moving(0, 16.9, 19.0, 0.5, roulette, RX(-math.pi / 2))
+    d.moving(0, 16.9, 19.0, 0.5, roulette, RX(-math.pi / 2), "disc")
     d.cube(S("plates", "4a4038"), T(0, 16, 12), 0, 0, 0, 1.2, 0.8, 8)
 
     def ferris():                                                     # the big wheel by the water
@@ -733,10 +745,21 @@ def wildcard(d):
             for y in (-1.3, 1.3):
                 d.tube(m, [(0, 0, y), (12.5 * math.cos(a), 12.5 * math.sin(a), y)], 0.09, 4)
             d.tube(Glow("ffc040", 1.8), [(2 * math.cos(a), 2 * math.sin(a), 1.5), (12.3 * math.cos(a), 12.3 * math.sin(a), 1.5)], 0.06, 4)
-            d.cube(S("plates", ("c03040", "3060a0", "c09030", "308060")[k % 4]), T(12.5 * math.cos(a), 12.5 * math.sin(a), -0.8), 0, 0, 0, 1.7, 1.7, 1.6)
-            d.cube(Glow("ffe0a0", 1.6), T(12.5 * math.cos(a), 12.5 * math.sin(a), -0.5), 0, 0, 0, 1.8, 1.8, 0.7)
         d.tube(m, [(0, 0, -2.4), (0, 0, 2.4)], 0.7, 12)
-    d.moving(-27, 24, 15.5, 0.09, ferris, RZ(0.35) @ RX(-math.pi / 2))
+
+    def cabin():                                                      # (hanging: y is down. All alike, so the wheel's come round again after one)
+        red, dark = S("plates", "c02c3c"), S("plates", "3a2c30")
+        d.tube(dark, [(0, 0, -0.9), (0, 0, 0.9)], 0.14, 6)
+        d.cube(dark, Matrix(), 0, 0.28, -0.08, 0.16, 0.5, 0.16)
+        d.cube(red, Matrix(), 0, 0.62, -1.0, 2.1, 0.22, 2.0)
+        d.cube(Glow("ffe0a0", 1.5), Matrix(), 0, 1.05, -0.82, 1.74, 0.66, 1.64)
+        for x in (-0.87, 0.0, 0.87):
+            d.cube(red, Matrix(), x, 1.05, -0.88, 0.12, 0.7, 1.76)
+        d.cube(red, Matrix(), 0, 1.78, -0.92, 1.92, 0.82, 1.84)
+        d.cube(S("brass", "d0a860"), Matrix(), 0, 1.46, -0.95, 1.98, 0.12, 1.9)
+    d.moving(*WHEEL[0], 0.09, ferris, WHEEL[1], "wheel")
+    for k in range(16):
+        d.moving(*WHEEL[0], 0, cabin, cabin_at(k, 0.0), "cabin %d" % k)
     f = T(-27, 24, 0) @ RZ(0.35)
     for a in (-6.5, 6.5):
         for b in (-2.3, 2.3):
@@ -765,6 +788,16 @@ def wildcard(d):
     d.fringe(12, 34, 0.3, tree=lambda x, y, h, z: palm(d, x, y, h, int(x * 7)), keep=lambda x, y: not (abs(x) < 34 and y > -20))
 
 
+WHEEL = ((-27, 24, 15.5), RZ(0.35) @ RX(-math.pi / 2))
+
+
+def cabin_at(k, turned):
+    """Where the big wheel's cabins are once it has turned this far: they hang level all the way round."""
+    a = TAU * k / 16 + turned
+    return WHEEL[1] @ T(12.5 * math.cos(a), 12.5 * math.sin(a), 0)
+
+
+@sways.goes("plant", 0.5)
 def palm(d, x, y, h, seed):
     r = random.Random(seed)
     lean = r.uniform(-0.8, 0.8)
@@ -833,11 +866,7 @@ def pirates(d):
     d.turned(S("corrugated", "8a3028"), lx, ly, 24.5, [(1.7, 0), (1.6, 0.2), (0.3, 1.8), (0, 2.6)], 20)
     d.rail(S("plates", "3c3c40"), [(lx + 2.6 * math.cos(TAU * i / 10), ly + 2.6 * math.sin(TAU * i / 10), 22.1) for i in range(11)], 1.0, 9, 0.04, 2, 0.04) if not LITE else None
     d.lamp(lx, ly, 25.5, "ffe8b0", 6000, 1, 0)
-
-    def beam():
-        for a in (0, math.pi):
-            d.turned(paint("Beam|fff0c0"), 0, 0, 0, [(0.7, 0), (6.5, 85)], 18, RZ(a) @ RY(1.62))
-    d.moving(lx, ly, 23.4, 0.45, beam)
+    d.beam(lx, ly, 23.4, 1.57, 210, 15.0, "fff0c0", 0.45, 2)
     # Warehouses, containers, cranes over the quay
     for x, y, w, dd, h, t in ((-22, -13, 17, 12, 7.5, "8a5a4a"), (-1, -15, 18, 12, 8.5, "4c6a70"), (20, -13, 16, 12, 7, "7a7050")):
         d.cube(S("corrugated", t), T(x, y, 0), 0, 0, 0, w, dd, h)
@@ -1066,6 +1095,8 @@ def nebula(d):
             p = (RX(0.95) if r < 21 else RX(-0.75) @ RY(0.45)) @ Vector((r * math.cos(a), r * math.sin(a), 0))
             d.turned(Glow(c, 1.4, "mirror"), p.x, p.y, p.z, [(k * math.sin(math.pi * j / 10), -k * math.cos(math.pi * j / 10)) for j in range(11)], 18)
     d.moving(0, cy, z0 + 15, 0.12, rings)
+    for r, t, tint in ((19.66, RX(0.95), "b0a0ff"), (23.16, RX(-0.75) @ RY(0.45), "80c8ff")):     # (lights run round them: the game's)
+        d.rings.append({"at": T(0, cy, z0 + 15) @ t, "r": r, "tint": tint})
     for i in range(5):
         d.cube(st, T(0, cy + 15 + i * 0.8, z0 - 0.4 - 0.45 * i - 1.5), 0, 0, 0, 8, 0.9, 1.9)
     # Dishes listening, glass laboratories, crystals coming up through the rock
@@ -1169,26 +1200,8 @@ def town(d):
                 d.cube(Glow("ffb46a", 3.2), q, mid, 0, 7.5, 0.7, 0.7, 0.16)
                 d.lamp(p.x, p.y, p.z, "ffb46a", 900, 0.4, 0)
 
-    def train():
-        for k in range(5):
-            q = RZ(k * 0.198)
-            d.cube(S("plates", "8c949c"), q, mid, 0, 9.9, 2.7, 9.2, 0.9)
-            d.cube(Glow("ffe6b0", 1.5), q, mid, 0, 10.8, 2.62, 8.9, 1.1)
-            for j in range(8):
-                d.cube(S("plates", "7c848c"), q, mid, -4.35 + j * 1.243, 10.8, 2.74, 0.34, 1.1)
-            d.cube(S("plates", "8c949c"), q, mid, 0, 11.9, 2.7, 9.2, 0.6, 0.94)
-            d.cube(S("plates", "a03040"), q, mid, 0, 10.35, 2.76, 9.22, 0.22)
-        d.cube(Glow("fff4d8", 3.5), RZ(4 * 0.198), mid, 4.65, 10.2, 1.7, 0.1, 0.3)
-        d.cube(Glow("ff2010", 3), Matrix(), mid, -4.65, 10.2, 1.7, 0.1, 0.3)
-    d.moving(0, 0, 0, 0.12, train)
-
-    for way, r, sp_ in ((1, mid + 1.9, 0.14), (-1, mid - 2.6, -0.17)):  # and the traffic under it, both ways
-
-        def cars(way=way, r=r):
-            for k in range(6 if LITE else 13):
-                a = TAU * (k + 0.5 * d.r.random()) / (6 if LITE else 13)
-                d.car(RZ(a) @ T(r, 0, 0.05) @ RZ(-math.pi / 2 * way), d.r.choice(("7a3030", "3a4a6a", "9a9a9c", "28282a", "a08a30", "50605a")))
-        d.moving(0, 0, 0, sp_, cars)
+    for _ in range(26):                                               # (there was traffic standing here: the buildings after it stay as they were)
+        d.r.random(), d.r.choice("abcdef")
     for i in range(6):                                                # the streets out between the districts
         a = TAU * i / 6
         d.road((ROAD[1] * math.cos(a), ROAD[1] * math.sin(a)), ((RIM - 2) * math.cos(a), (RIM - 2) * math.sin(a)), 7.6)
@@ -1302,7 +1315,7 @@ def life(d):
     for n, sort, how in kind["crowd"]:
         g.crowd(n, a, sort, on, (-1.0, 30.0 if how else 3.4), here, 1.12, tol=how.get("tol"), steep=how.get("steep", 0.9))
     if d.name != "town":                                              # the pavement along the shore, and the harbour's edge
-        for i in range(170):
+        for i in range(110):
             t, far = math.pi / 2 + math.radians(r.uniform(-27, 27)), r.choice((COAST[0] - 0.8, COAST[1] + 0.9, COAST[1] + 1.4, RIM - 2.4))
             p = (far * math.cos(t), far * math.sin(t) - MIDDLE, t + r.choice((0, math.pi)))
             if i % 7:
@@ -1339,10 +1352,10 @@ def life(d):
             break
     if d.name == "town":                                              # out on the water
         for i in range(30):
-            t, far = TAU * i / 30 + r.uniform(-0.07, 0.07), r.uniform(RIM + 9, RIM + 95)
+            t, far = TAU * i / 30 + r.uniform(-0.07, 0.07), r.uniform(RIM + 9, RIM + 26)      # (further out there are boats going by: LANES)
             if abs(math.remainder(t, TAU)) < 0.16:                    # (the bridge)
                 continue
-            what = r.choice((sl.cruiser, sl.cruiser, sl.cruiser, sl.barge, sl.party, sl.rowing, sl.buoy, sl.buoy))
+            what = r.choice((sl.rowing, sl.buoy, sl.buoy, sl.buoy))
             g.stand(g.kit(what, 4), far * math.cos(t), far * math.sin(t), -1.6, t + r.uniform(-0.5, 0.5) + r.choice((0, math.pi)), 1.5)
     print("  %s: %d things, %d hoardings" % (d.name, g.done(), boards), flush=True)
 

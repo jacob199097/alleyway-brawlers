@@ -1,7 +1,7 @@
 # Films the arenas matches are played in: each set (set_places.py, set_table.py, set_rim.py) is filmed once with Cycles through the camera the game has
 # (arena_3d.gd), given the comic's ink and paint (develop.py), and laid back over the same shapes in the game (film3d.gdshader). How a place is lit and what
 # its floor has been through is its line in LOOKS, below. Files: assets/film/<arena>*.webp|png|jpg, assets/models/set_<arena>.glb.
-#   blender --background --factory-startup --python tools/blender/render_arena.py -- <folder> <size: 1> <full|quick|look|spots|flat|sway|shapes|again|folk|folklook|moves> <arena>...
+#   blender --background --factory-startup --python tools/blender/render_arena.py -- <folder> <size: 1> <full|quick|look|spots|flat|sway|shapes|again|folk|folklook|moves|place> <arena>...
 # <arena>@winter, <arena>@halloween: the same place at that time of the year (set_season.py): its files are <arena>_winter...
 import json
 import math
@@ -615,7 +615,7 @@ def arena(name, about, names, out, k, only):
     if about.get("water"):
         look.setdefault("water", about["water"])
     folk = None
-    if only in ("full", "flat", "look", "folk", "folklook"):                    # (who's there: clips.py)
+    if only in ("full", "flat", "look", "folk", "folklook", "place"):                    # (who's there: clips.py)
         import clips
         folk = clips.folk(name, season)
     for was, now in look.get("swap", {}).items():
@@ -712,7 +712,7 @@ def arena(name, about, names, out, k, only):
     near = a["Depth"][::2, ::2]
     lamps = develop.film_curve(np.maximum(0, develop.blur(a["Combined_lamps"], 6 * k)[::4, ::4] * np.array(look.get("white", (1, 1, 1)))))
     develop.write(pic(name + "_l.webp"), lamps, 80)
-    if folk:
+    if folk and only != "place":                                            # ("place": all of it but them, for when they needn't be filmed again)
         clips.arena(name, folk, got, table, a, look, out, w, h, pen)
     if only != "quick":
         a = shoot(name, w // 2, h // 2, OVER, table, got.back, got.stands + rest, 48, out)

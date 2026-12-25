@@ -11,21 +11,24 @@ extends "res://scripts/ui/stage_3d.gd"
 const Arena := preload("res://scripts/duel/arena_3d.gd")
 const Props := preload("res://scripts/duel/arena_props.gd")
 const Touch := preload("res://scripts/duel/arena_touch.gd")
+const Folk := preload("res://scripts/duel/arena_folk.gd")
 const Holiday := preload("res://scripts/holiday.gd")
 const EYE := [0.0, 8.0, 8.9]
 const LOOK := [0.0, 0.0, 0.35]
 const FOV := 42.0
 const ASIDE := 0.222                  # the board's middle is right of the screen's (1080 of 1920): the place's middle goes with it
 const FILM := "res://assets/film/%s%s"   # an arena's pictures (tools/blender/render_arena.py): film3d.gdshader says what each is
-const REELS := {"pic": ".webp", "back": "_b.webp", "lamps": "_l.webp", "marks": "_z.png", "moves": "_m.webp", "sways": "_s.png"}
+const REELS := {"pic": ".webp", "back": "_b.webp", "lamps": "_l.webp", "marks": "_z.png", "moves": "_m.webp", "sways": "_s.png", "folk": "_p.webp", "folk2": "_q.webp"}
 const OVER := 1.10                   # how much more than the screen the picture shows (render_arena.py's)
 const SHAPE := 2.2                   # and how wide it is for its height
 const LEAN := Vector2(0.42, 0.24)    # how far the camera goes with the mouse, metres
+const LIGHTS := 8                    # how many can light it up at once (film3d.gdshader's burst): blows and touches, and what it does by itself
 
 signal shown
 
 var props: Node2D
 var touch: Node                      # what a click does (arena_touch.gd)
+var folk: Node                       # who's there, and what goes on by itself (arena_folk.gd), or null
 var _id := ""
 var _reel := "":                     # which film and set of it: its own for the time of the year (scripts/holiday.gd), else _id (the turf map: always)
 	get: return _reel if _reel != "" else _id
@@ -40,6 +43,7 @@ var _blew := false                   # what stirs was still jumping a moment ago
 var _up := false
 var _film: Array = []                # its materials, when it's been filmed: [what stands, what moves, and the props']
 var _bursts: Array = []              # light thrown for a moment: [where, colour, how bright]
+var _was_lit := false                # there was some a moment ago
 var _puff_scale := 1.0               # how big what a click sets off is (a whole city's: turf_3d.gd)
 
 
@@ -188,13 +192,16 @@ func throw_light(where: Vector3, col: Color, power: float) -> void:
 
 
 func _burn_down(delta: float) -> void:
-	if _bursts.is_empty():
+	var on: Array = _bursts + (folk.lights if folk else [])
+	if on.is_empty() and not _was_lit:
 		return
+	_was_lit = not on.is_empty()
+	for b in _bursts:
+		b[2] = maxf(0.0, b[2] - delta * (0.6 + 2.2 * b[2]))
 	var at := PackedVector4Array()
 	var cols := PackedVector3Array()
-	for i in 4:
-		var b: Array = _bursts[i] if i < _bursts.size() else [Vector3.ZERO, Color.BLACK, 0.0]
-		b[2] = maxf(0.0, b[2] - delta * (0.6 + 2.2 * b[2]))
+	for i in LIGHTS:
+		var b: Array = on[i] if i < on.size() else [Vector3.ZERO, Color.BLACK, 0.0]
 		at.append(Vector4(b[0].x, b[0].y, b[0].z, b[2]))
 		cols.append(Vector3(b[1].r, b[1].g, b[1].b))
 	for m in _film:
@@ -222,6 +229,10 @@ func go(id: String) -> void:
 			add_child(props)
 	touch = Touch.make(self)
 	add_child(touch)
+	if _filmed():
+		folk = Folk.make(self, _about(id).get("table", {}), FILM % [_reel, REELS.folk])
+		if folk:
+			add_child(folk)
 
 
 ## The world -> what the table's own camera sees (over: how much more than the screen, shape: how wide for its height).
@@ -339,6 +350,8 @@ func react(power: float) -> void:
 	shake(power * 0.7)
 	_heat = maxf(_heat, power * Game.flash_level())
 	_gust = maxf(_gust, power)
+	if folk:
+		folk.react(power)
 	if props:
 		props.react(power)
 
@@ -349,6 +362,8 @@ func strike(at: Vector2, power: float, col := Color.WHITE) -> void:
 		throw_light(touch.ground_at(at) + Vector3(0, 0.5, 0), col, 0.5 + 1.6 * power)
 	if touch:
 		touch.strike(at, power, col)
+		if folk:
+			folk.near(touch.ground_at(at), power)
 
 
 ## Lightning: the whole place lit for an instant.

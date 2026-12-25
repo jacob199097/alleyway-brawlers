@@ -11,12 +11,32 @@ from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
 
 import set_cards as sc
+import sways
 from make_sets import RX, RY, RZ, T, TAU, paint
 
 HALF = math.pi / 2
 S = lambda kind, tint: "S|%s|%s" % (kind, tint)                                  # noqa: E731  (only the name: it's made when it's poured)
 Glow = lambda tint, k: "Glow|%s|%g" % (tint, k)                                  # noqa: E731
 DARK, STEEL, GLASS = S("plates", "2c2c34"), S("plates", "8c8c96"), "Glass|0c1016"
+
+
+def mesh_of(parts, smooth):
+    """One mesh of many pieces: (corners, faces' corners, how many each face has)."""
+    at, off = 0, []
+    for v, l, n in parts:
+        off.append(l + at)
+        at += len(v)
+    v, l, n = np.concatenate([p[0] for p in parts]), np.concatenate(off), np.concatenate([p[2] for p in parts])
+    me = bpy.data.meshes.new("life")
+    me.vertices.add(len(v))
+    me.vertices.foreach_set("co", v.astype(np.float32).ravel())
+    me.loops.add(len(l))
+    me.loops.foreach_set("vertex_index", l)
+    me.polygons.add(len(n))
+    me.polygons.foreach_set("loop_start", np.concatenate([[0], np.cumsum(n)[:-1]]).astype(np.int32))
+    me.polygons.foreach_set("use_smooth", np.full(len(n), smooth))
+    me.update(calc_edges=True)
+    return me
 
 
 class Bag:
@@ -38,20 +58,7 @@ class Bag:
     def pour(self, s):
         """Into the set."""
         for (m, smooth), parts in self.got.items():
-            at, off = 0, []
-            for v, l, n in parts:
-                off.append(l + at)
-                at += len(v)
-            v, l, n = np.concatenate([p[0] for p in parts]), np.concatenate(off), np.concatenate([p[2] for p in parts])
-            me = bpy.data.meshes.new("life")
-            me.vertices.add(len(v))
-            me.vertices.foreach_set("co", v.ravel())
-            me.loops.add(len(l))
-            me.loops.foreach_set("vertex_index", l)
-            me.polygons.add(len(n))
-            me.polygons.foreach_set("loop_start", np.concatenate([[0], np.cumsum(n)[:-1]]).astype(np.int32))
-            me.polygons.foreach_set("use_smooth", np.full(len(n), smooth))
-            me.update(calc_edges=True)
+            me = mesh_of(parts, smooth)
             s.mesh(paint(m)).from_mesh(me)
             bpy.data.meshes.remove(me)
         self.got = {}
@@ -124,7 +131,7 @@ HAIR = ["1c1816", "3c2820", "6c4424", "a88048", "5c5458", "8c3428", "c8c0b8"]
 CLOTH = ["a83838", "38609c", "c8a040", "4c8858", "7c4898", "c8c0b8", "303038", "d87038", "3c8c98", "6c5848", "b04878", "54586c"]
 
 
-def person(b, r, sort="folk"):
+def person(b, r, sort="folk", stride=None):
     skin, top, low = S("plaster", r.choice(SKIN)), r.choice(CLOTH), r.choice(["24283c", "302c30", "5c5448", "3c4c6c", "4c3c34"])
     hat, coat = None, r.random() < 0.3
     if sort == "worker":
@@ -144,6 +151,7 @@ def person(b, r, sort="folk"):
         top, low, coat = r.choice(["b04848", "4c5c9c", "c89858", "d8c8c0", "58806c"]), "3c3440", True
     cloth, leg = S("canvas", top), S("canvas", low)
     step, sway = (r.uniform(0.14, 0.26) if r.random() < 0.6 else 0.02), r.uniform(-0.05, 0.05)
+    step = step if stride is None else stride                                 # (somebody walking: render_city.py "movers")
     if coat:
         b.spun(cloth, [(0.23, 0.18 if sort in ("hood", "robe") else 0.45), (0.19, 0.95), (0.21, 1.30), (0.12, 1.48)], 7, squash=(1.0, 0.75))
     for e in (-1, 1):
@@ -1216,6 +1224,10 @@ def copter(b, r, tint="5c6840"):
 
 # ── Where it all goes ────────────────────────────────────────────────────────
 
+# What stirs by itself, which way and how far, metres (sways.py): only in a set that keeps a list of it (loose: the city's)
+GOES = {"person": ("person", 0.26), "tree": ("plant", 0.45), "fir": ("plant", 0.35), "bush": ("plant", 0.14), "palm": ("plant", 0.55), "flags": ("cloth", 0.55), "washing": ("cloth", 0.25)}
+
+
 class Town:
     """The finished city, and what's put in it. k: how big a metre is there."""
 
@@ -1232,7 +1244,7 @@ class Town:
         one.faces.ensure_lookup_table()
         self.tree, self.what = BVHTree.FromBMesh(one), np.fromiter((f.material_index for f in one.faces), np.int32, len(one.faces))
         one.free()
-        self.taken, self.kits, self.count = {}, {}, 0
+        self.taken, self.kits, self.count, self.loose = {}, {}, 0, {}
 
     def under(self, x, y):
         """What's there from above: how high, what of (or nothing)."""
@@ -1273,9 +1285,22 @@ class Town:
                 self.kits[key].append(b)
         return self.r.choice(self.kits[key])
 
-    def stand(self, thing, x, y, z, turn, k=1.0):
-        self.bag.stamp(thing, T(x, y, z) @ RZ(turn) @ Matrix.Scale(self.k * k, 4))
+    def stand(self, thing, x, y, z, turn, k=1.0, goes=None):
+        q = T(x, y, z) @ RZ(turn) @ Matrix.Scale(self.k * k, 4)
         self.count += 1
+        if goes is None or getattr(self.s, "loose", None) is None:
+            self.bag.stamp(thing, q)
+            return
+        kind, much = goes
+        a = np.array(q, np.float32)
+        high = max(float(v[:, 2].max()) for parts in thing.got.values() for v, _, _ in parts)
+        beat = math.modf(abs(x * 3.17 + y * 1.93 + z * 0.71))[0]
+        for (m, smooth), parts in thing.got.items():
+            for v, l, n in parts:
+                up = np.clip(v[:, 2] / high, 0, 1)
+                far = up ** 1.3 if kind != "cloth" else np.zeros_like(up) if not m.startswith("S|canvas") else np.clip(v[:, 0] / 2.2, 0, 1) if v[:, 2].min() > 3 else 1 - v[:, 2] / 2.0
+                go = np.stack([far * much, np.full_like(up, sways.KINDS[kind]), np.full_like(up, beat)], -1)
+                self.loose.setdefault((m, smooth), []).append((v @ a[:3, :3].T + a[:3, 3], l, n, go))
 
     def put(self, n, r, make, area, on=None, z=None, where=None, turn=None, k=1.0, tries=30, lamp=None, kits=6, tol=None, steep=0.9, **how):
         """n of them, each with this much room (in metres), wherever there is some in area: (x0, y0, x1, y1), or a circle (x, y, r), or a list of places.
@@ -1298,7 +1323,8 @@ class Town:
                 continue
             self.take(x, y, rr)
             t = area[i][2] if isinstance(area, list) and len(area[i]) > 2 and turn is None else turn(x, y) if callable(turn) else turn if turn is not None else self.r.uniform(0, TAU)
-            self.stand(self.kit(self.r.choice(make) if isinstance(make, (list, tuple)) else make, kits, **how), x, y, h, t, k)
+            one = self.r.choice(make) if isinstance(make, (list, tuple)) else make
+            self.stand(self.kit(one, kits, **how), x, y, h, t, k, GOES.get(one.__name__))
             if lamp:
                 self.s.lamp(x, y, h + lamp[2] * self.k, lamp[0], lamp[1] * self.k * self.k, 0.15 * self.k, 0)
             got += 1
@@ -1361,6 +1387,11 @@ class Town:
 
     def done(self):
         self.bag.pour(self.s)
+        for (m, smooth), parts in self.loose.items():
+            me = mesh_of([p[:3] for p in parts], smooth)
+            me.attributes.new("sway", "FLOAT_VECTOR", "POINT").data.foreach_set("vector", np.concatenate([p[3] for p in parts]).astype(np.float32).ravel())
+            self.s.loose.append((paint(m), me))
+        self.loose = {}
         return self.count
 
 

@@ -23,8 +23,8 @@ if (!godot || !existsSync(godot)) {
 const SRC = join(ROOT, 'builds/holiday_src'), PROJECT = join(ROOT, 'builds/holiday_project'), OUT = join(ROOT, 'builds/holiday');
 const { _about, ...HOLIDAYS } = JSON.parse(readFileSync(join(ROOT, 'godot/data/holidays.json'), 'utf8'));
 const arenas = [...JSON.parse(readFileSync(join(ROOT, 'godot/data/arenas.json'), 'utf8')).map(a => [a.id, a.image]), ['crossroads', 'arena_ffa.jpg']];
-const REELS = ['.webp', '_b.webp', '_l.webp', '_m.webp', '_z.png', '_s.png'];
-const LIKE = { '_s.png': 'alley_s.png', '_p.webp': 'arena_lobby_p.webp' };      // (imported as these are, where the everyday one has none)
+const REELS = ['.webp', '_b.webp', '_l.webp', '_m.webp', '_z.png', '_s.png', '_p.webp', '_q.webp'];
+const LIKE = { '_s.png': 'alley_s.png', '_p.webp': 'arena_lobby_p.webp', '_q.webp': 'arena_lobby_p.webp' };      // (imported as these are, where the everyday one has none)
 
 rmSync(join(PROJECT, 'assets'), { recursive: true, force: true });
 mkdirSync(OUT, { recursive: true });
@@ -71,7 +71,7 @@ for (const id of Object.keys(HOLIDAYS).filter(h => !only || h === only)) {
     if (flat.length) packs[join(OUT, `${id}_flat.pck`)] = flat;
     const menu = join(SRC, `menu_background_${id}.jpg`);
     if (existsSync(menu)) packs[join(OUT, `${id}_menu.pck`)] = [put(menu, `assets/menu_background_${id}.jpg`, 'assets/menu_background.jpg'),
-        ...['_z.png', '_s.png', '_p.webp'].filter(r => existsSync(join(SRC, `menu_background_${id}${r}`)))      // (how far, what sways, who goes about)
+        ...['_z.png', '_s.png', '_p.webp', '_q.webp'].filter(r => existsSync(join(SRC, `menu_background_${id}${r}`)))      // (how far, what sways, who goes about)
             .map(r => put(join(SRC, `menu_background_${id}${r}`), `assets/film/menu_background_${id}${r}`, `assets/film/${LIKE[r] ?? 'menu_background_z.png'}`))];
 }
 if (!Object.keys(packs).length) {

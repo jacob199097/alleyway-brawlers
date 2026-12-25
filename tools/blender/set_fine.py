@@ -66,6 +66,14 @@ class Seen:
         for x, y, r in keep or ():
             self.take(Vector((x, y, 0.2)), r)
 
+    def on_sign(self, p, more=0.0):
+        """Is it on one of the set's signs (or within `more` of it)?"""
+        for q, w, h in self.s.signs or ():
+            o = q @ p
+            if abs(o.x) < w + more and abs(o.z) < h + more and abs(o.y) < 0.5:
+                return True
+        return False
+
     def on_cards(self, p, k=1.0):
         x, y, a, b = self.cards
         return math.hypot((p.x - x) / a, (p.y - y) / b) < k
@@ -127,7 +135,7 @@ class Seen:
             if self.cards and self.on_cards(h.p, off) and h.p.z < 2.4:
                 continue
             tries += 1
-            if not self.free(h.p, r) or face != "any" and not self.held(h, r, face) or nook is not None and self.nook(h) < nook or r > 0.05 and not self.room(h, r):
+            if self.on_sign(h.p, r) or not self.free(h.p, r) or face != "any" and not self.held(h, r, face) or nook is not None and self.nook(h) < nook or r > 0.05 and not self.room(h, r):
                 continue
             self.take(h.p, r)
             (self.r.choice(make) if isinstance(make, (list, tuple)) else make)(self.s, self.stand(h, face))
@@ -149,6 +157,8 @@ class Seen:
         for h in self.pick("side", on, z):
             if k >= n:
                 break
+            if self.on_sign(h.p, 0.1):
+                continue
             if not self.cards:                                               # (a room: a real wall, not the side of a beam)
                 low = self.tree.ray_cast(h.p + Vector((0, 0, -0.7)) + h.n * 0.25, -h.n, 0.42)
                 if low[0] is None or abs((low[0] - h.p).dot(h.n)) > 0.05:
@@ -163,7 +173,7 @@ class Seen:
                 while got < l:
                     q = p + way * (got + step)
                     hit = self.tree.ray_cast(q + h.n * 0.25, -h.n, 0.42)
-                    if hit[0] is None or not self.cards and self.mats[hit[2]] != h.m or abs((hit[0] - h.p).dot(h.n)) > 0.05 or hit[1].dot(h.n) < 0.9 and hit[1].dot(h.n) > -0.9:
+                    if hit[0] is None or self.on_sign(q, 0.1) or not self.cards and self.mats[hit[2]] != h.m or abs((hit[0] - h.p).dot(h.n)) > 0.05 or hit[1].dot(h.n) < 0.9 and hit[1].dot(h.n) > -0.9:
                         break
                     got += step
                 if got < long[0] * 0.6:

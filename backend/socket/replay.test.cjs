@@ -85,11 +85,12 @@ function dpath(a,b,p=""){if(JSON.stringify(a)===JSON.stringify(b))return null;if
         arena({ do: 'throw', i: 2, p: [100, -40, 1.15], v: [900, -1200, 3.4] });
         arena({ do: 'poke', on: 'mark', n: 3 });
         for (const odd of [null, undefined, 7, {}, { do: 'throw', i: 1, p: [1, 2, 3] }, { do: 'throw', i: 9, p: [1, 2, 3], v: [1, 2, 3] }, { do: 'throw', i: 1, p: [1, 2, 'a'], v: [1, 2, 3] },
-            { do: 'throw', i: 1, p: [1, 2, 3], v: [1e9, 2, 3] }, { do: 'throw', i: 1, p: [NaN, 2, 3], v: [1, 2, 3] }, { do: 'poke', on: 'floor', n: 1 }, { do: 'poke', on: 'mark', n: -1 }, { do: 'wipe' }]) {
+            { do: 'poke', on: 'folk', n: 1.5 }, { do: 'throw', i: 1, p: [1, 2, 3], v: [1e9, 2, 3] }, { do: 'throw', i: 1, p: [NaN, 2, 3], v: [1, 2, 3] }, { do: 'poke', on: 'floor', n: 1 }, { do: 'poke', on: 'mark', n: -1 }, { do: 'wipe' }]) {
             if (arenaPlay({}, odd, undefined, 1e6)) { console.log('arena: passed on', JSON.stringify(odd)); bad++; }
             a.handlers['mp:arena'](odd);
         }
         a.handlers['mp:arena']({ matchId: 'another', do: 'poke', on: 'mark', n: 3 });
+        if (JSON.stringify(arenaPlay({}, { do: 'poke', on: 'folk', n: 4 }, undefined, 1e6)) !== '{"do":"poke","on":"folk","n":4}') { console.log('arena: somebody in the crowd was not passed on'); bad++; }
         const seen = b.got.filter(([e]) => e === 'mp:arena').map(([, d]) => d);
         const want = [{ matchId: id, do: 'hold', i: 2, p: [100.12, -40, 1.15] }, { matchId: id, do: 'throw', i: 2, p: [100, -40, 1.15], v: [900, -1200, 3.4] }, { matchId: id, do: 'poke', on: 'mark', n: 3 }];
         console.log(`arena: bob saw ${seen.map((d) => d.do).join(', ')}, expected hold, throw, poke`);

@@ -1,18 +1,20 @@
 extends Control
 ## Story Mode's city, filmed (tools/blender/render_city.py): the whole of it from over the harbour, or one clan's district from out in
 ## front of it (focus: the view fades from one to the other, flying in). Each district's lights go out and come back window by window
-## (level). Cars go round its roads and its chimneys smoke. The districts, and where everything is in the pictures, are
-## data/story_city.json: nothing here names a clan.
+## (level). Its big wheel turns (filmed, frame by frame), flags, trees and people stir (sways.py), and everything that goes about in it, from cars to
+## gulls, is city_life.gd. The districts, and where everything is in the pictures, are data/story_city.json: nothing here names a clan.
 ## (No class_name: a patch can't add one. Use preload.)
 
 const Self := preload("res://scripts/ui/city_view.gd")
 const PLACES := "res://data/story_city.json"
 const PICTURE := "res://assets/city/city_%s%s"
-const PARTS := [".webp", "_d.webp", "_w.webp", "_z.png"]   # lights on, lights off, whose light, how far (and water, and windows)
+const PARTS := [".webp", "_d.webp", "_w.webp", "_z.png", "_s.png", "_p.webp"]   # lights on, lights off, whose light, how far (and water, and windows), what stirs, the big wheel (not in every view)
+const Life := preload("res://scripts/ui/city_life.gd")
+const WHEEL_FPS := 11.0
 const TOWN := "town"
 const FAR := "far"
 const ROOM := 1.05                       # how much taller than the screen the pictures are (they're wider still: "aside")
-const LEAN := Vector2(0.016, 0.010)      # how far the nearest things slide against the farthest, the mouse at an edge
+const LEAN := Vector2(0.013, 0.008)      # how far the nearest things slide against the farthest, the mouse at an edge
 
 var clans: Array = []                    # the districts, in order round the city
 var _places := {}
@@ -74,78 +76,47 @@ func _picture(id: String) -> TextureRect:
 	m.set_shader_parameter("dark", load(PICTURE % [id, "_d.webp"]))
 	m.set_shader_parameter("whose", load(PICTURE % [id, "_w.webp"]))
 	m.set_shader_parameter("map", load(PICTURE % [id, "_z.png"]))
-	m.set_shader_parameter("alive", 0.0 if Game.settings.get("photosensitive", false) else 1.0)
+	var still: bool = Game.settings.get("photosensitive", false)
+	m.set_shader_parameter("alive", 0.0 if still else 1.0)
 	r.material = m
 	_power(m)
-	if not Game.settings.get("photosensitive", false):
-		var about: Dictionary = _places.views.get(id, {})
-		for add in [false, true]:
-			var life := Control.new()   # (over the picture, and moving with it)
-			life.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			if add:
-				var glow := CanvasItemMaterial.new()
-				glow.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
-				life.material = glow
-			life.draw.connect((_draw_cars if add else _draw_smoke).bind(life, about))
-			r.add_child(life)
+	if still:
+		return r
+	var about: Dictionary = _places.views.get(id, {})
+	if ResourceLoader.exists(PICTURE % [id, "_s.png"]):
+		var stir: Texture2D = load(PICTURE % [id, "_s.png"])
+		m.set_shader_parameter("stir", stir)
+		m.set_shader_parameter("stir_kind", stir)
+		m.set_shader_parameter("stirs", 1.0)
+	if about.has("wheel") and ResourceLoader.exists(PICTURE % [id, "_p.webp"]):
+		var w: Dictionary = about.wheel
+		m.set_shader_parameter("wheel", load(PICTURE % [id, "_p.webp"]))
+		m.set_shader_parameter("wheel_box", Vector4(w.box[0], w.box[1], w.box[2], w.box[3]))
+		m.set_shader_parameter("wheel_cell", Vector4(w.cell[0], w.cell[1], w.cells[0], w.cells[1]))
+		r.set_meta("wheel", float(w.cells[1]))
+	if about.get("disc", false):
+		_disc(m, about.cam)
+		r.set_meta("disc", true)
+	var life := Life.new()   # (over the picture, and moving with it)
+	life.level = func(who: String) -> float: return float(_on.get(who, 1.0))
+	life.setup(_places, about, r.size, load(PICTURE % [id, "_z.png"]), 0.4 if Game.mobile() or Game.battery_saver() else 1.0)
+	r.add_child(life)
 	return r
 
 
-## A place in a picture (across, down, how near) on the screen, near things having slid past far ones.
-func _place(p: Array, on: Vector2) -> Vector2:
-	return (Vector2(p[0], p[1]) - _lean * (float(p[2]) - 0.35)) * on
-
-
-## Head lamps one way round, tail lamps the other.
-func _draw_cars(life: Control, about: Dictionary) -> void:
-	var on: Vector2 = (life.get_parent() as Control).size
-	var power := 0.25 + 0.75 * float(_on[TOWN])
-	var roads: Array = about.get("roads", [])
-	for i in roads.size():
-		var road: Array = roads[i]
-		var lamps := i % 2 == 0
-		var n := maxi(1, road.size() / 7)
-		for j in n:
-			var at := fposmod((j + 0.6 * fmod(sin(j * 12.9 + i * 4.7) * 437.5, 1.0)) / n + (_t if lamps else -_t) * 0.45 / road.size(), 1.0) * (road.size() - 1)
-			var k := mini(int(at), road.size() - 2)
-			var p := _place(road[k], on).lerp(_place(road[k + 1], on), at - k)
-			var near := float(road[k][2])
-			var ends := clampf(minf(at, road.size() - 1 - at), 0.0, 1.0)
-			var r := lerpf(3.0, 13.0, near * near)
-			var col := Color(1.0, 0.86, 0.62) if lamps else Color(1.0, 0.16, 0.10)
-			life.draw_texture_rect(_puff(), Rect2(p - Vector2(r, r), Vector2(r, r) * 2.0), false, Color(col, 0.85 * ends * power))
-			life.draw_texture_rect(_puff(), Rect2(p - Vector2(r, r) * 2.6, Vector2(r, r) * 5.2), false, Color(col, 0.16 * ends * power))
-
-
-func _draw_smoke(life: Control, about: Dictionary) -> void:
-	var on: Vector2 = (life.get_parent() as Control).size
-	for s in about.get("smoke", []):
-		var p := _place(s, on)
-		var wide := float(s[3]) * on.y
-		var warm := float(_on.get(str(s[4]), 1.0))
-		for i in 9:
-			var age := fposmod(_t * 0.075 + i / 9.0, 1.0)
-			var r := wide * (0.55 + 2.0 * age)
-			var at := p + Vector2(age * age * 3.4 + 0.22 * sin(i * 2.4 + age * 5.0), -age * 6.2) * wide
-			var col := Color(0.55, 0.26, 0.16).lerp(Color(0.13, 0.10, 0.17), clampf(age * 2.6 + 1.0 - warm, 0.0, 1.0))
-			life.draw_texture_rect(_puff(), Rect2(at - Vector2(r, r), Vector2(r, r) * 2.0), false, Color(col, 0.40 * sin(PI * sqrt(age))))
-
-
-static var _soft: GradientTexture2D
-
-
-static func _puff() -> Texture2D:
-	if _soft == null:
-		_soft = GradientTexture2D.new()
-		_soft.gradient = Gradient.new()
-		_soft.gradient.offsets = PackedFloat32Array([0.0, 0.35, 1.0])
-		_soft.gradient.colors = PackedColorArray([Color(1, 1, 1, 1), Color(1, 1, 1, 0.45), Color(1, 1, 1, 0)])
-		_soft.fill = GradientTexture2D.FILL_RADIAL
-		_soft.fill_from = Vector2(0.5, 0.5)
-		_soft.fill_to = Vector2(1.0, 0.5)
-		_soft.width = 64
-		_soft.height = 64
-	return _soft
+## The roulette wheel over a door: the shader turns it, so it's told where it lies in the picture and how it's seen.
+func _disc(m: ShaderMaterial, cam: Dictionary) -> void:
+	var d: Dictionary = _places.disc
+	var at := func(a: Array) -> Vector3: return Vector3(a[0], a[1], a[2])
+	var x: Vector3 = at.call(cam.x)
+	var y: Vector3 = at.call(cam.y)
+	var z := x.cross(y)
+	var col := func(p: Vector3) -> Vector3:   # (across, down, how far: all three before dividing by the last)
+		var deep := -p.dot(z)
+		return Vector3(0.5 * deep + p.dot(x) * 0.5 / (float(cam.tan) * Life.SHAPE), 0.5 * deep - p.dot(y) * 0.5 / float(cam.tan), deep)
+	var way := Basis(col.call(at.call(d.x) * float(d.r)), col.call(at.call(d.y) * float(d.r)), col.call(at.call(d.at) - at.call(cam.eye)))
+	m.set_shader_parameter("disc_out", way)
+	m.set_shader_parameter("disc_in", way.inverse())
 
 
 func _power(m: ShaderMaterial) -> void:
@@ -182,17 +153,21 @@ func focus(id: String, secs := 1.6, aside := 0.0) -> void:
 	_view = id
 	if not _coming.is_empty():
 		_stray.append(_coming.id)
-	for end in PARTS:   # (big pictures: off to one side, so nothing stops for them)
+	for end in _parts(id):   # (big pictures: off to one side, so nothing stops for them)
 		ResourceLoader.load_threaded_request(PICTURE % [id, end])
 	_coming = {"id": id, "secs": secs}
 
 
+func _parts(id: String) -> Array:
+	return PARTS.filter(func(end): return ResourceLoader.exists(PICTURE % [id, end]))
+
+
 func _loaded(id: String) -> bool:
-	return PARTS.all(func(end): return ResourceLoader.load_threaded_get_status(PICTURE % [id, end]) != ResourceLoader.THREAD_LOAD_IN_PROGRESS)
+	return _parts(id).all(func(end): return ResourceLoader.load_threaded_get_status(PICTURE % [id, end]) != ResourceLoader.THREAD_LOAD_IN_PROGRESS)
 
 
 func _take(id: String) -> Array:
-	return PARTS.map(func(end): return ResourceLoader.load_threaded_get(PICTURE % [id, end]))
+	return _parts(id).map(func(end): return ResourceLoader.load_threaded_get(PICTURE % [id, end]))
 
 
 func _exit_tree() -> void:
@@ -259,6 +234,13 @@ func _process(delta: float) -> void:
 			continue
 		var room := (r.size - size) * 0.5
 		r.position = -room + Vector2(-_slide * maxf(0.0, room.x - 30.0), 0.0) - Vector2(sway.x, sway.y) * minf(8.0, room.y * 0.4)
-		(r.material as ShaderMaterial).set_shader_parameter("lean", -_lean)
+		var m := r.material as ShaderMaterial
+		m.set_shader_parameter("lean", -_lean)
+		# (a wheel with its power off stands still)
+		var runs := smoothstep(0.35, 0.6, float(_on.get(str(_places.get("disc", {}).get("clan", "")), 0.0)))
+		if r.has_meta("wheel"):
+			m.set_shader_parameter("wheel_at", fposmod(_t * WHEEL_FPS, float(r.get_meta("wheel"))) if runs > 0.5 else 0.0)
+		if r.has_meta("disc"):
+			m.set_shader_parameter("disc_turn", _t * 0.5 + 2.2 * sin(_t * 0.23) if runs > 0.5 else 0.0)
 		for life in r.get_children():
-			life.queue_redraw()
+			life.go(_t, _lean, -r.position.x, size.x - r.position.x)
