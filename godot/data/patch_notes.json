@@ -1,5 +1,16 @@
 [
     {
+        "version": "0.9.212",
+        "notes": [
+            "Animals have moved into the 3D arenas: rats along the alley's walls, gulls and crabs on the Docks, penguins and a fox on the Frozen Lake, salamanders by the lava, clockwork mice in the tower. Birds fly up when a big hit lands, and come back when it's quiet.",
+            "The Koi Garden has proper koi: six kinds, that bend as they swim and throw a shadow on the bottom of the pond.",
+            "Every winter arena has a crowd now, wrapped up warm: dealers deal, boxers train, somebody's fishing. They arrive by themselves while you're in the menus.",
+            "The turf map comes alive: boats go down the river, chimneys smoke, the volcano spits lava, gulls circle, and a police helicopter hangs over the districts being fought over.",
+            "More of the menus' rooms have people in them: the barman and his regulars, your crew round the plans, traders at the card tables, guards at the Contraband vault, and a fire that throws its light about.",
+            "The rooms keep clean edges when they lean with your mouse, on a 4K screen too."
+        ]
+    },
+    {
         "version": "0.9.211",
         "notes": [
             "The free-for-all crossroads has been built again: a DJ at the barriers, a noodle stall, a record stand, a police car with its lights going, traffic behind the crowd and steam from the drains.",

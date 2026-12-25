@@ -1,11 +1,12 @@
 extends "res://scripts/duel/arena_3d.gd"
 ## The turf map in 3D (screens/territory.gd): the whole city, made by tools/blender/set_turf.py, every district the arena
 ## it is, seen from the air. Scroll to fly in, drag to look round; a wall of light stands round each district in its
-## holder's colour; cars follow the streets, people the pavements. It's been filmed, as the arenas are (tools/blender/render_turf.py), from one spot: it
+## holder's colour; cars follow the streets, people the pavements, boats the river (turf_life.gd). It's been filmed, as the arenas are (tools/blender/render_turf.py), from one spot: it
 ## flies in by narrowing its lens. The same picture flat (data/turf_city.json) is there without it.
 ## (No class_name: a patch can't add one. Use preload.)
 
 const Turf := preload("res://scripts/ui/turf_3d.gd")
+const Life := preload("res://scripts/ui/turf_life.gd")
 const FAR := 122.0                      # the camera's distance, zoomed out
 const TILT := 0.81                      # how steeply it looks down
 const MIDDLE := Vector2(0, 2.5)        # the ground in the middle of the screen (x, z)
@@ -31,6 +32,7 @@ var _bodies: MultiMesh
 var _beams: MultiMesh
 var _walkers: Array = []                # {way, at, dir, speed, off}
 var _folk: MultiMesh
+var _life: Node3D                        # the boats, the volcano, the helicopter ...
 var _third := 0                          # (a third of them take their steps each frame)
 
 
@@ -65,6 +67,8 @@ func go(id: String) -> void:
 		for i in mi.mesh.get_surface_count():
 			mi.get_surface_override_material(i).set_shader_parameter("town", 1.0)
 	_streets()
+	_life = Life.make(self, _about(id).get("life", {}), _spots)
+	folk = _life
 
 
 func establish() -> void:
@@ -252,6 +256,8 @@ func hold(id: String, col: Color, held: bool, contested: bool) -> void:
 		_walls[id].set_shader_parameter("tint", col)
 		_walls[id].set_shader_parameter("held", 1.0 if held else 0.0)
 		_walls[id].set_shader_parameter("fight", 1.0 if contested else 0.0)
+	if _life:
+		_life.contest(id, contested)
 
 
 # ── The streets ──────────────────────────────────────────────────────────────

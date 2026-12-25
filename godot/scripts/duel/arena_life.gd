@@ -530,34 +530,32 @@ func _bats(e: Dictionary) -> void:
 ## Koi: "amount" fish wandering about "rect" (the pond), each one swimming to a new spot now and then.
 func _koi(e: Dictionary) -> void:
 	var area := _rect(e.rect)
-	var palettes := [[Color("f7efe2"), Color("ff6a2a")], [Color("f7efe2"), Color("e8381f")], [Color("ffb03a"), Color("f7efe2")],
-		[Color("f7efe2"), Color("1d1a22")], [Color("ff7a2e"), Color("ffd1a0")]]
 	for i in int(e.get("amount", 4)):
 		var fish := Koi.new()
 		fish.area = area
 		fish.k = _k
 		fish.size = randf_range(0.8, 1.15) * float(e.get("size", 1.0))
-		fish.colors = palettes[i % palettes.size()]
+		fish.which = [0, 3, 1, 5, 2, 4][i % 6]
 		fish.position = Vector2(randf_range(area.position.x, area.end.x), randf_range(area.position.y, area.end.y))
 		fish.heading = randf() * TAU
 		add_child(fish)
 
 
 class Koi extends Node2D:
+	const PICTURE := preload("res://assets/icons/koi.png")      # six of them, two across (tools/blender/render_koi.py)
+	const LONG := 88.0
 	var area: Rect2
 	var k := 1.0
 	var size := 1.0
-	var colors: Array = []
+	var which := 0
 	var heading := 0.0
 	var _goal := Vector2.ZERO
 	var _speed := 0.0
 	var _phase := randf() * TAU
 	var _rest := 0.0
-	var _marks: Array = []   # [where along it, how far off its middle, how big]
 
 	func _ready() -> void:
-		for j in randi_range(2, 3):
-			_marks.append(Vector3(randf_range(0.12, 0.62), randf_range(-0.35, 0.35), randf_range(0.32, 0.5)))
+		texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		_pick()
 
 	func _pick() -> void:
@@ -579,47 +577,24 @@ class Koi extends Node2D:
 		rotation = heading
 		queue_redraw()
 
-	## Its body, nose to tail along the x axis (head at +x), bending with the swish of its tail.
+	## Its back, nose to tail along the x axis (head at +x), bending with the swish of its tail.
 	func _spine(s: float) -> Vector2:
-		var length := 64.0 * k * size
-		return Vector2(length * (0.5 - s), sin(_phase - s * 3.2) * s * s * 7.0 * k * size)
+		return Vector2(LONG * k * size * (0.5 - s), sin(_phase - s * 3.2) * s * s * 9.5 * k * size)
 
 	func _draw() -> void:
-		var width := 11.0 * k * size
-		var left := PackedVector2Array()
-		var right := PackedVector2Array()
-		for i in 13:
-			var s := i / 12.0
-			var c := _spine(s)
-			var w := width * pow(sin(PI * clampf(s * 0.92 + 0.06, 0.0, 1.0)), 0.75) * (1.0 - s * 0.45)
-			var n := (_spine(minf(1.0, s + 0.02)) - _spine(maxf(0.0, s - 0.02))).orthogonal().normalized()
-			left.append(c + n * w)
-			right.append(c - n * w)
-		right.reverse()
-		var body := left + right
-		# its shadow on the pond floor, then the tail fin, the body and its patches
+		var side := PackedVector2Array()                  # (the picture's cell, bent along its back: down one side of it and up the other)
 		var shade := PackedVector2Array()
-		for p in body:
-			shade.append(p + Vector2(5, 9) * k)
-		draw_colored_polygon(shade, Color(0.05, 0.12, 0.12, 0.22))
-		var tail := _spine(1.0)
-		var bend := sin(_phase - 3.4) * 9.0 * k * size
-		draw_colored_polygon(PackedVector2Array([_spine(0.9), tail + Vector2(-13 * k * size, -11 * k * size + bend),
-			tail + Vector2(-6 * k * size, bend * 0.5), tail + Vector2(-13 * k * size, 11 * k * size + bend)]), Color(colors[0], 0.78))
-		for side in [-1.0, 1.0]:   # pectoral fins, flapping a little
-			var base := _spine(0.3)
-			var flap := sin(_phase * 1.3) * 3.0 * k
-			draw_colored_polygon(PackedVector2Array([base, base + Vector2(-9 * k * size, side * (14 * k * size + flap)), base + Vector2(-14 * k * size, side * 6 * k * size)]), Color(colors[0], 0.6))
-		draw_colored_polygon(body, Color(colors[0], 0.8))
-		for j in _marks.size():   # its markings: soft oval patches along its back
-			var m: Vector3 = _marks[j]
-			var at := _spine(m.x)
-			draw_set_transform(at + Vector2(0, m.y * width), (_spine(m.x + 0.02) - _spine(m.x - 0.02)).angle(), Vector2(1.8, 0.85))
-			draw_circle(Vector2.ZERO, width * m.z, Color(colors[1], 0.82))
-			draw_set_transform(Vector2.ZERO)
-		draw_circle(_spine(0.06) + Vector2(0, -3.5 * k * size), 1.4 * k, Color(0.05, 0.05, 0.08, 0.8))
-		draw_circle(_spine(0.06) + Vector2(0, 3.5 * k * size), 1.4 * k, Color(0.05, 0.05, 0.08, 0.8))
-		draw_polyline(left, Color(1, 1, 1, 0.18), 1.0, true)   # (light catching its back)
+		var on := PackedVector2Array()
+		var cell := Vector2(which % 2, which / 2)
+		for i in 26:
+			var s := (i if i < 13 else 25 - i) / 12.0
+			var way := -1.0 if i < 13 else 1.0
+			var n := (_spine(minf(1.0, s + 0.02)) - _spine(maxf(0.0, s - 0.02))).orthogonal().normalized()
+			side.append(_spine(s) - n * way * LONG * 0.25 * k * size)
+			shade.append(side[i] + (Vector2(6, 11) * k).rotated(-rotation))      # (its shadow on the pond's floor)
+			on.append((cell + Vector2(1.0 - s, 0.5 + 0.5 * way)) / Vector2(2, 3))
+		draw_polygon(shade, [Color(0.0, 0.05, 0.06, 0.34)], on, PICTURE)
+		draw_polygon(side, [Color(0.74, 0.86, 0.86, 0.90)], on, PICTURE)
 
 
 ## Rings spreading on water: steadily where water pours in ("points"), and now and then anywhere in "rect"

@@ -12,6 +12,7 @@ const Arena := preload("res://scripts/duel/arena_3d.gd")
 const Props := preload("res://scripts/duel/arena_props.gd")
 const Touch := preload("res://scripts/duel/arena_touch.gd")
 const Folk := preload("res://scripts/duel/arena_folk.gd")
+const Critters := preload("res://scripts/duel/arena_critters.gd")
 const Holiday := preload("res://scripts/holiday.gd")
 const EYE := [0.0, 8.0, 8.9]
 const LOOK := [0.0, 0.0, 0.35]
@@ -29,6 +30,7 @@ signal shown
 var props: Node2D
 var touch: Node                      # what a click does (arena_touch.gd)
 var folk: Node                       # who's there, and what goes on by itself (arena_folk.gd), or null
+var critters: Node                   # its animals (arena_critters.gd), or null
 var _id := ""
 var _reel := "":                     # which film and set of it: its own for the time of the year (scripts/holiday.gd), else _id (the turf map: always)
 	get: return _reel if _reel != "" else _id
@@ -120,6 +122,46 @@ func _dress(about: Dictionary) -> void:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF   # (its shade is baked in; a wall's shadow would cut the table in two)
 
 
+## The pond's fish: the set's plain ones make way for pictures of koi (tools/blender/render_koi.py) that bend as they swim.
+func _koi(seen: Projection) -> void:
+	var n := 0
+	for m in _movers:
+		if m[1] != "swim":
+			continue
+		var was: Array = m[0].find_children("*", "MeshInstance3D", true, false)
+		if m[0] is MeshInstance3D:
+			was.append(m[0])
+		if was.is_empty():
+			continue
+		var box: AABB = was[0].get_aabb()
+		var long: float = clampf(maxf(box.size.x, box.size.z), 0.3, 2.0) * 1.12
+		var q := PlaneMesh.new()
+		q.size = Vector2(0.75, 1.3)                # (room for its shadow beside it)
+		q.subdivide_depth = 18
+		var f := MeshInstance3D.new()
+		f.mesh = q
+		f.scale = Vector3.ONE * long
+		f.position.y = box.end.y
+		f.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		f.extra_cull_margin = 0.5
+		var w := ShaderMaterial.new()
+		w.shader = preload("res://shaders/koi3d.gdshader")
+		var k: int = [0, 3, 1, 5, 2, 4][n % 6]
+		w.set_shader_parameter("koi", preload("res://assets/icons/koi.png"))
+		w.set_shader_parameter("which", Vector2(k % 2, k / 2))
+		w.set_shader_parameter("phase", n * 1.7)
+		w.set_shader_parameter("pace", 4.0 + 8.0 * absf(m[2]))
+		w.set_shader_parameter("pic", load(FILM % [_reel, REELS.pic]))
+		w.set_shader_parameter("seen", seen)
+		f.material_override = w
+		for o in was:
+			for i in o.mesh.get_surface_count():
+				o.set_surface_override_material(i, null)
+			o.mesh = null
+		m[0].add_child(f)
+		n += 1
+
+
 ## The film on its shapes.
 func _roll(about: Dictionary) -> void:
 	var table: Dictionary = about.get("table", {})
@@ -154,6 +196,7 @@ func _roll(about: Dictionary) -> void:
 			var p := str(m[0].name).split("_")       # Move_flame_<how fast>_<n>_<colour>_<how tall, cm>
 			if p.size() > 5:
 				m[0].add_child(_fire(Color(p[4]), float(p[5]) / 100.0, m[4]))
+	_koi(_seen(table, OVER, float(table.get("shape", SHAPE))))
 	if _lens:                                          # (its focus and its shade are in the picture)
 		_view.find_children("*", "MeshInstance3D", false, false).filter(func(q): return q.material_override == _lens).map(func(q): q.queue_free())
 		_lens = null
@@ -233,6 +276,9 @@ func go(id: String) -> void:
 		folk = Folk.make(self, _about(id).get("table", {}), FILM % [_reel, REELS.folk])
 		if folk:
 			add_child(folk)
+		critters = Critters.make(self, _id, _reel, _names.is_empty())
+		if critters:
+			add_child(critters)
 
 
 ## The world -> what the table's own camera sees (over: how much more than the screen, shape: how wide for its height).
@@ -352,6 +398,8 @@ func react(power: float) -> void:
 	_gust = maxf(_gust, power)
 	if folk:
 		folk.react(power)
+	if critters:
+		critters.react(power)
 	if props:
 		props.react(power)
 
@@ -364,6 +412,8 @@ func strike(at: Vector2, power: float, col := Color.WHITE) -> void:
 		touch.strike(at, power, col)
 		if folk:
 			folk.near(touch.ground_at(at), power)
+		if critters:
+			critters.near(touch.ground_at(at), power)
 
 
 ## Lightning: the whole place lit for an instant.

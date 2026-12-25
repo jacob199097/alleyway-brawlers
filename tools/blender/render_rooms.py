@@ -5,6 +5,7 @@
 # Files: bg_<screen>.jpg, and bg_<screen>_z.png (how far off everything is, what's wet, what burns: living_bg.gd moves the picture by it);
 # "look" makes one small picture to judge it by, "map" only the second file again.
 # alley@winter, alley@halloween: the main menu's alley at that time of the year (set_season.py), menu_background_winter.jpg...
+import json
 import math
 import os
 import random
@@ -2658,6 +2659,17 @@ def shot(name, out, k, how):
         clips.film(name, name_, season, table, objs, look, out, w, h, k * H / 1600, how == "clipslook")
         print("%s: done in %.1f s" % (name, time.time() - t0), flush=True)
         return
+    if how == "fires":                                                       # (only where the flames are, again)
+        ra.camera(table, w, h, 1.0)
+        bpy.context.view_layer.update()
+        f_ = os.path.join(out, name_ + "_q.json")
+        with open(f_, encoding="utf8") as f:
+            was = json.load(f)
+        was["fires"] = clips.burning(getattr(s, "fires", []), w, h)
+        with open(f_, "w", encoding="utf8") as f:
+            json.dump(was, f, separators=(",", ":"))
+        print("%s: %s" % (name, was["fires"]), flush=True)
+        return
     if how in ("stay", "staylook"):
         clips.stay(name, name_, season, table, objs, look, out, w, h, k * H / 1600, getattr(s, "fires", []), how == "staylook")
         print("%s: done in %.1f s" % (name, time.time() - t0), flush=True)
@@ -2696,8 +2708,11 @@ def depth_map(a, name_, out, step=2):
         far = np.minimum(np.minimum(far, np.roll(far, 2, ax)), np.roll(far, -2, ax))
     glow = develop.ease(develop.lum(a["Emission"]), 0.6, 2.0)
     h, w = far.shape[0] // step, far.shape[1] // step
+    far = far[:h * step:step, :w * step:step]
+    for ax in (0, 1):      # (an edge is a line and not steps of dots: the shader's smooth look between them then goes as a curve does)
+        far = (np.take(far, np.r_[0, 0:far.shape[ax] - 1], ax) + 4 * far + np.take(far, np.r_[1:far.shape[ax], far.shape[ax] - 1], ax)) / 6
     mean = lambda c: np.clip(c, 0, 1)[:h * step, :w * step].reshape(h, step, w, step).mean((1, 3))      # noqa: E731
-    develop.write(os.path.join(out, "%s_z.png" % name_), np.stack([far[:h * step:step, :w * step:step], mean(develop.blur(a["wet"], 2)), mean(develop.blur(glow, 2))], -1))
+    develop.write(os.path.join(out, "%s_z.png" % name_), np.stack([far, mean(develop.blur(a["wet"], 2)), mean(develop.blur(glow, 2))], -1))
 
 
 def film_rgb(c):

@@ -203,6 +203,8 @@ func over(at: Vector2, free: bool) -> void:
 ## A click. What answered it: [mark | part | prop, which one], or [] (the ground).
 func poke(at: Vector2) -> Array:
 	var what := under(at)
+	if _arena.critters:
+		_arena.critters.near(ground_at(at), 0.5)
 	if what.is_empty():
 		var g := ground_at(at)
 		_puff(_ground[0], g, 0.55)

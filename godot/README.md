@@ -106,7 +106,9 @@ Right-click any card to zoom it.
 | `scripts/ui/stage_3d.gd` | A 3D place, its light, weather and what moves in it: the base of the arenas and the turf map. |
 | `scripts/ui/city_view.gd` | Story Mode's city, filmed: its map's backdrop and the fight screen's strip. Each district's lights come on by themselves; its big wheel and roulette turn, trees, flags and people stir. |
 | `scripts/ui/city_life.gd` | Everything that goes about in that city: cars, the train, boats, people out for a walk, a helicopter, an airship, gulls, searchlights, sparks, what the volcano throws up; its smoke and the chimneys' flames are `city_smoke.gdshader`. |
-| `scripts/ui/living_bg.gd` | The backdrop of a menu screen: it leans with the mouse, its wet floors waver and its lamps breathe (`shaders/room.gdshader`). |
+| `scripts/ui/living_bg.gd` | The backdrop of a menu screen: it leans with the mouse, its wet floors waver and its lamps breathe (`shaders/room.gdshader`; how near things slide past far ones is `slide.gdshaderinc`, Story Mode's city's too). |
+| `scripts/ui/turf_life.gd` | What goes on over the turf map's city by itself: boats and their wakes, smoke, the volcano, gulls, a police helicopter over the districts being fought over (`shaders/turf_*.gdshader`; the smoke, Story Mode's city's too, is `puffs.gdshaderinc`). |
+| `scripts/duel/arena_critters.gd` | The 3D arenas' animals: rats along the walls, a cat, pigeons and crows that fly up at a big hit, penguins, crabs, moths. Which live where, by the season too, and how each goes about: `data/critters.json`. They keep out from under the cards. `tests/arena_preview.tscn -- <folder> alive <arena> --animals` photographs them. |
 | `scripts/ui/pack_3d.gd` | The foil pack that the pack opening tears. |
 | `scripts/near/near.gd` | Nearby play without internet (`Net.near`): the party, the links between devices, codes, finding games on the network. |
 | `scripts/near/near_match.gd`, `near_view.gd` | A nearby match on the host's device, and what each player may see of it. |
@@ -134,6 +136,9 @@ Everything 3D is built by scripts in `tools/blender` (Blender 5.3; each file's t
 | `set_life.py` | What makes a city lived in, life size: people of several sorts, cars, buses, boats, market stalls, benches, trees, roof gardens, billboards with the game's own faces (`Town`: finds room for each). For the turf map (`set_turf.py`, `OWN`: what each district has) and Story Mode's city (`make_city.py`, `LIFE`). |
 | `set_turf.py` | The turf map's city, every district the arena it is. |
 | `render_turf.py` | Films it (as `render_arena.py` does an arena), and says where its districts and streets are in the still picture. |
+| `make_turf_life.py`, `turf_ways.py` | The boats and the helicopter that go about on it (`prop_turf.glb`), and the way down its river, clear of the bridges' piers and what's tied up there. |
+| `make_critters.py`, `inked.py`, `critter_ground.py` | The arenas' animals (`prop_critters.glb`: a piece for each, its parts moved by `shaders/critter3d.gdshader`; `-- --preview <file.png>` shows them all), how small models get their comic ink, and where in each arena there's room to stand (then `node tools/make_critter_ground.mjs <folder>` → `data/critter_ground.json`: again after an arena's set changes). |
+| `render_koi.py` | The koi garden's fish from above (`assets/icons/koi.png`), bent as they swim: `koi3d.gdshader` in the 3D pond, `arena_life.gd` in the flat one. |
 | `render_rooms.py` | Films the rooms behind the menus (the vault, the locker room, the bar...), each a function in it, and what's out of doors: the main menu's alley, the battle modes' rooftop, the waiting rooms' yard. |
 | `set_cards.py` | What's in the rooms that's to do with cards: the game's real ones, packs, card backs and emblems, printed on things (`film.py`'s `Pic|...`), and the furniture they lie in (cases, binders, long boxes, easels, frames, belts, sofas). |
 | `render_veterans.py` | Veteran cards' metalwork: seven styles (`godot/data/veterans.json` says which clan wears which), each in bronze, steel and gold (`-- <folder> full [style[:tier]]`, about 35 s each, into `assets/veteran`). `tag`: the plate their KOs are counted on (`tag.webp`, `scripts/ui/ko_tag.gd`). |
@@ -194,7 +199,8 @@ arenas (about 150 MB), only the still pictures on a phone (about 20 MB). After c
 
 The turf map again (after `set_turf.py` or a new arena): `render_turf.py -- <folder> 1 full` (`0.22 look` for a small one first), copy `turf*.webp` and
 `turf_z.png` to `assets/film`, `set_turf.glb` to `assets/models`, `turf_city.jpg` to `assets` (the still map, and Story Mode's city), then
-`node tools/turf_places.mjs <folder>` (its districts' places, streets and lights, `data/turf_city.json`), the thumbs and `sync_assets`.
+`node tools/turf_places.mjs <folder>` (its districts' places, streets and lights, `data/turf_city.json`), the thumbs and `sync_assets`. If its river or what stands in it changed:
+`turf_ways.py -- <file.json>`, and what it writes goes in `data/stage.json`, `places.turf.life.river` (beside it: where the smoke, the crater and the gulls are).
 
 Story Mode's city again (after `make_city.py`, or for a new clan's district): `render_city.py -- <folder> 1 full` (`0.3 look <view>` for a small one
 first; every view with the power on, then every one with it off, as making the materials takes longer than filming), then `... 1 movers` into the same folder (the cars, boats and people; `ways`: only where they go, nothing filmed), copy `city_*.webp`, `city_*_z.png` and `city_*_s.png` to `assets/city`, `story_city.json` to `data`, then `sync_assets`. A clan with no picture
@@ -212,7 +218,7 @@ filmed where it happens, in the room's own light, and only the person, their sha
 them as they should. Flames and steam are drawn by `room.gdshader` (a room's `s.fires`, and `STEAM` in clips.py): the filmed picture has none, only `look` does. After changing a room, its seasons,
 or what's in `CLIPS` or `STAY` (`tools/blender/clips.py`):
 1. `render_rooms.py -- <folder> 0.34 clipslook <room>`: one small picture with every eighth frame in it, to see where they go. Then `-- <folder> 1 clips <room>` (minutes: four rooms at once fit a 16 GB card).
-   For those who stay (and the fires and steam): `0.6 staylook`, then `1 stay`.
+   For those who stay (and the fires and steam): `0.6 staylook`, then `1 stay` (`1 fires`: only where the fires are, again, into the `_q.json` that's there).
 2. `node tools/make_clips.mjs <folder>`: the sheets to `assets/film/<picture>_p.webp` and `_q.webp` (those who stay; a season's to `builds/holiday_src`), where each frame goes to `data/clips.json`. Then `sync_assets`.
 
 The icons are `assets/icons/<name>.png`. A button or a heading that begins with an emoji in `UI.SIGNS` (🪙 💼 💎 🏆 🔒...) shows its

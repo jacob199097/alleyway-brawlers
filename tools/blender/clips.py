@@ -175,14 +175,11 @@ def film(name, name_, season, table, objs, look, out, w, h, fine, quick=False):
             if not mine.any():
                 continue
             a_, b_ = develop.develop(now, look, fine), develop.develop(was, look, fine)
-            edge = develop.ease(develop.blur(mine, 2.2 * fine), 0.02, 0.30)
             tall_ = 0.16 * tall                                               # (their shadow, and what the wet shows: near them, and not in specks)
             near = develop.ease(develop.blur(mine, tall_), 0.004, 0.05)
             under = np.roll(develop.blur(mine, tall_), int(0.45 * tall), 0) if Y1 - Y0 > tall else 0.0
             near = np.maximum(near, develop.ease(under, 0.02, 0.10))
-            diff = np.abs(a_ - b_).max(-1)
-            shade = np.minimum(develop.ease(develop.blur(diff, 1.4 * fine), 0.04, 0.12), develop.ease(develop.blur(diff, 6 * fine), 0.018, 0.05)) * near
-            alpha = np.maximum(edge, shade)
+            col, alpha = own(a_, b_, mine, near, fine)
             rim = np.zeros_like(alpha)                                        # (nothing cut off straight at the side of what was filmed)
             rim[inside] = 1.0
             alpha *= develop.ease(develop.blur(rim, 5 * fine), 0.5, 0.95) if x0 > 0 and x1 < w and y1 < h else rim
@@ -190,7 +187,7 @@ def film(name, name_, season, table, objs, look, out, w, h, fine, quick=False):
             if not len(ys):
                 continue
             ya, yb, xa, xb = max(0, ys.min() - 2), ys.max() + 3, max(0, xs.min() - 2), xs.max() + 3
-            cut = np.concatenate([a_, alpha[..., None]], -1)[ya:yb, xa:xb]
+            cut = np.concatenate([col, alpha[..., None]], -1)[ya:yb, xa:xb]
             cuts.append((X0 + xa, Y0 + ya, cut))
             if quick:
                 s = np.s_[Y0 + ya:Y0 + ya + cut.shape[0], X0 + xa:X0 + xa + cut.shape[1]]
@@ -207,6 +204,29 @@ def film(name, name_, season, table, objs, look, out, w, h, fine, quick=False):
         develop.write(os.path.join(out, name_ + "_clips.webp"), plain, 90)
         return
     lay(sheet, about, os.path.join(out, name_ + "_p"), w, h)
+
+
+def own(now, was, mine, near, fine):
+    """What's theirs of a developed picture, and how much of each dot: themselves; round them only what they darken (their ink, their shadow: black, let
+    through) or light up. Nothing of the picture behind comes along: it slides past them as we lean. was: without them, mine: where they are."""
+    body = develop.ease(develop.blur(mine, 0.8 * fine), 0.35, 0.75)
+    a, b = develop.lum(now), develop.lum(was)
+    dark = np.clip(1 - a / np.maximum(b, 0.012), 0, 1)
+    lit = np.clip((a - b * 1.05) / np.maximum(a, 0.02), 0, 1)
+    wide = np.maximum(develop.ease(develop.blur(mine, 2.2 * fine), 0.02, 0.30), near)
+    shade = dark * develop.ease(develop.blur(dark * b, 1.4 * fine), 0.010, 0.035) * wide
+    glow = develop.ease(develop.blur(lit * a, 3.0 * fine), 0.03, 0.10) * near * develop.ease(lit, 0.10, 0.40)
+    out = np.where(a > b, glow, shade)
+    alpha = body + (1 - body) * out
+    col = (now * body[..., None] + now * ((1 - body) * np.where(a > b, out, 0.0))[..., None]) / np.maximum(alpha, 1e-3)[..., None]
+    return np.clip(col, 0, 1).astype(np.float32), alpha.astype(np.float32)
+
+
+def fewer(a):
+    """How much of each dot is there, in 24 steps: it can't be seen, and the sheets are a third smaller (that part of a picture is kept exactly)."""
+    a[..., 3] = np.round(np.clip(a[..., 3], 0, 1) * 24) / 24
+    a[a[..., 3] == 0] = 0
+    return a
 
 
 def lay(sheet, about, path, w, h):
@@ -235,7 +255,7 @@ def lay(sheet, about, path, w, h):
             a[y:y + ch, x:x + cw] = c if k == 1.0 else shrink(c, cw, ch)
             frames.append([int(v) for v in (px, py, c.shape[1], c.shape[0], x, y, cw, ch)])
         clips.append({**about[i], "frames": frames})
-    develop.write(path + ".webp", a, 90)
+    develop.write(path + ".webp", fewer(a), 90)
     with open(path + ".json", "w", encoding="utf8") as f:
         json.dump({"fps": cast.FPS, "of": [w, h], "sheet": [a.shape[1], a.shape[0]], "clips": clips}, f, separators=(",", ":"))
     print("  sheet: %d x %d at %.2f, %d KB" % (a.shape[1], a.shape[0], k, os.path.getsize(path + ".webp") // 1024), flush=True)
@@ -275,7 +295,7 @@ def lay_wide(sheet, about, path, w, h, fine, room=None):
                 frames.append([int(v) for v in (px, py, c.shape[1], c.shape[0], x, y, cw, ch)])
             clips.append({**about[i], **({"on": n} if n else {}), "frames": frames})
         file = (path if n == 0 else path[:-1] + "q") + ".webp"
-        develop.write(file, a, 86)
+        develop.write(file, fewer(a), 86)
         sizes.append([a.shape[1], a.shape[0]])
         kb += os.path.getsize(file) // 1024
     if room is None and len(parts) == 1 and os.path.exists(path[:-1] + "q.webp"):
@@ -728,10 +748,7 @@ def cutout(base, plain, got, off, box, n, look, w, h, fine, shade=1.0):
             new = got[k][from_]
             piece[reach[inside]] = new[reach[inside]]
     a_ = develop.develop(now, look, fine)
-    edge = develop.ease(develop.blur(mine, 2.2 * fine), 0.02, 0.30)
-    diff = np.abs(a_ - plain).max(-1)
-    dim = np.minimum(develop.ease(develop.blur(diff, 1.4 * fine), 0.04, 0.12), develop.ease(develop.blur(diff, 6 * fine), 0.018, 0.05)) * near
-    alpha = np.maximum(edge, dim)
+    col, alpha = own(a_, plain, mine, near, fine)
     rim = np.zeros_like(alpha)
     rim[inside] = 1.0
     alpha *= rim if x0 <= 0 or x1 >= w or y1 >= h or y0 <= 0 else develop.ease(develop.blur(rim, 5 * fine), 0.5, 0.95)
@@ -739,7 +756,25 @@ def cutout(base, plain, got, off, box, n, look, w, h, fine, shade=1.0):
     if not len(ys):
         return None, plain
     ya, yb, xa, xb = max(0, ys.min() - 2), ys.max() + 3, max(0, xs.min() - 2), xs.max() + 3
-    return (X0 + xa, Y0 + ya, np.concatenate([a_, alpha[..., None]], -1)[ya:yb, xa:xb]), plain
+    return (X0 + xa, Y0 + ya, np.concatenate([col, alpha[..., None]], -1)[ya:yb, xa:xb]), plain
+
+
+def burning(fires, w, h):
+    """Where its flames are in the picture, how tall and how far off; cut: how much of one's foot is behind what it burns in (a barrel's rim), of its height."""
+    import render_arena as ra
+    at, sc, flames = ra.view(None, 1.0, w, h), bpy.context.scene, []
+    eye, ty, dg = sc.camera.matrix_world.translation, math.tan(sc.camera.data.angle_y / 2), bpy.context.evaluated_depsgraph_get()
+    for x, y, z, tall, c in fires:
+        u, v, d = at((x, y, z))
+        one = {"at": [round(u, 5), round(v, 5)], "tall": round(tall * 0.75 / d / ty, 5), "far": round(d, 2), "tint": c}
+        for i in range(12, -1, -1):                                            # (from halfway up it down to its foot)
+            to = Vector((x, y, z + tall * i / 24)) - eye
+            hit, p, *_ = sc.ray_cast(dg, eye, to.normalized())
+            if hit and (p - eye).length < to.length - 0.04:
+                one["cut"] = round((v - at((x, y, z + tall * (i + 1) / 24))[1]) / one["tall"], 3)
+                break
+        flames.append(one)
+    return sorted(flames, key=lambda f: -f["far"])
 
 
 def stay(name, name_, season, table, objs, look, out, w, h, fine, fires, quick=False):
@@ -752,13 +787,8 @@ def stay(name, name_, season, table, objs, look, out, w, h, fine, fires, quick=F
         return
     folk_ = Folk(STAY.get(name, []), season)
     base = ra.shoot(name_ + "_room", w, h, 1.0, table, objs, [], 32 if quick else 96, out)
-    at = ra.view(None, 1.0, w, h)
-    ty = math.tan(bpy.context.scene.camera.data.angle_y / 2)
-    flames = []
-    for i, (x, y, z, tall, c) in enumerate(fires):
-        u, v, d = at((x, y, z))
-        flames.append({"at": [round(u, 5), round(v, 5)], "tall": round(tall * 0.75 / d / ty, 5), "far": round(d, 2), "tint": c})
-    more = {**({"fires": sorted(flames, key=lambda f: -f["far"])} if flames else {}), **({"steam": steam} if steam else {})}
+    flames = burning(fires, w, h)
+    more = {**({"fires": flames} if flames else {}), **({"steam": steam} if steam else {})}
     arena(name_, folk_, None, table, base, look, out, w, h, fine, quick, more)
 
 
@@ -790,14 +820,20 @@ def arena(name, folk_, got, table, base, look, out, w, h, fine, quick=False, roo
         x, y, z = w_.q.translation
         if big:
             todo.append({"c": c, "w": w_, "box": big, "far": at((x, y, z + 1.1))[2], "at": (x, y, z), "cuts": [], "plain": None})
-    # Shots: as many of them in each as aren't in each other's way
-    shots = []
+    # Shots: those near each other but not in each other's way are filmed together, if that's less to film than one after the other (setting up
+    # a shot takes as long as filming SETUP of the picture does)
+    shots, SETUP = [], 0.024 * w * h
+    much = lambda q: (max(b[2] for b in q) - min(b[0] for b in q)) * (max(b[3] for b in q) - min(b[1] for b in q))      # noqa: E731
     for d in sorted(todo, key=lambda d: d["box"][0]):
-        a = d["box"]
+        a, best = d["box"], None
         for s in shots:
-            if all(a[2] < b["box"][0] or b["box"][2] < a[0] or a[3] < b["box"][1] or b["box"][3] < a[1] for b in s) and abs(a[1] - s[0]["box"][1]) < 0.25 * h:
-                s.append(d)
-                break
+            q = [b["box"] for b in s]
+            if all(a[2] < b[0] or b[2] < a[0] or a[3] < b[1] or b[3] < a[1] for b in q):
+                more = much(q + [a]) - much(q) - much([a])
+                if more < SETUP and (best is None or more < best[0]):
+                    best = (more, s)
+        if best:
+            best[1].append(d)
         else:
             shots.append([d])
     look_at = [develop.develop({**base, "Part": (0, 0, w, h)}, look, fine) for _ in range(1)] * 2 if quick else None

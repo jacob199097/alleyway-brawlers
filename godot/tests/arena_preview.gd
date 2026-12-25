@@ -74,12 +74,35 @@ func _ready() -> void:
 				for w in live._who:
 					if w.kind == "drive":
 						w.wait = 0.02
+			if "--animals" in args and n.get("critters"):     # (all of them out and about, then a bang at the fifth picture)
+				for w in n.critters._them:
+					w.wait = minf(w.wait, 0.3)
+				await _frames(60)
 			for i in 8:
+				if "--animals" in args and n.get("critters") and i == 4:
+					n.critters.react(1.0)
 				if live and "--cheer" in args and i == 1:
 					live.celebrate(1.0)
 				await _frames(10)
 				await RenderingServer.frame_post_draw
 				get_viewport().get_texture().get_image().save_jpg("%s/alive_%s_%d.jpg" % [_out, id.get_basename(), i], 0.92)
+			if "--time" in args:             # (how long it takes to draw)
+				var rid := get_viewport().get_viewport_rid()
+				RenderingServer.viewport_set_measure_render_time(rid, true)
+				await _frames(20)
+				var gpu := 0.0
+				var cpu := 0.0
+				for i in 60:
+					await _frames(1)
+					gpu += RenderingServer.viewport_get_measured_render_time_gpu(rid) / 60.0
+					cpu += RenderingServer.viewport_get_measured_render_time_cpu(rid) / 60.0
+				var t := Time.get_ticks_usec()
+				for i in 200:
+					for who in [n, live]:
+						if who and who.has_method("_process"):
+							who._process(0.005)
+				var script := (Time.get_ticks_usec() - t) / 200000.0
+				print("time %s: %.2f ms on the graphics card, %.2f ms before it, scripts %.2f ms, %d drawing calls" % [id, gpu, cpu, script, Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)])
 		elif args[1] == "touch":
 			n = Arena.open(id, _props_of(id))
 			add_child(n)
@@ -243,7 +266,10 @@ func _turf() -> void:
 			await _turf_shot("0_painted_%d" % (i + 1))
 		return
 	var was := Time.get_ticks_usec()
+	var rid: RID = n._map._view.get_viewport_rid()
+	RenderingServer.viewport_set_measure_render_time(rid, true)
 	await _frames(90)
+	print("the city's drawing: %.2f ms on the graphics card, %.2f ms before it" % [RenderingServer.viewport_get_measured_render_time_gpu(rid), RenderingServer.viewport_get_measured_render_time_cpu(rid)])
 	print("the whole city: %.1f ms a frame, its script %.2f ms, drawing calls %d, triangles %d" % [(Time.get_ticks_usec() - was) / 90000.0, Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)])
 	print("at the middle of the screen: ", n._map.district_at(Vector2(960, 540)), "  fps ", Engine.get_frames_per_second())
 	for id in ["base", "docks", "caldera"]:

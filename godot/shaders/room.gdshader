@@ -2,7 +2,7 @@ shader_type canvas_item;
 #include "res://shaders/sway.gdshaderinc"
 // A menu's backdrop with room in it (scripts/ui/living_bg.gd): its picture, and a small map of it (assets/film/<picture>_z.png:
 // how far off everything is, what's wet, what's lit). Near things slide past far ones, wet floors shiver, lamps breathe.
-uniform sampler2D map : filter_nearest, repeat_disable;   // (nearest: halfway between two things there's nothing)
+uniform sampler2D map : filter_linear, repeat_disable;
 uniform bool deep = true;           // false: there's no map of it (a phone)
 uniform vec2 lean = vec2(0.0);      // how far the nearest things move, against the farthest (in the picture's uv)
 uniform float alive = 1.0;          // 0: nothing moves by itself
@@ -19,19 +19,20 @@ const int MANY = 34;
 uniform sampler2D stay : filter_linear, repeat_disable;
 uniform vec4 stay_at[MANY];
 uniform vec4 stay_from[MANY];
+uniform float stay_far[MANY];
 uniform int stay_n = 0;
 // What burns: where its foot is, how tall (of the picture's height), how far off (as the map has it); behind which of them it is; its colour, and which frame it starts at
 const int FIRES = 8;
 uniform sampler2D flames : filter_linear, repeat_disable;       // (assets/live/fx.webp: 48 frames of fire, the first three rows of its eighteen)
 uniform vec4 fire_at[FIRES];
-uniform vec4 fire_tint[FIRES];
+uniform vec4 fire_tint[FIRES];      // (its fourth: how much of its foot is behind what it burns in)
 uniform int fire_order[FIRES];
 uniform int fire_n = 0;
 // What steams: where, how big, how thick
 const int STEAMS = 4;
 uniform vec4 steam_at[STEAMS];
 uniform int steam_n = 0;
-const float EDGE = 3.0;             // how wide an ink line is, in the map's dots
+#include "res://shaders/slide.gdshaderinc"
 
 float hash(vec2 p) {
 	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
@@ -43,18 +44,33 @@ float smooth_noise(vec2 p) {
 	return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
 }
 
+// (smoothed between its dots, so its edges are lines at any size)
 float burning(float f, vec2 q) {
-	return textureLod(flames, (vec2(mod(f, 16.0), floor(f / 16.0)) + clamp(q, vec2(0.02), vec2(0.98))) / vec2(16.0, 18.0), 0.0).r;
+	vec2 many = vec2(textureSize(flames, 0));
+	vec2 p = (vec2(mod(f, 16.0), floor(f / 16.0)) + clamp(q, vec2(0.02), vec2(0.98))) / vec2(16.0, 18.0) * many - 0.5;
+	vec2 i = floor(p), x = p - i;
+	vec2 w0 = (1.0 - x) * (1.0 - x) * (1.0 - x) / 6.0, w1 = (4.0 - 6.0 * x * x + 3.0 * x * x * x) / 6.0;
+	vec2 w3 = x * x * x / 6.0, w2 = 1.0 - w0 - w1 - w3;
+	vec2 g0 = w0 + w1, g1 = w2 + w3;
+	vec2 a = (i - 0.5 + w1 / g0) / many, b = (i + 1.5 + w3 / g1) / many;
+	return g0.y * (g0.x * textureLod(flames, a, 0.0).r + g1.x * textureLod(flames, vec2(b.x, a.y), 0.0).r)
+		+ g1.y * (g0.x * textureLod(flames, vec2(a.x, b.y), 0.0).r + g1.x * textureLod(flames, b, 0.0).r);
 }
 
 // Everything a flame is, drawn as the arenas' are (fire3d.gdshader)
 vec4 flame(vec2 q, float f, vec3 hue) {
 	float h = mix(burning(floor(f), q), burning(mod(floor(f) + 1.0, 48.0), q), fract(f));
-	vec3 c = mix(vec3(0.03, 0.01, 0.01), hue * hue * vec3(0.75, 0.5, 0.6), smoothstep(0.07, 0.13, h));
-	c = mix(c, hue, smoothstep(0.21, 0.27, h));
-	c = mix(c, mix(hue, vec3(1.0, 0.95, 0.7), 0.55), smoothstep(0.43, 0.49, h));
-	c = mix(c, vec3(1.0, 0.98, 0.88), smoothstep(0.69, 0.75, h));
-	return vec4(c, smoothstep(0.03, 0.075, h));
+	float aa = clamp(fwidth(h) * 0.8, 0.012, 0.12);
+	vec3 c = mix(vec3(0.03, 0.01, 0.01), hue * hue * vec3(0.75, 0.5, 0.6), smoothstep(0.09 - aa, 0.09 + aa, h));
+	c = mix(c, hue, smoothstep(0.23 - aa, 0.23 + aa, h));
+	c = mix(c, mix(hue, vec3(1.0, 0.95, 0.7), 0.55), smoothstep(0.46 - aa, 0.46 + aa, h));
+	c = mix(c, vec3(1.0, 0.98, 0.88), smoothstep(0.72 - aa, 0.72 + aa, h));
+	return vec4(c, smoothstep(0.045 - aa * 0.5, 0.045 + aa, h));
+}
+
+// Where in the picture this place would be for somebody (or a flame) this far off: all of them slides as one, whatever's behind them.
+vec2 with(float far, vec2 uv) {
+	return deep ? uv - lean * (0.654 - far) : uv;
 }
 
 varying vec4 tint;   // (COLOR in fragment() has the picture in it already)
@@ -64,76 +80,11 @@ void vertex() {
 }
 
 void fragment() {
-	// What's seen here: from the nearest there could be to the farthest, the first thing that has slid to this very place.
-	// (Something found on the way that belongs elsewhere is passed behind: a wire is a wire, not the edge of a wall.)
 	vec2 at = UV;
-	bool found = false;
-	float seen = 0.0;   // (how near it is)
-	int steps = clamp(int(ceil(length(lean * vec2(textureSize(map, 0))) / 2.5)), 4, 36);   // (never past a thin thing in one step)
-	for (int i = 0; i <= steps && deep; i++) {
-		float level = 1.0 - float(i) / float(steps);
-		at = UV - lean * (level - 0.35);
-		float near = 1.0 - textureLod(map, at, 0.0).r;
-		if (near >= level - 0.002) {
-			float there = 1.0 - textureLod(map, UV - lean * (near - 0.35), 0.0).r;
-			if (abs(there - near) < 0.04) {
-				at = UV - lean * (there - 0.35);
-				seen = there;
-				found = true;
-				break;
-			}
-		}
-	}
-	// What was behind something that has slid away isn't in the picture, nor should its ink line stay behind: both show what's
-	// beside them turned over, as in a mirror standing just clear of that line (EDGE), so the ground carries on without a seam.
-	vec2 texel = 1.0 / vec2(textureSize(map, 0));
-	float slide = length(lean / texel);          // (how far apart the nearest and the farthest are, in the map's dots)
-	vec2 onward = lean / max(slide, 1e-4);       // (one dot, towards what has slid away)
-	if (found && slide > 2.0) {
-		for (float k = 0.0; k <= EDGE; k++) {
-			float beside = 1.0 - textureLod(map, at + onward * k, 0.0).r;
-			if (beside - seen > 0.05 && (beside - seen) * slide > 1.5) {
-				at -= onward * 2.0 * (EDGE + 1.0 - k);
-				break;
-			}
-		}
-	} else if (!found && deep) {
-		float open = 1.0, shut = 1.0, behind = 0.0, least = 10.0;
-		float last = 1.0, last_near = 0.0;
-		bool was = false;
-		for (int i = 0; i <= steps; i++) {
-			float level = 1.0 - float(i) / float(steps);
-			float near = 1.0 - textureLod(map, UV - lean * (level - 0.35), 0.0).r;
-			bool clear = near < level - 0.002;
-			if (was && !clear && last - last_near < least) {   // (the nearest miss: what would have been seen there)
-				least = last - last_near;
-				open = last;
-				shut = level;
-				behind = last_near;
-			}
-			was = clear;
-			last = level;
-			last_near = near;
-		}
-		for (int i = 0; i < 5; i++) {   // (exactly where it's cut off)
-			float mid = (open + shut) * 0.5;
-			float near = 1.0 - textureLod(map, UV - lean * (mid - 0.35), 0.0).r;
-			if (near < mid - 0.002) {
-				open = mid;
-				behind = near;
-			} else {
-				shut = mid;
-			}
-		}
-		vec2 edge = UV - lean * (open - 0.35);
-		float back = max(open - behind, 0.0) * slide;
-		for (int i = 0; i < 4; i++) {   // (not into the next thing along)
-			at = edge - onward * (back + 2.0 * EDGE);
-			if (abs(1.0 - textureLod(map, at, 0.0).r - behind) < 0.08) {
-				break;
-			}
-			back *= 0.5;
-		}
+	vec2 right = dFdx(UV), down = dFdy(UV);
+	bool slides = deep && abs(lean.x) + abs(lean.y) > 1e-5;
+	if (slides) {
+		at = slid(UV, lean * vec2(textureSize(TEXTURE, 0)), 40.0);
 	}
 	vec3 what = deep ? texture(map, at).rgb : vec3(0.0);
 	float t = TIME;
@@ -145,18 +96,32 @@ void fragment() {
 		at -= sway(sways, sway_kinds, at, t, 0.0, 16.0 / 9.0) * alive;
 	}
 	vec3 c = textureLod(TEXTURE, at, 0.0).rgb;
+	if (slides) {                                // (along the edge of something nearer, three looks for one: no steps in it)
+		vec2 dot_ = 3.0 / vec2(textureSize(TEXTURE, 0));
+		float here = what.r, off = 0.0;
+		for (int i = 0; i < 4; i++) {
+			off = max(off, abs(textureLod(map, there + dot_ * vec2(i < 2 ? 1.0 : -1.0, i % 2 == 0 ? 1.0 : -1.0), 0.0).r - here));
+		}
+		if (off > 0.02) {
+			vec2 px = lean * vec2(textureSize(TEXTURE, 0));
+			for (int i = 0; i < 2; i++) {
+				c += textureLod(TEXTURE, slid(UV + (right + down * 0.45) * (i == 0 ? 0.36 : -0.36), px, 40.0) + at - there, 0.0).rgb;
+			}
+			c /= 3.0;
+		}
+	}
 	// The fires, and how they flicker on what's round them
 	vec4 fire = vec4(0.0);
 	int behind_ = MANY + 1;
 	float warm = 0.0;
 	for (int i = 0; i < fire_n; i++) {
 		vec4 f = fire_at[i];
-		vec2 from = (there - f.xy) * vec2(16.0 / 9.0, 1.0) / f.z;   // (in flames' heights, from its foot)
+		vec2 from = (with(f.w, UV) - f.xy) * vec2(16.0 / 9.0, 1.0) / f.z;   // (in flames' heights, from its foot)
 		float own = float(i) * 11.0;
 		float flick = smooth_noise(vec2(t * 7.0 + own, own)) - 0.5 + 0.5 * (smooth_noise(vec2(t * 17.0, own + 5.0)) - 0.5);
 		warm += flick * alive * exp(-dot(from + vec2(0.0, 0.5), from + vec2(0.0, 0.5)) * 0.10);
 		vec2 q = vec2(from.x / 0.8 + 0.5, from.y + 0.96);
-		if (q.x > 0.0 && q.x < 1.0 && q.y > 0.0 && q.y < 1.0 && (!deep || what.r > f.w)) {
+		if (q.x > 0.0 && q.x < 1.0 && q.y > 0.0 && q.y < 1.0 && (-from.y > fire_tint[i].a || fire_tint[i].a < 0.001) && (!deep || what.r > f.w - 0.012)) {
 			vec4 k = flame(q, mod(t * alive * 20.0 + own, 48.0), fire_tint[i].rgb);
 			fire = vec4(mix(fire.rgb, k.rgb, k.a), max(fire.a, k.a));
 			behind_ = fire_order[i];
@@ -168,15 +133,16 @@ void fragment() {
 			c = mix(c, fire.rgb, fire.a);
 		}
 		if (i == clip_order && clip_much > 0.0) {   // (whoever's going by)
-			vec2 p = (there - clip_at.xy) / clip_at.zw;
+			float far = deep ? textureLod(map, clip_at.xy + clip_at.zw * vec2(0.5, 0.86), 0.0).r : 0.0;      // (as far off as the floor by their feet)
+			vec2 p = (with(far, UV) - clip_at.xy) / clip_at.zw;
 			if (p.x > 0.0 && p.y > 0.0 && p.x < 1.0 && p.y < 1.0) {
 				vec4 k = textureLod(clip, clip_from.xy + p * clip_from.zw, 0.0);
 				c = mix(c, k.rgb, k.a * clip_much);
 			}
 		}
 		if (i < stay_n) {
-			vec2 p = (there - stay_at[i].xy) / stay_at[i].zw;
-			if (p.x > 0.0 && p.y > 0.0 && p.x < 1.0 && p.y < 1.0) {
+			vec2 p = (with(stay_far[i], UV) - stay_at[i].xy) / stay_at[i].zw;
+			if (p.x > 0.0 && p.y > 0.0 && p.x < 1.0 && p.y < 1.0 && (!deep || what.r > stay_far[i] - 0.035)) {
 				vec4 k = textureLod(stay, stay_from[i].xy + p * stay_from[i].zw, 0.0);
 				c = mix(c, k.rgb, k.a);
 			}

@@ -114,6 +114,11 @@ static func _known(picture: String) -> Dictionary:
 	return _all.get(picture, {})
 
 
+## How far off something is, as the picture's map has it (render_rooms.py depth_map).
+static func _mapped(far: float) -> float:
+	return clampf(log(clampf(far, 1.5, 45.0) / 1.5) / log(30.0), 0.0, 1.0)
+
+
 ## What burns there and what steams.
 func _burn(stays: Dictionary) -> void:
 	var fires: Array = stays.get("fires", []).slice(0, 8)
@@ -122,9 +127,8 @@ func _burn(stays: Dictionary) -> void:
 		var hues := []
 		var order := []
 		for f in fires:
-			var far := clampf(log(clampf(float(f.far) - 0.35, 1.5, 45.0) / 1.5) / log(30.0), 0.0, 1.0)   # (as the picture's map has it: render_rooms.py depth_map)
-			at.append(Vector4(f.at[0], f.at[1], f.tall, far - 0.004))
-			hues.append(Color(str(f.tint)))
+			at.append(Vector4(f.at[0], f.at[1], f.tall, _mapped(float(f.far) - 0.1)))
+			hues.append(Color(Color(str(f.tint)), float(f.get("cut", 0.0))))
 			order.append(0)
 		_room.set_shader_parameter("flames", load("res://assets/live/fx.webp"))
 		_room.set_shader_parameter("fire_at", at)
@@ -181,6 +185,7 @@ func _settle() -> void:
 		_stay_at.append(Vector4.ZERO)
 		_stay_from.append(Vector4.ZERO)
 	_room.set_shader_parameter("stay", sheet)
+	_room.set_shader_parameter("stay_far", _stay.map(func(w): return _mapped(w.far)))
 	_room.set_shader_parameter("fire_order", stays.get("fires", []).slice(0, 8).map(func(f): return _stay.filter(func(w): return w.far >= float(f.far)).size()))
 	_stay_on_with(0.0)
 	_room.set_shader_parameter("stay_n", _stay.size())

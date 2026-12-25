@@ -578,7 +578,9 @@ func _open_up() -> void:
 	beam.queue_free()
 	_pack_root.queue_free()
 	_phase = Phase.PICK
-	if Game.mobile():
+	if _running:   # (a card is turning already)
+		pass
+	elif Game.mobile():
 		_show_hint("TAP A CARD TO TURN IT OVER", "")
 	else:
 		_show_hint("CLICK A CARD TO TURN IT OVER", "SPACE turns the next one")

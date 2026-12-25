@@ -20,6 +20,7 @@ uniform mat3 disc_out = mat3(1.0);                           // the roulette whe
 uniform mat3 disc_in = mat3(0.0);
 uniform float disc_turn = 0.0;
 #include "res://shaders/sway.gdshaderinc"
+#include "res://shaders/slide.gdshaderinc"
 
 vec3 wheel_frame(vec2 in_box, float n) {
 	vec2 cell = vec2(mod(n, wheel_cell.z), floor(n / wheel_cell.z));
@@ -37,10 +38,6 @@ float smooth_noise(vec2 p) {
 	return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
 }
 
-float nearness(vec2 p) {
-	return 1.004 - textureLod(map, p, 0.0).r;      // (a hair over: the farthest is at 0, and has to be found)
-}
-
 varying vec4 tint;   // (COLOR in fragment() has the picture in it already)
 
 void vertex() {
@@ -50,49 +47,7 @@ void vertex() {
 void fragment() {
 	vec2 at = UV;
 	if (abs(lean.x) + abs(lean.y) > 1e-5) {     // what's seen here: the nearest thing that has slid this far
-		vec2 px = lean * vec2(textureSize(TEXTURE, 0));
-		int steps = int(clamp(length(px) * 0.25, 4.0, 22.0));
-		float down = 1.0 / float(steps), thick = max(0.08, down * 1.3);
-		float level = 1.0, was = 1.0, outside = -1.0, inside = -1.0;
-		bool hit = false;
-		for (int i = 0; i <= steps; i++) {
-			float over = nearness(UV - lean * (level - 0.35)) - level;
-			if (over >= 0.0 && over < thick) {
-				hit = true;
-				break;
-			}
-			if (over >= 0.0 && outside < 0.0) {   // (gone in behind something: what's there isn't in the picture)
-				outside = was;
-				inside = level;
-			}
-			was = level;
-			level -= down;
-		}
-		if (hit || outside < 0.0) {
-			for (int i = 0; i < 5; i++) {         // (and just where: a tower's edge stays one edge)
-				float mid = (level + was) * 0.5;
-				float over = nearness(UV - lean * (mid - 0.35)) - mid;
-				if (over >= 0.0 && over < thick) {
-					level = mid;
-				} else {
-					was = mid;
-				}
-			}
-			at = UV - lean * (level - 0.35);
-			if (nearness(at) - level > 0.014) {   // (no: gone in behind an edge after all)
-				at = UV - lean * (was - 0.35 + 3.5 / length(px));
-			}
-		} else {                                  // (so what's right beside it, farther off, goes on behind it)
-			for (int i = 0; i < 6; i++) {
-				float mid = (inside + outside) * 0.5;
-				if (nearness(UV - lean * (mid - 0.35)) >= mid) {
-					inside = mid;
-				} else {
-					outside = mid;
-				}
-			}
-			at = UV - lean * (outside - 0.35 + 3.5 / length(px));
-		}
+		at = slid(UV, lean * vec2(textureSize(TEXTURE, 0)), 22.0);
 		vec2 size = wheel_box.zw - wheel_box.xy;
 		if (size.y > 0.25) {                      // (the big wheel seen from near: its spokes are never where the map has them, so all of it slides as one)
 			vec2 in_ = min(UV - wheel_box.xy, wheel_box.zw - UV) / size;

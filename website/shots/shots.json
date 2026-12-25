@@ -121,8 +121,8 @@
   },
   {
     "name": "ffa",
-    "caption": "Free-for-all: four players, one board. Ajax opens fire across the table.",
-    "alt": "A four-player match, each player with a corner of the board: a beam of violet light runs from one player's character into another player's corner.",
+    "caption": "Free-for-all: four players, one crossroads, and a crowd to see who is left. The first one is out.",
+    "alt": "A four-player match at a crossroads, people cheering on every side: one corner of the board is dark under the words OUT, 4TH, and a KO in another is stamped BLOWN AWAY!",
     "w": 1600,
     "h": 900,
     "tags": [

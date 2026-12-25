@@ -3,6 +3,8 @@ extends Control
 ## mouse can lean it, so a tear or a stretched edge shows. Run (windowed):
 ##   godot --path godot res://tests/room_preview.tscn -- <out_dir> [picture]...      (bg_shop, menu_background ...)
 ## With --clips: the people who go about in them instead (tools/blender/clips.py), six pictures of each thing they do.
+## With --alive: as it is in the game, going on by itself, six pictures two thirds of a second apart.
+## With --time: how long the graphics card draws each of them for, leaned.
 ## With MAPS=<folder> in the environment, their depth comes from the <picture>_z.png there, not the game's own: to judge new ones by.
 
 const ALL := ["menu_background", "arena_lobby", "arena_rooftop", "bg_achievements", "bg_auction_house", "bg_card_library",
@@ -24,6 +26,17 @@ func _ready() -> void:
 			continue
 		var bg = preload("res://scripts/ui/living_bg.gd").new().setup(tex, 0.0, false)
 		add_child(bg)
+		if "--alive" in args:
+			for i in 100:                 # (their frames come in; everybody's about their business)
+				await get_tree().process_frame
+			for i in 6:
+				for f in 20:
+					await get_tree().process_frame
+				get_viewport().get_texture().get_image().save_jpg("%s/%s_%d.jpg" % [out, p, i], 0.92)
+			print("alive ", p, ": ", bg._stay.size(), " who stay, ", bg._clips.size(), " who go about")
+			bg.queue_free()
+			await get_tree().process_frame
+			continue
 		bg.set_process(false)
 		if people:
 			await _people(bg, p, out)
@@ -38,6 +51,14 @@ func _ready() -> void:
 				bg._room.set_shader_parameter("lean", Vector2(side, side * 0.6) * bg.LEAN)
 			for i in 4:
 				await get_tree().process_frame
+			if "--time" in args:
+				var rid := get_viewport().get_viewport_rid()
+				RenderingServer.viewport_set_measure_render_time(rid, true)
+				var sum := 0.0
+				for i in 60:
+					await get_tree().process_frame
+					sum += RenderingServer.viewport_get_measured_render_time_gpu(rid)
+				print("time ", p, " ", side, " %.2f ms" % (sum / 60.0))
 			var t := Time.get_ticks_usec()
 			var img := get_viewport().get_texture().get_image()
 			if img:

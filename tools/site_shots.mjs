@@ -67,8 +67,8 @@ const SHOTS = [
         'A card in a shower of gold under the word LEGENDARY!, just turned over after opening an Arsonists booster pack.', ['gallery']],
     ['stasis', 'site/site_stasis_22', 'Hull Breach: a Nebula Ambush locks the whole Underworld line in STASIS.',
         'On a frozen board, rings of light lock each Underworld character in STASIS after a Nebula Ambush springs.', ['gallery']],
-    ['ffa', 'site/site_ffa_14', 'Free-for-all: four players, one board. Ajax opens fire across the table.',
-        'A four-player match, each player with a corner of the board: a beam of violet light runs from one player\'s character into another player\'s corner.', ['gallery']],
+    ['ffa', 'site/site_ffa_24', 'Free-for-all: four players, one crossroads, and a crowd to see who is left. The first one is out.',
+        'A four-player match at a crossroads, people cheering on every side: one corner of the board is dark under the words OUT, 4TH, and a KO in another is stamped BLOWN AWAY!', ['gallery']],
     ['victory', 'site/site_victory', 'Victory, and the match\'s most valuable card.',
         'The Victory screen after a match, with the match numbers and the most valuable card.', ['gallery']],
     ['main-menu', 'site/site_main_menu', 'The main menu.',
@@ -108,7 +108,7 @@ async function tours() {
     // (a short free-for-all lobby; turns long enough for the tour, which plays its own seat (--autoplay)
     // after showing the other players' moves, not to be put out for being away)
     const mock = spawn(process.execPath, [join(ROOT, 'godot/tests/mock_server.mjs'), String(PORT)], {
-        env: { ...process.env, FFA_LOBBY_SECS: '5', FFA_TURN_SECS: '25', FFA_AWAY_SECS: '15',
+        env: { ...process.env, FFA_LOBBY_SECS: '5', FFA_TURN_SECS: '25', FFA_AWAY_SECS: '15', FFA_ARENA: 'crossroads',
             MOCK_QUIET: '1', MOCK_PACK_CARD: PACK_CARD }, stdio: ['ignore', 'pipe', 'inherit'],
     });
     try {

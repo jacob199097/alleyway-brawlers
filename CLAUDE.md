@@ -68,12 +68,15 @@
   are live, and it's clickable (`arena_touch.gd`). The set: `tools/blender/set_places.py`, `set_table.py`, `set_rim.py`; the filming: `render_arena.py`
   (each arena's light and floor: its line in `LOOKS`), `film.py`, `develop.py`; the small things lying about everywhere, menu rooms' too, `set_fine.py` (a list per place), and the cities' people, cars, boats and stalls `set_life.py`. Nothing loud or written goes under the cards. The same film seen flat is
   `assets/arena_1v1_<id>.jpg`, for phones and "3D Arenas" off (its lights: `tools/arena_spots.mjs` → `arenas.json` `fx`). Steps to film one again:
-  `godot/README.md`, "3D models". The turf map is a 3D city, filmed too (`ui/turf_3d.gd`, `set_turf.py`, `render_turf.py`, `tools/turf_places.mjs`). A new arena: its set, its `LOOKS` line,
+  `godot/README.md`, "3D models". The turf map is a 3D city, filmed too (`ui/turf_3d.gd`; its boats, smoke, volcano, gulls and helicopter `ui/turf_life.gd`, `make_turf_life.py`; `set_turf.py`, `render_turf.py`, `tools/turf_places.mjs`). A new arena: its set, its `LOOKS` line,
   filmed, and a district in `set_turf.py` + `stage.json` `turf.districts` (until then the turf map falls back to its painting).
   `tests/arena_preview.tscn` photographs them (`throw`: the loose things).
 - People in the arenas (a crowd that reacts to the match and to Crowd Hype, some at work, some passing, cars at the FFA crossroads): `godot/scripts/duel/arena_folk.gd`, a line each in
   `tools/blender/clips.py` `ARENAS` (their moves: `cast.py`), filmed by `render_arena.py` "folk", frames `assets/film/<id>_p.webp` / `_q.webp`, places `godot/data/clips.json`
   ("The arenas' people" in `godot/README.md`). Only for show; clicks on them are passed on like the scenery's (`arenaPlay.js` "folk"). Nobody stands where cards go (3.4 m either side of the middle).
+- The arenas' animals (rats, cats, birds that fly off at a big hit, penguins, crabs, moths...; other ones in winter and at Halloween): `godot/scripts/duel/arena_critters.gd`,
+  who lives where `godot/data/critters.json` (a new arena: its line there, and its ground: `tools/blender/critter_ground.py` + `tools/make_critter_ground.mjs`), models
+  `tools/blender/make_critters.py`. Only for show, never under the cards; each device has its own (nothing is passed on).
 - The arenas' loose things (1v1: chips, cans, skulls... to pick up and throw; the other player sees it, scenery clicks too): `godot/scripts/duel/arena_loose.gd`,
   `godot/data/loose.json` (a new arena: its line there), models `tools/blender/make_loose.py`, passed on by `backend/socket/arenaPlay.js` (`mp:arena`; the same
   checks in `near_match.gd`). Only for show: it never touches a match's rules, and muting a rival stops theirs.

@@ -294,7 +294,7 @@ def shoot(name, w, h, over, table, seen, hidden, samples, out):
     for o in hidden:
         o.visible_camera = False
     bpy.context.scene.cycles.samples = samples
-    f = os.path.join(out, name + ".exr")
+    f = os.path.join(out, "%s_%d.exr" % (name, os.getpid()))      # (a room can be filmed for two things at once)
     r.filepath = f
     t = time.time()
     bpy.ops.render.render(write_still=True)
