@@ -1055,15 +1055,18 @@ export class DuelState {
         return true;
     }
 
-    /** COMBO: a card played (a character from the hand, or a Hustle) right after another card of its clan this
-     *  turn continues a chain (Neutral cards and Ambushes set face-down don't: a set card's clan stays hidden).
-     *  → how long the chain is now, this card included. Same as _combo_chain in duel_state.gd. */
-    _comboChain(side, c) {
+    /** COMBO: a card played (a character from the hand, or a Hustle) or PROMOTED (played: false) right after another
+     *  card of its clan continues a chain (Neutral cards and Ambushes set face-down don't: a set card's clan stays
+     *  hidden). It lasts until its player's next turn, so a Striver that PROMOTES on the opponent's carries on the
+     *  chain of the turn before. → how long it is now, this card included. Same as _combo_chain in duel_state.gd. */
+    _comboChain(side, c, played = true) {
         const s = this.sides[side];
         const clan = String(c.clanTag ?? '');
         const own = clan !== '' && clan !== 'neutral';
-        const n = own && s.combo && toInt(s.combo.turn) === this.turn && s.combo.clan === clan ? toInt(s.combo.n) + 1 : own ? 1 : 0;
-        s.combo = { turn: this.turn, clan: own ? clan : '', n };
+        const mine = toInt(s.turns ?? 0);
+        const n = own && s.combo && toInt(s.combo.turns) === mine && s.combo.clan === clan ? toInt(s.combo.n) + 1 : own ? 1 : 0;
+        s.combo = { turns: mine, clan: own ? clan : '', n };
+        if (!played) return n;
         s.played = toInt(s.played_turn ?? 0) === this.turn ? toInt(s.played ?? 0) + 1 : 1;   // (cards played this turn: "played_ge")
         s.played_turn = this.turn;
         return n;
@@ -2180,7 +2183,9 @@ export class DuelState {
             s.gutter.push(old);
             this._emit('promote', { side, slot, from: clone(old), card: clone(promoted), reason });
             s.promotions = toInt(s.promotions ?? 0) + 1;   // (promotions this game: a leader can Awaken on it)
+            const chain = this._comboChain(side, promoted, false);
             this._onDeploy(side, slot, promoted, true);
+            this._comboFx(side, slot, promoted, chain);
             for (const x of this.characters(side)) if (this.winner === '') this._runFx(side, x.slot, x.card, 'ally_promoted', promoted);
             this._runLasting(side, 'ally_promoted', promoted);
             if (promoted.subtype === 'striver' && isLion(promoted) && !s.mentor_used) {

@@ -767,7 +767,7 @@ const EFFECT_KEYWORDS = {
   FLYING: ['#9fe2ff', '#1f6a8a', "FLYING: only another FLYING character can attack it. To the rest it's out of reach, and it doesn't block their direct attacks. Downed (or SILENCED), it falls and can be attacked like any other."],
   CORRODE: ['#c8bb52', '#6b6012', "CORRODE X: at the start of its owner's next 3 turns, it loses X DEF. The loss lasts until it leaves the field."],
   DEBT: ['#e89a5c', '#8a4a18', 'DEBT X: the next card your opponent plays costs X more Authority (one they play before the end of their next turn).'],
-  COMBO: ['#ffd43b', '#8a6a00', "COMBO: it happens only if the card you played just before this one, this turn, was of the same clan (a character from your hand or a Hustle; Neutral cards break a chain). COMBO ×3: the two before it were."],
+  COMBO: ['#ffd43b', '#8a6a00', "COMBO: it happens only if your card just before this one was of the same clan: a character from your hand, one that PROMOTED, or a Hustle (Neutral cards break a chain). COMBO ×3: the two before it were. A chain lasts until your next turn."],
   CONFUSE: ['#ff9fd6', '#9a1f6a', "CONFUSE: until the end of its owner's next turn, each time it attacks a coin is flipped. Heads, it attacks as chosen. Tails, it attacks a random other target instead: another it could have attacked, or one of its own side's characters."],
 };
 // Keywords of more than one word: the words after the first, highlighted as part of the same keyword.
@@ -2929,7 +2929,7 @@ const FOE_ST = { poison: 'is POISONED', bleed: 'is BLEEDING', corrode: 'is CORRO
   shield: 'is SHIELDED', bounty: 'has a BOUNTY' };
 const FX = {
   when: {
-    deploy: 'When deployed', combo: 'COMBO (played right after another card of its clan this turn)', attack: 'When it attacks', attack_leader: 'When it attacks a leader', defend: "When it's attacked", ko: 'When it KOs a character',
+    deploy: 'When deployed', combo: 'COMBO (played, or PROMOTED, right after another card of its clan)', attack: 'When it attacks', attack_leader: 'When it attacks a leader', defend: "When it's attacked", ko: 'When it KOs a character',
     down: 'When it Downs a character', direct: 'When it hits directly', self_downed: "When it's Downed",
     self_ko: "When it's KO'd", ally_deployed: 'When you deploy another character', turn_start: 'At the start of your turn',
     turn_end: 'At the end of your turn', passive: 'Always (passive)',
@@ -4833,7 +4833,7 @@ const GAME_RULES = `Alleyway Brawlers is a two-player street-gang trading card g
 - Hustles: one-shot effects (can be set face-down and activated later). Ambushes: set face-down, sprung when an enemy attacks one of your characters. CONTINUOUS ones stay and keep working; EQUIP ones attach to a character.
 - Typical ATK/DEF, in steps of 100: a 1-Authority character about 500/200 to 800/500, 2 about 900/800, 3 about 1300/900, 4 about 1600/1100, 5 about 2000/1500, 6 about 2600/2400; Heavies 2800/2500 with one sacrifice, 3300/3500 with two, 3300 to 4500 with three.
 - A Striver line costs 1-4-7 or 2-5-8: LV1 about 600/400 or 1000/500, LV2 about 1700/1300 or 2000/1400, LV3 about 2700/2200 or 3100/2200, one rarity for the whole line, and each level but the last has an effect that says when it PROMOTES.
-- COMBO needs a card played from the hand, so it never happens on a Striver's LV2 or LV3 (they arrive by PROMOTE, and "When deployed" does happen then) or on a token.
+- COMBO counts characters from the hand, Hustles and Strivers that PROMOTE, so it works on a Striver's LV2 and LV3 too. A chain lasts until its player's next turn: a Striver that PROMOTES on the opponent's turn carries it on. It never happens on a token.
 - Commons have 1 or 2 effects, Legendaries 2 to 4. Nearly every effect text is under 240 letters.`;
 const CLAN_PLAY = {
   neutral: 'For any deck: the ordinary people of the city. Plain, useful tools that help any clan without doing what a clan does best. Not STASIS, SUPPRESS, STOKE or PLUNDER (they belong to clans), and no Strivers.',

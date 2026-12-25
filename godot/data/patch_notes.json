@@ -1,5 +1,14 @@
 [
     {
+        "version": "0.9.203",
+        "notes": [
+            "COMBO: a PROMOTE counts now, and a chain lasts until your next turn. So Ashfang LV3 and Cinderclaw LV3 get their COMBO at last, even when they PROMOTE on your opponent's turn.",
+            "DS-001 and Scout-157 have FLYING. DS-001 is no longer immune to statuses, and its ACTIVATE takes 1500 Morale instead of 2000.",
+            "Flint LV3 is now 2600 ATK and 2200 DEF (it was 2700 and 800), and Fuse LV3 has 2900 ATK (it was 2800).",
+            "The Leviathan now takes 2 sacrifices instead of 1, and Dreadhelm, the Sunken takes 1 instead of 2."
+        ]
+    },
+    {
         "version": "0.9.202",
         "notes": [
             "Flicker LV2 and Ashen, Lord Of Cinder LV1 now PROMOTE only after your opponent has taken 800 BURN damage, as their cards say.",

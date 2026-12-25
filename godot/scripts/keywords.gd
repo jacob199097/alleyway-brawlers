@@ -50,7 +50,7 @@ const LIST := {
 	"FLYING": [Color("9fe2ff"), "FLYING: only another FLYING character can attack it. To the rest it's out of reach, and it doesn't block their direct attacks. Downed (or SILENCED), it falls and can be attacked like any other."],
 	"CORRODE": [Color("c8bb52"), "CORRODE X: at the start of its owner's next 3 turns, it loses X DEF. The loss lasts until it leaves the field."],
 	"DEBT": [Color("e89a5c"), "DEBT X: the next card your opponent plays costs X more Authority (one they play before the end of their next turn)."],
-	"COMBO": [Color("ffd43b"), "COMBO: it happens only if the card you played just before this one, this turn, was of the same clan (a character from your hand or a Hustle; Neutral cards break a chain). COMBO ×3: the two before it were."],
+	"COMBO": [Color("ffd43b"), "COMBO: it happens only if your card just before this one was of the same clan: a character from your hand, one that PROMOTED, or a Hustle (Neutral cards break a chain). COMBO ×3: the two before it were. A chain lasts until your next turn."],
 	"NEGATE": [Color("c3a6ff"), "NEGATE: stop an effect from happening. Once per turn, when an enemy card's effect is about to happen (a character's, unless the card says Hustles or any card), you may NEGATE it: it doesn't happen, nor anything that follows from it. You're asked each time, so you can save it for one that matters more. An Ambush that negates an attack stops the attack."],
 	"CONFUSE": [Color("ff9fd6"), "CONFUSE: until the end of its owner's next turn, each time it attacks a coin is flipped. Heads, it attacks as chosen. Tails, it attacks a random other target instead: another it could have attacked, or one of its own side's characters (its player loses the Morale as usual)."],
 }

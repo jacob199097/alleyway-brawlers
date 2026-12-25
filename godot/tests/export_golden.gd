@@ -369,9 +369,10 @@ func _init() -> void:
 	var args := OS.get_cmdline_user_args()
 	var out_path: String = args[0] if args.size() > 0 else "user://golden.json"
 	var games := int(args[1]) if args.size() > 1 else 25
+	var from := int(args[2]) if args.size() > 2 else 0   # (the first game's number: more games, a share per run)
 	var rng := RandomNumberGenerator.new()
 	var records: Array = []
-	for g in games:
+	for g in range(from, from + games):
 		rng.seed = 1000 + g
 		var seats: Array = ["player", "opponent"]
 		if g % 6 == 4:
@@ -410,6 +411,15 @@ func _init() -> void:
 						if deck[i] is String:
 							deck[i] = {"id": deck[i]}
 						deck[i].clanTag = "pirates"
+						if CardDB.next_form(deck[i].id) != "":   # (its Strivers PROMOTE, at the end of their turn or when they're attacked)
+							deck[i].effectKey = ""
+							deck[i].effects = [{"when": "turn_end" if i % 2 == 0 else "defend", "do": "promote"}]
+					var forms: Array = setup.hideouts[side]   # (what they PROMOTE to carries the chain on, on either player's turn)
+					for i in forms.size():
+						forms[i] = {"id": forms[i], "clanTag": "pirates"}
+						if i % 2 == 0:
+							forms[i].effectKey = ""
+							forms[i].effects = [{"when": "combo", "do": "damage", "amount": 200}, {"when": "combo", "do": "draw", "amount": 1, "combo_n": 3}]
 		var first: String = seats[g % seats.size()] if seats.size() > 2 else ("player" if g % 2 == 0 else "opponent")
 		var levels := {}
 		for i in seats.size():

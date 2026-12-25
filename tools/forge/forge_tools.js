@@ -211,7 +211,7 @@ function checks(id, w, deep = false) {
   if (x.promotesTo && !next) say('stop', `It promotes into ${x.promotesTo}, which doesn't exist.`, ed && focus('#f-promotesTo'));
   if (promotes && !x.promotesTo) say('stop', 'An effect says PROMOTE, but it has no next level to PROMOTE into.', ed && striver && x.level < 4 && ['Make the next level', () => $('#btnNextLv').click()]);
   for (const e of x.effects) {
-    if (e.when === 'combo' && x.cardType === 'gang_member' && (x.level > 1 || x.token)) say('stop', `Its COMBO never happens: that takes a card played from the hand, and this one arrives by ${x.token ? 'an effect' : 'PROMOTE'}. "When deployed" does happen then.`, ed && focus('#btnAddFx'));
+    if (e.when === 'combo' && x.cardType === 'gang_member' && x.token) say('stop', `Its COMBO never happens: that takes a card played from the hand or one that PROMOTES, and a token arrives by an effect. "When deployed" does happen then.`, ed && focus('#btnAddFx'));
     if (e.do === 'token' && !(e.token && w.get(e.token))) say('stop', 'An effect deploys a token card that doesn\'t exist.');
     for (const [cond, n] of [[e.if, e.n], [e.if2, e.n2]]) if (IF_MOST[cond] && num(n) > IF_MOST[cond][0]) say('stop', `"${FX.if[cond].replace(/\bN\b/, num(n))}" can never be true: ${IF_MOST[cond][1]}.`);
     if (e.if === 'allies' && num(e.n) === 5 && !e.if_clan) say('tip', 'An effect needs all 5 of your lanes full: that\'s rare in a match.');

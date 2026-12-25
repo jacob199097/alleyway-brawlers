@@ -286,7 +286,7 @@ assert.ok(!st._fxCond('player', 0, { if: 'foe_st_corrode' }, null), 'but none is
 assert.ok(!st._fxCond('opponent', 0, { if: 'foe_st_suppress' }, null), "the SUPPRESSED one is the opponent's own");
 void pinned;
 
-// COMBO: a card played right after another of its clan this turn (from the hand: a character or a Hustle)
+// COMBO: a card played right after another of its clan (from the hand: a character or a Hustle)
 const inHand = (st, effects, clan = 'test', extra = {}) => { const c = unit(st, effects, 1000, 1000, { clanTag: clan, ...extra }); st.sides.player.hand.push(c); return c; };
 const play = (st, c, slot) => st.doAction('player', c.cardType === 'hustle' ? { kind: 'hustle', uid: c.uid } : { kind: 'summon', uid: c.uid, slot, position: 'atk' });
 st = duel();
@@ -330,6 +330,27 @@ answerAll(st);
 assert.ok(play(st, trickCombo));
 answerAll(st);
 assert.equal(st.sides.opponent.morale, 6000 - 100 - 400, 'after another of its clan: its COMBO too');
+
+// A PROMOTE continues a chain as a card played does (it isn't one for "cards played this turn"), and the chain lasts
+// until its player's next turn: a Striver that PROMOTES on the opponent's carries it on
+for (const when of ['mine', 'theirs', 'my next']) {
+    st = duel();
+    st.sides.player.authority = 15;
+    st.sides.player.hideout.push(st.makeCard({ id: 'card_nebu_002', name: 'Kade', cardType: 'gang_member', subtype: 'striver', clanTag: 'nebula', level: 2, attack: 1600, defense: 1200, authority: 4,
+        effects: [{ when: 'combo', do: 'damage', amount: 300, combo_n: 3 }] }));
+    put(st, 'player', 0, unit(st, [], 1000, 1000, { id: 'card_nebu_001', name: 'Kade', subtype: 'striver', level: 1, clanTag: 'nebula' }));
+    for (const slot of [1, 2]) { assert.ok(play(st, inHand(st, [], 'nebula'), slot)); answerAll(st); }
+    for (let k = 0; k < { mine: 0, theirs: 1, 'my next': 2 }[when]; k++) { st.turn++; st.active = k ? 'player' : 'opponent'; st._beginTurn(); answerAll(st); }
+    const played = st.sides.player.played, before = st.sides.opponent.morale;
+    st.takeEvents();
+    st._promote('player', 0, 'test');
+    answerAll(st);
+    assert.equal(st.cardAt('player', 0)?.id, 'card_nebu_002');
+    const hit = when !== 'my next';
+    assert.equal(st.sides.opponent.morale, before - (hit ? 300 : 0), `PROMOTED after two of its clan (${when} turn): COMBO x3 ${hit ? 'happens' : 'is over'}`);
+    assert.equal(st.takeEvents().some(e => e.type === 'combo' && e.n === 3), hit, 'and the game is told');
+    assert.equal(st.sides.player.played, played, 'a PROMOTE is no card played');
+}
 
 // NEGATE: once a turn, an enemy card's effect may be stopped; its player is asked first (so they can save it)
 st = duel();

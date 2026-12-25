@@ -1157,13 +1157,17 @@ export const FORGE_CARDS = {
         "art_url": "card_nebu_034",
         "code": "NEBU-034",
         "flavourText": "“The galaxy is a big place. Someone has to go looking.",
-        "effectText": "At the end of your turn: Add the first NEBULA card from your deck to your hand.",
+        "effectText": "At the end of your turn: Add the first NEBULA card from your deck to your hand.\nThis card has FLYING.",
         "effects": [
             {
                 "when": "turn_end",
                 "do": "search",
                 "clan": "nebula",
                 "amount": 1
+            },
+            {
+                "when": "passive",
+                "do": "flying"
             }
         ],
         "clanName": "Nebula",
@@ -5691,24 +5695,11 @@ export const FORGE_CARDS = {
         "art_url": "card_nebu_048",
         "code": "NEBU-048",
         "flavourText": "The vanguard of the armada.",
-        "effectText": "When deployed: JAM your opponent.\nThis card is immune to POISON, BURN, BLEED, STUN, STASIS, SUPPRESS and CHARM.\nYour NEBULA cards cost 1 less Authority.\nACTIVATE (once per turn, sacrifice another of your characters): Your opponent loses 2000 Morale.",
+        "effectText": "When deployed: JAM your opponent.\nYour NEBULA cards cost 1 less Authority.\nACTIVATE (once per turn, sacrifice another of your characters): Your opponent loses 1500 Morale.\nThis card has FLYING.",
         "effects": [
             {
                 "when": "deploy",
                 "do": "jam"
-            },
-            {
-                "when": "passive",
-                "do": "immune",
-                "statuses": [
-                    "poison",
-                    "burn",
-                    "bleed",
-                    "stun",
-                    "stasis",
-                    "suppress",
-                    "charm"
-                ]
             },
             {
                 "when": "passive",
@@ -5720,7 +5711,11 @@ export const FORGE_CARDS = {
                 "when": "activate",
                 "do": "damage",
                 "cost": "sacrifice",
-                "amount": 2000
+                "amount": 1500
+            },
+            {
+                "when": "passive",
+                "do": "flying"
             }
         ],
         "clanName": "Nebula",
@@ -9629,8 +9624,8 @@ export const FORGE_CARDS = {
         ],
         "clanName": "Arsonists",
         "clanColor": "#f45815",
-        "attack": 2700,
-        "defense": 800,
+        "attack": 2600,
+        "defense": 2200,
         "level": 3,
         "subtype": "striver",
         "promotesTo": null,
@@ -10033,7 +10028,7 @@ export const FORGE_CARDS = {
         ],
         "clanName": "Arsonists",
         "clanColor": "#f45815",
-        "attack": 2800,
+        "attack": 2900,
         "defense": 1800,
         "level": 3,
         "subtype": "striver",
@@ -13108,7 +13103,7 @@ export const FORGE_CARDS = {
         "clan": "pirates",
         "cardType": "gang_member",
         "authority": 7,
-        "tributeCost": 1,
+        "tributeCost": 2,
         "rarity": 3,
         "clanTag": "pirates",
         "effectKey": "",
@@ -13521,7 +13516,7 @@ export const FORGE_CARDS = {
         "clan": "pirates",
         "cardType": "gang_member",
         "authority": 8,
-        "tributeCost": 2,
+        "tributeCost": 1,
         "rarity": 4,
         "clanTag": "pirates",
         "effectKey": "",

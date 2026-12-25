@@ -1231,18 +1231,22 @@ func _summon(side: String, uid: int, slot: int, position: String, tribute = -1) 
 	return true
 
 
-## COMBO: a card played (a character from the hand, or a Hustle) right after another card of its clan this
-## turn continues a chain (Neutral cards and Ambushes set face-down don't: a set card's clan stays hidden).
-## -> how long the chain is now, this card included. Same as _comboChain in DuelState.js.
-func _combo_chain(side: String, c: Dictionary) -> int:
+## COMBO: a card played (a character from the hand, or a Hustle) or PROMOTED (played: false) right after another
+## card of its clan continues a chain (Neutral cards and Ambushes set face-down don't: a set card's clan stays
+## hidden). It lasts until its player's next turn, so a Striver that PROMOTES on the opponent's carries on the
+## chain of the turn before. -> how long it is now, this card included. Same as _comboChain in DuelState.js.
+func _combo_chain(side: String, c: Dictionary, played := true) -> int:
 	var s: Dictionary = sides[side]
 	var clan := str(c.get("clanTag", ""))
 	var own := clan != "" and clan != "neutral"
 	var cur = s.get("combo")
+	var mine := int(s.get("turns", 0))
 	var n := 0
 	if own:
-		n = int(cur.n) + 1 if cur is Dictionary and int(cur.turn) == turn and str(cur.clan) == clan else 1
-	s.combo = {"turn": turn, "clan": clan if own else "", "n": n}
+		n = int(cur.n) + 1 if cur is Dictionary and int(cur.turns) == mine and str(cur.clan) == clan else 1
+	s.combo = {"turns": mine, "clan": clan if own else "", "n": n}
+	if not played:
+		return n
 	s.played = int(s.get("played", 0)) + 1 if int(s.get("played_turn", 0)) == turn else 1   # (cards played this turn: "played_ge")
 	s.played_turn = turn
 	return n
@@ -2468,7 +2472,9 @@ func _promote(side: String, slot: int, reason: String) -> void:
 		s.promotions = int(s.get("promotions", 0)) + 1   # (promotions this game: a leader can Awaken on it)
 		_emit("promote", {"side": side, "slot": slot, "from": old.duplicate(true),
 			"card": promoted.duplicate(true), "reason": reason})
+		var chain := _combo_chain(side, promoted, false)
 		_on_deploy(side, slot, promoted, true)
+		_combo_fx(side, slot, promoted, chain)
 		for x in characters(side):
 			if winner == "":
 				_run_fx(side, x.slot, x.card, "ally_promoted", promoted)
