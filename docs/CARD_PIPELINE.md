@@ -5,10 +5,11 @@ art, stats, text and **effects** (the game rules). Getting them into the game ta
 
 **Card Forge 2** (https://claude.ai/artifact/4Y2g2kad276uCVJJvGkd4E) is a second Forge with its own 1 GB
 of artwork storage, for when the first one is full. It has the same clans and works the same way. Its card
-numbers start at 501 (ARSO-501, NEBU-501...), so they never clash with the first Forge's. Its export is
+numbers carry on from the highest one in the game (ARSO-057 after ARSO-056), whichever Forge made it, so the two
+don't clash once a card is in the game; a number the other Forge's card already has is flagged, and not exported. Its export is
 `alleyway-cards-forge2.zip` and imports the same way: a full export replaces only Forge 2's cards (they
 carry `forge: "forge2"` in `shared/cards_forge.js`), and the first Forge's full export leaves them alone.
-Which Forge a page is comes from its `meta/forge` doc (name, key, numberFrom). A card can only promote to
+Which Forge a page is comes from its `meta/forge` doc (name, key). A card can only promote to
 or make a token from cards in its own Forge. A clan's frame or colour changed in one Forge has to be
 changed in the other too.
 
@@ -19,8 +20,28 @@ Click one to download it, or **Download all**; **Other references** shows differ
 the attached images' art style, a new picture (not a copy), the character's look (kept word for word on every
 Striver level above it), this card's scene and the clan's palette (Settings: the clan's "Art style").
 
+**Check** (next to Edit) reads the open card as you work: things to fix (a number that's taken, a condition that can
+never be true), things to look at (ATK + DEF far from other cards like it, a level hardly anyone reaches, a card that was exported but
+never reached the game), what differs from the version in the game, the closest cards to it, and how it did in CPU games.
+**Test this card** plays it against every clan in turn, then the same again without it (or, if you've changed a card that's
+in the game, as it is there), so the two can be compared. **Ask Claude about this card** gives a second opinion with
+changes to try. Undo and Redo (Ctrl+Z, Ctrl+Y) go back over the open card's changes.
+
+**Overview** (top bar) shows a whole clan: what its cards cost next to the other clans' average, what it's short of (with
+**Start one** and **Draft one with Claude**), its keywords, its strongest, weakest and stuck cards, and everything Check would say
+about them; "Every clan side by side" compares what each has and who beats whom.
+
+### The Forge's pages
+The page itself is made here: `tools/forge/index.html` (the Forge), `tools/forge/forge_tools.js` (Check, Overview, undo) and
+the rules bundle. `node tools/build_forge.mjs <folder>` plays 48,000 CPU games (about a minute) and writes both Forges' files to
+`<folder>/one` and `<folder>/two`: `index.html`, `forge_tools.js`, `engine.js`, `game_cards.json` (the game's cards and their
+numbers). Publish them over each artifact (ask Claude to): the cards and artwork live in its database and stay as they are. Do it
+after a rules change, after importing cards, and when the numbers should be fresh. If somebody changed the page on claude.ai
+since, bring that change into `tools/forge` first. `node tools/forge/forge.test.mjs` checks that every effect setting
+the page can make survives the import, and that cards do what their text says.
+
 ## 1. Export from the Forge
-Press **Export all**. You get `alleyway-cards.zip` with `card_catalog.json` and `cards/<game id>.png`.
+Press **Export**, then **Export changes** (only what's new or changed; the menu lists it) or **Export all Done cards**. You get `alleyway-cards.zip` with `card_catalog.json` and `cards/<game id>.png`.
 
 ### Art animation
 
@@ -114,7 +135,8 @@ keep it in step with `EFFECT_KEYWORDS` in the Forge.
 | DRAIN X / HEAL X | `drain` / `heal` | Take X Morale from the opponent / gain X Morale. |
 | SUPPRESS X | `suppress` | Militia only. It loses X ATK and can't attack until the end of its owner's next turn. |
 
-The importer warns about problems such as a missing image, a "promotes to" card that isn't in the
+The importer keeps the effect settings listed in `tools/forge/clean_effect.mjs` and warns about any it doesn't know: a new
+setting in the Forge goes there too. It also warns about problems such as a missing image, a "promotes to" card that isn't in the
 export, or two cards with the same name. The server needs unique names, so add "Lv.2" and so on.
 
 Then commit and push.
@@ -317,11 +339,11 @@ characters" on an Ambush or after a deploy, this card's position or neighbours o
 Continuous or Equip card (they sit in the back row), letting allies attack again from a deploy, PROMOTE on
 anything but a Striver. (No card in the game used one.)
 
-**Test this card** (in the Forge, under the effects) plays 200 CPU games with the card as it is in
-the editor, by the game's own rules: how often it is drawn and played, its impact on the win rate,
-how often its effects happen, and any rules errors. The rules come from `engine.js`, published with
-the Forge and built from `shared/` by `node tools/build_engine_bundle.mjs engine.js`: after a rules
-change, rebuild it and publish the Forge again with it.
+**Test this card** (in the Forge, under Check) plays CPU games with the card as it is in the editor, by the
+game's own rules: how its deck does with and without it (or before and after your changes), against each clan,
+how often it is played or reached, how often its effects happen, and any rules errors. The rules come from `engine.js`,
+published with the Forge and built from `shared/`: after a rules change, run `tools/build_forge.mjs` and publish the
+Forges again (see "The Forge's pages" above).
 
 A card can have several effects. Tick **Write the card's effect text from these effects** and
 the Forge writes the rules text for you, so it always matches what the card does.

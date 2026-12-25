@@ -45,6 +45,8 @@ jobs:
         run: node backend/socket/reveal.test.cjs
       - name: Contracts in matches (shown at the start, paid when done, a match used up when not, Easy CPU left alone)
         run: node backend/socket/contracts.test.cjs
+      - name: The Card Forge (every effect setting survives the import, cards do what their text says)
+        run: node tools/forge/forge.test.mjs
       - name: Neutral cards and one clan per deck
         run: node shared/clans.test.mjs
       - name: Card Forge passives do what their text says

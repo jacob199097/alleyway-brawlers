@@ -28,10 +28,12 @@
   `godot/data/live_art.json`. New or repainted cards: `tools/live_art/make_layers.py` + `set_lines.py` ("Living art" in `docs/CARD_PIPELINE.md`).
   Only owned animated versions move (`backend/economy/animated.js`: crafted for Dust, bought for Contraband; `Game.anim_card`,
   the match profiles' `anim`); the Card Library's big card shows it still, with a SHOW ANIMATED switch.
-- New cards come from the Card Forge (or Card Forge 2, more art storage, numbers from 501): `node tools/import_forge.mjs <zip>`, then on the server
+- New cards come from the Card Forge (or Card Forge 2, more art storage): `node tools/import_forge.mjs <zip>`, then on the server
   `node backend/scripts/sync_cards.mjs` (see `docs/CARD_PIPELINE.md`). Clans come from the card data
   (`shared/clans.js`): no code names a clan, except Neutral (`NEUTRAL`: cards for any deck, no clan of their own;
   a deck holds its leader's clan and Neutral cards only). `node tools/balance.mjs` reports how each card does.
+  The Forge's own page is made here (`tools/forge`; built with fresh CPU numbers by `node tools/build_forge.mjs <folder>`, published over both artifacts:
+  "The Forge's pages" in `docs/CARD_PIPELINE.md`). A new effect setting also goes in `tools/forge/clean_effect.mjs`, or the import drops it (`forge.test.mjs` checks).
 - Rules changes go in both engines; re-run `godot/tests/export_golden.gd` + `shared/duel/engine.test.mjs`.
 - Code is edited on both the PC and the server: `git pull` before starting, push when done.
   `node tools/deploy.mjs` pulls + restarts the server over SSH (host `alleyway`, see "Deploying" in

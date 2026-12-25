@@ -21,6 +21,7 @@ import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { cleanEffect, lostSettings } from './forge/clean_effect.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
@@ -135,6 +136,7 @@ for (const [key, raw] of Object.entries(exported)) {
     }
     // Its own animated art (the Forge's "Art animation": card.gdshader art_anim, UI.art_anim_fx)
     if (raw.artFx && typeof raw.artFx === 'object' && ART_ANIM_KINDS.includes(String(raw.artFx.kind))) c.artFx = cleanArtFx(raw.artFx);
+    for (const k of new Set((Array.isArray(raw.effects) ? raw.effects : []).flatMap(lostSettings))) warnings.push(`${id}: an effect's "${k}" isn't known here, so it was left out (tools/forge/clean_effect.mjs).`);
     if (FORGE) c.forge = FORGE;
     cards[id] = c;
 }
@@ -212,27 +214,6 @@ function cleanArtFx(a) {
         out.parts = String(a.parts); out.partsAmt = num(a.partsAmt, 0, 1, 0.5);
         if (HEX.test(String(a.partsColor || ''))) out.partsColor = String(a.partsColor).toLowerCase();
     }
-    return out;
-}
-
-function cleanEffect(e) {
-    const out = {};
-    // (cost: an Activate ability's cost; per: "for each"; token: the token card's id; label: a
-    // "choose one" option's text; from: "foe" = revive from the opponent's Gutter, and PLUNDER's
-    // hand / deck / gutter / field; cost "exile_self": a Gutter ability that EXILES the card itself;
-    // position: "def" = revive / call puts the character in DEF; to: "self" = damage hits the card's own player)
-    // (luck: coin / die; if_luck: follows the last flip or roll)
-    for (const k of ['when', 'do', 'target', 'until', 'clan', 'kind', 'if', 'role', 'name', 'cost', 'per', 'per_clan', 'per_kind', 'token', 'label', 'luck', 'if_luck', 'only', 'from', 'position', 'to']) if (e[k] != null && e[k] !== '') out[k] = String(e[k]);
-    // (luck_on: the die roll needed; discard_n: what Loot discards, 0 = none)
-    for (const k of ['atk', 'def', 'amount', 'n', 'times', 'max_auth', 'level', 'cost_n', 'per_max', 'luck_on', 'discard_n', 'count']) if (e[k] != null && e[k] !== '') out[k] = int(e[k]);
-    if (e.once) out.once = true;
-    if (e.or) out.or = true;   // "choose one": this effect or the next
-    if (e.if_done) out.if_done = true;   // "If you do, ...": only if the effect before did something
-    if (e.choose) out.choose = true;   // search / recover / revive: the player picks the card
-    if (e.reveal) out.reveal = true;
-    if (e.negate) out.negate = true;   // an Ambush's effect: ... and negate the attack (the attack stops)   // search: every player sees what it found (otherwise only its owner)
-    for (const k of ['if_clan', 'when_clan']) if (e[k] != null) out[k] = String(e[k]);   // ("" = any clan, so kept)
-    if (Array.isArray(e.statuses) && e.statuses.length) out.statuses = e.statuses.map(String);   // immune: only these
     return out;
 }
 

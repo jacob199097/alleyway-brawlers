@@ -2,7 +2,7 @@
 // does, so you can spot cards that are too strong, too weak, or hard to play.
 //
 //   node tools/balance.mjs [--clan nebula | --vs nebula,militia] [--starters] [--games 2000] [--level normal] [--seed 1] [--html report.html]
-//                          [--extra card_catalog.json] [--neutral-share 0.25]
+//                          [--extra card_catalog.json] [--neutral-share 0.25] [--json counts.json]
 //
 // Every game gives both players a random legal 40-card deck from the clan's cards (up to 3 copies
 // each, plus the promoted forms in the Hideout and a leader), so each card turns up in many decks.
@@ -12,6 +12,8 @@
 // Forge export's card_catalog.json), to see how they'd do before importing them.
 // --starters: both players use their clan's starter deck instead (what new players start with), so
 // the clan win rates say how fair the starters are against each other.
+//
+// --json: the bare counts, for tools/build_forge.mjs (the Card Forge's "how it does in CPU games").
 //
 // Per card:
 //   in deck    games it was in a deck
@@ -36,6 +38,7 @@ const GAMES = Number(opt('games', 2000));
 const LEVEL = opt('level', 'normal');
 const MIN = Number(opt('min', 60));
 const HTML = opt('html', '');
+const JSON_OUT = opt('json', '');
 const MAX_ACTIONS = 1500;
 let seed = Number(opt('seed', 1)) >>> 0 || 1;
 
@@ -129,6 +132,9 @@ const stat = (id) => {
     return stats.get(id);
 };
 const clanRecord = {};     // clan → {games, wins}
+const pairs = {};          // clan → the other clan → {games, wins} (not against itself)
+const forms = {};          // a promoted form or a token → {games, wins} it took the field in
+const leaders = {};        // leader → {games, wins, awake: games it Awakened in}
 const totals = { games: 0, firstWins: 0, turns: 0, deckOut: 0, unfinished: 0, refused: 0 };
 const started = Date.now();
 
@@ -145,10 +151,12 @@ for (let g = 0; g < GAMES; g++) {
         first, 1 + Math.floor(rand() * 2147483646));
     const drawn = { player: new Set(), opponent: new Set() };
     const played = { player: new Map(), opponent: new Map() };
+    const awake = {};
     const look = (events) => {
         for (const ev of events) {
             if (!ev.side || !ev.card) continue;
             if (ev.type === 'draw') drawn[ev.side].add(ev.card.id);
+            else if (ev.type === 'awaken') awake[ev.side] = true;
             else if (['summon', 'set', 'hustle', 'promote'].includes(ev.type)) {
                 const id = ev.card.id;
                 played[ev.side].set(id, (played[ev.side].get(id) || 0) + 1);
@@ -179,6 +187,10 @@ for (let g = 0; g < GAMES; g++) {
         clanRecord[s.clan] ||= { games: 0, wins: 0 };
         clanRecord[s.clan].games += 1;
         clanRecord[s.clan].wins += won;
+        const foe = seats[side === 'player' ? 'opponent' : 'player'].clan;
+        if (foe !== s.clan) add((pairs[s.clan] ||= {}), foe, won);
+        for (const id of played[side].keys()) if (!s.unique.has(id)) add(forms, id, won);
+        if (s.leader) { add(leaders, s.leader, won); leaders[s.leader].awake = (leaders[s.leader].awake || 0) + (awake[side] ? 1 : 0); }
         for (const id of s.unique) {
             const st = stat(id);
             st.deck += 1; st.deckWin += won;
@@ -192,6 +204,12 @@ for (let g = 0; g < GAMES; g++) {
     if ((g + 1) % 250 === 0) process.stderr.write(`  ${g + 1}/${GAMES} games…\r`);
 }
 process.stderr.write(' '.repeat(30) + '\r');
+
+function add(into, key, won) {
+    into[key] ||= { games: 0, wins: 0 };
+    into[key].games += 1;
+    into[key].wins += won;
+}
 
 /** True if `later` is a promoted form of `id` (e.g. kade_lv2 of kade_lv1). */
 function promotesFrom(later, id) {
@@ -246,6 +264,11 @@ lines.push('');
 lines.push('Impact = win rate when drawn minus when in the deck but not drawn. STRONG ≥ +8, WEAK ≤ -5,');
 lines.push(`STUCK IN HAND = played in under 35% of the games it was drawn. Needs ${MIN}+ games drawn to be flagged.`);
 console.log(lines.join('\n'));
+
+if (JSON_OUT) {
+    writeFileSync(JSON_OUT, JSON.stringify({ games: finished, turns: totals.turns, firstWins: totals.firstWins, level: LEVEL,
+        cards: Object.fromEntries(stats), forms, leaders, clans: clanRecord, pairs }));
+}
 
 if (HTML) {
     const esc = (s) => String(s).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));

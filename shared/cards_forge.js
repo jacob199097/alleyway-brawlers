@@ -14617,7 +14617,8 @@ export const FORGE_CARDS = {
         "effects": [
             {
                 "when": "foe_burned",
-                "do": "promote"
+                "do": "promote",
+                "total": 800
             }
         ],
         "clanName": "Arsonists",
@@ -14648,7 +14649,8 @@ export const FORGE_CARDS = {
                 "do": "stoke",
                 "target": "enemy",
                 "amount": 200,
-                "count": 2
+                "count": 2,
+                "echo": true
             },
             {
                 "when": "foe_burned",
@@ -14958,7 +14960,8 @@ export const FORGE_CARDS = {
             {
                 "when": "combo",
                 "do": "promote_ally",
-                "target": "ally"
+                "target": "ally",
+                "combo_n": 3
             }
         ],
         "clanName": "Arsonists",
@@ -15694,7 +15697,8 @@ export const FORGE_CARDS = {
             },
             {
                 "when": "foe_burned",
-                "do": "promote"
+                "do": "promote",
+                "total": 800
             }
         ],
         "clanName": "Arsonists",

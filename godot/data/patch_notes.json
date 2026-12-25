@@ -1,5 +1,12 @@
 [
     {
+        "version": "0.9.202",
+        "notes": [
+            "Flicker LV2 and Ashen, Lord Of Cinder LV1 now PROMOTE only after your opponent has taken 800 BURN damage, as their cards say.",
+            "Flicker LV3's STOKE now ECHOes: it happens again at the start of your next turn, as its card says."
+        ]
+    },
+    {
         "version": "0.9.201",
         "notes": [
             "Ghost matches: when nobody's in the queue, take on another player's real deck, played by the CPU. It pays nearly as much as a person, and never touches Rank Points.",
