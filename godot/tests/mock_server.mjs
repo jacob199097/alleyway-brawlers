@@ -19,6 +19,10 @@ function extraClans() {
 }
 
 const port = Number(process.argv[2] || 3999);
+const PUZZLES = await import('../../shared/puzzles.js');
+const riddle = { tries: 0, solved: false, moves: null, streak: Number(process.env.PUZZLE_STREAK || 2) };   // the Daily Puzzle (backend/economy/puzzle.js)
+const puzzleDay = process.env.PUZZLE_DAY || new Date().toISOString().slice(0, 10);
+const puzzlePay = (n) => ({ karat: { easy: 50, medium: 75, hard: 125 }[PUZZLES.puzzleOf(puzzleDay).level], ...(n % 7 === 0 ? { free_packs: 1 } : {}) });
 const TURF = await import('../../shared/turf.js');
 const turfClears = new Map();   // player id → {bossId: {level: {clears, attempts, best_turns}}}
 // Veteran cards (backend/economy/veterans.js shape): a few of the catalogue's cards at each tier
@@ -227,6 +231,26 @@ const routes = {
     // The weekly challenge (backend/routes/challenge.js shape)
     'GET /api/challenge': () => [200, { week: 2905, id: 'war_chest', name: 'War Chest', text: 'Both players start with 3 Authority.',
         ends_at: '2026-10-19T00:00:00.000Z', reward: { karat: 300, free_packs: 1 }, won: false }],
+    'GET /api/puzzle': () => {
+        const { answer, share, ...puzzle } = PUZZLES.puzzleOf(puzzleDay);
+        return [200, { day: puzzleDay, puzzle, level: puzzle.level, tries: riddle.tries, solved: riddle.solved, moves: riddle.moves, streak: riddle.streak, streak_days: 7,
+            reward: puzzlePay(riddle.streak + (riddle.solved ? 0 : 1)), hint_after: 3, seconds_left: 18720, played: 131, solvers: 48 }];
+    },
+    'POST /api/puzzle/try': () => [200, { tries: ++riddle.tries }],
+    'POST /api/puzzle/hint': () => [200, { hint: PUZZLES.puzzleOf(puzzleDay).answer.find(a => a.kind !== 'next') }],
+    'POST /api/puzzle/solve': (b) => {
+        const p = PUZZLES.puzzleOf(puzzleDay);
+        const r = PUZZLES.replay(p, b.moves);
+        if (!r.won) return [422, { error: "Those moves don't win it on the server's rules." }];
+        const first = !riddle.solved;
+        if (first) riddle.streak++;
+        const reward = first ? puzzlePay(riddle.streak) : {};
+        Object.assign(riddle, { solved: true, moves: r.moves });
+        player.karat += reward.karat || 0;
+        return [200, { solved: true, first, moves: r.moves, best: Math.min(p.moves, r.moves), tries: first ? riddle.tries : null, reward, streak: riddle.streak, karat: player.karat, free_packs: player.free_packs, played: 132, solvers: 49 }];
+    },
+    // (for the tour: the day's answer, which the real server never tells)
+    'GET /api/puzzle/answer': () => [200, PUZZLES.puzzleOf(puzzleDay).answer],
     'POST /api/achievements/equip': (b) => {
         if (b.avatar !== undefined) player.avatar_url = b.avatar;
         if (b.title !== undefined) { player.title_id = b.title; player.title = looks().titles.find(t => t.id === b.title)?.text ?? null; }

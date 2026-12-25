@@ -187,6 +187,49 @@ func load_view(v: Dictionary) -> void:
 	_new_asks.clear()
 
 
+## The Daily Puzzle: a board laid out as it stands in the middle of a match, your turn, your Deployment phase (a line of
+## shared/puzzles.json: {turn, sides: {player, opponent}}). Built on an empty match with seed -1. The cards are made in the
+## same order as loadBoard in DuelState.js: their uids must match, the server plays the game's moves over.
+func load_board(p: Dictionary) -> void:
+	for side in ["player", "opponent"]:
+		var b: Dictionary = p.sides[side]
+		var s: Dictionary = sides[side]
+		s.morale = int(b.morale)
+		s.max_morale = START_MORALE
+		s.authority = int(b.authority)
+		s.authority_max = int(b.authority_max)
+		s.turns = maxi(1, int(p.turn) / 2)
+		s.hand = _cards_of(b.get("hand", []))
+		for f in FRONT:
+			var x = b.field[f]
+			if not x is Dictionary:
+				continue
+			var c := make_card(x.id)
+			c.position = "def" if x.get("downed", false) else str(x.get("position", "atk"))
+			c.downed = bool(x.get("downed", false))
+			s.field[f] = c
+		s.leader = make_card(b.leader.id)
+		s.leader.influence_max = int(s.leader.influence) if s.leader.get("influence") != null else s.leader.base_defense
+		s.leader.influence = int(b.leader.influence)
+		s.leader_state = "dormant"
+		s.gutter = _cards_of(b.get("gutter", []))
+		s.hideout = _cards_of(b.get("hideout", []))
+		s.deck = _cards_of(b.get("deck", []))
+	turn = int(p.turn)
+	active = "player"
+	phase = "deployment"
+	_recalc()
+
+
+## [card id or [card id, how many], ...] → the cards
+func _cards_of(list: Array) -> Array:
+	var out: Array = []
+	for x in list:
+		for i in (int(x[1]) if x is Array else 1):
+			out.append(make_card(x[0] if x is Array else x))
+	return out
+
+
 static func other(side: String) -> String:
 	return "opponent" if side == "player" else "player"
 
@@ -4858,7 +4901,7 @@ func _ask_target(side: String, key: String, prompt: String, source: Dictionary, 
 				return (("%s:%d" % [on, e.slot]) if multi else str(e.slot)) == o.id and card_at(on, e.slot) == e.card))
 
 
-## Opening hand: keep it, or shuffle it back and draw the same number again (once).
+## Opening hand: keep it, or shuffle it (or some of it: the answer "redraw:<uid>,<uid>...") back and draw as many again (once).
 ## The suggested choice comes first: redraw when nothing in hand is cheap enough to play early.
 func _ask_mulligan(side: String, then: Callable) -> void:
 	var keep := {"id": "keep", "label": "KEEP THIS HAND"}
@@ -4866,20 +4909,39 @@ func _ask_mulligan(side: String, then: Callable) -> void:
 	var cheap: bool = sides[side].hand.any(func(c): return c.cardType == "gang_member" and int(c.authority) <= 2)
 	_ask(side, "mulligan", "Your opening hand. Keep it, or shuffle it back and draw a new one?", {},
 		[keep, redraw] if cheap else [redraw, keep], func(choice: String):
-			if choice == "redraw":
-				_mulligan(side)
+			if choice != "keep":
+				_mulligan(side, _redraw_uids(side, choice))
 			then.call())
 
 
-func _mulligan(side: String) -> void:
+## The cards a "redraw:<uid>,<uid>..." answer sends back ("redraw" alone: []: all of them); null if it's no such answer.
+func _redraw_uids(side: String, option: String):
+	if option == "redraw":
+		return []
+	if not option.begins_with("redraw:"):
+		return null
+	var out: Array = []
+	for t in option.substr(7).split(","):
+		var uid := int(t) if t.is_valid_int() else -1
+		if uid in out or _hand_index(side, uid) < 0:
+			return null
+		out.append(uid)
+	return [] if out.size() == sides[side].hand.size() else out
+
+
+func _mulligan(side: String, uids: Array) -> void:
 	var s: Dictionary = sides[side]
-	var n: int = s.hand.size()
-	for c in s.hand:
+	var back: Array = s.hand.filter(func(c): return uids.is_empty() or int(c.uid) in uids)
+	var n := back.size()
+	for c in back:
 		s.deck.push_front(c)   # to the bottom: draws come off the back
-	s.hand.clear()
+	s.hand = s.hand.filter(func(c): return not back.any(func(b): return is_same(b, c)))
 	if not _fixed_order:
 		_shuffle(s.deck)
-	_emit("mulligan", {"side": side, "count": n})
+	var ev := {"side": side, "count": n}
+	if not uids.is_empty():
+		ev.uids = uids.duplicate()   # (only its owner is told which)
+	_emit("mulligan", ev)
 	for i in n:
 		_draw(side, true)
 
@@ -4898,7 +4960,7 @@ func _ask_discard(side: String, count: int, then: Callable, why := "") -> void:
 func _answer(side: String, option: String) -> bool:
 	if pending.get("kind") != "choose" or pending.side != side:
 		return false
-	if not pending.options.any(func(o): return o.id == option):
+	if not pending.options.any(func(o): return o.id == option) and not (pending.key == "mulligan" and _redraw_uids(side, option) != null):
 		return false
 	var cb: Callable = pending.cb
 	_emit("answered", {"side": side, "key": pending.key, "option": option})

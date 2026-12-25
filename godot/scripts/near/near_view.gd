@@ -135,6 +135,8 @@ static func event_for(e: Dictionary, viewer: String) -> Dictionary:
 			return {"type": "prompt", "side": ev.side, "kind": ev.get("kind", ""), "key": "hidden", "counts": ev.get("counts", {})}
 		"answered":
 			return {"type": "answered", "side": ev.side, "key": ev.get("key", ""), "option": "", "counts": ev.get("counts", {})}
+		"mulligan":   # (how many went back, not which)
+			return {"type": "mulligan", "side": ev.side, "count": ev.count, "counts": ev.get("counts", {})}
 	return ev
 
 

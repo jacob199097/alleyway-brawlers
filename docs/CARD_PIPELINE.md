@@ -76,6 +76,10 @@ This:
 
 The Forge is the source of truth: a card deleted in the Forge is removed on the next import (only
 that Forge's cards: see Card Forge 2 above).
+When cards already in the game changed, some Daily Puzzles may no longer work as they were made (the server passes those
+over by itself): `node tools/make_puzzles.mjs --check` drops them, and `node tools/make_puzzles.mjs` makes new ones in their
+place, the new cards' among them (some minutes). `node shared/puzzles.test.mjs` checks them all.
+
 To hold back a clan that is still being made, add `--skip-clan <clan>` (e.g. `--skip-clan underworld`): its
 cards are left out of the import, and any of them already in the game stay as they are.
 Character roles follow the class rules, and the importer enforces them:

@@ -144,6 +144,7 @@ function filterEvent(ev, viewer, allies = []) {
         }
         case 'prompt': return { type: 'prompt', side: ev.side, kind: ev.kind, key: 'hidden', counts: ev.counts };
         case 'answered': return { type: 'answered', side: ev.side, key: ev.key, option: '', counts: ev.counts };
+        case 'mulligan': return { type: 'mulligan', side: ev.side, count: ev.count, counts: ev.counts };   // (how many went back, not which)
     }
     return ev;
 }

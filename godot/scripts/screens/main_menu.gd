@@ -12,6 +12,7 @@ var _quests_shown := {}        # quest id → true: already on the board (it doe
 var _first_known := false      # the server has answered GET /api/quests (or can't)
 var _shop_sign: Control
 var _pack_tag: PanelContainer  # "2 FREE PACKS" on the shop's sign
+const Puzzle := preload("res://scripts/duel/puzzle.gd")
 
 
 func _low() -> bool:
@@ -313,12 +314,11 @@ static func _bar(x: float, y: float) -> Vector2:
 	return Vector2(x, y) * BAR_SCALE
 
 
-## The game's version, small in the bottom-right corner (what to quote when something goes wrong).
+## The game's version, small in the bottom-left corner: the signs and messages have the other (what to quote when something goes wrong).
 func _version_label() -> void:
 	var v := UI.label("v" + str(ProjectSettings.get_setting("application/config/version", "")), 18, Color(1, 1, 1, 0.45))
 	v.size = Vector2(300, 24)
-	v.position = Vector2(1600, UI.frame().y - 32)
-	v.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	v.position = Vector2(20, UI.frame().y - 32)
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(v)
 
@@ -454,6 +454,7 @@ func _build_center() -> void:
 	var fight := UI.image_button("fight_menu.png", Vector2(560, 306), func(): Game.go("fight_mode"), "FIGHT")
 	fight.position = Vector2(760, UI.low(236, 170))   # (lower: closer together, the pictures have room round their signs)
 	add_child(fight)
+	_puzzle_tag(fight)
 	var deck := UI.image_button("deck_editor.png", Vector2(560, 306), func(): Game.go("deck_builder"), "DECK EDITOR")
 	deck.position = Vector2(760, UI.low(560, 404))
 	add_child(deck)
@@ -469,6 +470,36 @@ func _build_center() -> void:
 		ach.position = Vector2(904, 895)
 		ach.disabled = Game.offline
 		add_child(ach)
+
+
+## Today's puzzle still to be solved (duel/puzzle.gd): a tag on FIGHT's sign, straight to it.
+func _puzzle_tag(sign: Control) -> void:
+	if Game.offline or int(Game.player.get("level", 1)) < 2:   # (a brand-new player has enough to look at)
+		return
+	var s: Dictionary = await Puzzle.fetch()
+	if s.is_empty() or s.get("solved", false) or not is_inside_tree():
+		return
+	var tag := PanelContainer.new()
+	var plain := UI.box(Color(0.30, 0.16, 0.55), Color.WHITE, 2, 14)
+	tag.add_theme_stylebox_override("panel", plain)
+	tag.add_child(UI.sign_line("🧩 DAILY PUZZLE  ·  %d KARAT" % int(s.get("reward", {}).get("karat", 0)), 20, Color.WHITE))
+	tag.position = sign.position + Vector2(262, 14)
+	tag.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	tag.tooltip_text = "One board, one turn to win it"
+	add_child(tag)
+	var b := Button.new()   # (the whole of it; a gamepad finds it too)
+	b.flat = true
+	b.add_theme_stylebox_override("hover", UI.box(Color(1, 1, 1, 0.16), Color.WHITE, 2, 14))
+	b.pressed.connect(func():
+		Sfx.play("click")
+		Puzzle.open(s))
+	tag.add_child(b)
+	tag.pivot_offset = tag.get_combined_minimum_size() / 2.0
+	tag.scale = Vector2.ONE * 0.6
+	tag.modulate.a = 0.0
+	var t := tag.create_tween().set_parallel()
+	t.tween_property(tag, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	t.tween_property(tag, "modulate:a", 1.0, 0.2)
 
 
 func _build_right() -> void:

@@ -72,6 +72,10 @@
   together), `near_decks.gd` (decks and names kept on the device; checks other devices' decks), screen `screens/nearby.gd`. The starters it
   offers are `godot/data/starters.json`: `node tools/make_starters.mjs` after changing one in `shared/clans.js`. Tests: `tests/near_test.tscn`, and
   `tests/near_bot.tscn` (several copies of the game on one PC). Godot has no Bluetooth of its own: a direct link needs an Android plugin.
+- Daily Puzzle (one board a UTC day, one turn to win it): boards and answers `shared/puzzles.json`, made and checked by
+  `tools/make_puzzles.mjs` (after card or rules changes: `--check` drops the ones that no longer work, then run it to fill up); rules and which day gets
+  which `shared/puzzles.js`; tries, pay, the days in a row, the hint `backend/economy/puzzle.js` (numbers at its top), which plays the winning moves over.
+  Both engines lay a board out with `loadBoard` / `load_board` (cards made in the same order: the moves name them by uid). In the game `duel/puzzle.gd`.
 - Rivalries (two players' record in the 1v1 opening, a little more XP at stake): `backend/economy/rivalry.js`, from the matches table.
 - Ranked seasons: `backend/economy/seasons.js` (numbers in `season_settings.js`, each season's prize card (Kingpin and Legend) in
   `shared/seasons.js`), `godot/scripts/ui/seasons.gd`. Rewards go by the highest rank reached, claimed in the game; a new
@@ -111,6 +115,10 @@
   new cards). A new rank is forged on after the match (`ui/veteran_forge.gd`). Pictures: `tests/veteran_preview.tscn`. Each veteran's KOs hang on it on a tag
   (`ui/ko_tag.gd`, `assets/veteran/tag.webp`): the server's count (the match profiles' `vet_kos`), counted on in the match by the same rule
   (`duel.gd _count_ko` = `track()` in veterans.js: change them together).
+- The attack forecast (`duel/forecast.gd`, its tags `forecast_tag.gd`): what an attack would do, worked out apart from the rules, so change it with
+  `duel_state.gd`'s attack code; `tests/forecast_test.gd` plays every sure one out.
+- Shaders and sounds are readied at start-up, so nothing hitches mid-match: a new 2D shader goes in `ui/warm_up.gd`'s `SHADERS`, a duel sound in
+  `duel.gd SOUNDS`. Slow frames: `tests/screens_tour.tscn -- <folder> <server> --hitches`. Delays that touch a node: `UI.later(node, seconds, callable)`.
 - Crowd Hype (the D to S meter in 1v1): one count kept by both sides, `godot/scripts/duel/hype_count.gd` and `backend/economy/hype.js` (change them
   together: the golden test compares them), numbers in `godot/data/hype.json`. No rule reads it; the server pays Karat for the best rank
   of a match (`settle`), and a daily quest and achievements go by it.

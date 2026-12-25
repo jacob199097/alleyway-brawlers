@@ -225,6 +225,42 @@ export class DuelState {
         return c;
     }
 
+    /** The Daily Puzzle: a board laid out as it stands in the middle of a match, your turn, your Deployment phase (a line of
+     *  shared/puzzles.json: { turn, sides: { player, opponent } }). Built on an empty match with seed -1. The cards are made in
+     *  the same order as load_board in duel_state.gd: their uids must match, the server plays the game's moves over. */
+    loadBoard(p) {
+        const cards = (list) => (list || []).flatMap(x => Array.isArray(x) ? Array.from({ length: x[1] }, () => this.makeCard(x[0])) : [this.makeCard(x)]);
+        for (const side of ['player', 'opponent']) {
+            const b = p.sides[side];
+            const s = this.sides[side];
+            s.morale = toInt(b.morale);
+            s.max_morale = START_MORALE;
+            s.authority = toInt(b.authority);
+            s.authority_max = toInt(b.authority_max);
+            s.turns = Math.max(1, Math.floor(toInt(p.turn) / 2));
+            s.hand = cards(b.hand);
+            for (const f of FRONT) {
+                const x = b.field[f];
+                if (!x) continue;
+                const c = this.makeCard(x.id);
+                c.position = x.downed ? 'def' : String(x.position || 'atk');
+                c.downed = !!x.downed;
+                s.field[f] = c;
+            }
+            s.leader = this.makeCard(b.leader.id);
+            s.leader.influence_max = s.leader.influence != null ? toInt(s.leader.influence) : s.leader.base_defense;
+            s.leader.influence = toInt(b.leader.influence);
+            s.leader_state = 'dormant';
+            s.gutter = cards(b.gutter);
+            s.hideout = cards(b.hideout);
+            s.deck = cards(b.deck);
+        }
+        this.turn = toInt(p.turn);
+        this.active = 'player';
+        this.phase = 'deployment';
+        this._recalc();
+    }
+
     takeEvents() {
         const out = this._events;
         this._events = [];
@@ -4163,7 +4199,7 @@ export class DuelState {
             || entries.some(e => idOf(e) === o.id && this.cardAt(sideOf(e), e.slot) === e.card));
     }
 
-    // Opening hand: keep it, or shuffle it back and draw the same number again (once).
+    // Opening hand: keep it, or shuffle it (or some of it: the answer "redraw:<uid>,<uid>...") back and draw as many again (once).
     // The suggested choice comes first: redraw when nothing in hand is cheap enough to play early.
     _askMulligan(side, then) {
         const keep = { id: 'keep', label: 'KEEP THIS HAND' };
@@ -4171,18 +4207,32 @@ export class DuelState {
         const cheap = this.sides[side].hand.some(c => c.cardType === 'gang_member' && toInt(c.authority) <= 2);
         this._ask(side, 'mulligan', 'Your opening hand. Keep it, or shuffle it back and draw a new one?', {},
             cheap ? [keep, redraw] : [redraw, keep], (choice) => {
-                if (choice === 'redraw') this._mulligan(side);
+                if (choice !== 'keep') this._mulligan(side, this._redrawUids(side, choice));
                 then();
             });
     }
 
-    _mulligan(side) {
+    // The cards a "redraw:<uid>,<uid>..." answer sends back ("redraw" alone: []: all of them); null if it's no such answer.
+    _redrawUids(side, option) {
+        if (option === 'redraw') return [];
+        if (typeof option !== 'string' || !option.startsWith('redraw:')) return null;
+        const out = [];
+        for (const t of option.slice(7).split(',')) {
+            const uid = /^\d+$/.test(t) ? Number(t) : -1;
+            if (out.includes(uid) || this._handIndex(side, uid) < 0) return null;
+            out.push(uid);
+        }
+        return out.length === this.sides[side].hand.length ? [] : out;
+    }
+
+    _mulligan(side, uids) {
         const s = this.sides[side];
-        const n = s.hand.length;
-        for (const c of s.hand) s.deck.unshift(c); // to the bottom: draws come off the back
-        s.hand = [];
+        const back = s.hand.filter(c => !uids.length || uids.includes(c.uid));
+        const n = back.length;
+        for (const c of back) s.deck.unshift(c); // to the bottom: draws come off the back
+        s.hand = s.hand.filter(c => !back.includes(c));
         if (!this._fixedOrder) shuffle(s.deck, this._rand);
-        this._emit('mulligan', { side, count: n });
+        this._emit('mulligan', uids.length ? { side, count: n, uids: [...uids] } : { side, count: n });   // (only its owner is told which)
         for (let i = 0; i < n; i++) this._draw(side, true);
     }
 
@@ -4196,7 +4246,8 @@ export class DuelState {
 
     _answer(side, option) {
         if (this.pending.kind !== 'choose' || this.pending.side !== side) return false;
-        if (!this.pending.options.some(o => o.id === option)) return false;
+        if (!this.pending.options.some(o => o.id === option)
+            && !(this.pending.key === 'mulligan' && this._redrawUids(side, option))) return false;
         const cb = this.pending.cb;
         this._emit('answered', { side, key: this.pending.key, option });
         this.pending = {};

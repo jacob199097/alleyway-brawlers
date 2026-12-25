@@ -19,6 +19,8 @@ var _arena: Control = null   # the arena roulette while a CPU match starts
 const ArenaRoulette := preload("res://scripts/ui/arena_roulette.gd")
 const City := preload("res://scripts/ui/city_view.gd")
 const Seasons := preload("res://scripts/ui/seasons.gd")
+const Puzzle := preload("res://scripts/duel/puzzle.gd")
+const PUZZLE_W := 590.0           # the Daily Puzzle's plate, beside Story Mode's
 const NearDecks := preload("res://scripts/near/near_decks.gd")   # (the decks this device keeps for when there's no server)
 
 
@@ -61,6 +63,7 @@ func _ready() -> void:
 	for i in modes.size():
 		_card(modes[i], Vector2(960 - (modes.size() * (TILE_W + 22.0) - 22.0) / 2.0 + i * (TILE_W + 22.0), UI.low(TILE_Y, 240)))
 	_story_strip()
+	_puzzle_plate()
 	UI.back_button(self, func(): Game.go("main_menu"))
 	var row: Array[Button] = [UI.button("NEARBY  ·  NO INTERNET", func(): Game.go("nearby"), Vector2(300, 60), UI.BLUE)]   # (screens/nearby.gd)
 	if not Game.offline:
@@ -81,13 +84,14 @@ func _ready() -> void:
 			_start(mode)
 
 
-## Story Mode, across the top: the city itself behind its name.
+## Story Mode, across the top beside the Daily Puzzle: the city itself behind its name.
 func _story_strip() -> void:
 	var tall := UI.low(162, 116)
-	var wide := 5 * (TILE_W + 22.0) - 22.0
+	var row := 5 * (TILE_W + 22.0) - 22.0
+	var wide := row - PUZZLE_W - 22.0
 	var col := Color("7ad7ff")
 	var p := Panel.new()
-	p.position = Vector2(960 - wide / 2.0, UI.low(142, 114))
+	p.position = Vector2(960 - row / 2.0, UI.low(142, 114))
 	p.size = Vector2(wide, tall)
 	p.pivot_offset = p.size / 2.0
 	p.add_theme_stylebox_override("panel", UI._glow(UI.box(Color(0.02, 0.02, 0.06, 0.95), col, 3, 12), col, 0.7))
@@ -98,7 +102,7 @@ func _story_strip() -> void:
 	window.clip_contents = true
 	window.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	p.add_child(window)
-	var city := City.make(Rect2(0, -wide * 0.235, wide, wide * 0.5625))   # (its middle, a strip of it)
+	var city := City.make(Rect2(0, -wide * 0.255, wide, wide * 0.5625))   # (its middle, a strip of it)
 	if city:
 		window.add_child(city)
 	else:
@@ -109,8 +113,8 @@ func _story_strip() -> void:
 	var shade := TextureRect.new()
 	var g := GradientTexture2D.new()
 	g.gradient = Gradient.new()
-	g.gradient.offsets = PackedFloat32Array([0.0, 0.5, 0.78, 1.0])
-	g.gradient.colors = PackedColorArray([Color(0.01, 0.01, 0.04, 0.95), Color(0.01, 0.01, 0.04, 0.35), Color(0.01, 0.01, 0.04, 0.2), Color(0.01, 0.01, 0.04, 0.85)])
+	g.gradient.offsets = PackedFloat32Array([0.0, 0.55, 0.8, 1.0])
+	g.gradient.colors = PackedColorArray([Color(0.01, 0.01, 0.04, 0.95), Color(0.01, 0.01, 0.04, 0.6), Color(0.01, 0.01, 0.04, 0.12), Color(0.01, 0.01, 0.04, 0.5)])
 	shade.texture = g
 	shade.size = window.size
 	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -121,15 +125,98 @@ func _story_strip() -> void:
 	t.label_settings.outline_size = 12
 	t.position = Vector2(40, UI.low(16, 0))
 	p.add_child(t)
-	var s := UI.label("THE BLACKOUT  ·  Six clans, six campaigns, one city with its lights out. Alone or with a friend.", 22, Color(0.86, 0.9, 1.0))
+	var s := UI.label("THE BLACKOUT  ·  A city with its lights out, a campaign for every clan", 22, Color(0.86, 0.9, 1.0))
 	s.label_settings.outline_color = Color(0, 0, 0, 0.8)
 	s.label_settings.outline_size = 6
 	s.position = Vector2(42, UI.low(104, 74))
 	p.add_child(s)
 	var b := UI.button("PLAY" if not Game.offline else "🔒  NEEDS THE SERVER", func(): Game.go("story"), Vector2(260, 84), col if not Game.offline else UI.MUTED)
 	b.disabled = Game.offline
-	b.position = Vector2(wide - 300, (tall - 84) / 2.0)
+	b.position = Vector2(wide - 300, UI.low(18, 10))
 	p.add_child(b)
+
+
+## The Daily Puzzle (duel/puzzle.gd), at the end of Story Mode's row: today's, how hard it is, what it pays and the days in a
+## row; its rival's leader in the picture. Solved: how, and when the next one comes.
+func _puzzle_plate() -> void:
+	var tall := UI.low(162, 116)
+	var row := 5 * (TILE_W + 22.0) - 22.0
+	var p := Panel.new()
+	p.position = Vector2(960 + row / 2.0 - PUZZLE_W, UI.low(142, 114))
+	p.size = Vector2(PUZZLE_W, tall)
+	var col := UI.GOLD
+	p.add_theme_stylebox_override("panel", UI._glow(UI.box(Color(0.05, 0.03, 0.09, 0.95), col, 3, 12), col, 0.6))
+	add_child(p)
+	var window := Control.new()
+	window.position = Vector2(4, 4)
+	window.size = p.size - Vector2(8, 8)
+	window.clip_contents = true
+	window.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.add_child(window)
+	var pic := UI.icon("puzzle", UI.low(112, 88))
+	if pic:
+		pic.position = Vector2(16, (tall - UI.low(112, 88)) / 2.0)
+		p.add_child(pic)
+		var rock := pic.create_tween().set_loops()
+		pic.pivot_offset = Vector2.ONE * UI.low(56, 44)
+		rock.tween_property(pic, "rotation", 0.07, 1.5).set_trans(Tween.TRANS_SINE)
+		rock.tween_property(pic, "rotation", -0.07, 1.5).set_trans(Tween.TRANS_SINE)
+	var x := UI.low(144, 118)
+	var t := UI.label("DAILY PUZZLE", 40, Color.WHITE, true)
+	t.label_settings.font = UI.font_of("title")
+	t.label_settings.outline_color = Color(0.1, 0.03, 0.02, 0.9)
+	t.label_settings.outline_size = 10
+	t.position = Vector2(x, UI.low(14, 2))
+	p.add_child(t)
+	var line := UI.label("Needs the server" if Game.offline else "", 21, UI.MUTED)
+	line.position = Vector2(x + 2, UI.low(66, 46))
+	line.label_settings.outline_color = Color(0, 0, 0, 0.85)
+	line.label_settings.outline_size = 6
+	p.add_child(line)
+	var more := UI.label("", 18, Color(0.86, 0.88, 1.0))
+	more.position = Vector2(x + 2, UI.low(100, 74))
+	more.label_settings.outline_color = Color(0, 0, 0, 0.85)
+	more.label_settings.outline_size = 6
+	p.add_child(more)
+	if Game.offline:
+		return
+	var s: Dictionary = await Puzzle.fetch()
+	if not is_inside_tree():
+		return
+	if s.is_empty():
+		line.text = "None today. Come back tomorrow."
+		return
+	var art := CardDB.art(str(s.puzzle.sides.opponent.leader.id))
+	if art:   # (who's across the table, fading in from the right)
+		var r := UI.texture_rect(art, Vector2(330, 330.0 * art.get_height() / maxf(1.0, art.get_width())), true)
+		r.position = Vector2(window.size.x - 330, -84)
+		window.add_child(r)
+		var shade := TextureRect.new()
+		var g := GradientTexture2D.new()
+		g.gradient = Gradient.new()
+		g.gradient.colors = PackedColorArray([Color(0.05, 0.03, 0.09, 1.0), Color(0.05, 0.03, 0.09, 0.25)])
+		shade.texture = g
+		shade.position = Vector2(window.size.x - 331, 0)
+		shade.size = Vector2(331, window.size.y)
+		window.add_child(shade)
+	var solved: bool = s.get("solved", false)
+	var streak := int(s.get("streak", 0))
+	line.text = "%s  ·  " % str(s.level).to_upper() + ("SOLVED" if solved else UI.reward_text(s.get("reward", {})))
+	line.label_settings.font_color = UI.GREEN if solved else Puzzle.color(str(s.level))
+	var row_of := "%d day%s in a row" % [streak, "" if streak == 1 else "s"]
+	if solved:
+		more.text = "Next in %s  ·  %s" % [_span(int(s.get("seconds_left", 0))), row_of]
+	else:
+		more.text = "Win it in one turn" + ("  ·  " + row_of if streak > 0 else "")
+	var b := UI.button("AGAIN" if solved else "SOLVE", func(): Puzzle.open(s), Vector2(150, 64), UI.BLUE if solved else UI.GOLD)
+	b.position = Vector2(PUZZLE_W - 170, UI.low(14, 8))
+	p.add_child(b)
+
+
+## "5 h 12 min", "12 min".
+static func _span(secs: int) -> String:
+	var mins := maxi(1, int(ceil(secs / 60.0)))
+	return "%d min" % mins if mins < 60 else "%d h %d min" % [int(mins / 60.0), mins % 60]
 
 
 ## This week's challenge (GET /api/challenge): its twist, its reward, and PLAY (or WON).

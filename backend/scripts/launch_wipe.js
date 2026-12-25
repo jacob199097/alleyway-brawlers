@@ -7,7 +7,7 @@
 //           (seasons, player_seasons), payment records, the balance dashboard's match data.
 //   Reset:  the collection and decks (back to the chosen clan's starter deck), Karat (what a new account
 //           gets), Contraband, Dust, packs, the mailbox, level, XP, rank, Rank Points, the win / loss
-//           record, the daily reward and quests, achievements (with their titles, card backs and
+//           record, the daily reward, puzzles and quests, achievements (with their titles, card backs and
 //           pictures), clan mastery, veteran cards, the turf map, Turf Defense clears, match history and
 //           replays, every auction and bid.
 //
@@ -42,7 +42,7 @@ const CLEARED = {
     territory_influence: 'turf map scores', territory_claims: 'turf map payouts',
     boss_clears: 'Turf Defense records', story_progress: 'Story Mode records', story_runs: null, story_endings: 'Story Mode endings',
     matches: 'matches in the history', solo_matches: 'CPU match records', match_replays: 'replays',
-    player_contracts: 'contracts',
+    player_contracts: 'contracts', player_puzzles: 'Daily Puzzle records',
 };
 const KEPT = ['players', 'friendships', 'messages', 'seasons', 'player_seasons', 'payment_grants', 'steam_orders',
     'player_avatar_gifts', 'match_stats', 'client_errors', 'site_counts', 'cards', 'level_thresholds',

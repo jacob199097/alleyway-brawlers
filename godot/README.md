@@ -92,6 +92,8 @@ Right-click any card to zoom it.
 | `scripts/duel/duel.gd` | The duel screen. It plays each event as an animation. |
 | `scripts/duel/card_view.gd` | One card on the board. It tilts in 3D toward the mouse and into its motion, recoils from hits, and flips over in 3D. |
 | `scripts/duel/attack_arrow.gd` | The curved targeting arrow. |
+| `scripts/duel/forecast.gd`, `forecast_tag.gd` | The attack forecast: what the attack would do to each target, on a tag there while you aim (off in Settings → Gameplay). Worked out apart from the rules; `tests/forecast_test.gd` checks it against them. |
+| `scripts/duel/puzzle.gd` | The Daily Puzzle on the table: the server's board, one turn to win it in, tries, the hint, what it paid. The boards are `shared/puzzles.json` (`tools/make_puzzles.mjs`). |
 | `scripts/ui/live_art.gd` | Animated cards: the picture as a relief with its own fire, water, lamps... in it (`shaders/card_live.gdshader`, `data/live_art.json`). |
 | `scripts/duel/totem.gd` | The clans' 3D totems (`assets/models/*.glb`, made by `tools/blender/make_totems.py`): behind the leaders in the opening, awakenings, Legendary entrances, and the finisher that ends a 1v1. |
 | `scripts/ui/cutscene.gd` | Story Mode's scenes as comic pages, from `data/story.json`: panels (`comic_panel.gd`, `shaders/comic.gdshader`) from the card art and the painted city, balloons (`comic_balloon.gd`), questions. `data/comic.json` has each card's face, places' pictures and lettered sounds. |
@@ -204,6 +206,8 @@ godot --headless --fixed-fps 60 --path godot res://tests/ui_smoke.tscn   # click
 godot --path godot -- --autoplay                                         # the CPU plays both sides
 godot --headless --fixed-fps 60 --path godot res://tests/tutorial_smoke.tscn  # plays the whole tutorial (-- --clan=<id>: as that clan's player)
 godot --headless --path godot res://tests/coach_test.tscn                     # the coach's tips in the first matches
+godot --headless --path godot --script res://tests/forecast_test.gd      # the attack forecast against what the attacks really do
+godot --headless --path godot res://tests/puzzle_test.tscn               # every Daily Puzzle's answer wins on the game's rules
 ```
 To try the menus without the real server, there is a fake server that keeps its data in
 memory. Start it, then run the screenshot tour, or point **Settings → Server** at
@@ -212,6 +216,9 @@ memory. Start it, then run the screenshot tour, or point **Settings → Server**
 node godot/tests/mock_server.mjs
 godot --path godot res://tests/screens_tour.tscn -- <folder for screenshots>
 ```
+The tour takes only a part of it with `--puzzle` (the Daily Puzzle; the fake server's `PUZZLE_DAY=2026-12-27` picks the day), `--forecast`,
+`--hud`, `--newcomer`, `--menus`...; `--hitches` takes no pictures but lists every frame of two matches that took too long.
+
 The fake server also runs the real online-match service. Two test players can queue and play
 each other; add `--drop` to one to test reconnecting, or `--concede` to test conceding.
 ```

@@ -25,26 +25,27 @@ const CHARACTER_TARGET = 28;   // a built starter fills up to this many characte
 
 // Hand-picked starters. Used while every card in the recipe exists; otherwise the clan gets a
 // starter built from its cards.
+// All six were tuned together on 2026-12-25, CPU (Hard) against CPU, 1000 games a pair, cards up to Rare: before, Pirates won
+// 37% of their games against the others' starters and Underworld 59%; now every clan wins 49-52% overall, and the most
+// one-sided pair is Nebula over Underworld, 63%. Check with `node tools/balance.mjs --starters --level hard` after changing one.
 const CURATED = {
-    // 28 characters, 12 Hustles/Ambushes. Retuned 2026-10-27 (tools/deck_test.mjs, starter vs starter):
-    // the old list (Damian, Scout-157 x2, Skully, Ajax, Sarah) won 26% against Militia and 36% overall.
-    // Board control against wide decks (Hull Breach x3, Singularity, Clay x2) and the newer Alysse and
-    // Tycho made it 43% / 53% Underworld / 60% Wildcard, 52% overall. Skully and Atlas are left for packs.
+    // 30 characters, 10 Hustles/Ambushes: board control (Hull Breach and Gravity Well, three of each). Skully and Atlas are for packs.
     nebula: {
         // (how it plays, shown when new players choose a clan)
         blurb: 'Control the board: freeze enemies in STASIS, force them into DEF and win with a few strong fighters.',
         leader: 'card_nebu_009',   // Archon of Nebula
         deck: [
             // Strivers: Kade, Lyra Quell, Marty, Rouke, Nix
-            ['card_nebu_001', 2], ['card_nebu_012', 3], ['card_nebu_030', 2], ['card_nebu_015', 1], ['card_nebu_004', 2],
-            // Characters: Sprintz, Megan, Marty & Mike, Dr. Orion Krell, Adira, Alysse, Tycho, Scout-157;
-            // Heavies Jax, DS-022, Clay
-            ['card_nebu_011', 2], ['card_nebu_018', 2], ['card_nebu_019', 2], ['card_nebu_037', 1], ['card_nebu_033', 1],
-            ['card_nebu_042', 2], ['card_nebu_045', 2], ['card_nebu_034', 1],
-            ['card_nebu_025', 1], ['card_nebu_035', 2], ['card_nebu_024', 2],
-            // Hustles: Supernova Run, Event Horizon, Orbital Strike, Singularity;
+            ['card_nebu_001', 3], ['card_nebu_012', 3], ['card_nebu_030', 3], ['card_nebu_015', 1],
+            ['card_nebu_004', 1],
+            // Characters: Sprintz, Megan, Matt & Mike, Alysse, Tycho, Scout-157, DS-077
+            ['card_nebu_011', 2], ['card_nebu_018', 3], ['card_nebu_019', 2], ['card_nebu_042', 2],
+            ['card_nebu_045', 2], ['card_nebu_034', 2], ['card_nebu_049', 1],
+            // Heavies: Jax, DS-022, Clay
+            ['card_nebu_025', 1], ['card_nebu_035', 3], ['card_nebu_024', 1],
+            // Hustles: Supernova run, Orbital Strike
+            ['card_nebu_010', 2], ['card_nebu_027', 1],
             // Ambushes: Gravity Well, Dark Matter, Hull Breach
-            ['card_nebu_010', 2], ['card_nebu_008', 1], ['card_nebu_027', 1], ['card_nebu_043', 1],
             ['card_nebu_007', 3], ['card_nebu_026', 1], ['card_nebu_029', 3],
         ],
         hideout: [
@@ -53,74 +54,84 @@ const CURATED = {
             ['card_nebu_005', 3], ['card_nebu_006', 3],
         ],
     },
-    // Every Militia base card: 31 characters, 9 Hustles/Ambushes. Even with the Nebula starter
-    // (node tools/balance.mjs --vs nebula,militia --starters); the built one only had cheap commons.
+    // 32 characters, 8 Hustles/Ambushes: wide boards that promote each other.
     militia: {
         blurb: 'Go wide: fill the board, call in reinforcements, and grind the enemy down with Ambushes and Heavies.',
         leader: 'card_mili_011',   // General Graves
         deck: [
-            // Strivers: Thomas, Mary, Rook, Bastion, Lance, Deadwood
+            // Strivers: Thomas, Mary, Rook, Bastion, Lance, Deadwood, Big Iron
             ['card_mili_015', 3], ['card_mili_018', 3], ['card_mili_006', 3], ['card_mili_027', 3],
-            ['card_mili_021', 2], ['card_mili_024', 2],
-            // Characters: Static, Johnson, Briar, Smoke Runner, Mule, Sergeant Ironwall; Heavies Sarge, The Colonel
-            ['card_mili_002', 2], ['card_mili_033', 3], ['card_mili_003', 2], ['card_mili_009', 2],
-            ['card_mili_012', 2], ['card_mili_004', 2], ['card_mili_001', 1], ['card_mili_014', 1],
-            // Ambushes: Tripwire, Checkpoint Zero, False Retreat; Hustles: Supply Drop, Tactical Sweep, Improvised Armor
+            ['card_mili_021', 2], ['card_mili_024', 2], ['card_mili_045', 1],
+            // Characters: Static, Johnson, Briar, Smoke Runner, Mule, Sergeant Ironwall, Roadbreaker,
+            // Doorkicker Diaz
+            ['card_mili_002', 1], ['card_mili_033', 3], ['card_mili_003', 2], ['card_mili_009', 2],
+            ['card_mili_012', 1], ['card_mili_004', 3], ['card_mili_058', 1], ['card_mili_035', 1],
+            // Heavies: Sarge
+            ['card_mili_001', 1],
+            // Hustles: Supply Drop, Tactical Sweep
+            ['card_mili_010', 2], ['card_mili_030', 1],
+            // Ambushes: Tripwire, Checkpoint Zero, False Retreat
             ['card_mili_005', 3], ['card_mili_032', 1], ['card_mili_031', 1],
-            ['card_mili_010', 2], ['card_mili_030', 1], ['card_mili_013', 1],
         ],
         hideout: [
             ['card_mili_016', 3], ['card_mili_017', 3], ['card_mili_019', 3], ['card_mili_020', 3],
             ['card_mili_007', 3], ['card_mili_008', 3], ['card_mili_028', 3], ['card_mili_029', 3],
             ['card_mili_022', 3], ['card_mili_023', 3], ['card_mili_025', 3], ['card_mili_026', 3],
+            ['card_mili_046', 3], ['card_mili_047', 3],
         ],
     },
-    // 30 characters, 10 Hustles/Ambushes; Rex is for packs. Retuned 2026-10-27 (tools/deck_test.mjs, starter vs
-    // starter): the old list won 39% overall (32% against Underworld). Out: Mickey Dukes, Garrison, Hot Streak, a
-    // Call the Bluff; in: a third Lucky Lou, a second House Always Wins and Ace Up The Sleeve, Hugo Brandt, Viktor.
-    // Now 56% Militia / 46% Nebula / 47% Underworld, 49% overall.
+    // 30 characters, 10 Hustles/Ambushes; Rex is for packs.
     wildcard: {
         blurb: 'Play the odds: coin flips and dice for big payoffs, DOUBLE OR NOTHING bets, and LOADED DICE to tilt the odds your way.',
         leader: 'card_wild_001',   // Vincent Vale
         deck: [
-            // Strivers: Lucky Lou, Dice Delgado, Penny Harlow, Ruby Reyes
-            ['card_wild_002', 3], ['card_wild_021', 2], ['card_wild_024', 2], ['card_wild_030', 2],
-            // Characters: Sally, Jennifer, Raymond, Trent, Jackie, Roberto, Catherine, Marchetti, Otis, Viktor;
-            // Heavies Baxter, Hugo Brandt
-            ['card_wild_010', 2], ['card_wild_006', 2], ['card_wild_008', 2], ['card_wild_011', 2], ['card_wild_033', 2],
-            ['card_wild_005', 2], ['card_wild_009', 2], ['card_wild_034', 2], ['card_wild_035', 2], ['card_wild_045', 1],
+            // Strivers: Lucky Lou, Dice Delgado, Penny Harlow, Ruby Reyes, Jackpot
+            ['card_wild_002', 3], ['card_wild_021', 1], ['card_wild_024', 2], ['card_wild_030', 2],
+            ['card_wild_050', 1],
+            // Characters: Sally, Jennifer, Raymond, Trent, Jackie, Roberto, Catherine, Marchetti, Odds-On Otis,
+            // Viktor, Chip
+            ['card_wild_010', 2], ['card_wild_006', 2], ['card_wild_008', 1], ['card_wild_011', 3],
+            ['card_wild_033', 2], ['card_wild_005', 2], ['card_wild_009', 2], ['card_wild_034', 2],
+            ['card_wild_035', 2], ['card_wild_045', 1], ['card_wild_042', 1],
+            // Heavies: Baxter, Hugo Brandt
             ['card_wild_007', 1], ['card_wild_041', 1],
-            // Hustles: Double Down, Loaded Dice, All In, The House Always Wins;
+            // Hustles: Loaded Dice, All In, The House Always Wins
+            ['card_wild_018', 2], ['card_wild_015', 1], ['card_wild_017', 2],
             // Ambushes: Ace Up The Sleeve, Snake Eyes, Call the Bluff
-            ['card_wild_014', 1], ['card_wild_018', 2], ['card_wild_015', 1], ['card_wild_017', 2],
             ['card_wild_016', 2], ['card_wild_019', 1], ['card_wild_037', 1],
         ],
         hideout: [
             ['card_wild_003', 3], ['card_wild_004', 3], ['card_wild_022', 3], ['card_wild_023', 3],
-            ['card_wild_025', 3], ['card_wild_026', 3],
-            ['card_wild_031', 3], ['card_wild_032', 3],
+            ['card_wild_025', 3], ['card_wild_026', 3], ['card_wild_031', 3], ['card_wild_032', 3],
+            ['card_wild_051', 3], ['card_wild_052', 3],
         ],
     },
-    // 30 characters, 10 Hustles/Ambushes: a fast Gutter and UNDEAD, with a few Skeleton makers. Null, Mortivar,
-    // Last Rites and Haunting are left for packs. Even-ish with the other starters (node tools/balance.mjs
-    // --vs underworld,<clan> --starters: 44-56%); more token makers (Rattle, a third Bone Harvest) made it much weaker.
+    // A fast Gutter and UNDEAD, with a few Skeleton makers. Null, Mortivar, Last Rites and Haunting are for packs; more token
+    // makers (Rattle, a third Bone Harvest) made it much weaker.
     underworld: {
         blurb: 'Rise in numbers: flood the board with Skeleton tokens, fill your Gutter, and make your characters UNDEAD so they rise again.',
         leader: 'card_unde_001',   // Veyr - the Hollow King
         deck: [
-            // Strivers Dredge, Vespera, Malachar, Bonesy, Wick; Knell, Ferrik, Gravekeeper Mott, Sable, Doctor Morbus,
-            // Noctra, Lenore, Grimhound, Ossian, Hollow Wraith; Heavy Omen; Grasping Hands, Raise the Dead, Soul Toll,
-            // Bone Harvest, Danse Macabre, Open Grave, Chains of the Damned
-            ['card_unde_003', 2], ['card_unde_017', 2], ['card_unde_014', 2], ['card_unde_037', 2], ['card_unde_040', 2],
-            ['card_unde_007', 2], ['card_unde_008', 2], ['card_unde_035', 2], ['card_unde_006', 2], ['card_unde_031', 2],
-            ['card_unde_013', 2], ['card_unde_036', 2], ['card_unde_010', 2], ['card_unde_032', 1], ['card_unde_033', 1],
-            ['card_unde_009', 1], ['card_unde_024', 3], ['card_unde_021', 2], ['card_unde_023', 1], ['card_unde_022', 2],
-            ['card_unde_027', 1], ['card_unde_029', 1], ['card_unde_030', 1],
+            // Strivers: Dredge, Vespera, Malachar, Bonesy, Wick, Helga
+            ['card_unde_003', 2], ['card_unde_017', 1], ['card_unde_014', 2], ['card_unde_037', 1],
+            ['card_unde_040', 2], ['card_unde_049', 1],
+            // Characters: Knell, Ferrik, Gravekeeper Mott, Sable, Doctor Morbus, Noctra, Lenore, Grimhound, Ossian,
+            // Mortis, Wisp
+            ['card_unde_007', 2], ['card_unde_008', 1], ['card_unde_035', 2], ['card_unde_006', 2],
+            ['card_unde_031', 2], ['card_unde_013', 2], ['card_unde_036', 2], ['card_unde_010', 2],
+            ['card_unde_032', 1], ['card_unde_052', 1], ['card_unde_053', 1],
+            // Heavies: Hollow Wraith
+            ['card_unde_033', 1],
+            // Hustles: Raise the Dead, Soul Toll, Bone Harvest, Danse Macabre, Chains of the Damned
+            ['card_unde_021', 2], ['card_unde_023', 1], ['card_unde_022', 2], ['card_unde_027', 1],
+            ['card_unde_030', 2],
+            // Ambushes: Grasping Hands, Open Grave
+            ['card_unde_024', 3], ['card_unde_029', 1],
         ],
         hideout: [
             ['card_unde_004', 3], ['card_unde_005', 3], ['card_unde_019', 3], ['card_unde_020', 3],
             ['card_unde_015', 3], ['card_unde_016', 3], ['card_unde_038', 3], ['card_unde_039', 3],
-            ['card_unde_041', 3], ['card_unde_042', 3],
+            ['card_unde_041', 3], ['card_unde_042', 3], ['card_unde_050', 3], ['card_unde_051', 3],
         ],
     },
     // 30 characters, 10 Hustles/Ambushes: set enemies BURNING, STOKE the fires, then cash in with cards that
@@ -151,22 +162,26 @@ const CURATED = {
             ['card_arso_015', 3], ['card_arso_016', 3],
         ],
     },
-    // 30 characters, 10 Hustles: steal from the opponent (PLUNDER their hand, deck, Gutter or characters)
-    // and play their cards. The list in docs/PIRATES_STARTER_PROMPTS.md; The Flying Dutchman is the Turf
-    // Defense prize.
+    // Steal from the opponent (PLUNDER their hand, deck, Gutter or characters) and play their cards. The Flying Dutchman is
+    // the Turf Defense prize.
     pirates: {
         blurb: 'Take what is theirs: PLUNDER cards from your opponent\'s hand, deck, Gutter and even their field, then play them against them.',
         leader: 'card_pira_001',   // Captain Marlow
         deck: [
             // Strivers: Bilge, Tidewater Tess, Gil the Grave Robber, Red Annie Rourke, Silver Jack
-            ['card_pira_002', 2], ['card_pira_005', 2], ['card_pira_008', 2], ['card_pira_011', 2], ['card_pira_014', 2],
-            // Characters: Dock Rat, Barnacle Bess, The Fence, Harpoon Hal, Lantern Lu, Cutlass Kai, Fogbank Finn,
-            // Mutiny Mags, Old Salt; Heavy The Leviathan
-            ['card_pira_017', 3], ['card_pira_018', 2], ['card_pira_019', 2], ['card_pira_020', 2], ['card_pira_021', 2],
-            ['card_pira_022', 2], ['card_pira_023', 2], ['card_pira_024', 2], ['card_pira_025', 2], ['card_pira_026', 1],
-            // Hustles: Pickpocket, Walk the Plank, Buried Treasure, Boarding Party, Black Flag (Continuous); Ambush: Cutpurse
-            ['card_pira_027', 3], ['card_pira_028', 2], ['card_pira_029', 1], ['card_pira_030', 1],
-            ['card_pira_031', 2], ['card_pira_032', 1],
+            ['card_pira_002', 2], ['card_pira_005', 3], ['card_pira_008', 2], ['card_pira_011', 1],
+            ['card_pira_014', 3],
+            // Characters: Dock Rat, The Fence, Harpoon Hal, Lantern Lu, Cutlass Kai, Fogbank Finn, Mutiny Mags,
+            // Old Salt, Razorfin, Stormcaller Veyra, Calyptra
+            ['card_pira_017', 3], ['card_pira_019', 3], ['card_pira_020', 1], ['card_pira_021', 2],
+            ['card_pira_022', 1], ['card_pira_023', 1], ['card_pira_024', 2], ['card_pira_025', 3],
+            ['card_pira_044', 1], ['card_pira_045', 1], ['card_pira_035', 1],
+            // Heavies: The Leviathan
+            ['card_pira_026', 2],
+            // Hustles: Walk the Plank, Boarding Party, Pickpocket, Buried Treasure
+            ['card_pira_028', 2], ['card_pira_030', 1], ['card_pira_027', 1], ['card_pira_029', 1],
+            // Ambushes: Cutpurse, Powder Keg Panic, Mimic Chest
+            ['card_pira_032', 1], ['card_pira_048', 1], ['card_pira_046', 1],
         ],
         hideout: [
             ['card_pira_003', 3], ['card_pira_004', 3], ['card_pira_006', 3], ['card_pira_007', 3],

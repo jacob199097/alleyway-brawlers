@@ -90,6 +90,7 @@ app.use('/api/replays', createReplayRoutes(replaySteps));
 app.use('/api/quests',  questRoutes);
 app.use('/api/onboarding', onboardingRoutes);
 app.use('/api/daily', dailyRoutes);   // the daily reward
+app.use('/api/puzzle', require('./routes/puzzle'));   // the Daily Puzzle (economy/puzzle.js)
 app.use('/api/mail',    mailRoutes);
 app.use('/api/craft',   craftRoutes);
 app.use('/api/achievements', achievementRoutes);

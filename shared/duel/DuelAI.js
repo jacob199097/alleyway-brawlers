@@ -65,6 +65,7 @@ export function choose(d, side, level = 'normal') {
         if (level === 'hard' && p.key === 'ambush' && p.options.some(o => o.id === 'no') && !attackHurts(d, side)) {
             return { kind: 'choose', option: 'no' };   // this attack fails anyway: keep the Ambush
         }
+        if (p.key === 'mulligan' && level !== 'easy') return { kind: 'choose', option: redraw(d.sides[side].hand) };
         // Prompts list their options best-first for the deciding side
         return { kind: 'choose', option: p.options[0].id };
     }
@@ -75,6 +76,15 @@ export function choose(d, side, level = 'normal') {
     else if (d.phase === 'brawl') a = brawl(d, side, level);
     else if (d.phase === 'regroup' && level === 'hard') a = brace(d, side);
     return Object.keys(a).length ? a : { kind: 'next' };
+}
+
+/** The opening hand: what costs 4 Authority or more goes back for something to play in the first turns; with no character
+ *  for 2 or less, 3 and up. (Tried over 100,000 matches: it wins more than keeping them or than sending back only the
+ *  dearest, and keeps the clans even.) Same as _redraw in duel_ai.gd. */
+function redraw(hand) {
+    const early = hand.some(c => c.cardType === 'gang_member' && Math.trunc(Number(c.authority) || 0) <= 2);
+    const back = hand.filter(c => Math.trunc(Number(c.authority) || 0) >= (early ? 4 : 3));
+    return back.length ? `redraw:${back.map(c => c.uid).join(',')}` : 'keep';
 }
 
 /** Same as _swap_weakens in duel_ai.gd: swapping its ATK and DEF lowers what an attacker must beat

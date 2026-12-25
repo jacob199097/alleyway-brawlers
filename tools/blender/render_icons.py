@@ -363,6 +363,29 @@ def bolt(s):
     solid(s, Glow("ffd040", 1.5), T(0, -0.085, 0), [(x * 0.78 + 0.0, z * 0.84) for x, z in pts], 0.03, 0.0)
 
 
+@icon(from_=(0.7, -4.0, 0.7))
+def puzzle(s):
+    """A jigsaw piece, a knob on two of its sides and a hole in two, a target in neon on it (the Daily Puzzle)."""
+    half, neck, ball, far = 0.42, 0.078, 0.128, 0.140
+
+    def side(way):
+        """From (-half, 0) to (half, 0), y out of the piece: a round knob on its neck (way 1), or the hole one goes into (-1)."""
+        a0 = math.asin(neck / ball)
+        pts = [(-half, 0.0), (-neck, 0.0)]
+        for i in range(21):
+            a = -HALF - a0 - (TAU - 2 * a0) * i / 20
+            pts.append((ball * math.cos(a), far + ball * math.sin(a)))
+        return [(x, y * way) for x, y in pts + [(neck, 0.0)]]
+
+    pts = []
+    for turn, way in ((0, 1), (1, 1), (2, -1), (3, -1)):                     # (its top, right, bottom and left: going round clockwise)
+        a = -turn * HALF
+        pts += [(x * math.cos(a) - (y + half) * math.sin(a), x * math.sin(a) + (y + half) * math.cos(a)) for x, y in side(way)]
+    solid(s, S("plates", "b48cff"), T(0, 0, 0), pts, 0.24, 0.011)
+    s.neon("38e8ff", [Vector((0.165 * math.cos(TAU * i / 40), -0.135, 0.165 * math.sin(TAU * i / 40))) for i in range(40)], 0.024, 2.6, 0, False, True)
+    s.turned(Glow("ff4a90", 2.8), 0, 0, 0, [(0, -0.062), (0.044, -0.044), (0.062, 0), (0.044, 0.044), (0, 0.062)], 28, T(0, -0.135, 0))
+
+
 # ── Rock, paper, scissors: a brawler's glove ─────────────────────────────────
 
 def digit(s, m, pts, r0, r1, bands=(0.36, 0.68), band=None):

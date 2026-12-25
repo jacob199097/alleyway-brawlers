@@ -46,10 +46,9 @@ func _tell(t: Array) -> bool:
 	Game.set_setting("coach_seen", (Game.settings.get("coach_seen", []) as Array) + [t[0]])
 	screen._tip_panel("COACH  ·  " + str(t[1]), UI.touch_words(str(t[2])), UI.GOLD)
 	if t[3] is Node2D and is_instance_valid(t[3]):
+		var card: Node2D = t[3]
 		for i in 3:
-			screen.get_tree().create_timer(0.1 + i * 0.45).timeout.connect(func():
-				if is_instance_valid(t[3]) and is_instance_valid(screen):
-					screen._ring(t[3].position, UI.GOLD, 1.0))
+			UI.later(card, 0.1 + i * 0.45, func(): screen._ring(card.position, UI.GOLD, 1.0))
 	return true
 
 

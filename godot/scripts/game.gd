@@ -49,6 +49,7 @@ const DEFAULT_SETTINGS := {
 	"anim_speed": 1.0,              # duel animation speed (1, 1.5 or 2)
 	"turn_alert": true,             # flash the taskbar + sound when it's your move and the game isn't in front
 	"rival_emotes": true,           # show the opponent's emotes
+	"forecast": true,               # while you aim an attack, what it would do to each target (duel/forecast.gd)
 	"coach": true,                  # tips in a new player's first matches (scripts/duel/coach.gd)
 	"coach_seen": [],               # the ones this device has told
 	"play_of_match": true,          # your biggest turn, before the results (ui/play_of_match.gd)

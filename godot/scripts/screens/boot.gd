@@ -3,6 +3,7 @@ extends Screen
 ## (scripts/content_sync.gd), then resumes a saved session or goes to login.
 
 const ContentSync := preload("res://scripts/content_sync.gd")
+const WarmUp := preload("res://scripts/ui/warm_up.gd")
 const STALL_MS := 60000   # a patch download that gets nothing for this long gives up
 ## Shown on the download panel while new cards or an update come down, a new one every few seconds.
 const TIPS := [
@@ -47,6 +48,8 @@ func _ready() -> void:
 	Game.play_menu_music()
 	Patcher.boot_ok()   # the game (and any patch) started fine
 	await get_tree().process_frame
+	var warm := WarmUp.new()   # (the shaders, built now rather than in the middle of a match)
+	add_child(warm)
 	if "--autoplay" in OS.get_cmdline_user_args():
 		Game.play_offline()
 		Game.duel_setup = {}
@@ -54,6 +57,9 @@ func _ready() -> void:
 		return
 	if not await _check_content():
 		return
+	if is_instance_valid(warm) and not warm.done:
+		_status.text = "GETTING THE CARDS READY…"
+		await WarmUp.finish(warm)
 	# Steam: its account signs the player in (if it already has one; the login screen offers the rest)
 	if Api.token == "" and Game.steam.active:
 		_status.text = "SIGNING IN WITH STEAM…"

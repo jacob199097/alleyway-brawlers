@@ -51,6 +51,10 @@ const BASE = [
     { id: 'craft_1',      name: 'Craftsman',        desc: 'Craft a card.',                            stat: 'crafted', target: 1, reward: { title: 'Craftsman' } },
     { id: 'craft_legend', name: 'Master Forger',    desc: 'Craft a Legendary card.',                  stat: 'crafted_legendary', target: 1, reward: { karat: 300, title: 'Master Forger' } },
     { id: 'daily_7',      name: 'Dedicated',        desc: 'Claim the day 7 daily reward.',            stat: 'daily_weeks', target: 1, reward: { karat: 200, title: 'Dedicated' } },
+    // The Daily Puzzle (economy/puzzle.js)
+    { id: 'puzzle_1',     name: 'One Turn Left',    desc: 'Solve a Daily Puzzle.',                     stat: 'puzzles', target: 1, reward: { dust: 50 } },
+    { id: 'puzzle_25',    name: 'Schemer',          desc: 'Solve 25 Daily Puzzles.',                  stat: 'puzzles', target: 25, reward: { karat: 500, title: 'The Schemer' } },
+    { id: 'puzzle_week',  name: 'Every Angle',      desc: 'Solve the Daily Puzzle 7 days in a row.',  stat: 'puzzle_streak', target: 7, reward: { dust: 300, title: 'Mastermind' } },
     { id: 'scrap_50',     name: 'Recycler',         desc: 'Scrap 50 cards.',                          stat: 'scrapped', target: 50, reward: { karat: 150 } },
     { id: 'level_10',     name: 'Veteran',          desc: 'Reach level 10.',                          stat: 'level', target: 10, reward: { karat: 300, title: 'Veteran' } },
     { id: 'level_25',     name: 'Old Guard',        desc: 'Reach level 25.',                          stat: 'level', target: 25, reward: { karat: 800, title: 'Old Guard' } },

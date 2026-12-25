@@ -1,4 +1,6 @@
 extends Node
+
+const WarmUp := preload("res://scripts/ui/warm_up.gd")
 ## Visits every menu screen against the mock server (tests/mock_server.mjs) and saves a
 ## screenshot of each. Nothing is written to the player's saved settings or session.
 ## Run (windowed):  godot --path godot res://tests/screens_tour.tscn -- <out_dir> [server_url] [--ffa-only]
@@ -10,6 +12,9 @@ extends Node
 ## --backdrops: the screens over the filmed street, rooftop and yard. --veteran-frames: veteran cards, in the library and the zoom.
 ## --newcomer: a new player's first minutes (start the mock server with MOCK_NEW=1): the menu's first steps, every step of the
 ## tutorial, its results and the menu after it (MOCK_CLAN=<id>: as that clan's player).
+## --hitches: no pictures: CPU against CPU, and every slow frame with what was being shown (a cold start: with its own APPDATA).
+## --forecast: the attack forecast's tags, in a few turns of real matches.
+## --puzzle: the Daily Puzzle: the menus' ways in, a try that fails, the hint, and it solved (the mock server's PUZZLE_DAY, PUZZLE_STREAK).
 ## --coach: a first match with the coach's tips on, and the crowd's Karat after it.
 ## --site: the pictures on the website (tools/site_shots.mjs turns them into website/shots).
 
@@ -1158,6 +1163,48 @@ func d_has(d, option) -> bool:
 	return d.pending.get("options", []).any(func(o): return str(o.id) == str(option))
 
 
+func _arg(name: String, fallback: String) -> String:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with(name):
+			return a.trim_prefix(name)
+	return fallback
+
+
+## Two whole matches, CPU against CPU: every frame of 34 ms or more, and what was being shown (duel.gd showing).
+func _hitches() -> void:
+	Game.settings.play_of_match = false
+	var began := Time.get_ticks_msec()   # (as the loading screen does)
+	var warm := WarmUp.new()
+	add_child(warm)
+	await WarmUp.finish(warm)
+	print("WARM-UP: %d ms" % (Time.get_ticks_msec() - began))
+	for round in 2:
+		var start := Time.get_ticks_msec()
+		Game.duel_setup = await Game.load_duel_deck()
+		Game.duel_setup.merge({"first": "player", "arena": "docks"}, true)
+		Game.go("duel")
+		await get_tree().create_timer(1.5).timeout
+		await _until(func(): return _screen() and _screen().get("duel") != null)
+		var scr := _screen()
+		scr.ai_sides = ["player", "opponent"]
+		Engine.max_fps = 0
+		var was := Time.get_ticks_usec()
+		var frames := 0
+		var slow := 0
+		while is_instance_valid(scr) and scr.is_inside_tree() and scr.duel.winner == "" and Time.get_ticks_msec() - start < 80000:
+			await get_tree().process_frame
+			if not is_instance_valid(scr):
+				break
+			var now := Time.get_ticks_usec()
+			var ms := (now - was) / 1000.0
+			was = now
+			frames += 1
+			if ms >= float(_arg("--slow=", "34")):
+				slow += 1
+				print("HITCH %d  %4d ms  %5.1f s  turn %d  %s" % [round + 1, ms, (Time.get_ticks_msec() - start) / 1000.0, scr.duel.turn, scr.showing])
+		print("MATCH %d: %d frames, %d slow, %.0f s, turn %d" % [round + 1, frames, slow, (Time.get_ticks_msec() - start) / 1000.0, scr.duel.turn if is_instance_valid(scr) else 0])
+
+
 ## A first match with the coach's tips on (a picture of each), then what goes with them.
 func _coached() -> void:
 	_quick = true
@@ -1203,6 +1250,105 @@ func _coached() -> void:
 	var htp: Control = load("res://scripts/ui/how_to_play.gd").open(_screen())
 	htp._show("CROWD HYPE")
 	await _shot("coach_htp", 1.0)
+
+
+## The attack forecast: real turns of yours with something to attack, each with nothing under the arrow and then its best target.
+func _forecasts() -> void:
+	Game.settings.coach = false
+	Game.settings.play_of_match = false
+	var shots := 0
+	for round in 4:
+		Game.duel_setup = await Game.load_duel_deck()
+		Game.duel_setup.merge({"first": "player", "arena": ["docks", "casino", "rooftop", "koi"][round]}, true)
+		Game.go("duel")
+		await _until(func(): return _screen() and _screen().get("duel") != null)
+		var scr := _screen()
+		var here := 0
+		for i in 3000:
+			await get_tree().create_timer(0.05).timeout
+			if not is_instance_valid(scr) or not scr.is_inside_tree() or scr.duel.winner != "" or here >= 2:
+				break
+			if scr._playing or not scr._queue.is_empty():
+				continue
+			var ask: Dictionary = scr.duel.pending
+			if not ((ask.is_empty() and scr.duel.active == "player") or ask.get("side", "") == "player"):
+				continue
+			var move := DuelAI.choose(scr.duel, "player")
+			if move.get("kind") == "attack" and scr.duel.turn > 4 and scr.duel.attack_targets("player", "", int(move.from)).size() > (1 if here == 0 else 0):
+				scr._begin_target(int(move.from))
+				shots += 1
+				here += 1
+				await _shot("fc_%d_a" % shots, 0.7)
+				scr.set_process(false)   # (the mouse is nowhere: the arrow is put on its target here)
+				var key := "opponent:%d" % int(move.target)
+				if scr._forecasts.has(key):
+					scr._forecasts[key].near = true
+					var at: Vector2 = scr.slot_pos("opponent", int(move.target)) if int(move.target) >= 0 else scr._forecasts[key].position
+					scr._arrow.aim(scr.field.player[int(move.from)].home, at, scr.RED, true)
+				await _shot("fc_%d_b" % shots, 0.5)
+				scr.set_process(true)
+				scr._cancel_interaction()
+			if move.get("kind") == "choose":
+				scr._pick(str(move.option))
+			else:
+				scr._act("player", move if not move.is_empty() else {"kind": "next"})
+
+
+## The Daily Puzzle, from the menus to its reward.
+func _puzzled() -> void:
+	Game.go("main_menu")
+	await _shot("pz_menu", 3.0)
+	Game.go("fight_mode")
+	await _shot("pz_fight", 3.0)
+	var s: Dictionary = await load("res://scripts/duel/puzzle.gd").fetch()
+	load("res://scripts/duel/puzzle.gd").open(s)
+	await _until(func(): return _screen() and _screen().get("_puzzle") != null)
+	await _shot("pz_start", 1.0)
+	await _shot("pz_board", 2.5)
+	var scr := _screen()
+	var idle := func(): return not scr._playing and scr._queue.is_empty() and scr.duel.pending.is_empty()
+	for k in 3:   # (three turns wasted: the panel each time, the hint after the third)
+		while scr.duel.phase != "regroup":
+			scr._on_next()
+			await _until(idle)
+			await get_tree().create_timer(0.3).timeout
+		scr._on_next()
+		await _shot("pz_missed_%d" % k, 0.9)
+		_press_named(scr.overlay, "SHOW A HINT" if k == 2 else "TRY AGAIN")
+		await _until(func(): return not scr._puzzle._busy and scr.duel.phase == "deployment")
+		await get_tree().create_timer(0.6).timeout
+	await _shot("pz_hint", 2.0)
+	var r := await Api.request("GET", "/api/puzzle/answer")
+	# Its first moves, then START OVER: the board has to be as it was
+	var was := JSON.stringify(scr.duel.sides)
+	for a in r.data.slice(0, 2):
+		scr._act("player", a)
+		await _until(func(): return not scr._playing and scr._queue.is_empty())
+	await scr._puzzle.start_over()
+	print("start over: %s" % ("as it was" if JSON.stringify(scr.duel.sides) == was else "NOT as it was"))
+	await _shot("pz_over", 1.0)
+	var i := 0
+	for a in r.data:
+		await _until(func(): return not scr._playing and scr._queue.is_empty() and (scr.duel.pending.is_empty() or scr.duel.pending.side == "player"))
+		if a.kind == "choose":
+			await _shot("pz_choice_%d" % i, 0.4)
+			scr._pick(str(a.option))
+		elif not scr._act("player", a):
+			print("REFUSED %s" % JSON.stringify(a))
+		await _shot("pz_move_%d" % i, 0.9)
+		i += 1
+	await _until(func(): return UI.dialog_open(scr.overlay) != null)
+	await _shot("pz_solved", 1.2)
+	_press_named(scr.overlay, "DONE")
+	await _shot("pz_after", 3.0)
+
+
+func _press_named(under: Node, text: String) -> void:
+	for b in under.find_children("*", "Button", true, false):
+		if b.text == text and b.is_visible_in_tree():
+			b.pressed.emit()
+			return
+	print("NO BUTTON %s" % text)
 
 
 ## Every move a tutorial step could be asking for.
@@ -1252,6 +1398,18 @@ func _run() -> void:
 	Game.settings.tutorial_offered = true
 	Game.settings.last_seen_version = str(ProjectSettings.get_setting("application/config/version", ""))
 	Game.settings.coach = false
+	if "--hitches" in OS.get_cmdline_user_args():   # (no pictures: CPU against CPU, and every frame that took too long, with what was going on)
+		await _hitches()
+		get_tree().quit()
+		return
+	if "--forecast" in OS.get_cmdline_user_args():   # (what an attack would do, on its targets)
+		await _forecasts()
+		get_tree().quit()
+		return
+	if "--puzzle" in OS.get_cmdline_user_args():
+		await _puzzled()
+		get_tree().quit()
+		return
 	if "--coach" in OS.get_cmdline_user_args():   # (a first match's coach's tips, the settings, How to Play's CROWD HYPE, the crowd's Karat)
 		await _coached()
 		get_tree().quit()
@@ -1789,11 +1947,17 @@ func _run() -> void:
 		Game.go("duel")
 		await get_tree().create_timer(4.5).timeout
 		var d = _screen()
+		await _until(func(): return d._menu != null)
 		await _shot("hud_mulligan", 0.8)
 		if d._menu:
+			for k in [1, 3]:   # (two of the cards marked to go back)
+				d._menu.find_children("*", "TextureButton", true, false)[k].pressed.emit()
+			await _shot("hud_mulligan_marked", 0.5)
 			for b in d._menu.find_children("*", "Button", true, false):
 				b.pressed.emit()
 				break
+			for k in 5:
+				await _shot("hud_redraw_%d" % k, 0.15)
 		await _shot("hud_my_turn", 4.0)
 		d.ai_sides = ["player", "opponent"]   # (the CPU plays both hands: phases, turns and log lines go by)
 		d._after_events()

@@ -1390,9 +1390,7 @@ func _converge(at: Vector2, col: Color, amount: int, secs: float) -> void:
 	g.colors = PackedColorArray([Color(col, 0.0), col.lightened(0.4), col.lightened(0.6), Color(col, 0.0)])
 	p.color_ramp = g
 	_layer.add_child(p)
-	get_tree().create_timer(secs).timeout.connect(func():
-		if is_instance_valid(p):
-			p.emitting = false)
+	UI.later(p, secs, func(): p.emitting = false)
 	get_tree().create_timer(secs + 0.7).timeout.connect(p.queue_free)
 
 

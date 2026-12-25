@@ -26,6 +26,7 @@ var _streams := {}
 var _players: Array[AudioStreamPlayer] = []
 var _next := 0
 var _to_warm: Array = []
+var _warming := -1   # the thread's task
 
 
 func _ready() -> void:
@@ -34,23 +35,41 @@ func _ready() -> void:
 		p.bus = "SFX"
 		add_child(p)
 		_players.append(p)
-	set_process(false)
 
 
-## Gets sounds ready ahead of time, one per frame (synthesising one takes a moment), so the first
-## play of each is on time. The shop warms the pack-opening sounds.
+## Gets sounds ready ahead of time, one after another on a thread of its own (reading one takes up to a tenth of a
+## second), so the first play of each is on time and nothing stutters. The shop warms the pack-opening sounds, a match its own.
 func warm(sounds: Array) -> void:
 	for s in sounds:
 		if not _streams.has(s) and not s in _to_warm:
 			_to_warm.append(s)
-	set_process(not _to_warm.is_empty())
+	_warm_next()
 
 
-func _process(_delta: float) -> void:
-	if _to_warm.is_empty():
-		set_process(false)
+func _warm_next() -> void:
+	while _warming < 0 and not _to_warm.is_empty():
+		var sound := str(_to_warm.pop_front())
+		if _streams.has(sound):   # (played meanwhile)
+			continue
+		_warming = WorkerThreadPool.add_task(func(): _warmed.call_deferred(sound, _find(sound)))
+
+
+func _warmed(sound: String, got: Array) -> void:
+	if _warming < 0:   # (the game is closing)
 		return
-	_stream(str(_to_warm.pop_front()))
+	WorkerThreadPool.wait_for_task_completion(_warming)
+	_warming = -1
+	if not _streams.has(sound):
+		_streams[sound] = got
+	_warm_next()
+
+
+## The game closes: not before the thread is done with the sound it's on (it would be reading from what's gone).
+func _exit_tree() -> void:
+	_to_warm.clear()
+	if _warming >= 0:
+		WorkerThreadPool.wait_for_task_completion(_warming)
+		_warming = -1
 
 
 func play(sound: String, pitch := 1.0, gain_db := 0.0) -> void:
@@ -99,12 +118,18 @@ func reload() -> void:
 func _stream(sound: String) -> Array:
 	if _streams.has(sound):
 		return _streams[sound]
-	var out: Array = _recordings(sound)
+	var out := _find(sound)
+	_streams[sound] = out
+	return out
+
+
+## A sound's recordings, or the one made up for it, or the older one it stands in for. (Runs on warm's thread too)
+func _find(sound: String) -> Array:
+	var out := _recordings(sound)
 	if out.is_empty() and has_method("_r_" + sound):
 		out = [call("_r_" + sound)]
 	if out.is_empty() and FALLBACK.has(sound):
-		out = _stream(FALLBACK[sound])
-	_streams[sound] = out
+		out = _find(FALLBACK[sound])
 	return out
 
 

@@ -86,6 +86,7 @@ const PICKED := Color("b388ff")   # a character already chosen as a Heavy's sacr
 const INK := Color(0.03, 0.03, 0.08, 0.92)
 const AttackArrow := preload("res://scripts/duel/attack_arrow.gd")
 const Tutorial := preload("res://scripts/duel/tutorial.gd")
+const Puzzle := preload("res://scripts/duel/puzzle.gd")
 const Keywords := preload("res://scripts/keywords.gd")
 const Weight := preload("res://scripts/duel/weight_fx.gd")   # (how hard a card lands, and on what)
 const ArenaRoulette := preload("res://scripts/ui/arena_roulette.gd")
@@ -112,6 +113,13 @@ const CrewBadge := preload("res://scripts/ui/crew_badge.gd")
 const KoFx := preload("res://scripts/duel/ko_fx.gd")     # (how each clan's characters go)
 const Hype := preload("res://scripts/duel/hype.gd")     # the crowd's meter beside the board
 const Coach := preload("res://scripts/duel/coach.gd")   # tips in a new player's first matches
+const Forecast := preload("res://scripts/duel/forecast.gd")   # (what an attack would do, shown on its targets while you aim)
+const ForecastTag := preload("res://scripts/duel/forecast_tag.gd")
+## What a match can sound like, read while it opens
+const SOUNDS := ["draw", "whoosh", "slam", "hit", "heavy", "thump", "debris", "damage", "ko", "anvil", "promote", "shimmer", "airdrop", "gunshot",
+	"glass_smash", "effect", "heartbeat", "set", "flip", "click", "hover", "down", "ambush", "legendary", "boom", "riser", "heal", "cleanse", "karat",
+	"phase_deployment", "phase_brawl", "phase_regroup", "turn_yours", "turn_theirs", "combo", "phase", "neon_buzz", "error", "fire_roar", "laser",
+	"laser_beam", "lockon", "ignite", "creak", "cannon", "splash", "coin_flip", "coin_land", "dice_roll", "dice_land", "shuffle", "achievement"]
 const COOP_BOSS_K := 0.74   # the boss's board is bigger than yours and your ally's
 const REPLAY_GAP := 0.35   # seconds between moves when watching a replay
 ## A clan's own animations. attack "laser": dark purple laser beams instead of charging in;
@@ -179,6 +187,7 @@ var _selected_slot := -1
 var _place_kind := ""
 var _tribute_picks: Array = []   # a Heavy's sacrifices chosen so far (the first is its lane)
 var _valid := {}      # "side:slot" -> highlight colour
+var showing := ""     # the event being shown (tests/screens_tour.tscn --hitches)
 var _replacing := ""  # the lane clicked once already, of a leader's taken lanes (_choose_at)
 var _press: CardView = null
 var _press_pos := Vector2.ZERO
@@ -187,6 +196,7 @@ var _menu: Control = null
 var _direct_btn: Button = null
 var _arrow: AttackArrow              # the curved targeting arrow
 var _tutorial: Node = null          # the guided first duel (Game.duel_setup.mode == "tutorial")
+var _puzzle: Puzzle = null          # the Daily Puzzle (Game.duel_setup.mode == "puzzle"): a board, and this turn to win it in
 var _tip_box: Control = null
 var _dim_rect: ColorRect = null
 var _match_id := ""
@@ -290,6 +300,7 @@ var _music_clan := ""      # the clan whose music plays (_music)
 var _turf_phase := 0       # Turf Defense: the boss's phase (its music turns to battle from the second)
 var _out := {}             # FFA: side -> finishing place, once they're out
 var _direct_btns: Array = []
+var _forecasts := {}   # "side:lane" (or "side:" + DIRECT / LEADER) → its tag, while you aim
 var _coop := false         # Turf Defense (backend/socket/coopMatch.js): you and your ally against a boss
 var _boss := {}            # the boss as the server sent it (shared/turf.js bossInfo)
 var _turf: TurfShow = null # its cutscenes, plate and intel (scripts/duel/turf_show.gd)
@@ -304,6 +315,7 @@ func _ready() -> void:
 		ai_sides = ["player", "opponent"]
 	_font = UI.font()
 	_make_resources()
+	Sfx.warm(SOUNDS)
 	ui.theme = _make_theme()
 	# The floor: the match's 1v1 arena (data/arenas.json; the server's pick online, the roulette's
 	# offline; the slots are painted on it in _draw), else the Back Alley
@@ -428,7 +440,8 @@ func _ready() -> void:
 			"LV %d  ·  %s" % [int(me.get("level", 1)), UI.shown_title(me).to_upper()], int(me.get("level", 1)))
 	if online_start.is_empty():
 		var tut: bool = Game.duel_setup.get("mode") == "tutorial"
-		_build_panel("opponent", $HUD/UI/OppPanel, "RIVAL" if tut else "CPU", "cpu", "TUTORIAL" if tut else "CPU OPPONENT")
+		var solving: bool = Game.duel_setup.get("mode") == "puzzle"
+		_build_panel("opponent", $HUD/UI/OppPanel, "RIVAL" if tut or solving else "CPU", "cpu", "TUTORIAL" if tut else "DAILY PUZZLE" if solving else "CPU OPPONENT")
 	elif _coop:
 		_build_coop_plates(online_start.get("players", {}))
 	elif _ffa:
@@ -467,6 +480,9 @@ func _ready() -> void:
 	for c in $HUD/UI.get_children():
 		if c is Control and c.position.x >= 1600:
 			c.position.x += _right
+	for side in _panels:   # (where each settles again after a blow shakes it)
+		if _panels[side].root.get_parent() == ui:
+			_panels[side].base = _panels[side].root.position
 	_play_music()
 	_emotes_muted = not Game.settings.get("rival_emotes", true)
 	_base_speed = float(Game.settings.get("anim_speed", 1.0))
@@ -495,6 +511,17 @@ func _ready() -> void:
 		return
 
 	var chosen: Dictionary = Game.duel_setup
+	if chosen.get("mode") == "puzzle":
+		# The Daily Puzzle (scripts/duel/puzzle.gd): begun in the middle of a match, on the player's turn
+		_puzzle = Puzzle.new()
+		add_child(_puzzle)
+		duel = _puzzle.make_duel(self)
+		_make_leader_views()
+		counts = duel._counts()
+		_build_from_view()
+		_refresh_hud()
+		_puzzle.begin()
+		return
 	if chosen.get("mode") == "tutorial":
 		# A staged match with a coach (scripts/duel/tutorial.gd); nothing is recorded
 		_tutorial = Tutorial.new()
@@ -1113,6 +1140,14 @@ func _seek_turn(dir: int) -> void:
 func _jump_to(i: int) -> void:
 	var updates: Array = _replay.get("updates", [])
 	var view: Dictionary = _replay.start.view if i == 0 else updates[i - 1].view
+	_relay(func(): duel.load_view(view))
+	_replay_next = i
+	_replay_wait = 0.0
+	_log("⏩ Skipped to turn %d" % duel.turn, "")
+
+
+## The whole table taken up and laid out again, as the match is after `lay`.
+func _relay(lay: Callable) -> void:
 	_cancel_interaction()
 	_clear_attack_line()
 	_hovered = null
@@ -1126,14 +1161,11 @@ func _jump_to(i: int) -> void:
 	for side in leaders:
 		leaders[side].queue_free()
 	leaders.clear()
-	duel.load_view(view)
+	lay.call()
 	_make_leader_views()
 	counts = duel._counts()
 	_build_from_view()
 	_refresh_hud()
-	_replay_next = i
-	_replay_wait = 0.0
-	_log("⏩ Skipped to turn %d" % duel.turn, "")
 
 
 # ── Battle log ───────────────────────────────────────────────────────────────
@@ -1147,6 +1179,7 @@ func _build_log() -> void:
 		b.position = Vector2(404, 992)
 	b.tooltip_text = "Battle log (L)"
 	ui.add_child(b)
+	ui.move_child(b, overlay.get_index())   # (dimmed with the rest behind a panel's veil)
 	var p := PanelContainer.new()
 	p.add_theme_stylebox_override("panel", _box(Color(0.03, 0.035, 0.085, 0.98), PROMPT_EDGE, 2, 10))
 	p.position = Vector2(20, 250)
@@ -2626,6 +2659,9 @@ func _act(side: String, action: Dictionary) -> bool:
 		return false   # a replay or a friend's match
 	if _tutorial and side == "player" and not _tutorial.allow(action):
 		return false
+	if _puzzle and side == "player" and action.kind == "next" and duel.phase == "regroup":
+		_puzzle.turn_over()   # (the rival's turn never comes: back to how it was)
+		return true
 	if _online:
 		# The server applies the move and sends back what happened (mp:update)
 		if _awaiting or side != "player" or not Net.send("coop:action" if _coop else "ffa:action" if _ffa else "mp:action", {"matchId": _match_id, "action": action}):
@@ -2638,6 +2674,8 @@ func _act(side: String, action: Dictionary) -> bool:
 		if side == "player":
 			Sfx.play("error", 1.0, -4.0)
 		return false
+	if _puzzle and side == "player":
+		_puzzle.played(action)
 	_queue.append_array(duel.take_events())
 	_pump()
 	return true
@@ -2693,6 +2731,9 @@ func _after_events() -> void:
 	var side: String = duel.pending.side if not duel.pending.is_empty() else duel.active
 	if _watching():
 		_clear_highlights()
+		return
+	if _puzzle and duel.pending.is_empty() and duel.active != "player":   # (something else ended the turn)
+		_puzzle.turn_over()
 		return
 	if _online:
 		if side == "player" and not _awaiting and "--autoplay" in OS.get_cmdline_user_args():
@@ -2825,6 +2866,7 @@ func _play(ev: Dictionary) -> void:
 	if ev.type == "effect" and ev.has("public_text") and ev.side != "player":
 		ev = ev.duplicate()   # (another player's search, in a game run here: what it found stays hidden)
 		ev.text = ev.public_text
+	showing = "%s %s" % [ev.type, ev.card.get("name", "") if ev.get("card") is Dictionary else ""]
 	_track(ev)
 	_log_event(ev)
 	if _hype:
@@ -2994,9 +3036,7 @@ func _ev_draw(ev: Dictionary) -> void:
 			v.rotation = lerpf(spin, end_rot, k)
 	, 0.0, 1.0, 0.5 if opening else 0.42).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	if side == "player" and not _spectating:
-		get_tree().create_timer(0.12).timeout.connect(func():
-			if is_instance_valid(v):
-				v.flip(true))
+		UI.later(v, 0.12, v.flip.bind(true))
 	t.finished.connect(func():
 		v.busy = false
 		_layout_hand(side))
@@ -3009,12 +3049,18 @@ func _ev_draw(ev: Dictionary) -> void:
 ## A redrawn opening hand: the cards sweep back into the deck (the new ones arrive as draws).
 func _ev_mulligan(ev: Dictionary) -> void:
 	var side: String = ev.side
-	_dealt[side] = 0   # (the new hand is dealt like the first)
+	# (some of it: the owner's event says which, the others see only how many)
+	var n := int(ev.get("count", 0))
+	var some: bool = n < hand[side].size()
+	_dealt[side] = hand[side].size() - n if some else 0   # (the new hand is dealt like the first)
 	var mine := side == "player"
 	Sfx.play("whoosh", 0.9)
-	_float_text(Vector2(1080, DIVIDER_Y), "NEW HAND" if mine else ("%s REDRAWS" % str(_names.get(side, "OPPONENT")).to_upper() if _ffa else "OPPONENT REDRAWS"), BLUE if mine else RED, 40)
+	_float_text(Vector2(1080, DIVIDER_Y), ("%d NEW CARD%s" % [n, "" if n == 1 else "S"] if some else "NEW HAND") if mine else ("%s REDRAWS" % str(_names.get(side, "OPPONENT")).to_upper() if _ffa else "OPPONENT REDRAWS"), BLUE if mine else RED, 40)
 	var views: Array = hand[side].duplicate()
-	hand[side].clear()
+	if some:
+		var uids: Array = ev.get("uids", []).map(func(u): return int(u))
+		views = views.filter(func(v): return int(v.uid) in uids) if not uids.is_empty() else views.slice(views.size() - n)
+	hand[side] = hand[side].filter(func(v): return not v in views)
 	for v in views:
 		if v == _hovered:
 			_hovered = null
@@ -4407,7 +4453,7 @@ func _cannon_strike(a: CardView, d: CardView, tpos: Vector2, dir: Vector2, big: 
 	trail.emitting = false
 	ball.get_child(0).reparent(fx)   # (the smoke trail lingers as the ball goes)
 	var left := trail
-	get_tree().create_timer(0.7).timeout.connect(func(): if is_instance_valid(left): left.queue_free())
+	UI.later(left, 0.7, left.queue_free)
 	ball.queue_free()
 	# Impact
 	_strike_at = tpos
@@ -4458,7 +4504,7 @@ func _wave_in(v: CardView, target: Vector2, heavy: bool) -> void:
 	open.tween_property(pool, "modulate:a", 0.85, 0.2)
 	Sfx.play("splash", 0.9, -3.0)
 	for i in 3:   # (ripples)
-		get_tree().create_timer(i * 0.12).timeout.connect(func(): _ring(pool.position, sea, 1.1 + i * 0.25))
+		UI.later(pool, i * 0.12, func(): _ring(pool.position, sea, 1.1 + i * 0.25))
 	await _wait(0.25)
 	# The wave bursts up
 	Sfx.play("splash", 1.15, -1.0)
@@ -4575,7 +4621,7 @@ func _bubbles(at: Vector2, size: Vector2) -> void:
 	p.material = _add_mat
 	fx.add_child(p)
 	p.emitting = true
-	get_tree().create_timer(1.1).timeout.connect(func(): p.emitting = false)
+	UI.later(p, 1.1, func(): p.emitting = false)
 	get_tree().create_timer(2.4).timeout.connect(p.queue_free)
 
 
@@ -5269,7 +5315,7 @@ func _cinders(at: Vector2, size: Vector2) -> void:
 		p.z_index = 450
 		fx.add_child(p)
 		p.emitting = true
-		get_tree().create_timer(0.9).timeout.connect(func(): p.emitting = false)
+		UI.later(p, 0.9, func(): p.emitting = false)
 		get_tree().create_timer(2.8).timeout.connect(p.queue_free)
 
 
@@ -5643,7 +5689,7 @@ func _leader_card(side: String) -> Dictionary:
 
 ## Crowd Hype, down the left of the board: 1v1 matches you play (scripts/duel/hype.gd).
 func _build_hype() -> void:
-	if _ffa or _coop or _watching() or Game.duel_setup.get("mode") == "tutorial":
+	if _ffa or _coop or _watching() or Game.duel_setup.get("mode") in ["tutorial", "puzzle"]:
 		return
 	_hype = Hype.new()
 	_hype.position = Vector2(412, 330)
@@ -7560,6 +7606,11 @@ func _ev_game_over(ev: Dictionary) -> void:
 		Sfx.play("down", 0.7)
 		await _wait(0.9)
 	await _wait(0.5)
+	if _puzzle:
+		if won:
+			await _turf_finisher(true)
+		await _puzzle.over(won)
+		return
 	if DisplayServer.get_name() != "headless":
 		_end_snap = ImageTexture.create_from_image(get_viewport().get_texture().get_image())
 	if _turf or _foe:
@@ -7882,7 +7933,11 @@ func _fx_level() -> float:
 	return Game.flash_level()
 
 
+signal _never   # (nothing sends it)
+
 func _wait(seconds: float) -> void:
+	if not is_inside_tree():   # (the match was left in the middle of something: what was being shown stops here)
+		await _never
 	await get_tree().create_timer(seconds).timeout
 
 
@@ -7950,9 +8005,7 @@ func _rattle(pos: Vector2, from: CardView, w: float) -> void:
 		var near := 1.0 - d.length() / reach
 		if near > 0.0:
 			var hit: CardView = v
-			get_tree().create_timer(d.length() / 2600.0).timeout.connect(func():   # (as the thud reaches it)
-				if is_instance_valid(hit):
-					hit.kick(d, 26.0 * w * near))
+			UI.later(hit, d.length() / 2600.0, func(): hit.kick(d, 26.0 * w * near))   # (as the thud reaches it)
 
 
 func _burst(pos: Vector2, color: Color, amount: int, speed: float, life := 0.6, gravity := 700.0) -> void:
@@ -8430,19 +8483,25 @@ func _update_aim() -> void:
 		if _arrow.visible and not _playing:
 			_arrow.hide_arrow()
 		return
-	var m := Game.pad.pointer(self)
+	var m := Game.pad.pointer(self).clamp(Vector2(-600, -200), Vector2(2520, 1280))   # (a mouse on another monitor: only so far)
 	var end := m
 	var snapped := false
-	var slot := _slot_at("opponent", m)
-	if slot >= 0 and _valid.has("opponent:%d" % slot):
-		end = slot_pos("opponent", slot)
-		snapped = true
-	elif leaders.has("opponent") and leaders.opponent.glow > 0.0 and leaders.opponent.hit(m):
-		end = leaders.opponent.home
-		snapped = true
-	elif _direct_btn and is_instance_valid(_direct_btn) and _direct_btn.get_global_rect().has_point(m):
+	var on := ""   # (the target it's on, as _forecasts names it)
+	for foe in (duel.foes_of("player") if _ffa else ["opponent"]):
+		var slot := _slot_at(foe, m)
+		if slot >= 0 and _valid.has("%s:%d" % [foe, slot]):
+			end = slot_pos(foe, slot)
+			on = "%s:%d" % [foe, slot]
+		elif leaders.has(foe) and leaders[foe].glow > 0.0 and leaders[foe].hit(m):
+			end = leaders[foe].home
+			on = "%s:%d" % [foe, DuelState.LEADER]
+	if on == "" and _direct_btn and is_instance_valid(_direct_btn) and _direct_btn.get_global_rect().has_point(m):
 		end = _direct_btn.get_global_rect().get_center()
-		snapped = true
+		on = "opponent:%d" % DuelState.DIRECT
+	snapped = on != ""
+	for k in _forecasts:
+		if is_instance_valid(_forecasts[k]):
+			_forecasts[k].near = k == on
 	_arrow.aim(field.player[_selected_slot].home, end, RED if snapped else GOLD, snapped)
 
 
@@ -8634,6 +8693,8 @@ func _cam_turn(side: String) -> void:
 
 ## Fast streaks of light thrown out along the direction of a hit.
 func _sparks(pos: Vector2, dir: Vector2, color: Color, amount: int, spread := 38.0) -> void:
+	if not is_inside_tree():
+		return
 	var p := CPUParticles2D.new()
 	p.position = pos
 	p.one_shot = true
@@ -9668,7 +9729,8 @@ func _build_status() -> void:
 	box.position = Vector2(1650, 652)
 	box.size = Vector2(246, 240)
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	$HUD/UI.add_child(box)
+	ui.add_child(box)
+	ui.move_child(box, overlay.get_index())
 	var ring := Control.new()
 	ring.position = Vector2(61, 0)
 	ring.size = Vector2(124, 124)
@@ -9726,7 +9788,7 @@ func _acting_side() -> String:
 func _update_status() -> void:
 	if not _ui.has("status"):
 		return
-	var shown: bool = duel.winner == "" and _mode != "over" and _replay.is_empty()
+	var shown: bool = duel.winner == "" and _mode != "over" and _replay.is_empty() and _puzzle == null   # (a puzzle has its own box there)
 	_ui.status.visible = shown
 	if not shown:
 		return
@@ -10023,7 +10085,7 @@ func _tip_panel(heading: String, text: String, accent: Color) -> void:
 	create_tween().tween_property(box, "modulate:a", 1.0, 0.25)
 	_tip_box = box
 	Sfx.play("effect", 1.5, -10.0)
-	get_tree().create_timer(30.0).timeout.connect(func():
+	UI.later(box, 30.0, func():
 		if _tip_box == box:
 			_close_tip())
 
@@ -10099,8 +10161,8 @@ func _show_choice(p: Dictionary) -> void:
 	queue_redraw()
 
 
-## The opening hand: its cards laid out large to look over (hover one to read it), then keep them, or
-## shuffle them back and draw again. KEEP is always on the left; the engine's suggestion is the lit one.
+## The opening hand: its cards laid out large to look over (hover one to read it). Click the ones you don't want: they go
+## back into the deck and as many new ones come (none marked: keep them all). The tutorial's hand is kept as it is.
 func _show_mulligan(p: Dictionary) -> void:
 	_cancel_interaction()
 	_mode = "choose"
@@ -10113,11 +10175,13 @@ func _show_mulligan(p: Dictionary) -> void:
 	title.text = "YOUR OPENING HAND"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(title)
-	var suggested := str(p.options[0].id) if not p.options.is_empty() else "keep"
+	var learning: bool = _tutorial != null and _tutorial.active
 	var sub := _label(19, Color(0.78, 0.8, 0.92))
-	sub.text = "Keep it, or shuffle it back into your deck and draw again. You get this choice once."
-	if suggested == "redraw":   # (the rule: no Gang Member of 2 Authority or less)
-		sub.text = "No Gang Member here costs 2 Authority or less, so a redraw may serve you better. You get this choice once."
+	sub.text = "%s the cards you don't want: they go back into your deck for new ones. You get this choice once." % ("Tap" if Game.mobile() else "Click")
+	if learning:
+		sub.text = "Keep it, or send cards back for new ones. You get this choice once."
+	elif not p.options.is_empty() and str(p.options[0].id) == "redraw":   # (the rule: no character of 2 Authority or less)
+		sub.text = "Nobody here costs 2 Authority or less. %s the cards you don't want and draw new ones. You get this choice once." % ("Tap" if Game.mobile() else "Click")
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(sub)
 	var cards: Array = hand.get("player", []).filter(func(v): return is_instance_valid(v)).map(func(v): return v.card)
@@ -10129,6 +10193,13 @@ func _show_mulligan(p: Dictionary) -> void:
 	col.add_child(fan)
 	var size := CARD * (1.4 if cards.size() <= 5 else 1.15)
 	var i := 0
+	var back := {}   # uid → true: the cards going back
+	var go := Button.new()   # (its words follow what's marked)
+	var all := Button.new()
+	var told := func():
+		go.text = "KEEP THIS HAND" if back.is_empty() else "REDRAW %d CARD%s" % [back.size(), "" if back.size() == 1 else "S"]
+		UI.tint_button(go, GOLD, true)
+		all.visible = not learning and back.size() < cards.size()
 	for c in cards:
 		if not c is Dictionary:
 			continue
@@ -10143,7 +10214,24 @@ func _show_mulligan(p: Dictionary) -> void:
 			Sfx.play("click", 1.4, -12.0)
 			b.create_tween().tween_property(b, "scale", Vector2.ONE * 1.07, 0.1))
 		b.mouse_exited.connect(func(): b.create_tween().tween_property(b, "scale", Vector2.ONE, 0.1))
-		b.pressed.connect(func(): _show_detail(c))
+		var stamp := _going_back(size)
+		b.add_child(stamp)
+		b.pressed.connect(func():
+			_show_detail(c)
+			if learning:
+				return
+			var uid := int(c.uid)
+			var out: bool = not back.has(uid)
+			if out:
+				back[uid] = true
+			else:
+				back.erase(uid)
+			Sfx.play("flip", 1.2 if out else 1.5, -4.0)
+			stamp.visible = out
+			stamp.scale = Vector2.ONE * 1.5
+			stamp.create_tween().tween_property(stamp, "scale", Vector2.ONE, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			b.self_modulate = Color(0.42, 0.42, 0.5) if out else Color.WHITE
+			told.call())
 		fan.add_child(b)
 		# (dealt out one after another)
 		b.modulate.a = 0.0
@@ -10160,19 +10248,18 @@ func _show_mulligan(p: Dictionary) -> void:
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 24)
 	col.add_child(row)
-	var options: Array = p.options.duplicate()
-	options.sort_custom(func(a, b): return str(a.id) == "keep" and str(b.id) != "keep")
-	for o in options:
-		var id := str(o.id)
-		var b := Button.new()
-		b.text = "KEEP THIS HAND" if id == "keep" else "SHUFFLE AND REDRAW" if id == "redraw" else str(o.label)
-		b.custom_minimum_size = Vector2(340, 64)
+	for b in [go, all]:
+		b.custom_minimum_size = Vector2(340 if b == go else 240, 64)
 		b.add_theme_font_override("font", _font)
 		b.add_theme_font_size_override("font_size", 28)
-		UI.tint_button(b, GOLD if id == suggested else BLUE, id == suggested)
 		UI.juice(b)
-		b.pressed.connect(_pick.bind(id))
 		row.add_child(b)
+	all.text = "REDRAW ALL %d" % cards.size()
+	UI.tint_button(all, BLUE, false)
+	go.pressed.connect(func(): _pick("keep" if back.is_empty() else "redraw" if back.size() >= cards.size() \
+		else "redraw:" + ",".join(back.keys().map(func(u): return str(u)))))
+	all.pressed.connect(_pick.bind("redraw"))
+	told.call()
 	overlay.add_child(box)
 	_prompt_blur(box)
 	var sz := box.get_combined_minimum_size()
@@ -10180,6 +10267,25 @@ func _show_mulligan(p: Dictionary) -> void:
 	UI.pop_open(box)
 	_menu = box
 	Sfx.play("draw", 1.2, -6.0)
+
+
+## "GOING BACK", stamped across an opening-hand card you've marked (hidden until then).
+func _going_back(size: Vector2) -> Control:
+	var s := Control.new()
+	s.size = size
+	s.pivot_offset = size / 2
+	s.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	s.visible = false
+	s.draw.connect(func():
+		var f := UI.font_of("title")
+		var w := size.x * 0.94
+		s.draw_set_transform(size / 2, deg_to_rad(-12.0))
+		var r := Rect2(-w / 2, -23, w, 46)
+		s.draw_rect(r.grow(5), Color(0.04, 0.03, 0.06))
+		s.draw_rect(r, RED)
+		s.draw_rect(r.grow(-3), Color(1, 1, 1, 0.75), false, 1.5)
+		s.draw_string(f, Vector2(-w / 2, 10), "GOING BACK", HORIZONTAL_ALIGNMENT_CENTER, w, 26, Color.WHITE))
+	return s
 
 
 ## A search (or Gutter) pick: the cards laid out to choose from, like a pile's view. Hovering one
@@ -10794,7 +10900,42 @@ func _begin_target(slot: int) -> void:
 		parts.append("hit the dormant leader's Influence")
 	var text := ", ".join(parts)
 	_show_prompt(text.left(1).to_upper() + text.substr(1) + "  ·  right-click to cancel")
+	_forecast(slot, "opponent", targets)
 	queue_redraw()
+
+
+## A tag on every target this attack could go for: what would come of it (forecast.gd). from: the attacker's lane.
+func _forecast(from: int, foe: String, targets: Array) -> void:
+	if not Game.settings.get("forecast", true):
+		return
+	var n := 0
+	for t in targets:
+		var f := Forecast.of(duel, "player", from, t, foe)
+		if f.is_empty():
+			continue
+		var at := Vector2.ZERO
+		var k := _sc(foe)
+		if t >= 0:
+			at = slot_pos(foe, t) + Vector2(0, -14) * k
+		elif t == DuelState.LEADER and leaders.has(foe):
+			at = leaders[foe].home
+		elif t == DuelState.DIRECT and not _ffa and _direct_btn:
+			at = _direct_btn.position + Vector2(_direct_btn.custom_minimum_size.x + 92, 34)
+		else:
+			continue
+		var tag := ForecastTag.new()
+		tag.position = at
+		(overlay if t == DuelState.DIRECT else fx).add_child(tag)   # (over the arrow)
+		tag.setup(f, maxf(k, 0.8), 0.03 * n)
+		_forecasts["%s:%d" % [foe, t]] = tag
+		n += 1
+
+
+func _clear_forecasts() -> void:
+	for k in _forecasts:
+		if is_instance_valid(_forecasts[k]):
+			_forecasts[k].leave()
+	_forecasts.clear()
 
 
 func _open_hand_menu(v: CardView) -> void:
@@ -11110,6 +11251,7 @@ func _cancel_interaction() -> void:
 		if is_instance_valid(b):
 			b.queue_free()
 	_direct_btns.clear()
+	_clear_forecasts()
 	_valid.clear()
 	_tribute_picks = []
 	_hide_prompt()
@@ -11254,7 +11396,7 @@ func _toggle_menu() -> void:
 	title.text = "MENU"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(title)
-	for label in ["RESUME", "HOW TO PLAY", "SETTINGS", "STOP WATCHING" if _spectating else "CONCEDE" if _online else "LEAVE DUEL"]:
+	for label in ["RESUME", "HOW TO PLAY", "SETTINGS", "STOP WATCHING" if _spectating else "CONCEDE" if _online else "LEAVE PUZZLE" if _puzzle else "LEAVE DUEL"]:
 		var b := Button.new()
 		b.text = label
 		b.custom_minimum_size = Vector2(320, 60)
@@ -11290,6 +11432,8 @@ func _on_menu_choice(choice: String) -> void:
 				["CONCEDE", func(): Net.send("mp:concede", {"matchId": _match_id}), RED], ["KEEP FIGHTING", func(): pass]])
 		"STOP WATCHING":
 			_stop_watching()
+		"LEAVE PUZZLE":
+			_puzzle.leave()   # (nothing to lose: it's there all day)
 		"LEAVE DUEL":
 			UI.dialog(overlay, "LEAVE THE DUEL?", "You'll lose this match's progress and get no rewards.", [
 				["LEAVE", func(): Game.go("main_menu"), RED], ["STAY", func(): pass]])
@@ -11501,6 +11645,7 @@ func _begin_target_ffa(slot: int) -> void:
 			if t >= 0:
 				_valid["%s:%d" % [foe, t]] = RED
 				parts["choose a character"] = true
+		_forecast(slot, foe, targets)
 		if DuelState.LEADER in targets and leaders.has(foe):
 			leaders[foe].glow_color = RED
 			leaders[foe].glow = 1.0
@@ -11519,6 +11664,9 @@ func _begin_target_ffa(slot: int) -> void:
 				_act("player", {"kind": "attack", "from": slot, "target": DuelState.DIRECT, "foe": foe}))
 			cards_layer.add_child(b)
 			_direct_btns.append(b)
+			var df := Forecast.of(duel, "player", slot, DuelState.DIRECT, foe) if Game.settings.get("forecast", true) else {}
+			if not df.is_empty():
+				b.text = "FINISH IT! ⚔" if df.win else "DIRECT ⚔ %d" % df.hurt
 			parts["attack someone directly"] = true
 	var text := ", ".join(parts.keys())
 	_show_prompt(text.left(1).to_upper() + text.substr(1) + "  ·  right-click to cancel")

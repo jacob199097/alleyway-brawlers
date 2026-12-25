@@ -305,7 +305,7 @@ static func button(text: String, on_press: Callable, size := Vector2(240, 56), a
 ## The game's pictures of things: a coin, a lock, a trophy ... (made in Blender: tools/blender/render_icons.py -> assets/icons).
 ## Words that begin with one of these signs get its picture instead of it: on buttons, in dialogs' headings, in a sign_line.
 const SIGNS := {"⚔": "clash", "🏆": "cup_gold", "🎁": "pack", "👑": "crown", "👤": "person", "💬": "chat", "👥": "crew", "🔒": "lock",
-	"🗺": "turf", "📖": "story", "📜": "contract", "🛡": "shield", "⚡": "bolt", "★": "star", "🪙": "karat", "💼": "contraband", "💎": "dust"}
+	"🗺": "turf", "📖": "story", "📜": "contract", "🛡": "shield", "⚡": "bolt", "★": "star", "🪙": "karat", "💼": "contraband", "💎": "dust", "🧩": "puzzle"}
 
 
 ## A picture of one of them, this big (null if there's none).
@@ -1021,6 +1021,11 @@ static func ended(t: Tween) -> void:
 		return
 	var w := Ended.new(t)
 	await w.over
+
+
+## Something to do to `node` in so many seconds, unless it's gone by then (a timer would still come, with nothing to do it to).
+static func later(node: Node, seconds: float, what: Callable) -> void:
+	node.create_tween().tween_callback(what).set_delay(seconds)
 
 
 class Ended extends RefCounted:

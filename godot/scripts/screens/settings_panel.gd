@@ -127,6 +127,7 @@ func _show(tab: String) -> void:
 			_cycle("Show FPS", [true, false], ["ON", "OFF"], "show_fps")
 		"gameplay":
 			_cycle("Animation Speed", ANIM_SPEEDS, ["NORMAL", "FAST (1.5×)", "FASTER (2×)"], "anim_speed")
+			_cycle("Attack Forecast", [true, false], ["ON", "OFF"], "forecast")
 			_cycle("Coach's Tips", [true, false], ["ON", "OFF"], "coach")
 			_cycle("Play of the Match", [true, false], ["SHOW", "HIDE"], "play_of_match")
 			_cycle("Turn Alerts", [true, false], ["ON", "OFF"], "turn_alert")

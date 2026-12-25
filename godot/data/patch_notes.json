@@ -1,5 +1,17 @@
 [
     {
+        "version": "0.9.199",
+        "notes": [
+            "DAILY PUZZLE (press PLAY): one board a day, the same for everyone, and one turn to win it in. Solving it pays up to 125 Karat, and every seventh day in a row brings a free pack too.",
+            "Stuck on it? Try as often as you like, and after three tries you can have a hint. There are three new achievements for it, two with titles to wear.",
+            "Attack forecast: while you aim, a tag on every target shows what your attack would do to it. You can turn it off in Settings, Gameplay.",
+            "Opening hand: pick exactly which cards go back, instead of all five or none. The CPU picks more cleverly as well.",
+            "New card lists for the Nebula, Militia, Wildcard, Underworld and Pirates starter decks, so the clans are much closer in strength.",
+            "Smoother matches: effects and sounds are made ready while the game starts, so far fewer moments stutter in your first match.",
+            "On phones, your rival's panel stays in its place when they take a hit. In matches, the buttons behind an open panel are dimmed with the rest."
+        ]
+    },
+    {
         "version": "0.9.198",
         "notes": [
             "The tutorial is new: six short lessons, all of them hands-on, with your own clan's cards. Characters, brawling, leaders, a Hustle, an Ambush, and your leader joining the fight. Finish it and a free pack is yours.",

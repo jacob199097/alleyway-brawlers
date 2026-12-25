@@ -247,7 +247,7 @@ func _build_steps() -> void:
 			"text": "Welcome to the alley! That's your rival, and this is their [b]Morale[/b]. Knock it down to [b]0[/b] and you win.\n\nLet's see what you've got."},
 		{"lesson": 0, "type": DO, "allow": func(a): return a.kind == "choose" and a.option == "keep",
 			"done": func(): return d.pending.is_empty() and d.phase == "deployment",
-			"text": "These are your 5 cards. You may swap the whole hand once, now, at the start of a match.\n\nThis one's good: [b]KEEP THIS HAND[/b]."},
+			"text": "These are your 5 cards. Once, now, at the start of a match, you may send back any you don't want for new ones.\n\nThis one's good: [b]KEEP THIS HAND[/b]."},
 		{"lesson": 0, "type": INFO, "mark": func(): return _hand_rect(p1),
 			"text": "Meet %s. The number in the [b]top corner[/b] is what it costs. [b]ATK[/b] and [b]DEF[/b] are at the bottom, and what it does is in between.\n\nHover any card to read it big, on the left." % _n("p1")},
 		{"lesson": 0, "type": INFO, "mark": func(): return screen._panels.player.auth.get_global_rect().grow(8),

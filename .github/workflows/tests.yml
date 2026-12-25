@@ -39,6 +39,8 @@ jobs:
         run: node backend/socket/coop.test.cjs
       - name: Story Mode's campaigns (every line's speaker, place, picture and question; the roads; the foes can be played)
         run: node shared/story.test.mjs
+      - name: The Daily Puzzles (every answer wins, every day has one, junk moves don't)
+        run: node shared/puzzles.test.mjs
       - name: MARKED (reveal) shows only the viewer their opponents' hidden cards
         run: node backend/socket/reveal.test.cjs
       - name: Contracts in matches (shown at the start, paid when done, a match used up when not, Easy CPU left alone)
@@ -223,6 +225,13 @@ jobs:
           DB_PORT: 5432
           DB_USER: postgres
           DB_PASS: postgres
+      - name: The Daily Puzzle's tries, hint, pay and days in a row
+        run: node backend/economy/puzzle.test.cjs
+        env:
+          DB_HOST: localhost
+          DB_PORT: 5432
+          DB_USER: postgres
+          DB_PASS: postgres
       - name: The auction house (listing, bids, the end, limits, abuse flags)
         run: node backend/economy/auction.test.cjs
         env:
@@ -273,6 +282,10 @@ jobs:
           node shared/duel/engine.test.mjs /tmp/golden.json
       - name: Rules simulation
         run: ~/godot/godot --headless --path godot --script res://tests/sim.gd
+      - name: The attack forecast tells the truth (what it says against what the attack does)
+        run: timeout 300 ~/godot/godot --headless --path godot --script res://tests/forecast_test.gd
+      - name: The Daily Puzzles' answers win on the game's own rules too
+        run: timeout 120 ~/godot/godot --headless --path godot res://tests/puzzle_test.tscn
       - name: Every script compiles
         run: timeout 300 ~/godot/godot --headless --path godot res://tests/scripts_compile.tscn
       - name: Duel screen smoke test
