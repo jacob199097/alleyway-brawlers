@@ -76,10 +76,9 @@ func _ready() -> void:
 	for i in 3:
 		_blow(i)
 		light.create_tween().tween_property(light, "modulate:a", 0.75 + 0.1 * i, 0.3).from(1.0)
-		await _strike(i * 0.16, (i + 1) * 0.16, 0.24)      # (0.48: the metal is all the way up, still hot at the top)
+		await _strike(i * 0.22, (i + 1) * 0.22, 0.24)      # (0.66: the metal is all the way up, still hot at the top)
 		await _wait(0.36 if i < 2 else 0.1)
-	await _strike(0.48, 0.72, 0.5)
-	# And what the rank is about
+	await _strike(0.66, 1.0, 0.5)
 	Sfx.play("boom", 1.05, -3.0)
 	Sfx.play("promote", 1.0, -2.0)
 	_sparks(MID, 130, 1500.0, metal)
@@ -87,7 +86,7 @@ func _ready() -> void:
 	_jolt(18.0)
 	var name_l := Word.slap(self, UI.VETERAN_NAMES[_tier] + "!", Vector2(960, 936), 900.0, metal.lightened(0.15), Color(_glow.darkened(0.45), 1.0), 128, -0.03)
 	name_l.z_index = 2
-	await _strike(0.72, 1.0, 0.45)
+	await _wait(0.45)
 	_done = true
 	var go := UI.label("CLICK TO GO ON", 18, Color(1, 1, 1, 0.55), true)
 	go.size = Vector2(1920, 24)

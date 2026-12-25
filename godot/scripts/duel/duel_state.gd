@@ -837,7 +837,7 @@ func statuses(c: Dictionary) -> Array:
 		out.append("undead")
 	if not _equips_on(c).is_empty():
 		out.append("equipped")
-	# Just promoted or Awakened: it can't attack this turn
+	# Just promoted or Awakened, or it paid with its attack: it can't attack this turn
 	if int(c.get("rest_turn", -1)) == turn and c.get("has_attacked", false) and not c.get("downed", false):
 		out.append("resting")
 	return out
@@ -1092,6 +1092,7 @@ func _pay_then(side: String, slot: int, c: Dictionary, e: Dictionary, plain: Str
 			go.call()
 		"exhaust":
 			c.has_attacked = true
+			c.rest_turn = turn
 			_effect(side, c, "%s activates: it can't attack this turn" % c.name, slot)
 			go.call()
 		"exile_self":   # (a Gutter ability: the card leaves the game)
@@ -4307,8 +4308,8 @@ func _fx_targets(side: String, slot: int, c: Dictionary, e: Dictionary, vs: Dict
 				return x.card.position == "atk" and not x.card.downed
 			"defenders":
 				return x.card.position == "def" and not x.card.downed and not x.card.get("face_down", false) and not frozen(x.card)
-			"spent":
-				return x.card.has_attacked and not x.card.downed and int(x.card.get("again_turn", 0)) != turn
+			"spent":   # (it has really attacked: not one that's only sitting this turn out, just Awakened, just promoted or "can't attack this turn")
+				return x.card.has_attacked and int(x.card.get("rest_turn", -1)) != turn and not x.card.downed and int(x.card.get("again_turn", 0)) != turn
 			"statused":
 				return _afflicted(x.card)
 			"promotable":

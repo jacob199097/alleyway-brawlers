@@ -5,6 +5,7 @@ extends Node
 
 const Holiday := preload("res://scripts/holiday.gd")
 const Stage := preload("res://scripts/ui/stage_3d.gd")
+const Turf := preload("res://scripts/ui/turf_3d.gd")
 const PACK := "user://holiday_test.pck"
 var _bad := 0
 
@@ -28,6 +29,15 @@ func _as(p: PCKPacker, path: String, real: String) -> void:
 	p.add_file(path + ".import", f)
 
 
+## The turf map is an arena too, one that never dresses up (0.9.207 crashed on it: nobody had told it which film was its own).
+func _turf_map(when: String) -> void:
+	var t: TextureRect = Turf.new()
+	t._id = "turf"
+	_ok("%s: the turf map's set" % when, t._set_file("turf") == "res://assets/models/set_turf.glb" and ResourceLoader.exists(t._set_file("turf")))
+	_ok("%s: the turf map's film" % when, t._filmed())
+	t.free()
+
+
 func _ready() -> void:
 	var arenas: Array = _json("arenas.json")
 	var ids: Array = arenas.map(func(a): return str(a.id))
@@ -47,7 +57,9 @@ func _ready() -> void:
 	Holiday.on = ""
 	_ok("nothing's on: the everyday film", Holiday.film("docks") == "docks")
 	_ok("nothing's on: the everyday arena", Holiday.dress(docks) == docks)
+	_turf_map("nothing's on")
 	Holiday.on = "winter"
+	_turf_map("winter")
 	_ok("its pack isn't here: the everyday film", Holiday.film("docks") == "docks")
 	_ok("its pack isn't here: the everyday picture", Holiday.picture(docks.image) == docks.image)
 	_ok("its pack isn't here: the everyday weather", Holiday.place("docks", {"weather": "rain"}).weather == "rain")

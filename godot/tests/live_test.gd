@@ -49,26 +49,11 @@ func _ready() -> void:
 	get_tree().quit(1 if _bad else 0)
 
 
-## Veteran cards (scripts/ui/veteran_look.gd): every clan's metalwork is there, every living card has places for its scars,
-## off its name and its words, and the figures said to step out have their outlines.
+## Veteran cards (scripts/ui/veteran_look.gd): every clan's metalwork is there, at every rank.
 func _veterans(art: bool) -> void:
-	var Vet := UI.VeteranLook
-	var told: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/veteran_cards.json")).cards
-	for c in CardDB.all().values():
-		var style := str(Vet.style_of(c).style)
-		if art:
-			for t in 3:
-				_check(ResourceLoader.exists("res://assets/veteran/%s_%d.webp" % [style, t + 1]), "%s: no metalwork %s %d" % [c.id, style, t + 1])
-		for m in Vet.scars_of(c.id):
-			_check(m.w >= 0.0 and m.w < 8.0 and absf(m.z) > 0.03 and absf(m.x) < 0.45, "%s: a scar out of place: %s" % [c.id, m])
-	for id in told:
-		_check(not CardDB.get_card(id).is_empty(), "%s: veteran directions for no such card" % id)
-		_check(told[id].get("scars", []).size() == 2, "%s: no places for its scars" % id)
-		if art and told[id].has("out"):
-			_check(ResourceLoader.exists("res://assets/live/%s_c.webp" % id), "%s steps out, but has no outline" % id)
-	if art:
-		for id in told:
-			_check(told[id].has("out") or not ResourceLoader.exists("res://assets/live/%s_c.webp" % id), "%s has an outline it doesn't use" % id)
+	for c in CardDB.all().values() if art else []:
+		for t in 3:
+			_check(ResourceLoader.exists(UI.VeteranLook.metal_of(str(c.id), t + 1)), "%s: no metalwork %s" % [c.id, UI.VeteranLook.metal_of(str(c.id), t + 1)])
 
 
 func _on_and_off(id: String) -> void:

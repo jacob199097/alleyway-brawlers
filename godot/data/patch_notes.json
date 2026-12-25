@@ -1,5 +1,23 @@
 [
     {
+        "version": "0.9.209",
+        "notes": [
+            "Fixed: opening the turf map in 3D crashed the game (since 0.9.207).",
+            "Things thrown about the arena now go by under the cards: they never cover one, and a click on a card, or right beside it, is always the card's.",
+            "Veteran cards keep their metal borders, bronze, steel and gold, and nothing more: their pictures are left as they were drawn.",
+            "Fixed: gold veteran cards, animated ones most of all, were shown too near, with part of their picture cut off.",
+            "Leaders only show damage when the leader itself is attacked, not when you lose Morale.",
+            "The music in a match isn't muffled any more while things are calm.",
+            "Fixed: Smoke Runner and Rouke could send a leader that had just Awakened, or a Striver just promoted, to attack in the same turn. Only a character that has really attacked may attack again.",
+            "When a Legendary makes its entrance, the comic lettering, bullet holes, cards and dark stars keep off its face.",
+            "Play of the Match shows whoever made the play properly: their face in the middle and all the picture that fits, not only an arm.",
+            "Fixed: the Underworld booster pack, and the Underworld and Wildcard deck boxes, were see-through in places.",
+            "The big words in a match no longer land on each other: the crowd's shouts go along the middle line, and a leader's Awakening keeps its words clear of the card.",
+            "In matches, a player's clan and mastery no longer run under their Morale or off their plate, the coach's box doesn't cover a card you're looking at, and the chat has a whole handle in the corner.",
+            "The arenas in winter have been filmed again, with better snowmen and wreaths. They arrive by themselves while you're in the menus."
+        ]
+    },
+    {
         "version": "0.9.208",
         "notes": [
             "In the snow, card slots are pressed into the ground with a line in the arena's own colour, so you can always see where a card goes. Painted ones could hardly be seen."

@@ -77,6 +77,21 @@ func _shot(name: String, wait := 1.6) -> void:
 	elif img:   # (headless: no picture)
 		img.save_png("%s/%s.png" % [_out, name])
 	print("shot ", name)
+	_fits(name)
+
+
+## Words out of their box, over each other, cut short: printed, with the picture they're by.
+func _fits(name: String) -> void:
+	for w in Fit.look(get_tree().root):
+		print("FIT %s: %s" % [name, w])
+
+
+## A wait in a match, its words looked at all the way (what's only so while an attack lands, too).
+func _watch(name: String, seconds: float) -> void:
+	var until := Time.get_ticks_msec() + seconds * 1000.0
+	while Time.get_ticks_msec() < until and _screen().name == "Duel":
+		await get_tree().create_timer(0.2).timeout
+		_fits(name)
 
 
 func _ghosted() -> void:
@@ -158,6 +173,7 @@ func _clan_shots() -> void:
 ## slot), hustle (hand), awaken (slot), luck (slot).
 const SITE_BOSS := "veyr"
 const SITE_PACK := "arsonists"
+const Fit := preload("res://tests/fit_check.gd")
 const SITE_SCENES := [
 	{"name": "casino", "arena": "casino", "turn": 9, "detail": "card_wild_013", "frames": 34, "every": 0.07,
 		"move": {"kind": "attack", "from": 2, "target": 1},
@@ -183,7 +199,7 @@ const SITE_SCENES := [
 			"back": ["card_unde_027", {"id": "card_unde_024", "set": true}, null, null, null],
 			"hand": ["card_unde_021", "card_unde_022", "card_unde_026"], "gutter": ["card_unde_012", "card_unde_007"],
 			"vets": {"card_unde_045": 3}}},
-	{"name": "evolve", "arena": "observatory", "turn": 7, "detail": "card_nebu_012", "frames": 36, "every": 0.12,
+	{"name": "evolve", "arena": "observatory", "turn": 7, "detail": "card_nebu_012", "frames": 60, "every": 0.12,
 		"move": {"kind": "attack", "from": 2, "target": 1},
 		"you": {"name": "NEONVIPER", "avatar": "card_nebu_053", "leader": "card_nebu_009", "morale": 3900, "auth": [3, 8], "mastery": 9,
 			"front": ["card_nebu_045", "card_nebu_025", "card_nebu_012", "card_nebu_042", "card_nebu_053"],
@@ -338,7 +354,12 @@ func _site_scene(s: Dictionary) -> void:
 	var opp: Panel = d.get_node("HUD/UI/OppPanel")
 	for ch in opp.get_children():
 		ch.queue_free()
-	d._build_panel("opponent", opp, str(foe.name), "card:" + str(foe.avatar), "LV %d  ·  ONLINE" % int(foe.level), int(foe.level))
+	if "--tight" in OS.get_cmdline_user_args():   # (the longest of everything, for the check: tests/fit_check.gd)
+		foe = foe.duplicate()
+		foe.merge({"name": "WWMMWWMMWWMM", "level": 100, "mastery": 10}, true)
+		you = you.duplicate()
+		you.merge({"name": "WWMMWWMMWWMMWW", "mastery": 10}, true)
+	d._build_panel("opponent", opp, str(foe.name), "card:" + str(foe.avatar), ("LV %d  ·  " % int(foe.level)) + ("UNDISPUTED CHAMPION" if "--tight" in OS.get_cmdline_user_args() else "ONLINE"), int(foe.level))
 	d._names = {"player": str(you.name), "opponent": str(foe.name)}
 	d._clan_line(opp, {"clan": str(CardDB.get_card(str(foe.leader)).clanTag), "clan_level": int(foe.mastery)})
 	d._clan_line(d.get_node("HUD/UI/PlayerPanel"), {"clan": str(CardDB.get_card(str(you.leader)).clanTag), "clan_level": int(you.mastery)})
@@ -506,22 +527,28 @@ func _site_menus() -> void:
 
 ## Turf Defense against SITE_BOSS with tests/online_bot.tscn as the partner (its entrance, then the fight),
 ## then a free-for-all (the mock server fills the table with CPUs of random clans).
+## --table=turf or --table=ffa: only that one.
 func _site_online() -> void:
 	Net.connect_to_server()
 	await get_tree().create_timer(1.5).timeout
-	Net.coop_join = {"boss": SITE_BOSS, "level": 1}
-	Game.go("turf_defense")
+	var turf := not "--table=ffa" in OS.get_cmdline_user_args()
+	if turf:
+		Net.coop_join = {"boss": SITE_BOSS, "level": 1}
+		Game.go("turf_defense")
 	var waited := 0.0
-	while _screen().name != "Duel" and waited < 120.0:
+	while turf and _screen().name != "Duel" and waited < 120.0:
 		await get_tree().create_timer(0.25).timeout
 		waited += 0.25
-	if _screen().name == "Duel":
+	if turf and _screen().name == "Duel":
 		for i in 26:   # the boss's entrance
 			await _shot("site_turf_intro_%02d" % i, 0.4)
 		for i in 14:
-			await _shot("site_turf_%02d" % i, 5.0)
-	else:
+			await _watch("site_turf_%02d" % i, 4.8)
+			await _shot("site_turf_%02d" % i, 0.2)
+	elif turf:
 		print("site: no Turf Defense match (is the partner bot running?)")
+	if "--table=turf" in OS.get_cmdline_user_args():
+		return
 	Game.go("ffa_lobby")
 	await get_tree().create_timer(2.5).timeout
 	_screen()._toggle_ready()
@@ -531,7 +558,8 @@ func _site_online() -> void:
 		waited += 0.5
 	if _screen().name == "Duel":
 		for i in 28:   # (its boards fill slowly)
-			await _shot("site_ffa_%02d" % i, 7.0)
+			await _watch("site_ffa_%02d" % i, 6.8)
+			await _shot("site_ffa_%02d" % i, 0.2)
 
 
 ## Settings → Accessibility: the same screens with everything off ("acc_off_") and with Larger text and
@@ -1449,7 +1477,7 @@ func _press_named(under: Node, text: String) -> void:
 	print("NO BUTTON %s" % text)
 
 
-## A CPU match played out, a picture whenever a leader has a new mark (and one when one's awake).
+## A CPU match played out, a picture whenever a leader has a new mark (and one when one's awake); says if Morale lost alone made one.
 func _hurt_leaders() -> void:
 	Game.settings.coach = false
 	Game.settings.play_of_match = false
@@ -1466,7 +1494,8 @@ func _hurt_leaders() -> void:
 		if not is_instance_valid(scr) or not scr.is_inside_tree() or scr.duel.winner != "":
 			break
 		for side in was:
-			var n: int = Hurt.marks(float(scr._panels[side].shown) / scr._max_morale(side))
+			var n: int = Hurt.marks(float(scr._leader_left.get(side, 1.0)))
+			print("LEADER ", side, " left ", snappedf(float(scr._leader_left.get(side, 1.0)), 0.01), " marks ", n, " morale ", scr._panels[side].shown) if n != was[side] else null
 			if n != was[side]:
 				was[side] = n
 				await _shot("hurt_%s_%d" % [side, n], 0.25)
@@ -1518,7 +1547,7 @@ func _hurt_plates(mode: String) -> void:
 			await get_tree().create_timer(0.25).timeout
 	for share in [0.8, 0.55, 0.3, 0.05, 0.9]:
 		for side in scr._panels:
-			scr._set_morale(side, int(scr._max_morale(side) * share))
+			scr._leader_wear(side, share)
 		await _shot("hurt_%s_%d" % [mode, int(share * 100)], 0.9)
 
 
@@ -2184,13 +2213,20 @@ func _run() -> void:
 		await _soak(float(_arg("--soak=", "60")), int(_arg("--seed=", "0")))   # after arena: what's in the log afterwards is a bug)
 		get_tree().quit()
 		return
-	if "--packs" in OS.get_cmdline_user_args():   # (a pack, sealed to done, for each of the first two clans)
-		for i in 2:
+	if "--packs" in OS.get_cmdline_user_args():   # (the shop's shelves, then a pack, sealed to done, for each of the first two clans; --clan=<id>: that one's)
+		Game.go("shop")
+		await _shot("pk_shelf", 3.0)
+		_screen()._show("starters")
+		await _shot("pk_boxes", 2.0)
+		var whose := CardDB.clans().filter(func(k): return "--clan=%s" % k.id in OS.get_cmdline_user_args())
+		if whose.is_empty():
+			whose = CardDB.clans().slice(0, 2)
+		for i in whose.size():
 			Game.go("shop")
 			await get_tree().create_timer(1.2).timeout
-			var c: Dictionary = CardDB.clans()[i]
+			var c: Dictionary = whose[i]
 			_screen()._buy({"id": c.id, "label": c.name, "image": "%s_booster.png" % c.id, "color": c.color}, "karat")
-			await get_tree().create_timer(1.8).timeout
+			await _shot("pk_sealed_%d" % i, 1.8)
 			_screen()._opening.tear_now()
 			await get_tree().create_timer(3.4).timeout
 			_screen()._opening.reveal_all()

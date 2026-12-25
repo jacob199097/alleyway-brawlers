@@ -603,7 +603,7 @@ static func tex_size(t: Texture2D) -> Vector2:
 const ROULETTE_TEX := preload("res://shaders/wildcard_roulette.png")
 const KoTag := preload("res://scripts/ui/ko_tag.gd")   # (their knockouts, on a tag)
 const CoverLook := preload("res://scripts/ui/cover_look.gd")   # (variant covers: a picture printed another way)
-const VeteranLook := preload("res://scripts/ui/veteran_look.gd")   # (veteran cards: metalwork, scars, figures stepping out)
+const VeteranLook := preload("res://scripts/ui/veteran_look.gd")   # (veteran cards: their metal borders)
 const LiveArt := preload("res://scripts/ui/live_art.gd")   # (animated cards whose pictures are alive)
 
 
@@ -1285,8 +1285,7 @@ const VETERAN_NAMES := ["", "SEASONED", "BATTLE-SCARRED", "STREET LEGEND"]
 const VETERAN_COLORS := [Color.WHITE, Color("d0905a"), Color("dfe8f8"), Color("ffd34d")]
 
 
-## A veteran card's look (ui/veteran_look.gd): its clan's metalwork in bronze (1), steel with its scars (2) or gold (3),
-## where its figure steps out of the picture.
+## A veteran card's look (ui/veteran_look.gd): a border, its clan's metalwork in bronze (1), steel (2) or gold (3).
 static func veteran_fx(m: ShaderMaterial, tier: int, card: Dictionary) -> void:
 	VeteranLook.apply(m, tier, card)
 

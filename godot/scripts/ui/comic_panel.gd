@@ -38,6 +38,8 @@ func _build(points: PackedVector2Array, picture: Dictionary, at: float, close: f
 	var near := maxf(box.size.x * 0.62, w * 0.42)     # (no nearer than its pixels stand)
 	if not f.is_empty():
 		near = maxf(near, float(f[2]) * win.size.y * 2.1 * aspect)
+	else:
+		close = 0.0      # (no face known, a ship, a beast, a blast: all of it that fits, or it'd be of an arm)
 	w = lerpf(w, minf(near, w), close)
 	var crop := Rect2(Vector2.ZERO, Vector2(w, w / aspect))
 	var look := win.position + win.size * (Vector2(f[0], f[1]) if not f.is_empty() else Vector2(0.5, 0.45))

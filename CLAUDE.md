@@ -73,6 +73,7 @@
 - The arenas' loose things (1v1: chips, cans, skulls... to pick up and throw; the other player sees it, scenery clicks too): `godot/scripts/duel/arena_loose.gd`,
   `godot/data/loose.json` (a new arena: its line there), models `tools/blender/make_loose.py`, passed on by `backend/socket/arenaPlay.js` (`mp:arena`; the same
   checks in `near_match.gd`). Only for show: it never touches a match's rules, and muting a rival stops theirs.
+  They fly and lie under the cards, never over one, and never take a click on a card or right beside it (`duel.gd _arena_free`).
 - Nearby play (no internet: Wi-Fi, a hotspot or Bluetooth tethering; 1v1 or a free-for-all of up to 4, no rewards): one device hosts.
   `godot/scripts/near/`: `near.gd` (`Net.near`: the party, the links, codes, finding games; `Net.send` goes to it while a party is on),
   `near_match.gd` + `near_view.gd` (the match and what each player may see: the same as `onlineMatch.js` / `ffaMatch.js`, so change them
@@ -118,20 +119,21 @@
   Barlow Condensed display, Barlow body, `UI.font_of`); phone haptics via `Game.buzz` (Android, vibrate permission since 0.9.172).
 - Profile showcase (3 cards a player picks, on their profile and under their leader in the VS screen): `backend/economy/showcase.js`
   (`players.showcase`, owned cards only), `PUT /api/profile/showcase`, match profiles' `showcase`.
-- Audio: adaptive music `Game.sound.heat` / `layer` (duel.gd `_heat_music`, loops `music_layer_*`); big hits layer
+- Audio: adaptive music `Game.sound.layer` (duel.gd `_heat_music`, loops `music_layer_*`; never muffled: removed, it sounded broken); big hits layer
   `thump` + `debris` (duel.gd `_hit_layers`). No voices or announcer (tried in 0.9.173, removed on request: don't add them back unasked).
 - The turf map (weekly clan control of districts = the arenas) is `backend/economy/territory.js` + `screens/territory.gd`;
   veteran cards (three mastery quests per card, `godot/data/veteran_quests.json`, counted by the server from match events
   → bronze / steel / gold) are `backend/economy/veterans.js`. How they look: `ui/veteran_look.gd` + `card_core.gdshaderinc`, by the clan's style in
-  `godot/data/veterans.json` (metalwork `tools/blender/render_veterans.py` → `assets/veteran`; scars `tools/live_art/make_scars.py`), and per card
-  `veteran_cards.json` + `assets/live/<id>_c.webp` (who steps out of the frame at gold, where the scars go: `tools/live_art/make_cuts.py`, run it for
-  new cards). A new rank is forged on after the match (`ui/veteran_forge.gd`). Pictures: `tests/veteran_preview.tscn`. Each veteran's KOs hang on it on a tag
+  `godot/data/veterans.json` (metalwork `tools/blender/render_veterans.py` → `assets/veteran`). Only a border: nothing is drawn on the card's picture (scars and
+  figures stepping out of the frame were removed on request: don't add them back unasked). A new rank is forged on after the match (`ui/veteran_forge.gd`). Pictures: `tests/veteran_preview.tscn`. Each veteran's KOs hang on it on a tag
   (`ui/ko_tag.gd`, `assets/veteran/tag.webp`): the server's count (the match profiles' `vet_kos`), counted on in the match by the same rule
   (`duel.gd _count_ko` = `track()` in veterans.js: change them together).
 - The attack forecast (`duel/forecast.gd`, its tags `forecast_tag.gd`): what an attack would do, worked out apart from the rules, so change it with
   `duel_state.gd`'s attack code; `tests/forecast_test.gd` plays every sure one out.
 - Shaders and sounds are readied at start-up, so nothing hitches mid-match: a new 2D shader goes in `ui/warm_up.gd`'s `SHADERS`, a duel sound in
   `duel.gd SOUNDS`. Slow frames: `tests/screens_tour.tscn -- <folder> <server> --hitches`. Delays that touch a node: `UI.later(node, seconds, callable)`.
+  The tour also prints "FIT" for words out of their box, over others or off the screen (`tests/fit_check.gd`; `--tight`: the longest names). `tests/scripts_compile.tscn` compiles
+  every script and shader. Where a card's face is (`comic.json` `faces`, for new characters: `tools/live_art/find_faces.py`) frames it on comic pages, entrances and Play of the Match.
 - Crowd Hype (the D to S meter in 1v1): one count kept by both sides, `godot/scripts/duel/hype_count.gd` and `backend/economy/hype.js` (change them
   together: the golden test compares them), numbers in `godot/data/hype.json`. No rule reads it; the server pays Karat for the best rank
   of a match (`settle`), and a daily quest and achievements go by it.
@@ -148,8 +150,8 @@
   `godot/data/variants.json`, read by both sides; `backend/economy/variants.js` (bought for Contraband, or a free cover from a mastery level or an achievement's
   `reward.cover`), the printing `card_cover.gdshaderinc`, the look `ui/cover_look.gd`, choosing one `ui/cover_picker.gd` (the Card Library). A new style: its
   line in the data and its look in the shader; every card has it at once. In a match both players see them (the profiles' `covers`).
-- Leaders show damage: as Morale falls their card and the picture on their plate are slashed, inked and scorched, a mark at a time
-  (`duel/leader_hurt.gd`, `wounds.gdshaderinc`; `duel.gd _hurt`). Only a look.
+- Leaders show damage: when a leader itself is attacked (its Influence, or in a brawl once it's on the field; never for Morale lost) its card and the
+  picture on its plate are slashed, inked and scorched, a mark at a time (`duel/leader_hurt.gd`, `wounds.gdshaderinc`; `duel.gd _leader_left`, `_hurt`). Only a look.
 - Seasonal arenas (winter, Halloween: `godot/data/holidays.json` says when, and what falls): every arena, and the main menu's alley, filmed again with
   `tools/blender/set_season.py` (`docks@winter`), and fetched by the game as packs while it's on, from the menus (`scripts/holiday.gd`;
   `backend/utils/holiday.js`: `HOLIDAY=winter|off` in .env forces it). Ask `Holiday` for an arena's film, picture or line, never the everyday file by hand.

@@ -158,4 +158,30 @@ answer(st);
 assert.ok(st.cardAt('opponent', 1).downed);
 assert.equal(st.sides.player.hand.length, hand + 1, 'once per turn');
 
-console.log('Rules fixes (promote-then-hit, deployed first, INFILTRATE, FFA Authority, boss Influence, CPU promotes and trades, Marlow): all good');
+// "One of your other characters that already attacked this turn may attack again" (Smoke Runner): one that has attacked, not one
+// that's only sitting the turn out: a leader that has just Awakened, a Striver just promoted, a card that paid with its attack
+st = duel('player');
+st.phase = 'brawl';
+const runner = st.sides.player.field[0] = st.makeCard({ id: 'card_mili_009' });
+const other = st.sides.player.field[1] = st.makeCard({ id: 'rf_grunt' });
+runner.deployed_turn = other.deployed_turn = 0;
+const again = () => st._fxTargets('player', 0, runner, { do: 'ready', target: 'ally' }, null, 'spent').map(x => x.slot);
+assert.deepEqual(again(), [], 'nobody has attacked yet');
+other.has_attacked = true;
+assert.deepEqual(again(), [1], 'one that has attacked');
+other.rest_turn = st.turn;
+assert.deepEqual(again(), [], 'one that has just taken the field, and only rests');
+delete other.rest_turn;
+other.again_turn = st.turn;
+assert.deepEqual(again(), [], 'once more each turn, no more');
+st.sides.player.leader.awakenCondition = { morale: 999999 };        // (and the real thing: a leader taking the field)
+st._checkAwaken('player');
+const ask = st._asks.find(a => a.key === 'awaken');
+assert.ok(ask, 'the leader may take the field');
+st._asks.splice(st._asks.indexOf(ask), 1);
+st._runAnswer(() => ask.cb(ask.options.find(o => o.id !== 'wait').id));
+const at = st.sides.player.field.findIndex(c => c?.cardType === 'leader');
+assert.ok(at >= 0 && st.statuses(st.cardAt('player', at)).includes('resting'), 'it Awakens, and rests this turn');
+assert.deepEqual(again(), [], 'Smoke Runner can\'t send it to attack');
+
+console.log('Rules fixes (promote-then-hit, deployed first, INFILTRATE, FFA Authority, boss Influence, CPU promotes and trades, Marlow, attack again): all good');

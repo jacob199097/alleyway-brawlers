@@ -313,7 +313,7 @@ jobs:
         run: timeout 300 ~/godot/godot --headless --path godot --script res://tests/forecast_test.gd
       - name: The Daily Puzzles' answers win on the game's own rules too
         run: timeout 120 ~/godot/godot --headless --path godot res://tests/puzzle_test.tscn
-      - name: Every script compiles
+      - name: Every script and shader compiles
         run: timeout 300 ~/godot/godot --headless --path godot res://tests/scripts_compile.tscn
       - name: Duel screen smoke test
         run: timeout 600 ~/godot/godot --headless --path godot res://tests/ui_smoke.tscn
@@ -329,6 +329,8 @@ jobs:
         run: timeout 300 ~/godot/godot --headless --path godot res://tests/foe_talk_test.tscn
       - name: Seasonal arenas
         run: timeout 120 ~/godot/godot --headless --path godot res://tests/holiday_test.tscn
+      - name: Leaders' marks (only from attacks on the leader)
+        run: timeout 300 ~/godot/godot --headless --fixed-fps 60 --path godot res://tests/leader_marks_test.tscn
       - name: Touch controls (Android)
         run: timeout 300 ~/godot/godot --headless --path godot res://tests/touch_smoke.tscn -- --touch
       - name: Touch controls on a 20:9 phone screen (no black bars)

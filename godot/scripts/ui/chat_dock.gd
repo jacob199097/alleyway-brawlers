@@ -1,6 +1,6 @@
 extends CanvasLayer
 ## Friends chat anywhere in the game, in the menus and in a match: a CHAT tab tucked into the bottom-right
-## corner (only its edge and unread count show until the mouse comes near) opens
+## corner (only a handle with a speech balloon and the unread count shows until the mouse comes near) opens
 ## a panel with your friends (unread and online first) and a conversation with one of them. A message
 ## that comes in while it isn't open pops up at the bottom right (Net.corner_toast: click to reply) and
 ## counts on the tab; ones sent while you were away (GET /api/social/unread) are counted when you
@@ -11,7 +11,7 @@ const W := 460.0
 const H := 600.0
 const TAB := Vector2(118, 48)
 const TAB_UP := 48.0 + 22.0   # (the bottom-right corner)
-const PEEK := 14.0       # how much of the tab shows while it's tucked away
+const PEEK := 24.0       # how much of the tab shows while it's tucked away: its balloon, whole
 const NEAR := Vector2(190, 150)   # the mouse this close to the corner brings it out
 const HIDDEN_ON := ["boot", "login", "clan_select"]   # (not signed in yet)
 const ME := Color(0.16, 0.34, 0.66)
@@ -101,7 +101,8 @@ func _build_tab() -> void:
 	_tab.add_theme_font_size_override("font_size", 20)
 	for state in ["normal", "hover", "pressed"]:
 		var sb := UI.box(Color(0.06, 0.07, 0.16, 0.94) if state == "normal" else Color(0.1, 0.13, 0.28, 0.97), UI.BLUE, 2, 12)
-		sb.content_margin_right = 14
+		sb.content_margin_left = 34
+		sb.content_margin_right = 8
 		_tab.add_theme_stylebox_override(state, sb)
 	_tab.tooltip_text = "Chat with your friends"
 	_tab.pressed.connect(func():
@@ -111,6 +112,10 @@ func _build_tab() -> void:
 		else:
 			open_list())
 	_root.add_child(_tab)
+	var balloon := UI.icon("chat", 17)
+	balloon.position = Vector2(4, (TAB.y - 17.0) / 2.0)
+	balloon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_tab.add_child(balloon)
 	_badge = PanelContainer.new()
 	var sb := UI.box(UI.RED, Color.WHITE, 2, 13)
 	sb.content_margin_left = 7

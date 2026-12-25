@@ -1,10 +1,9 @@
-"""The scars on veteran cards (from tier 2; card_core.gdshaderinc, `vet_scars`): eight kinds, as relief, on one sheet.
+"""The marks on a hurt leader (godot/scripts/duel/leader_hurt.gd; wounds.gdshaderinc, `vet_scars`): eight kinds, as relief, on one sheet.
 
   python tools/live_art/make_scars.py [--look <file.png>]
 
--> assets/veteran/scars.webp, 4 x 2 cells: claw, slash, hole, shot / crack, shatter, burn, scrape (godot/data/veterans.json "scars" goes
-by these names). Red and green: which way the surface faces; blue: how deep; alpha: what it covers. The same mark is a
-fresh scar on a Battle-Scarred card and mended with gold on a Street Legend: the shader does either from this.
+-> assets/veteran/scars.webp, 4 x 2 cells: claw, slash, hole, shot / crack, shatter, burn, scrape. Red and green: which
+way the surface faces; blue: how deep; alpha: what it covers. (Veteran cards wore them too, until 0.9.209.)
 Needs: pip install numpy pillow scipy.
 """
 import os, sys

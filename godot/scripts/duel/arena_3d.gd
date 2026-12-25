@@ -27,7 +27,8 @@ signal shown
 var props: Node2D
 var touch: Node                      # what a click does (arena_touch.gd)
 var _id := ""
-var _reel := ""                      # which film and set of it: _id, or its own for the time of the year (scripts/holiday.gd)
+var _reel := "":                     # which film and set of it: its own for the time of the year (scripts/holiday.gd), else _id (the turf map: always)
+	get: return _reel if _reel != "" else _id
 var _names: Array = []
 var _light := {}
 var _grade: ShaderMaterial

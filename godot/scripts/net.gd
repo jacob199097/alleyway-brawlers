@@ -349,7 +349,7 @@ func corner_toast(p: Control, sound := "", on_click := Callable(), secs := 4.5) 
 		if is_instance_valid(t):
 			t.create_tween().tween_property(t, "position:y", t.position.y - h, 0.25).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	_friend_toasts.append(p)
-	var home := Vector2(1920 + Game.wide.margin.x - p.size.x - 24, UI.frame().y - p.size.y - 24)
+	var home := Vector2(1920 + Game.wide.margin.x - p.size.x - 40, UI.frame().y - p.size.y - 24)   # (beside the chat's handle and its count)
 	if get_tree().get_first_node_in_group("cutscene"):   # (over a comic's SKIP, not on it)
 		home.y -= COMIC_SKIP
 	p.position = Vector2(1940 + Game.wide.margin.x, home.y)   # (a wide phone: from its screen's edge, widescreen.gd)

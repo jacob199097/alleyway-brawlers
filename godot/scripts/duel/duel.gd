@@ -267,7 +267,9 @@ var _game_time := 0.0
 var _strike_tint := Color(0, 0, 0, 0)   # the colour of the damage flying from _strike_at (clear: the side's own)
 var _end_reason := "morale"         # from game_over: "morale" or "deck_out"
 var _shout_free := 0.0               # when the next crowd shout may show (_callout_word)
+var _words_up: Array = []            # words that popped up a moment ago: [where, until when] (_room_for)
 var _leader_seen := {}               # side -> its leader's card, kept for the finisher
+var _leader_left := {}               # side -> what attacks have left of its leader (1: nobody's touched it, 0: beaten): its marks (_hurt)
 var _coach: Coach = null             # a new player's first matches (1v1)
 var _hype: Hype = null               # Crowd Hype (1v1 only): for show, it changes no rule
 var _end_snap: Texture2D = null      # the board as the match ended, before anything covers it (post-match background)
@@ -570,6 +572,9 @@ func _ready() -> void:
 func _make_leader_views() -> void:
 	for side in _sides:
 		var l = duel.sides[side].leader
+		if l != null:
+			_leader_seen[side] = l
+			_leader_left[side] = _influence_left(side, int(l.get("influence", 1))) - (BLOW.beaten if l.get("downed", false) else 0.0)
 		if l != null and duel.sides[side].get("leader_state", "dormant") == "dormant":
 			var v := _new_view(l, side, true)
 			v.position = pile_pos(side, "leader")
@@ -581,14 +586,13 @@ func _make_leader_views() -> void:
 			Totem.warm(_clan_key(l))
 			Finisher.warm(_clan_key(l))
 			UI.VeteranLook.warm(_vets.get(side, {}), _clan_key(l))
-			_leader_seen[side] = l
 			_hurt(side)
 
 
 func _exit_tree() -> void:
 	CardView.scene_light = Color(0, 0, 0, 0)   # (the arena's light stays in its match)
 	CardView.depth_at = Callable()   # (and its table perspective)
-	Game.sound.calm(0.8)   # (and its music's layers and filter)
+	Game.sound.calm(0.8)   # (and its music's layers)
 	Game.sound.room({})      # (and its echo)
 
 
@@ -1912,6 +1916,7 @@ func _process(delta: float) -> void:
 	_update_post()
 	_update_aim()
 	_update_pile_backs(delta)
+	_update_tip(delta)
 	if _tutorial:
 		_tutorial.update()
 	_update_peek()
@@ -3856,6 +3861,8 @@ func _ev_clash(ev: Dictionary) -> void:
 			push.tween_property(d, "position", d.home, 0.35).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
 		if big:
 			_impact_frame(0.06)
+	if d and ev.target != DuelState.LEADER:
+		_leader_blow(d, ev)
 	await _hit_stop(0.11 if big else 0.07)
 	_clear_attack_line()
 	_cam_reset(0.4)
@@ -5667,16 +5674,19 @@ func _awaken_cinematic(v: CardView, c: Dictionary, side: String) -> void:
 	Sfx.play("boom", 0.7)
 	if totem:
 		totem.knock(0.5)
-	var tag := _label(30, col.lightened(0.35), true)
+	var tag := _label(46, col.lightened(0.55), true)
 	tag.text = "THE LEADER TAKES THE FIELD"
-	tag.size = Vector2(1920, 40)
-	tag.position = Vector2(0, center.y + 330)
+	tag.label_settings.outline_size = 14
+	tag.label_settings.outline_color = Color(col.darkened(0.82), 0.95)   # (over the totem's spokes, blades...)
+	tag.size = Vector2(1200, 60)
+	tag.position = Vector2(center.x - 600, center.y + 240)   # (where its name just was)
 	tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	tag.modulate.a = 0.0
 	overlay.add_child(tag)
 	var tt := create_tween()
-	tt.tween_property(tag, "modulate:a", 1.0, 0.2)
-	tt.tween_interval(0.9)
+	tt.tween_interval(0.25)   # (its name is still fading)
+	tt.tween_property(tag, "modulate:a", 1.0, 0.15)
+	tt.tween_interval(0.75)
 	tt.tween_property(tag, "modulate:a", 0.0, 0.3)
 	tt.tween_callback(tag.queue_free)
 	await _wait(0.75)
@@ -5844,6 +5854,8 @@ func _on_hype_up(r: int) -> void:
 
 
 ## A shout from the crowd ("DOUBLE K.O.!"), slapped across the board at a slant. One at a time: the next waits.
+## It goes along the middle line, clear of a clash's numbers (on the cards) and a knockout's word (outside them: ko_fx.gd _over);
+## with an ability's plate there (_callout), on the plate's other side.
 func _callout_word(text: String, col: Color) -> void:
 	var now := _game_time
 	var delay := maxf(0.0, _shout_free - now)
@@ -5855,7 +5867,6 @@ func _callout_word(text: String, col: Color) -> void:
 	l.text = text
 	l.size = Vector2(1000, 100)
 	l.pivot_offset = l.size / 2.0
-	l.position = Vector2(1080 - 500, 232)
 	l.rotation = deg_to_rad(-5.0)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -5864,11 +5875,16 @@ func _callout_word(text: String, col: Color) -> void:
 	overlay.add_child(l)
 	var t := l.create_tween()
 	t.tween_interval(delay + 0.001)
+	t.tween_callback(func():
+		var y := DIVIDER_Y
+		if _ui.has("callout") and is_instance_valid(_ui.callout) and _ui.callout.modulate.a > 0.3:
+			y += -142.0 if _ui.callout.position.y + _ui.callout.size.y / 2.0 > DIVIDER_Y else 142.0
+		l.position = Vector2(1080, y) - l.size / 2.0)
 	t.tween_property(l, "modulate:a", 1.0, 0.08)
 	t.parallel().tween_property(l, "scale", Vector2.ONE, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	t.tween_interval(0.6)
 	t.tween_property(l, "modulate:a", 0.0, 0.25)
-	t.parallel().tween_property(l, "position:y", l.position.y - 50.0, 0.25)
+	t.parallel().tween_property(l, "position:y", -50.0, 0.25).as_relative()
 	t.tween_callback(l.queue_free)
 
 
@@ -5879,9 +5895,11 @@ func _leader_line(c: Dictionary, col: Color) -> void:
 		return
 	var l := _label(34, col.lightened(0.55), true)
 	l.text = "\u201c%s\u201d" % line
+	l.label_settings.outline_size = 14
+	l.label_settings.outline_color = Color(col.darkened(0.82), 0.95)   # (its totem reaches up here)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART   # (wrapping on before the size: the width holds)
 	l.size = Vector2(1000, 0)
-	l.position = Vector2(1080 - 500, 78)
+	l.position = Vector2(1080 - 500, 40)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.modulate.a = 0.0
 	overlay.add_child(l)
@@ -7635,6 +7653,7 @@ func _ev_awaken(ev: Dictionary) -> void:
 	v.badge_text = ""
 	v.set_card(c)
 	field[side][slot] = v
+	_hurt(side)   # (it takes the field with the marks it has)
 	var target := slot_pos(side, slot)
 	v.home = target
 	v.home_rot = 0.0
@@ -7655,6 +7674,7 @@ func _ev_awaken(ev: Dictionary) -> void:
 
 
 func _ev_leader_hit(ev: Dictionary) -> void:
+	_leader_wear(ev.side, _influence_left(ev.side, ev.influence))
 	var v: CardView = leaders.get(ev.side)
 	if v == null:
 		return
@@ -7678,6 +7698,7 @@ func _ev_leader_hit(ev: Dictionary) -> void:
 
 
 func _ev_leader_heal(ev: Dictionary) -> void:
+	_leader_wear(ev.side, _influence_left(ev.side, ev.influence))
 	var v: CardView = leaders.get(ev.side)
 	if v == null:
 		return
@@ -8393,10 +8414,10 @@ func _hit_layers(amount: float) -> void:
 	get_tree().create_timer(0.05, true, false, true).timeout.connect(func(): Sfx.play("debris", randf_range(0.85, 1.15), -8.0 + 4.0 * k))
 
 
-## Adaptive music (Game.sound.heat / layer): the match starts a little muffled and opens up as it heats up:
-## someone low on Morale, a leader Awake on the field; a low drone comes in as it does, and in the last turns
-## (someone down to a quarter of their Morale) a ticking pulse. The track itself still turns to its battle version
-## (_tension). Settings → Adaptive Music turns it off (the plain track, unfiltered).
+## Adaptive music (Game.sound.layer): as the match heats up (someone low on Morale, a leader Awake on the field) a low drone comes
+## in under the track, and in the last turns (someone down to a quarter of their Morale) a ticking pulse. The track itself still
+## turns to its battle version (_tension). It's never muffled: a calm match once was, and it sounded broken. Settings → Adaptive
+## Music turns the layers off.
 func _heat_music() -> void:
 	if duel == null or _mode == "over":
 		return
@@ -8412,7 +8433,6 @@ func _heat_music() -> void:
 		if str(duel.sides[side].get("leader_state", "")) == "awake":
 			awake = true
 	var heat := clampf(0.25 + clampf((0.7 - low) / 0.55, 0.0, 1.0) * 0.55 + (0.25 if awake else 0.0), 0.0, 1.0)
-	Game.sound.heat(heat)
 	Game.sound.layer("drone", clampf((heat - 0.4) / 0.45, 0.0, 1.0) * 0.85)
 	Game.sound.layer("pulse", 0.7 if low <= 0.25 else 0.0)
 
@@ -8551,6 +8571,7 @@ func _prompt_blur(box: Control) -> void:
 
 func _dim(alpha: float, seconds: float) -> void:
 	create_tween().tween_property(_dim_rect, "color:a", alpha, seconds)
+	_arrow.create_tween().tween_property(_arrow, "modulate:a", 0.0 if alpha > 0.5 else 1.0, minf(seconds, 0.2))   # (never over whatever has the stage)
 
 
 func _screen_flash(color: Color, alpha: float) -> void:
@@ -8775,12 +8796,17 @@ func _impact_frame(seconds: float) -> void:
 	_post_fx.impact = 0.0
 
 
-## Lean the camera toward a point and zoom in a little.
+## Lean the camera toward a point and zoom in a little. A table for more than two (free-for-all, Turf Defense) fills all the
+## room between the side panels: there it only nods up or down, or the boards' ends would go under them.
 func _cam_focus(world: Vector2, zoom: float, seconds: float) -> void:
 	if _cam_tw and _cam_tw.is_valid():
 		_cam_tw.kill()
 	_cam_tw = create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	_cam_tw.tween_property(camera, "position", Vector2(960, 540).lerp(world, 0.22), seconds)
+	var to := Vector2(960, 540).lerp(world, 0.22)
+	if _ffa:
+		to = Vector2(960, clampf(to.y, 516.0, 564.0))
+		zoom = 1.0
+	_cam_tw.tween_property(camera, "position", to, seconds)
 	_cam_tw.tween_property(camera, "zoom", Vector2.ONE * zoom, seconds)
 
 
@@ -8811,7 +8837,7 @@ func _cam_turn(side: String) -> void:
 	# One smooth breath from wherever it is (no snap): a slight swell in, then settling back as it glides over
 	_cam_tw = create_tween().set_parallel().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	_cam_tw.tween_property(camera, "position", _cam_rest, 1.4)
-	_cam_tw.tween_property(camera, "zoom", Vector2.ONE * (1.0 + 0.02 * k), 0.55)
+	_cam_tw.tween_property(camera, "zoom", Vector2.ONE * (1.0 if _ffa else 1.0 + 0.02 * k), 0.55)
 	_cam_tw.tween_property(camera, "zoom", Vector2.ONE, 0.85).set_delay(0.55)
 
 
@@ -8907,6 +8933,20 @@ func _text_glow(box: Vector2, text_width: float, font_size: int, color: Color) -
 
 
 ## Pop-in text that drifts up and fades (world coordinates = screen coordinates here).
+## A place for words that pop up for a moment: where they're wanted, or just clear of others still up there.
+func _room_for(at: Vector2, words: Vector2, seconds := 0.7) -> Vector2:
+	_words_up = _words_up.filter(func(w): return w[1] > _game_time)
+	var r := Rect2(at - words / 2.0, words)
+	for i in 6:
+		var other: Array = _words_up.filter(func(w): return r.intersects(w[0]))
+		if other.is_empty():
+			break
+		var o: Rect2 = other[0][0]
+		r.position.y = o.position.y - r.size.y - 4.0 if o.position.y - r.size.y > 60.0 else o.end.y + 4.0
+	_words_up.append([r, _game_time + seconds])
+	return r.get_center()
+
+
 func _float_text(pos: Vector2, text: String, color: Color, font_size: int) -> void:
 	var l := _label(font_size, color, true)
 	var f := UI.font_of("title")
@@ -8914,6 +8954,7 @@ func _float_text(pos: Vector2, text: String, color: Color, font_size: int) -> vo
 	l.text = text
 	l.size = Vector2(700, font_size * 1.4)
 	pos.y = maxf(pos.y, 50.0 + l.size.y / 2.0 + 50.0)   # (it rises 50 as it fades: never off the top of the screen)
+	pos = _room_for(pos, Vector2(f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x + 12.0, font_size))
 	l.position = pos - l.size / 2
 	l.pivot_offset = l.size / 2
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -9241,6 +9282,7 @@ func _action_tag(pos: Vector2, word: String, color: Color, title := "") -> void:
 	var w := maxf(f.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, 44).x, _font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x) + 200.0
 	var band := Banner.new()
 	band.size = Vector2(w, 64.0 if title == "" else 94.0)
+	pos = _room_for(pos, band.size - Vector2(170, 0), 0.9)
 	band.position = pos - band.size / 2
 	band.accent = color
 	band.fill = Color(0.02, 0.025, 0.06, 0.86)
@@ -9405,7 +9447,7 @@ func _live_statuses(v: CardView) -> Array:
 
 const STATUS_WORDS := {"guarded": "CAN'T BE ATTACKED", "poison": "POISON", "burn": "BURN", "bleed": "BLEED", "freeze": "FREEZE",
 	"stasis": "STASIS", "stun": "STUN", "blind": "BLIND", "confuse": "CONFUSE", "corrode": "CORRODE", "taunt": "TAUNT", "shroud": "SHROUD", "flying": "FLYING", "shield": "SHIELD", "suppress": "SUPPRESS", "downed": "DOWNED",
-	"resting": "CAN'T ATTACK THIS TURN (just promoted or Awakened)", "bounty": "BOUNTY"}
+	"resting": "CAN'T ATTACK THIS TURN (just promoted, just Awakened, or an ability cost it its attack)", "bounty": "BOUNTY"}
 ## Statuses that aren't keywords (keywords use their own colour, and explain themselves when hovered)
 const STATUS_COLORS := {"downed": "ff5a5a", "resting": "ffb35a", "guarded": "a0d8ff"}
 
@@ -9559,13 +9601,18 @@ func _clan_line(p: Panel, prof) -> void:
 	em.texture = UI.clan_emblem(str(prof.clan))
 	em.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	em.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	em.size = Vector2(20, 20)
-	em.position = Vector2(92, 71)   # (clear of the level line above it)
+	em.size = Vector2(18, 18)
+	# (under the level line, however many lines that took, and clear of the Morale)
+	var sub: Label = p.get_meta("under_name")
+	var top := minf(sub.position.y + sub.get_minimum_size().y + (4.0 if sub.autowrap_mode == TextServer.AUTOWRAP_OFF else 0.0), 66.0)
+	em.position = Vector2(93, top)
 	em.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	p.add_child(em)
 	var l := _label(12, clan.get("color", GOLD), true)
 	l.text = "%s  ·  MASTERY %d" % [str(clan.get("name", prof.clan)).to_upper(), int(prof.clan_level)]
-	l.position = Vector2(116, 73)
+	l.position = Vector2(116, top + 1.0)
+	if l.get_minimum_size().x > p.size.x - l.position.x - 12.0:   # (a narrow plate: its emblem says the clan)
+		l.text = "MASTERY %d" % int(prof.clan_level)
 	p.add_child(l)
 
 
@@ -9591,27 +9638,39 @@ func _build_panel(side: String, p: Panel, display_name: String, avatar: String, 
 		p.add_child(rating)
 	var n := _label(26, Color.WHITE, true)
 	n.text = display_name
-	n.position = Vector2(92, 10)
+	n.position = Vector2(92, 6)
 	if display_name.length() > 12:   # (a long name, e.g. a turf gang's: smaller, so it fits)
 		n.label_settings.font_size = 26 if display_name.length() <= 12 else 21 if display_name.length() <= 15 else 18
-		n.position.y = 14
+		n.position.y = 10
 	p.add_child(n)
 	_fit(n, p.size.x - n.position.x - 12.0)
 	var sub := _label(14, accent)
 	sub.text = subtitle
-	sub.position = Vector2(92, 46)
+	sub.position = Vector2(92, 39)
+	p.set_meta("under_name", sub)
 	if level > 0:   # their level emblem just before the "LV n" text
 		var emblem := UI.texture_rect(UI.level_icon(level), Vector2(24, 24))
-		emblem.position = Vector2(92, 43)
+		emblem.position = Vector2(92, 37)
+		p.set_meta("emblem", emblem)
 		p.add_child(emblem)
 		sub.position.x = 120
 	p.add_child(sub)
 	var room := p.size.x - sub.position.x - 12.0
-	if sub.get_minimum_size().x > room:   # (a long title, a Story Mode foe's: on two lines)
+	if sub.get_minimum_size().x > room and level > 0 and "  ·  " in subtitle:   # (a long title: on a line of its own, all across)
+		sub.text = subtitle.get_slice("  ·  ", 0)
+		sub.position.y = 35
+		p.get_meta("emblem").position.y = 32
+		var own := _label(12, accent)
+		own.text = subtitle.trim_prefix(sub.text + "  ·  ")
+		own.position = Vector2(93, 52)
+		p.add_child(own)
+		_fit(own, p.size.x - own.position.x - 12.0)
+		p.set_meta("under_name", own)
+	elif sub.get_minimum_size().x > room:   # (a Story Mode foe's: on two lines)
 		sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		sub.label_settings.line_spacing = -4.0
 		sub.size = Vector2(room, 0)
-		sub.position.y = 40
+		sub.position.y = 34
 	var cap := _label(13, Color(0.55, 0.57, 0.7))
 	cap.text = "MORALE"
 	cap.position = Vector2(14, 92)
@@ -9620,11 +9679,11 @@ func _build_panel(side: String, p: Panel, display_name: String, avatar: String, 
 	morale.text = str(DuelState.START_MORALE)
 	morale.label_settings.outline_color = Color(accent, 0.8)
 	morale.size = Vector2(p.size.x - 28, 60)
-	morale.position = Vector2(14, 72)
+	morale.position = Vector2(14, 75)
 	morale.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	p.add_child(morale)
 	var track := ColorRect.new()
-	track.position = Vector2(14, 136)
+	track.position = Vector2(14, 137)
 	track.size = Vector2(p.size.x - 28, 10)
 	track.color = Color(1, 1, 1, 0.08)
 	track.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -9650,13 +9709,37 @@ func _build_panel(side: String, p: Panel, display_name: String, avatar: String, 
 		"flash": flash, "shown": float(DuelState.START_MORALE), "base": p.position, "pic": av}
 
 
-## A side's leader shows what it's been through (leader_hurt.gd): its card, wherever it is by now, and the picture on its
-## plate. was: the Morale it had, when it has just changed (-1: a board being put back).
+## What an attack on a leader that has taken the field costs it, of what's left of it (_leader_left): held off, a mark; beaten, three.
+const BLOW := {"held": 0.13, "beaten": 0.40}
+
+
+## How much of its Influence a Dormant leader has left (0..1).
+func _influence_left(side: String, influence: int) -> float:
+	var l: Dictionary = _leader_seen.get(side, {})
+	return clampf(influence / maxf(1.0, float(l.get("influence_max", influence))), 0.0, 1.0)
+
+
+## Somebody on the field has been attacked: if it's a leader, that leaves its mark. (Only attacks on the leader itself do: Morale lost
+## any other way, a direct attack too, is the player's.)
+func _leader_blow(v: CardView, ev: Dictionary) -> void:
+	for side in _leader_seen:
+		if v.uid >= 0 and int(_leader_seen[side].get("uid", -1)) == v.uid:
+			var beaten: bool = int(ev.att) > int(ev.def) or (int(ev.att) == int(ev.def) and ev.vs == "ATK")
+			_leader_wear(side, float(_leader_left.get(side, 1.0)) - (BLOW.beaten * (2.0 if v.downed else 1.0) if beaten else BLOW.held))
+
+
+func _leader_wear(side: String, left: float) -> void:
+	var was := float(_leader_left.get(side, 1.0))
+	_leader_left[side] = clampf(left, 0.0, 1.0)
+	_hurt(side, was)
+
+
+## A side's leader shows the attacks it has taken (leader_hurt.gd): its card, wherever it is by now, and the picture on its
+## plate. was: what was left of it, when it has just changed (-1: a board being put back).
 func _hurt(side: String, was := -1.0) -> void:
 	if not _panels.has(side):
 		return
-	var full := maxf(1.0, _max_morale(side))
-	var share := clampf(float(_panels[side].shown) / full, 0.0, 1.0)
+	var share := clampf(float(_leader_left.get(side, 1.0)), 0.0, 1.0)
 	var whose := hash(side) % 997 + hash(str(_leader_seen.get(side, {}).get("id", ""))) % 991
 	var mats: Array[ShaderMaterial] = []
 	for which in ["pic", "tag_pic"]:
@@ -9673,7 +9756,7 @@ func _hurt(side: String, was := -1.0) -> void:
 		if v != null and is_instance_valid(v) and v is CardView and uid >= 0 and v.uid == uid:
 			LeaderHurt.apply(v.face_material(), share, whose)
 			mats.append(v.face_material())
-	if was >= 0.0 and share > 0.0 and LeaderHurt.marks(share) > LeaderHurt.marks(clampf(was / full, 0.0, 1.0)):
+	if was >= 0.0 and share > 0.0 and LeaderHurt.marks(share) > LeaderHurt.marks(was):
 		Sfx.play("tear", randf_range(0.9, 1.1), -4.0)
 		for m in mats:
 			LeaderHurt.fresh(self, m)
@@ -9684,7 +9767,6 @@ func _set_morale(side: String, value: int) -> void:
 	var p: Dictionary = _panels[side]
 	var from: float = p.shown
 	p.shown = float(value)
-	_hurt(side, from)
 	var label: Label = p.morale
 	var t := create_tween().set_parallel().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	t.tween_method(func(x: float): label.text = str(int(x)), from, float(value), 0.7)
@@ -10245,13 +10327,27 @@ func _tip_panel(heading: String, text: String, accent: Color) -> void:
 	# Over the bottom of the card panel on the left, out of the way of the board
 	var sz := box.get_combined_minimum_size()
 	box.position = Vector2(34 - side, 790 - sz.y)
-	box.modulate.a = 0.0
-	create_tween().tween_property(box, "modulate:a", 1.0, 0.25)
+	box.modulate.a = 0.0   # (_update_tip brings it in)
 	_tip_box = box
 	Sfx.play("effect", 1.5, -10.0)
 	UI.later(box, 30.0, func():
 		if _tip_box == box:
 			_close_tip())
+
+
+## The note gives way to a card you're looking at, and comes back after; the card's words under it aren't there while it is.
+func _update_tip(delta: float) -> void:
+	if not _ui.has("detail_text"):
+		return
+	var over := Rect2()
+	if _tip_box and is_instance_valid(_tip_box):
+		var reading := _hovered != null and is_instance_valid(_hovered)
+		_tip_box.modulate.a = move_toward(_tip_box.modulate.a, 0.0 if reading else 1.0, delta * 6.0)
+		if not reading:
+			over = _tip_box.get_global_rect()
+	for x in ["title", "kind", "stats", "text"]:
+		var l: Control = _ui["detail_" + x]
+		l.visible = not over.has_area() or not over.intersects(l.get_global_rect().grow_side(SIDE_BOTTOM, -8.0))
 
 
 func _close_tip() -> void:
@@ -10616,6 +10712,8 @@ func _clear_highlights() -> void:
 	queue_redraw()
 
 
+const BESIDE := 14.0      # this close to a card, a click is the card's, not the arena's
+
 ## The arena's loose things (scripts/duel/arena_loose.gd): lying round the board, there to be thrown about. Only for show.
 ## The other player sees what's done with them (mp:arena), unless they've muted us; a CPU throws one back now and then.
 func _lay_out_loose() -> void:
@@ -10629,20 +10727,14 @@ func _lay_out_loose() -> void:
 	_loose.answers = start.is_empty() or str(start.get("mode", "")).begins_with("cpu")
 	_loose.said.connect(_say_arena)
 	_loose.landed.connect(_loose_landed)
-	var sheets: Array = await _loose.sheets()
-	if sheets[0]:
-		$BackLayer.add_child(sheets[0])
-	if sheets[1]:
-		sheets[1].z_index = 405      # (over the cards, under what happens to them)
-		add_child(sheets[1])
+	for s in await _loose.sheets():
+		if s:
+			$BackLayer.add_child(s)      # (in the arena, in the air too: whatever's thrown goes by under the cards, never over one)
 
 
-## One came down: the ground gives, or the card under it rocks.
+## One came down: the ground gives. (A card there isn't touched.)
 func _loose_landed(at: Vector2, power: float, _thing: String) -> void:
-	var v := _view_at(at)
-	if v and not v.busy and v != _held_view():
-		v.kick(Vector2(randf_range(-1, 1), randf_range(-1, 1)), 3.0 + 12.0 * power)
-	elif _arena3d and _arena3d.touch and _arena_free(at):
+	if _arena3d and _arena3d.touch and _arena_free(at):
 		var on: Array = _arena3d.touch.under(at)
 		if not on.is_empty() and on[0] != "part":
 			_arena3d.touch.poke(at)
@@ -10650,10 +10742,6 @@ func _loose_landed(at: Vector2, power: float, _thing: String) -> void:
 			_arena3d.strike(at, 0.25 * power)
 	if power > 0.45:
 		Game.buzz(25, 0.4 * power)
-
-
-func _held_view() -> CardView:
-	return _press if _dragging else null
 
 
 ## Something done with the arena, for the other player to see (a CPU doesn't look).
@@ -10675,10 +10763,16 @@ func _arena_said(data: Dictionary) -> void:
 		_loose.seen(data)
 
 
-## Nothing of the match's own at this spot: no card, pile or panel, only the arena.
+## Nothing of the match's own at this spot, or right beside it: no card (one on its way neither), pile or panel, only the arena.
 func _arena_free(at: Vector2) -> bool:
-	if _view_at(at) or _pile_at(at) != []:
+	if _pile_at(at) != []:
 		return false
+	for off in [Vector2.ZERO, Vector2(BESIDE, 0), Vector2(-BESIDE, 0), Vector2(0, BESIDE), Vector2(0, -BESIDE)]:
+		if _view_at(at + off):
+			return false
+	for side in hand:
+		if hand[side].any(func(v): return is_instance_valid(v) and v.hit(at)):
+			return false
 	for n in ["Detail", "OppPanel", "PlayerPanel", "PhaseBar", "TurnBox"]:
 		var p := get_node_or_null("HUD/UI/" + n) as Control
 		if p and p.is_visible_in_tree() and p.get_global_rect().has_point(at):

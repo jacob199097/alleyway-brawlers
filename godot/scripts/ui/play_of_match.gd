@@ -131,7 +131,7 @@ func _run() -> void:
 	var pic: Dictionary = Entrance.picture(c)
 	var side := PackedVector2Array([Vector2(172, 206), Vector2(642, 190), Vector2(626, 730), Vector2(172, 746)])
 	if not pic.is_empty():
-		var who: Node2D = Panels.make(side, pic, 0.5, 0.8)
+		var who: Node2D = Panels.make(side, pic, 0.5, 0.35)
 		sheet.add_child(who)
 		who.enter()
 	var tag := Word.caption(sheet, str(c.get("name", "?")).to_upper(), Vector2(190, 676), 26, Color("ffd84a"))

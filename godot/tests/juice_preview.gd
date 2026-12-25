@@ -2,7 +2,7 @@ extends Node
 ## Takes pictures of how cards land, fall and arrive, for checking them by eye (not part of the test suite):
 ##   godot --path godot res://tests/juice_preview.tscn -- <folder> ko <clan>...      each clan's knockout, frame by frame
 ##   godot --path godot res://tests/juice_preview.tscn -- <folder> land <arena>...   a light and a heavy card landing
-##   godot --path godot res://tests/juice_preview.tscn -- <folder> enter <clan>...   a Legendary's entrance
+##   godot --path godot res://tests/juice_preview.tscn -- <folder> enter <clan>...   a Legendary's entrance (or a card's: card_...)
 ##   godot --path godot res://tests/juice_preview.tscn -- <folder> drag              a card carried about
 ##   godot --path godot res://tests/juice_preview.tscn -- <folder> tag               veterans' KO tags on the table, one ticking over to a round number
 
@@ -151,7 +151,7 @@ func _enter(clan: String) -> void:
 	var d := await _duel()
 	var v = d.hand.player[0]
 	d.hand.player.erase(v)
-	v.set_card(_card(clan, true, true))
+	v.set_card(CardDB.all()[clan].duplicate(true) if CardDB.all().has(clan) else _card(clan, true, true))
 	v.busy = true
 	v.z_index = 440
 	v.home = d.slot_pos("player", 2)
@@ -194,3 +194,37 @@ func _play(what: String) -> void:
 	PlayOfMatch.open(self, log.best, "caldera", true)
 	await _sheet("play_" + what, 24, 0.25, Rect2(0, 0, 1920, 1080), 6, 0.33)
 	await _sheet("play_end_" + what, 1, 0.1, Rect2(0, 0, 1920, 1080), 1, 0.8)
+
+
+## How Play of the Match frames each gang member (40 to a picture), to look through: is it them, or only their arm?
+func _who(_what: String) -> void:
+	var Panels: GDScript = load("res://scripts/ui/comic_panel.gd")
+	var Entrance: GDScript = load("res://scripts/duel/clan_entrance.gd")
+	var ids := CardDB.all().keys().filter(func(id): return CardDB.all()[id].get("cardType") in ["gang_member", "leader"])
+	ids.sort()
+	var page := 0
+	while page * 40 < ids.size():
+		var sheet := ColorRect.new()
+		sheet.color = Color("17151f")
+		sheet.size = Vector2(1920, 1080)
+		add_child(sheet)
+		for n in mini(40, ids.size() - page * 40):
+			var pic: Dictionary = Entrance.picture(CardDB.all()[ids[page * 40 + n]])
+			if pic.is_empty():
+				continue
+			var who: Node2D = Panels.make(PackedVector2Array([Vector2(172, 206), Vector2(642, 190), Vector2(626, 730), Vector2(172, 746)]), pic, 0.5, 0.35)
+			var at := Node2D.new()
+			at.scale = Vector2.ONE * 0.38
+			at.position = Vector2((n % 10) * 191 + 6 - 172 * 0.38, (n / 10) * 266 + 26 - 190 * 0.38)
+			sheet.add_child(at)
+			at.add_child(who)
+			who.enter(true)
+			var words := UI.label(str(ids[page * 40 + n]).trim_prefix("card_"), 16, Color.WHITE)
+			words.position = Vector2((n % 10) * 191 + 6, (n / 10) * 266 + 2)
+			sheet.add_child(words)
+		await get_tree().create_timer(0.6).timeout
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_jpg("%s/who_%d.jpg" % [_out, page], 0.9)
+		sheet.queue_free()
+		page += 1
+	print("who: ", ids.size(), " in ", page)

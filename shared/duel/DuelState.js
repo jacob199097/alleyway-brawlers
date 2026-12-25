@@ -723,7 +723,7 @@ export class DuelState {
         if (c.charmed) out.push('charm');
         if (c.undead_given) out.push('undead');
         if (this._equipsOn(c).length) out.push('equipped');
-        // Just promoted or Awakened: it can't attack this turn
+        // Just promoted or Awakened, or it paid with its attack: it can't attack this turn
         if (toInt(c.rest_turn ?? -1) === this.turn && c.has_attacked && !c.downed) out.push('resting');
         return out;
     }
@@ -930,6 +930,7 @@ export class DuelState {
                 break;
             case 'exhaust':
                 c.has_attacked = true;
+                c.rest_turn = this.turn;
                 this._effect(side, c, `${c.name} activates: it can't attack this turn`, slot);
                 go();
                 break;
@@ -3723,7 +3724,8 @@ export class DuelState {
                 case 'downed': return !!x.card.downed;
                 case 'attackers': return x.card.position === 'atk' && !x.card.downed;
                 case 'defenders': return x.card.position === 'def' && !x.card.downed && !x.card.face_down && !this.frozen(x.card);
-                case 'spent': return !!x.card.has_attacked && !x.card.downed && (x.card.again_turn ?? 0) !== this.turn;
+                case 'spent':   // (it has really attacked: not one that's only sitting this turn out, just Awakened, just promoted or "can't attack this turn")
+                    return !!x.card.has_attacked && toInt(x.card.rest_turn ?? -1) !== this.turn && !x.card.downed && (x.card.again_turn ?? 0) !== this.turn;
                 case 'statused': return this._afflicted(x.card);
                 case 'promotable': return x.card.subtype === 'striver' && this._nextInHideout(x.side, x.card) && !this.sides[x.side].promoted[x.slot]
                     && !x.card.downed && !x.card.charmed;

@@ -232,7 +232,8 @@ node godot/tests/mock_server.mjs
 godot --path godot res://tests/screens_tour.tscn -- <folder for screenshots>
 ```
 The tour takes only a part of it with `--puzzle` (the Daily Puzzle; the fake server's `PUZZLE_DAY=2026-12-27` picks the day), `--forecast`,
-`--hud`, `--newcomer`, `--menus`, `--covers`, `--crewbattle`...; `--hitches` takes no pictures but lists every frame of two matches that took too long.
+`--hud`, `--newcomer`, `--menus`, `--covers`, `--crewbattle`...; `--hitches` takes no pictures but lists every frame of two matches that took too long. After each picture it prints a "FIT" line for any words that run out of
+their box, over other words or off the screen (`tests/fit_check.gd`); `--tight` gives the matches the longest names and titles there can be.
 
 The fake server also runs the real online-match service. Two test players can queue and play
 each other; add `--drop` to one to test reconnecting, or `--concede` to test conceding.

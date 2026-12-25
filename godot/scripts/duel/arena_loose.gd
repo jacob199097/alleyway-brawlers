@@ -1,13 +1,13 @@
 extends Node
-## The loose things of a match's arena: chips, cans, skulls ... four on each side of the board. Pick one up, fling it over the
-## cards: it bounces, clatters, rolls, and a moment later it's back where it lay. The other player sees it too: what's yours
+## The loose things of a match's arena: chips, cans, skulls ... four on each side of the board. Pick one up, fling it across
+## the table: it bounces, clatters, rolls, and a moment later it's back where it lay. The other player sees it too: what's yours
 ## lies on the far side for them, and what you do they see from across the table. Only for show: nothing here touches the match.
 ## data/loose.json: which lie where, and how each one flies. Models: tools/blender/make_loose.py.
 ##
 ## Where things are is said in board places (Vector3: across from the board's middle, along it (yours +, theirs -), and how
 ## high, metres): turned about the middle, the same place seen from the other side. place() and spot() go to the screen and back.
-## They're drawn twice over: lying where they belong, under the cards (in the 3D arena's own world, or one of their own);
-## picked up or thrown, over them.
+## They're drawn in two pictures: lying where they belong (in the 3D arena's own world, or one of their own), and picked up or
+## thrown, over the arena. Both are under the cards, always: a card is never covered by one, and a click on a card is the card's.
 ## (No class_name: a patch can't add one. Use preload.)
 
 signal said(data: Dictionary)      # something for the other player to see: {do: hold | throw, i, p, v}
@@ -32,7 +32,7 @@ const HOMES := [Vector2(1318, 862), Vector2(880, 864), Vector2(1470, 868), Vecto
 const THEIRS := [Vector2(530, 74), Vector2(446, 150), Vector2(560, 172), Vector2(450, 392)]        # ... and theirs
 const AWAY := [Vector2(1010, -90), Vector2(1190, -90), Vector2(830, -90), Vector2(1370, -90)]     # (off the edge: no room there)
 const UNDER := 2                   # the layer they're drawn on lying still (stage_3d.gd PROPS) ...
-const OVER := 128                  # ... and over the cards
+const OVER := 128                  # ... and in the air, over all the arena (still under the cards)
 const STEP := 1.0 / 120.0
 const GRAVITY := 14.0
 const HELD_AT := 1.15              # how high they're carried
@@ -108,7 +108,7 @@ func _ready() -> void:
 		_arena._cam.cull_mask &= ~OVER
 		_arena._rim.light_cull_mask |= OVER
 		_arena._rim.layers |= OVER
-	_over_cards()
+	_in_the_air()
 	for side in 2:
 		for k in EACH:
 			_put(str(_names[k]), side == 0, k)
@@ -146,7 +146,7 @@ func _own_world() -> void:
 	_lying.name = "Lying"
 
 
-func _over_cards() -> void:
+func _in_the_air() -> void:
 	_view = SubViewport.new()
 	_view.world_3d = _world.find_world_3d()
 	_view.transparent_bg = true
@@ -162,7 +162,7 @@ func _over_cards() -> void:
 	_air.visible = false
 
 
-## The picture of what lies still goes under the cards, the other over them: duel.gd puts them there.
+## The picture of what lies still, and of what's in the air over it: duel.gd puts them there, under the cards.
 func sheets() -> Array:
 	while not _air:
 		await get_tree().process_frame
@@ -688,7 +688,7 @@ func _process(delta: float) -> void:
 					_draw_lying()
 					continue
 		_set_down(t)
-	if idle and _bursting <= 0:                                  # (all back: the picture over the cards goes, and nothing's drawn)
+	if idle and _bursting <= 0:                                  # (all back: the picture of the air goes, and nothing's drawn)
 		_busy = false
 		_air.visible = false
 		_view.render_target_update_mode = SubViewport.UPDATE_DISABLED

@@ -17,15 +17,11 @@ uniform float shine = 0.0;        // Rare and up: a soft glint sweeps across the
 uniform float shine_seed = 0.0;   // 0..1, so cards don't all glint at once
 uniform float sparkle = 0.0;      // Legendary: a few faint twinkles, all the time
 uniform float calm = 0.0;         // Photosensitive mode (UI.rarity_fx): no glints, twinkles or sweeping shine
-// A veteran card (scripts/ui/veteran_look.gd): its clan's metalwork round it (tools/blender/render_veterans.py), 1 bronze, 2 steel, 3 gold;
-// from 2 its scars (tools/live_art/make_scars.py), at 3 mended with gold, and whoever's in the picture steps out over the frame.
+// A veteran card (scripts/ui/veteran_look.gd): its clan's metalwork round it (tools/blender/render_veterans.py), 1 bronze, 2 steel, 3 gold.
+// Only a border: its picture is left alone.
 uniform float veteran = 0.0;
 uniform sampler2D vet_sheet : filter_linear_mipmap, repeat_disable;    // left: the metalwork; right: which way it faces (red, green), what glows (blue)
-uniform sampler2D vet_scars : filter_linear_mipmap, repeat_disable;    // eight kinds, 4 x 2: which way (red, green), how deep, what it covers
-uniform sampler2D vet_cut : filter_linear, repeat_disable;             // the picture's figure: grey stays in, white may come out (make_cuts.py)
-uniform int vet_n = 0;
-uniform vec4 vet_scar[4];             // where (card widths from the middle, down), how big (half its side; less than 0: mirrored), kind + turn (0..1)
-uniform vec3 vet_pop = vec3(0.0);     // where the picture's drawn bigger from (0..1 of it), how much bigger (0: it stays in its frame)
+uniform sampler2D vet_scars : filter_linear_mipmap, repeat_disable;    // a hurt leader's marks (wounds.gdshaderinc, make_scars.py), eight kinds, 4 x 2: which way (red, green), how deep, what it covers
 uniform vec4 vet_glow : source_color = vec4(1.0, 0.6, 0.2, 1.0);
 uniform float vet_in = 1.0;           // 0..1: the metal being forged on, from the foot up (the results screen), 1: all there
 const vec2 VET_SPAN = vec2(1.12, 1.64);    // what the sheet shows, in card widths (render_veterans.py SPAN)
@@ -184,17 +180,6 @@ float frame_mask(vec2 p, float asp) {
 	return max(smoothstep(0.395, 0.435, abs(p.x)), smoothstep(0.405, 0.445, abs(p.y / asp)));
 }
 
-// How far out of the picture the figure may come here (p: 0..1 of the picture)
-float vet_out(vec2 p) {
-	vec2 e = step(vec2(0.0), p) * step(p, vec2(1.0));
-	return smoothstep(0.62, 0.82, textureLod(vet_cut, p, 0.0).r) * e.x * e.y;
-}
-
-// The same, soft: the shadow it throws on the frame
-float vet_shade(vec2 p) {
-	return (vet_out(p) * 2.0 + vet_out(p + vec2(0.007, 0.0)) + vet_out(p - vec2(0.007, 0.0)) + vet_out(p + vec2(0.0, 0.010)) + vet_out(p - vec2(0.0, 0.010))) / 6.0;
-}
-
 #ifdef LIVE
 float dep(vec2 q) {
 	return textureLod(live_depth, clamp(q, vec2(0.002), vec2(0.998)), 0.0).r;
@@ -290,24 +275,9 @@ void fragment() {
 	vec2 uv = x.xy / vec2(1.0, aspect);
 	vec2 cuv = uv;                       // (where on the card, whatever its picture does)
 	vec2 cdx = dFdx(cuv), cdy = dFdy(cuv);
-	vec4 vet_fig = vec4(0.0);            // the figure where it's past the window, and its shadow there
-	float vet_sh = 0.0, vet_who = 0.0;
 	vec2 pic_at = uv;                    // where in its picture this is, for a variant cover to look round it
 #ifndef LIVE   // (living art looks round its picture by itself)
-	if (vet_pop.z > 0.0) {
-		vec2 span = art_rect.zw - art_rect.xy;
-		vec2 slide = clamp(vec2(-y_rot, x_rot) / 24.0, vec2(-1.0), vec2(1.0)) * vec2(0.022, 0.014) * parallax;
-		vec2 p = vet_pop.xy + ((uv - art_rect.xy) / span - vet_pop.xy) / vet_pop.z + slide;
-		vec2 at = art_rect.xy + clamp(p, vec2(0.002), vec2(0.998)) * span;
-		if (min(min(uv.x - LIVE_WIN.x, LIVE_WIN.z - uv.x), min(uv.y - LIVE_WIN.y, LIVE_WIN.w - uv.y)) > 0.0) {
-			uv = at;
-			vet_who = smoothstep(0.2, 0.35, textureLod(vet_cut, p, 0.0).r);
-		} else {
-			vet_fig = vec4(textureGrad(TEXTURE, at + 0.5, cdx * 0.8 / vet_pop.z, cdy * 0.8 / vet_pop.z).rgb, vet_out(p));
-			vet_sh = vet_shade(p - vec2(0.012, 0.020));
-		}
-		pic_at = at;
-	} else if (parallax > 0.0) {
+	if (parallax > 0.0) {
 		// Parallax: inside the art window the picture is zoomed in a touch and slides against the tilt, easing to
 		// nothing at the window's edge, so the art reads as behind the frame (everything after follows the art)
 		vec2 lo = art_rect.xy, hi = art_rect.zw;
@@ -323,7 +293,6 @@ void fragment() {
 #endif
 	float inside = step(0.0, lam) * step(max(abs(uv.x), abs(uv.y)), 0.5);
 	vec4 col = textureGrad(TEXTURE, uv + 0.5, cdx * 0.71, cdy * 0.71);   // (a touch sharper than the graphics card would have it: cards are drawn small)
-	vec3 printed = col.rgb;
 #ifdef LIVE
 	{
 		float t = TIME + shine_seed * 20.0;
@@ -332,9 +301,7 @@ void fragment() {
 		float wh = span.x / (span.y * aspect);   // the window's width over its height
 		vec2 look = clamp(vec2(-y_rot, x_rot) / 16.0, vec2(-1.2), vec2(1.2)) + vec2(sin(t * 0.7), cos(t * 0.53)) * 0.24;
 		vec2 off = look * vec2(0.036, 0.025) * live_deep;
-		vec2 zc = vet_pop.z > 0.0 ? vet_pop.xy : vec2(0.5);        // (a little room at the sides, to look round things;
-		float zk = vet_pop.z > 0.0 ? 1.0 / vet_pop.z : 0.92;       // a Street Legend's figure comes out: bigger, from its foot)
-		vec2 zq = zc + (q - zc) * zk;
+		vec2 zq = vec2(0.5) + (q - vec2(0.5)) * 0.92;        // (a little room at the sides, to look round things)
 		vec2 rim = smoothstep(vec2(0.0), vec2(0.0008), min(uv - LIVE_WIN.xy, LIVE_WIN.zw - uv));   // (up to the frame's own edge)
 		float win = rim.x * rim.y;
 		vec3 pic = col.rgb;
@@ -344,8 +311,7 @@ void fragment() {
 		float lod = max(0.0, log2(px * 0.92 * span.x * float(textureSize(TEXTURE, 0).x)) - 0.6);   // (crisp: a card on the table is small)
 		float small = smoothstep(0.0030, 0.0072, px);            // drawn small (on the table): fewer, bolder things, a shallower picture
 		off *= 1.0 - 0.4 * small;
-		bool past = vet_pop.z > 0.0 && win < 1.0 && min(min(zq.x, 1.0 - zq.x), min(zq.y, 1.0 - zq.y)) > 0.0;
-		if (win > 0.0 || past) {
+		if (win > 0.0) {
 			// The relief: from the nearest layer back, the first thing met
 			float st = 1.0 / float(live_steps);
 			float h = 1.0;
@@ -440,11 +406,6 @@ void fragment() {
 				thrown += mix(live_pal[p + 2], live_pal[p + 1], 0.3) * (pic * 1.5 + 0.08) * lit * g * (kd > 5.5 && kd < 6.5 ? 0.8 : 1.2) * smoothstep(0.08, 0.35, hitd + (kd > 3.5 && kd < 4.5 ? 0.3 : 0.0));
 			}
 			pic += thrown / (1.0 + dot(thrown, vec3(0.6))) * (1.0 - 0.75 * clamp(pic, 0.0, 1.0));   // (never washed out)
-			if (vet_pop.z > 0.0) {
-				vet_who = win * (1.0 - wall) * smoothstep(0.2, 0.35, textureLod(vet_cut, at, 0.0).r);
-				vet_fig = vec4(pic, vet_out(at) * (1.0 - wall) * (1.0 - win));
-				vet_sh = vet_shade(zq - vec2(0.012, 0.020)) * (1.0 - win);
-			}
 		}
 		col.rgb = mix(col.rgb, pic, win);
 		float near_win = smoothstep(0.17, 0.02, max(-q.y, max(q.y - 1.0, max(-q.x, q.x - 1.0) * wh)));   // (over the frame, not over the words)
@@ -452,8 +413,8 @@ void fragment() {
 		for (int i = 0; i < live_n; i++) {
 			vec4 sa = live_sa[i], sb = live_sb[i], sc = live_sc[i];
 			float z = sb.y < 0.0 ? dep(sa.xy) : sb.y;
-			vec2 foot = zc + (sa.xy + off * (z - 0.35) - zc) / zk;
-			float hgt = sa.z / zk;
+			vec2 foot = vec2(0.5) + (sa.xy + off * (z - 0.35) - vec2(0.5)) / 0.92;
+			float hgt = sa.z / 0.92;
 			vec2 d = (q - foot) * vec2(wh, 1.0) / hgt;        // from its foot, 1: its height
 			if (dot(d, d) > 2.6) continue;
 			float cs = cos(sa.w), sn = sin(sa.w);
@@ -1013,7 +974,6 @@ void fragment() {
 		float win = rim.x * rim.y;
 		if (win < 1.0) col.rgb = mix(cover_frame(col.rgb, cp, lean), col.rgb, win);
 		if (win > 0.0) col.rgb = mix(col.rgb, covered(TEXTURE, col.rgb, pic_at, cp, cpx, lean), win);
-		if (vet_fig.a > 0.003) vet_fig.rgb = covered(TEXTURE, vet_fig.rgb, pic_at, cp, cpx, lean);
 	}
 	// A soft diagonal band of light that slides across as the card tilts
 	float band = uv.x * 0.8 + uv.y * 0.55 + y_rot / 40.0 - x_rot / 55.0;
@@ -1040,63 +1000,8 @@ void fragment() {
 		float t = TIME * (1.0 - calm) + shine_seed * 20.0;
 		vec2 lean = clamp(vec2(-y_rot, x_rot) / 18.0, vec2(-1.5), vec2(1.5));      // (the light stays where it is as the card tilts)
 		vec3 hl = normalize(vec3(-0.40 + lean.x + 0.22 * sin(t * 0.45), 0.62 + lean.y + 0.10 * cos(t * 0.31), 1.0));
-		float gold = step(2.5, veteran);
 		float pulse = 0.5 + 0.5 * sin(t * 2.1);
-		float px = max(length(cdx), 1e-5);
 		float card_a = col.a * inside;
-		// Its scars: cut into the card, and at tier 3 filled in with gold (never across whoever's stepping out)
-		float marked = 0.0;
-		for (int i = 0; i < vet_n; i++) {
-			vec4 k = vet_scar[i];
-			float size = abs(k.z), turn = fract(k.w) * 6.28318, kind = floor(k.w);
-			vec2 d = (vec2(cuv.x, cuv.y * aspect) - k.xy) / size;
-			vec2 cs = vec2(cos(turn), sin(turn));
-			vec2 u = vec2(d.x * cs.x + d.y * cs.y, -d.x * cs.y + d.y * cs.x);
-			if (max(abs(u.x), abs(u.y)) >= 0.99) continue;
-			if (k.z < 0.0) u.x = -u.x;
-			vec2 cell = vec2(mod(kind, 4.0), floor(kind / 4.0));
-			float l = clamp(log2(px * 384.0 / (2.0 * size)) - 0.3, 0.0, 5.0);
-			vec4 c = textureLod(vet_scars, (cell + clamp(u * 0.5 + 0.5, 0.01, 0.99)) * vec2(0.25, 0.5), l + 0.8 * gold);
-			vec2 n = c.rg * 2.0 - 1.0;
-			if (k.z < 0.0) n.x = -n.x;
-			n = vec2(n.x * cs.x + n.y * cs.y, -n.x * cs.y + n.y * cs.x);    // (green is up)
-			float here = (1.0 - vet_who * gold) * smoothstep(-0.568, -0.538, cuv.y * aspect);        // (never over the card's name)
-			marked = max(marked, c.a * here);
-			float gx = cuv.x * 0.8 - cuv.y * 0.5 - mix(-1.3, 1.3, fract(t / 5.0));
-			float lit = dot(n, normalize(hl.xy + 0.001));
-			bool burnt = kind > 5.5 && kind < 6.5;
-			if (burnt) {               // (scorched: what's deep in it is only its cracks, still burning)
-				vec3 coal = mix(col.rgb * vec3(0.30, 0.17, 0.12), vec3(0.055, 0.036, 0.040), smoothstep(0.35, 0.85, c.a)) + vec3(0.17, 0.14, 0.13) * max(lit, 0.0) * smoothstep(0.4, 0.9, c.a);
-				col.rgb = mix(col.rgb, coal, c.a * here);
-			}
-			if (gold < 0.5 && burnt) {
-				col.rgb += (vec3(1.0, 0.26, 0.03) * c.b + vec3(0.9, 0.55, 0.15) * c.b * c.b * c.b) * (0.55 + 0.45 * pulse) * here;
-			} else if (gold < 0.5) {
-				vec3 torn = col.rgb * 0.25 + vec3(0.80, 0.74, 0.66) * clamp(lit * 0.8 + 0.50, 0.0, 1.0);     // the card's own paper, pushed up
-				vec3 deep = vec3(0.020, 0.012, 0.024) + vet_glow.rgb * smoothstep(0.75, 1.0, c.b) * (0.10 + 0.10 * pulse);
-				col.rgb = mix(col.rgb, mix(torn, deep, smoothstep(0.25, 0.70, c.b)), smoothstep(0.04, 0.55, c.a) * here);
-			} else {
-				vec3 nn = normalize(vec3(-n * 1.3, 0.75));       // (poured in: it stands proud of the card)
-				float df = max(dot(nn, hl), 0.0);
-				float roll = 0.5 + 0.5 * sin((cuv.x + cuv.y * 1.7) * 26.0 + nn.x * 5.0 + nn.y * 7.0 + lean.x * 3.0);      // (what it mirrors)
-				vec3 g = mix(vec3(0.52, 0.25, 0.045), vec3(1.0, 0.73, 0.25), smoothstep(0.20, 0.88, df + (roll - 0.5) * 0.34));
-				g += vec3(1.0, 0.93, 0.70) * (pow(df, 22.0) * 0.85 + exp(-gx * gx * 60.0) * 0.55 * (1.0 - calm));
-				if (!burnt) col.rgb = mix(col.rgb, col.rgb * 0.14, smoothstep(0.02, 0.4, c.a) * here);        // a dark line round it
-				col.rgb = mix(col.rgb, g, smoothstep(0.14, 0.36, c.b) * here);
-			}
-		}
-		if (gold > 0.5) {
-			// Its ink turned to gold leaf: the dark lines of the drawing catch the light as it crosses them
-			vec2 wd = min(cuv - LIVE_WIN.xy, LIVE_WIN.zw - cuv);
-			if (min(wd.x, wd.y) > 0.0) {
-				vec3 soft = textureLod(TEXTURE, uv + 0.5, max(0.0, log2(px * float(textureSize(TEXTURE, 0).x))) + 2.2).rgb;
-				float ink = smoothstep(0.07, 0.26, dot(soft - col.rgb, vec3(0.333))) * smoothstep(0.42, 0.16, dot(col.rgb, vec3(0.333))) * (1.0 - marked);
-				float bd = cuv.x * 0.8 + cuv.y * 0.55 - lean.x * 0.5 - lean.y * 0.3 - mix(-1.1, 1.1, fract(t * 0.11)) * (1.0 - calm);
-				col.rgb += vec3(1.0, 0.70, 0.24) * ink * (0.07 + 0.60 * exp(-bd * bd * 24.0));
-			}
-		}
-		// The shadow of whoever's stepping out, on the frame
-		col.rgb *= 1.0 - 0.62 * vet_sh * (1.0 - vet_fig.a);
 		// The metalwork, round the edge and out past it
 		vec2 mu = vec2(cuv.x, cuv.y * aspect) / VET_SPAN + 0.5;
 		vec2 mdx = vec2(cdx.x, cdx.y * aspect) / VET_SPAN * 0.75, mdy = vec2(cdy.x, cdy.y * aspect) / VET_SPAN * 0.75;
@@ -1128,14 +1033,6 @@ void fragment() {
 				col.rgb = (m.rgb * m.a + col.rgb * card_a * (1.0 - m.a)) / max(sum, 0.001);
 				card_a = sum;
 			}
-		}
-		// And whoever's in the picture, over all of it: only the card's name and number stay in front
-		if (vet_fig.a > 0.003) {
-			float words = smoothstep(0.55, 0.78, min(printed.r, min(printed.g, printed.b))) * step(cuv.y, -0.385) * inside;
-			float fa = vet_fig.a * (1.0 - words) * step(0.0, lam);
-			float sum = fa + card_a * (1.0 - fa);
-			col.rgb = (vet_fig.rgb * fa + col.rgb * card_a * (1.0 - fa)) / max(sum, 0.001);
-			card_a = sum;
 		}
 		col.a = card_a;
 		inside = 1.0;

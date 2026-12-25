@@ -70,7 +70,7 @@ for f in "$src"/live/*.webp; do
     case "$(basename "$f")" in *_p.webp|fx.webp|props.webp) mips=true ;; *) mips=false ;; esac
     [ -e "$imp" ] || printf '[remap]\n\nimporter="texture"\ntype="CompressedTexture2D"\n\n[params]\n\ncompress/mode=1\ncompress/lossy_quality=0.85\nmipmaps/generate=%s\ndetect_3d/compress_to=0\n' "$mips" > "$imp"
 done
-# Veteran cards' metalwork and scars (tools/blender/render_veterans.py, tools/live_art/make_scars.py): seen at every size, so with mipmaps
+# Veteran cards' metalwork and a hurt leader's marks (tools/blender/render_veterans.py, tools/live_art/make_scars.py): seen at every size, so with mipmaps
 mkdir -p "$dst/veteran"
 for f in "$src"/veteran/*.webp; do
     [ -e "$f" ] || continue

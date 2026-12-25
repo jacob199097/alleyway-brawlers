@@ -46,8 +46,9 @@ func setup(letter: Label, word: Label, gain: Label) -> void:
 	_word.position = Vector2(-20, 404)
 	_word.size = Vector2(AREA.x + 40, 26)
 	_word.text = "HYPE"
-	_gain.position = Vector2(0, 106)
-	_gain.size = Vector2(AREA.x, 24)
+	_gain.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT   # (beside the bar, where it has got to: _process)
+	_gain.position = Vector2(BAR.end.x + 10.0, BAR.end.y - 24.0)
+	_gain.size = Vector2(AREA.x - BAR.end.x, 24)
 	_gain.modulate.a = 0.0
 
 
@@ -115,6 +116,7 @@ func _show_rank() -> void:
 func _process(delta: float) -> void:
 	if absf(_shown - _count.points) > 0.5:
 		_shown = lerpf(_shown, _count.points, minf(1.0, delta * 7.0))
+		_gain.position.y = clampf(BAR.end.y - BAR.size.y * _shown / TOP - 12.0, BAR.position.y, BAR.end.y - 24.0)
 	queue_redraw()
 
 

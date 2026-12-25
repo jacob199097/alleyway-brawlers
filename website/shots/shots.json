@@ -62,7 +62,7 @@
   {
     "name": "veteran",
     "caption": "Veteran cards wear their fights: Red Annie Rourke in her clan's steel, her 58 KOs counted on a tag.",
-    "alt": "A Pirates card close up, framed in steel rope with an anchor on top, claw marks torn across its picture, beside its record (58 KOs, 44 matches, 27 wins) and its three mastery quests.",
+    "alt": "A Pirates card close up, framed in steel rope with an anchor on top, beside its record (58 KOs, 44 matches, 27 wins) and its three mastery quests.",
     "w": 1600,
     "h": 900,
     "tags": [
@@ -121,7 +121,7 @@
   },
   {
     "name": "ffa",
-    "caption": "Free-for-all: four players, one board. Matt & Mike open fire across the table.",
+    "caption": "Free-for-all: four players, one board. Ajax opens fire across the table.",
     "alt": "A four-player match, each player with a corner of the board: a beam of violet light runs from one player's character into another player's corner.",
     "w": 1600,
     "h": 900,

@@ -1,12 +1,13 @@
-## Leaders that show what they've been through: as a side's Morale falls its leader's card, and the picture on its plate, are
-## slashed, inked, shot, cracked and scorched, one mark at a time (AT), the colour going out of them; Morale won back takes
-## the last ones off again. The drawing's in wounds.gdshaderinc. duel.gd tells it (_hurt) whenever Morale changes. Only a look.
+## Leaders that show what they've been through: when a leader itself is attacked (its Influence while it's Dormant, or in a brawl once
+## it's on the field) its card, and the picture on its side's plate, are slashed, inked, shot, cracked and scorched, one mark at
+## a time (AT), the colour going out of them; Influence won back takes the last ones off again. Morale has nothing to do with it.
+## The drawing's in wounds.gdshaderinc. duel.gd keeps count (_leader_left, _hurt). Only a look.
 extends RefCounted
 
 const SHEET := "res://assets/veteran/scars.webp"
-## The share of its Morale a side has left when each mark's made
+## What's left of it (1: untouched, 0: beaten) when each mark's made
 const AT := [0.88, 0.74, 0.60, 0.48, 0.36, 0.25, 0.15, 0.07]
-## On the card: x, y (card widths from its middle, down), half its side, kind (veteran_look.gd KINDS; 8: ink). Clear of its name, its words and its numbers
+## On the card: x, y (card widths from its middle, down), half its side, kind (as they lie on the sheet: claw, slash, hole, shot, crack, shatter, burn, scrape; 8: ink). Clear of its name, its words and its numbers
 const CARD := [
 	[0.23, -0.38, 0.17, 1], [-0.33, -0.06, 0.15, 8], [-0.24, -0.40, 0.11, 3], [0.07, -0.19, 0.29, 0],
 	[0.41, 0.06, 0.20, 4], [0.30, -0.47, 0.21, 8], [-0.13, -0.27, 0.30, 5], [-0.42, 0.10, 0.24, 6]]
@@ -18,7 +19,7 @@ const PLATE := [
 static var _sheet: Texture2D
 
 
-## How many marks a side has with this share (0..1) of its Morale left.
+## How many marks it has with this much (0..1) of it left.
 static func marks(share: float) -> int:
 	return AT.filter(func(a): return share <= a).size()
 

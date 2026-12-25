@@ -11,6 +11,7 @@ const Weight := preload("res://scripts/duel/weight_fx.gd")
 const DATA := "res://data/entrances.json"
 const CARD_ART := Rect2(0.062, 0.127, 0.876, 0.432)   # (the picture in a card: as cutscene.gd)
 const INK := Color(0.03, 0.025, 0.05)
+const FACE_AT := {"void": 0.34}   # (across the panel; the middle for the others: a dark star needs the room)
 
 static var _clans := {}
 static var _faces := {}
@@ -63,7 +64,7 @@ static func play(d: Node, v: Node2D, c: Dictionary, title: String, col: Color) -
 	under.position = Vector2(16, 20)
 	stage.add_child(under)
 	stage.add_child(backing)
-	var panel: Node2D = Panels.make(pts, pic, 0.5, 0.75)
+	var panel: Node2D = Panels.make(pts, pic, float(FACE_AT.get(kind, 0.5)), 0.75)
 	stage.add_child(panel)
 	panel.enter()
 	Sfx.play("slam", 1.1, -2.0)
@@ -81,7 +82,12 @@ static func play(d: Node, v: Node2D, c: Dictionary, title: String, col: Color) -
 		Sfx.play(str(s[0]), float(s[1]), float(s[2]))
 	if not quiet:
 		panel.rush()
-	var word := Word.slap(stage, str(how.get("word", "KRAKK!")), mid + Vector2(-60, -218), 560.0, col.lightened(0.45), col.darkened(0.45), 150)
+	# (lettered over the panel's top edge, on the side its face isn't: never on the face)
+	var face: Rect2 = panel.face
+	var aside := -1.0 if face.size.x <= 0.0 or face.get_center().x >= mid.x - 30.0 else 1.0
+	var word := Word.slap(stage, str(how.get("word", "KRAKK!")), mid + Vector2(aside * 200.0, -290.0 - (10.0 if aside > 0.0 else 0.0)), 500.0,
+		col.lightened(0.45), col.darkened(0.45), 128)
+	_off_the_face(word, face, pts[0].x - 40.0, pts[1].x + 40.0)
 	d.shake(7.0)
 	await _doing(d, stage, panel, kind, mid, pts, col)
 	# It bursts open
@@ -130,6 +136,29 @@ static func play(d: Node, v: Node2D, c: Dictionary, title: String, col: Color) -
 	if totem:
 		totem.leave()
 	stage.queue_free()
+
+
+## The lettering moved clear of a face: up, as far as the screen goes, then out to the side.
+static func _off_the_face(word: Label, face: Rect2, left: float, right: float) -> void:
+	if face.size.x <= 0.0:
+		return
+	var keep := face.grow(12.0)
+	var half := word.size / 2.0
+	var turned := Vector2(half.x * cos(word.rotation) + half.y * absf(sin(word.rotation)), half.y * 0.72 + half.x * absf(sin(word.rotation)))
+	var at := word.position + half
+	if not Rect2(at - turned, turned * 2.0).intersects(keep):
+		return
+	at.y = maxf(keep.position.y - turned.y, turned.y + 8.0)
+	if Rect2(at - turned, turned * 2.0).intersects(keep):
+		at.x = maxf(keep.position.x - turned.x, left + turned.x) if at.x < keep.get_center().x else minf(keep.end.x + turned.x, right - turned.x)
+	word.position = at - half
+
+
+## A point where something lands on the page, out from under a face: below it.
+static func _clear(at: Vector2, half: Vector2, face: Rect2) -> Vector2:
+	if face.size.x > 0.0 and Rect2(at - half, half * 2.0).intersects(face):
+		at.y = face.end.y + half.y
+	return at
 
 
 ## The thud of the panel onto the page: comic action lines at its corners.
@@ -185,7 +214,8 @@ static func _doing(d: Node, stage: Node2D, panel: Node2D, kind: String, mid: Vec
 	match kind:
 		"fire":   # it catches from below, and its edge burns
 			panel.border(Color(1.0, 0.5, 0.1), 0.2)
-			var row: Array = d._flame_row(Vector2(mid.x, pts[2].y + 36.0), 1000.0, 520.0, 9, stage, 1, Color(1.0, 0.88, 0.5), Color(1.0, 0.4, 0.06), 0.62)
+			var high := 520.0 if panel.face.size.x <= 0.0 else clampf(pts[2].y + 36.0 - panel.face.end.y + 70.0, 260.0, 520.0)   # (to its chin)
+			var row: Array = d._flame_row(Vector2(mid.x, pts[2].y + 36.0), 1000.0, high, 9, stage, 1, Color(1.0, 0.88, 0.5), Color(1.0, 0.4, 0.06), 0.62)
 			var t: Tween = d.create_tween()
 			t.tween_method(d._row_life.bind(row), 0.0, 1.0, 0.4).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 			t.tween_interval(0.25)
@@ -194,15 +224,17 @@ static func _doing(d: Node, stage: Node2D, panel: Node2D, kind: String, mid: Vec
 			await d._wait(0.62)
 		"guns":   # a burst across it, hole by hole
 			for i in 9:
-				var at := mid + Vector2(-390 + i * 97, 60 - 120 * sin(i * 0.8) + randf_range(-22, 22))
+				var at := _clear(mid + Vector2(-390 + i * 97, 60 - 120 * sin(i * 0.8) + randf_range(-22, 22)), Vector2(34, 34), panel.face)
 				_hole(stage, at)
 				Sfx.play("gunshot", randf_range(0.95, 1.15), -5.0)
 				d.shake(6.0)
 				await d._wait(0.055)
 			await d._wait(0.14)
 		"void":   # it's bent in toward a dark star that opens in it
+			var face: Rect2 = panel.face
+			var hole := mid if face.size.x <= 0.0 else Vector2(clampf(face.end.x + 215.0, mid.x, pts[2].x - 170.0), mid.y + 40.0)
 			var star := Node2D.new()
-			star.position = mid
+			star.position = hole
 			stage.add_child(star)
 			var st := {"x": 0.0}
 			star.draw.connect(func():
@@ -213,17 +245,18 @@ static func _doing(d: Node, stage: Node2D, panel: Node2D, kind: String, mid: Vec
 			t.tween_method(func(x: float):
 				st.x = x
 				star.queue_redraw(), 0.0, 1.0, 0.6).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-			panel.create_tween().tween_method(func(x: float): panel._about(1.0 - 0.12 * x, mid), 0.0, 1.0, 0.55).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-			d._souls(mid, col, 20)
+			panel.create_tween().tween_method(func(x: float): panel._about(1.0 - 0.12 * x, hole), 0.0, 1.0, 0.55).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+			d._souls(hole, col, 20)
 			await UI.ended(t)
 			star.queue_free()
-		"water":   # the sea comes up inside it and over the top
+		"water":   # the sea comes up inside it: over the top, or to the chin of whoever's in it
+			var full: float = pts[0].y + 60.0 if panel.face.size.x <= 0.0 else minf(panel.face.end.y - 6.0, pts[2].y - 150.0)
 			var sea := Node2D.new()
 			stage.add_child(sea)
 			var st := {"x": 0.0, "t": 0.0}
 			sea.draw.connect(func():
 				for layer in 3:
-					var top := lerpf(pts[2].y + 30.0, pts[0].y + 60.0 + layer * 46.0, st.x)
+					var top := lerpf(pts[2].y + 30.0, full + layer * 46.0, st.x)
 					var wave := PackedVector2Array()
 					for i in 41:
 						var x := lerpf(pts[3].x, pts[1].x, i / 40.0)
@@ -250,7 +283,7 @@ static func _doing(d: Node, stage: Node2D, panel: Node2D, kind: String, mid: Vec
 			var grips: Array = []
 			for i in 8:
 				var side := -1.0 if i < 4 else 1.0
-				grips.append([mid + Vector2((i - 3.5) * 128.0, 420.0), mid + Vector2((i - 3.5) * 112.0 + side * 20.0, randf_range(-60.0, 150.0)), side, randf_range(0.8, 1.2)])
+				grips.append([mid + Vector2((i - 3.5) * 128.0, 420.0), _clear(mid + Vector2((i - 3.5) * 112.0 + side * 20.0, randf_range(-60.0, 150.0)), Vector2(50, 60), panel.face), side, randf_range(0.8, 1.2)])
 			var st := {"x": 0.0}
 			arms.draw.connect(func():
 				for g in grips:
@@ -274,7 +307,7 @@ static func _doing(d: Node, stage: Node2D, panel: Node2D, kind: String, mid: Vec
 				c.position = mid + Vector2(0, 520) - c.size / 2.0
 				c.rotation = randf_range(-3.0, 3.0)
 				var a := lerpf(-PI * 0.96, -PI * 0.04, i / 12.0)
-				var to := mid + Vector2(cos(a) * 470.0, 250.0 + sin(a) * 410.0) - c.size / 2.0
+				var to: Vector2 = _clear(mid + Vector2(cos(a) * 470.0, 250.0 + sin(a) * 410.0), c.size * 0.8, panel.face) - c.size / 2.0
 				var t := c.create_tween()
 				t.tween_interval(i * 0.022)
 				t.tween_property(c, "position", to, 0.2).set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT)
@@ -287,7 +320,7 @@ static func _doing(d: Node, stage: Node2D, panel: Node2D, kind: String, mid: Vec
 			await d._wait(0.62)
 		_:   # three punches, cracking it further each time
 			for i in 3:
-				var at := mid + Vector2([-230.0, 220.0, 0.0][i], [60.0, -40.0, 30.0][i])
+				var at := _clear(mid + Vector2([-230.0, 220.0, 0.0][i], [60.0, -40.0, 30.0][i]), Vector2(60, 60), panel.face)
 				_cracks(stage, at, 170.0 + i * 90.0)
 				Sfx.play("hit", 1.05 - i * 0.12)
 				Sfx.play("boom", 1.2 - i * 0.15, -7.0)

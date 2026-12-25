@@ -59,7 +59,7 @@ const DEFAULT_SETTINGS := {
 	"near_name": "",                # nearby play with no account signed in: what the others see (screens/nearby.gd)
 	"near_deck": "",                # and the deck last played there
 	"haptics": true,                # phones and controllers: a buzz on big hits and KOs (Game.buzz)
-	"adaptive_music": true,         # the duel's music opens up and layers come in as it heats up (duel.gd _heat_music)
+	"adaptive_music": true,         # layers come in over the duel's music as it heats up (duel.gd _heat_music)
 	"phone_notifications": true,    # Android: invites, the daily reward, results and updates (scripts/push.gd)
 	"battery_saver": true,          # phones: 30 fps and solid panels instead of frosted glass (else 60 fps)
 	"glow_symbols": false,          # colour-blind help: a shape on every glow, not just its colour

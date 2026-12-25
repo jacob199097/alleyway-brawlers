@@ -118,6 +118,9 @@ clan leader's card or the default back):
 | `assets/card_back_<clan tag>.png` | 1054 × 1492 | below |
 | `assets/emblems/<clan>.png` | 512 × 512 | section 2 |
 
+Taking a pack's or a box's background away often takes the dark parts of its art too (it looks half see-through in the shop):
+`python tools/fill_cutout.py --check` finds those, `python tools/fill_cutout.py assets/<clan>_booster.png` makes them solid again.
+
 **Card back**
 ```
 The back of a trading card for the [CLAN NAME] clan of "Alleyway Brawlers": a symmetrical design with the clan's crest ([ITS SYMBOL]) glowing at the centre, an ornate frame of [ITS MATERIAL AND PATTERN, e.g. "green felt and gold casino trim"], neon [CLAN COLOUR] accents, the same design top and bottom. Full bleed to the edges, no text. Style: bold comic-book ink linework with cel shading, gritty grunge texture. Portrait, 1054x1492.
