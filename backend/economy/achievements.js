@@ -10,6 +10,8 @@
  *   avatar  'clan:<clan>' — the clan's emblem (other pictures: free ones, levels, clan mastery; a card you
  *           merely own is not a picture, so the unlocked ones mean something)
  *   back    '<clan>' — that clan's card back on any deck (players.card_back)
+ *   cover   '<style>' — a free variant cover of that style, for a card of their choosing (economy/variants.js); a clan
+ *           achievement's is for one of that clan's
  *
  * Clan achievements are made from the card data (shared/clans.js), so a new clan gets its own
  * without code changes. Matches report what happened through recordMatch (socket/onlineMatch.js);
@@ -26,35 +28,42 @@ const CLUTCH_MORALE = 500;
 // { id, name, desc, stat, target, reward: {karat, dust, title, avatar, back} }
 const BASE = [
     { id: 'first_win',    name: 'First Blood',      desc: 'Win a match.',                             stat: 'wins', target: 1,    reward: { karat: 100, title: 'Brawler' } },
-    { id: 'wins_25',      name: 'Street Fighter',   desc: 'Win 25 matches.',                          stat: 'wins', target: 25,   reward: { karat: 300, title: 'Street Fighter' } },
-    { id: 'wins_100',     name: 'King of the Alley', desc: 'Win 100 matches.',                        stat: 'wins', target: 100,  reward: { karat: 1000, title: 'King of the Alley' } },
+    { id: 'wins_25',      name: 'Street Fighter',   desc: 'Win 25 matches.',                          stat: 'wins', target: 25,   reward: { karat: 300, title: 'Street Fighter', cover: 'newsprint' } },
+    { id: 'wins_100',     name: 'King of the Alley', desc: 'Win 100 matches.',                        stat: 'wins', target: 100,  reward: { karat: 1000, title: 'King of the Alley', cover: 'foil' } },
     { id: 'matches_50',   name: 'Regular',          desc: 'Play 50 matches.',                         stat: 'matches', target: 50, reward: { dust: 200 } },
     { id: 'online_win',   name: 'Real Rival',       desc: 'Beat another player online.',              stat: 'wins_online', target: 1,  reward: { karat: 150 } },
     { id: 'online_25',    name: 'Rival',            desc: 'Beat 25 players online.',                  stat: 'wins_online', target: 25, reward: { dust: 500, title: 'Rival' } },
     { id: 'ranked_win',   name: 'Contender',        desc: 'Win a Ranked match.',                      stat: 'wins_ranked', target: 1,  reward: { karat: 200, title: 'Contender' } },
     { id: 'hard_cpu',     name: 'Machine Breaker',  desc: 'Beat the hard CPU.',                       stat: 'wins_hard_cpu', target: 1, reward: { karat: 200 } },
-    { id: 'flawless',     name: 'Untouchable',      desc: 'Win without losing any Morale.',           stat: 'flawless', target: 1, reward: { dust: 300, title: 'Untouchable' } },
-    { id: 'clutch',       name: 'Comeback Kid',     desc: `Win with ${CLUTCH_MORALE} Morale or less.`, stat: 'clutch', target: 1, reward: { karat: 200, title: 'Comeback Kid' } },
-    { id: 'kos_100',      name: 'Knockout Artist',  desc: "KO 100 of your opponents' characters.",    stat: 'kos', target: 100, reward: { karat: 300, title: 'Knockout Artist' } },
+    { id: 'flawless',     name: 'Untouchable',      desc: 'Win without losing any Morale.',           stat: 'flawless', target: 1, reward: { dust: 300, title: 'Untouchable', cover: 'noir' } },
+    { id: 'clutch',       name: 'Comeback Kid',     desc: `Win with ${CLUTCH_MORALE} Morale or less.`, stat: 'clutch', target: 1, reward: { karat: 200, title: 'Comeback Kid', cover: 'sketch' } },
+    { id: 'kos_100',      name: 'Knockout Artist',  desc: "KO 100 of your opponents' characters.",    stat: 'kos', target: 100, reward: { karat: 300, title: 'Knockout Artist', cover: 'noir' } },
     { id: 'rampage',      name: 'Rampage',          desc: 'KO 5 characters in one match.',            stat: 'best_kos', target: 5, reward: { dust: 200 } },
     { id: 'promote_25',   name: 'Moving Up',        desc: 'Promote 25 characters.',                   stat: 'promotes', target: 25, reward: { dust: 200 } },
     { id: 'awaken',       name: 'Awakening',        desc: 'Awaken your leader.',                      stat: 'awakens', target: 1, reward: { karat: 150 } },
     // Crowd Hype (economy/hype.js)
     { id: 'hype_a',       name: 'Showtime',         desc: 'Reach A Hype in a 1v1 match.',             stat: 'hype_a', target: 1, reward: { karat: 100 } },
     { id: 'hype_s',       name: 'Alley Legend',     desc: 'Reach S Hype in a 1v1 match.',             stat: 'hype_s', target: 1, reward: { dust: 200, title: 'Crowd Favourite' } },
-    { id: 'hype_s_25',    name: 'The Main Event',   desc: 'Reach S Hype in 25 1v1 matches.',          stat: 'hype_s', target: 25, reward: { karat: 500, title: 'The Main Event' } },
+    { id: 'hype_s_25',    name: 'The Main Event',   desc: 'Reach S Hype in 25 1v1 matches.',          stat: 'hype_s', target: 25, reward: { karat: 500, title: 'The Main Event', cover: 'blacklight' } },
     { id: 'packs_10',     name: 'Pack Rat',         desc: 'Open 10 packs.',                           stat: 'packs', target: 10, reward: { dust: 300 } },
     { id: 'packs_50',     name: 'High Roller',      desc: 'Open 50 packs.',                           stat: 'packs', target: 50, reward: { title: 'High Roller', dust: 600 } },
     { id: 'collect_25',   name: 'Collector',        desc: 'Own 25 different cards.',                  stat: 'collection', target: 25, reward: { dust: 300, title: 'Collector' } },
-    { id: 'collect_60',   name: 'Archivist',        desc: 'Own 60 different cards.',                  stat: 'collection', target: 60, reward: { dust: 500, title: 'Archivist' } },
+    { id: 'collect_60',   name: 'Archivist',        desc: 'Own 60 different cards.',                  stat: 'collection', target: 60, reward: { dust: 500, title: 'Archivist', cover: 'sketch' } },
     { id: 'legendary',    name: 'Legend in Hand',   desc: 'Own a Legendary card.',                    stat: 'legendaries', target: 1, reward: { dust: 200 } },
     { id: 'craft_1',      name: 'Craftsman',        desc: 'Craft a card.',                            stat: 'crafted', target: 1, reward: { title: 'Craftsman' } },
     { id: 'craft_legend', name: 'Master Forger',    desc: 'Craft a Legendary card.',                  stat: 'crafted_legendary', target: 1, reward: { karat: 300, title: 'Master Forger' } },
+    // Crew battles (economy/crewBattles.js)
+    { id: 'crew_raid_1',  name: 'On the Offensive', desc: "Win one of your attacks in a crew battle.", stat: 'crew_raids', target: 1, reward: { dust: 150 } },
+    { id: 'crew_stars_30', name: 'Star Taker',      desc: 'Take 30 stars for your crew in crew battles.', stat: 'crew_stars', target: 30, reward: { karat: 400, title: 'Star Taker', cover: 'newsprint' } },
+    { id: 'crew_won_5',   name: 'Street War',       desc: 'Win 5 crew battles you attacked in.',      stat: 'crew_battles_won', target: 5, reward: { karat: 600, title: 'Warlord', cover: 'blacklight' } },
+    // Variant covers (economy/variants.js)
+    { id: 'covers_1',     name: 'First Printing',   desc: 'Put a variant cover on a card.',           stat: 'covers', target: 1, reward: { dust: 100 } },
+    { id: 'covers_10',    name: 'Bagged and Boarded', desc: 'Own 10 variant covers.',                 stat: 'covers', target: 10, reward: { karat: 500, title: 'Cover Collector' } },
     { id: 'daily_7',      name: 'Dedicated',        desc: 'Claim the day 7 daily reward.',            stat: 'daily_weeks', target: 1, reward: { karat: 200, title: 'Dedicated' } },
     // The Daily Puzzle (economy/puzzle.js)
     { id: 'puzzle_1',     name: 'One Turn Left',    desc: 'Solve a Daily Puzzle.',                     stat: 'puzzles', target: 1, reward: { dust: 50 } },
     { id: 'puzzle_25',    name: 'Schemer',          desc: 'Solve 25 Daily Puzzles.',                  stat: 'puzzles', target: 25, reward: { karat: 500, title: 'The Schemer' } },
-    { id: 'puzzle_week',  name: 'Every Angle',      desc: 'Solve the Daily Puzzle 7 days in a row.',  stat: 'puzzle_streak', target: 7, reward: { dust: 300, title: 'Mastermind' } },
+    { id: 'puzzle_week',  name: 'Every Angle',      desc: 'Solve the Daily Puzzle 7 days in a row.',  stat: 'puzzle_streak', target: 7, reward: { dust: 300, title: 'Mastermind', cover: 'sketch' } },
     { id: 'scrap_50',     name: 'Recycler',         desc: 'Scrap 50 cards.',                          stat: 'scrapped', target: 50, reward: { karat: 150 } },
     { id: 'level_10',     name: 'Veteran',          desc: 'Reach level 10.',                          stat: 'level', target: 10, reward: { karat: 300, title: 'Veteran' } },
     { id: 'level_25',     name: 'Old Guard',        desc: 'Reach level 25.',                          stat: 'level', target: 25, reward: { karat: 800, title: 'Old Guard' } },
@@ -62,12 +71,12 @@ const BASE = [
     // Turf Defense (economy/turf.js)
     { id: 'turf_1',       name: 'Turf Defender',    desc: 'Beat a Turf Defense boss with a partner.', stat: 'turf_clears', target: 1, reward: { karat: 200, title: 'Turf Defender' } },
     { id: 'turf_all',     name: 'Block Captain',    desc: 'Beat all four Turf Defense bosses.',       stat: 'turf_bosses', target: 4, reward: { dust: 500, title: 'Block Captain' } },
-    { id: 'turf_nightmare', name: 'Nightmare Slayer', desc: 'Beat a Turf Defense boss on Nightmare.', stat: 'turf_nightmare', target: 1, reward: { dust: 600, title: 'Nightmare Slayer' } },
+    { id: 'turf_nightmare', name: 'Nightmare Slayer', desc: 'Beat a Turf Defense boss on Nightmare.', stat: 'turf_nightmare', target: 1, reward: { dust: 600, title: 'Nightmare Slayer', cover: 'blacklight' } },
     // Story Mode (economy/story.js); each campaign's own title is below, with the clans'
     { id: 'story_1',      name: 'Lights Out',       desc: 'Win a Story Mode mission.',               stat: 'story_chapters', target: 1, reward: { karat: 50 } },
     { id: 'story_all',    name: 'The Lamplighter',  desc: 'Finish all six Story Mode campaigns.',     stat: 'story_campaigns', target: 6, reward: { karat: 500, dust: 500, title: 'The Lamplighter' } },
-    { id: 'story_roads',  name: 'Every Road',       desc: 'Complete 100% of a Story Mode campaign: every mission and both endings.', stat: 'story_full', target: 1, reward: { karat: 300, title: 'Pathfinder' } },
-    { id: 'story_whole',  name: 'The Whole Story',  desc: 'Complete 100% of all six Story Mode campaigns.', stat: 'story_full', target: 6, reward: { karat: 1000, dust: 1000, title: 'The Storyteller' } },
+    { id: 'story_roads',  name: 'Every Road',       desc: 'Complete 100% of a Story Mode campaign: every mission and both endings.', stat: 'story_full', target: 1, reward: { karat: 300, title: 'Pathfinder', cover: 'newsprint' } },
+    { id: 'story_whole',  name: 'The Whole Story',  desc: 'Complete 100% of all six Story Mode campaigns.', stat: 'story_full', target: 6, reward: { karat: 1000, dust: 1000, title: 'The Storyteller', cover: 'foil' } },
 ];
 
 /** "a" or "an" before a word ("an Underworld deck"). */
@@ -83,7 +92,7 @@ async function definitions() {
             reward: { back: c.id, avatar: `clan:${c.id}`, title: `${c.name} Loyalist` } });
         out.push({ id: `clan_${c.id}_50`, name: `${c.name} Legend`, desc: `Win 50 matches with ${article(c.name)} ${c.name} deck.`,
             stat: `wins_clan_${c.id}`, target: 50, clan: c.id,
-            reward: { dust: 500, title: `${c.name} Legend` } });
+            reward: { dust: 500, title: `${c.name} Legend`, cover: 'foil' } });
     }
     const { CAMPAIGNS } = await import('../../shared/story.js');
     for (const c of CAMPAIGNS) {   // (a title and, on the board, the clan's finisher in gold: match profiles' champion)
@@ -183,10 +192,10 @@ async function recordMatch(m) {
         await bump(pool, id, 'promotes', m.promotes || 0);
         await bump(pool, id, 'awakens', m.awakens || 0);
         if (win) {
-            const cpu = String(m.mode || '').startsWith('cpu');   // (cpu, cpu_ranked, cpu_challenge, cpu_ghost)
+            const cpu = String(m.mode || '').startsWith('cpu');   // (cpu, cpu_ranked, cpu_challenge, cpu_ghost, cpu_crew)
             if (!cpu) await bump(pool, id, 'wins_online');
             if (m.mode === 'ranked' || m.mode === 'cpu_ranked') await bump(pool, id, 'wins_ranked');
-            if (m.mode === 'cpu_ranked' || (['cpu', 'cpu_ghost'].includes(m.mode) && m.difficulty === 'hard')) await bump(pool, id, 'wins_hard_cpu');
+            if (m.mode === 'cpu_ranked' || (['cpu', 'cpu_ghost', 'cpu_crew'].includes(m.mode) && m.difficulty === 'hard')) await bump(pool, id, 'wins_hard_cpu');
             if (m.morale >= START_MORALE) await bump(pool, id, 'flawless');
             if (m.morale > 0 && m.morale <= CLUTCH_MORALE) await bump(pool, id, 'clutch');
             if (m.clan && /^[a-z0-9_]+$/.test(m.clan)) await bump(pool, id, `wins_clan_${m.clan}`);

@@ -109,6 +109,7 @@ app.use('/api/seasons', require('./routes/seasons'));   // ranked seasons and th
 app.use('/api/push', require('./routes/push'));   // phone notifications (utils/push.js)
 app.use('/api/news', require('./routes/news').api);   // news emails on or off (utils/news.js)
 app.use('/api/contracts', require('./routes/contracts'));   // contracts in the shop (economy/contracts.js)
+app.use('/api/variants', require('./routes/variants'));   // variant covers: a card's picture printed another way (economy/variants.js)
 app.use('/api/animated', require('./routes/animated'));   // animated cards: crafted for Dust, bought for Contraband (economy/animated.js)
 app.use('/news', require('./routes/news').pages);   // a news email's unsubscribe link
 app.use('/', require('./routes/legal'));   // /privacy, /terms, /delete-account
@@ -158,6 +159,7 @@ const online = createOnlineService(io, {
     settleHype: (playerId, t, { pays, cpu }) => require('./economy/hype').settle(playerId, t, !pays ? 0 : cpu ? cpuShare(cpu) : 1),
     veteranTiers: (playerId, ids) => veterans.tiers(playerId, ids),
     animatedCards: (playerId, ids) => require('./economy/animated').owned(playerId, ids),
+    covers: (playerId, ids) => require('./economy/variants').worn(playerId, ids),
     veteranXp: (playerId, ids) => veterans.xpByCard(playerId, ids),
     veteranKos: (playerId, ids) => veterans.kosByCard(playerId, ids),
     recordVeterans: veterans.record,
@@ -165,6 +167,10 @@ const online = createOnlineService(io, {
     districtGang: territory.gangOf,
     ghosts: ghosts.candidates,   // (nobody in the queue: whose decks could stand in: economy/ghosts.js)
     recordGhost: ghosts.record,
+    beginRaid: (playerId, target) => require('./economy/crewBattles').begin(playerId, target),   // (crew battles: an attack, how it went, a rival met online)
+    undoRaid: (id) => require('./economy/crewBattles').undo(id),
+    finishRaid: (id, how) => require('./economy/crewBattles').finish(id, how),
+    crewStreet: (winnerId, loserId) => require('./economy/crewBattles').street(winnerId, loserId),
     incrementDailyQuest,
     recordDailyWin,
     saveReplay,
@@ -206,6 +212,7 @@ coop = createCoopService(io, {
     checkAchievements: achievements.check,
     veteranTiers: (playerId, ids) => veterans.tiers(playerId, ids),
     animatedCards: (playerId, ids) => require('./economy/animated').owned(playerId, ids),
+    covers: (playerId, ids) => require('./economy/variants').worn(playerId, ids),
     veteranXp: (playerId, ids) => veterans.xpByCard(playerId, ids),
     veteranKos: (playerId, ids) => veterans.kosByCard(playerId, ids),
     recordVeterans: veterans.record,

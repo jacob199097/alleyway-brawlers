@@ -51,6 +51,22 @@ def ease(x, a, b):
     return t * t * (3 - 2 * t)
 
 
+def calm(p, tall):
+    """A bright still picture (snow): the ground under the cards turned down, so they read, as arena3d.gdshader does it for the
+    3D arena. p: the picture, 0 to 1; tall: how much of it there is above and below the screen, as a share of the screen."""
+    h, w = p.shape[:2]
+    y, x = np.mgrid[0:h, 0:w].astype(np.float32)
+    x, y = (x + 0.5) / w, ((y + 0.5) / h - 0.5) * tall + 0.5
+    b = (np.abs(x - 0.5625) / 0.335) ** 3 + (np.abs(y - 0.405) / 0.43) ** 3
+    table = 1.0 - ease(b ** (1 / 3), 0.45, 1.35)
+    inside = p[(b < 0.6)]
+    much = 0.38 * ease(float((inside @ np.array([0.299, 0.587, 0.114], np.float32)).mean()), 0.27, 0.50)
+    l = p.max(-1)
+    p = p * (1.0 - much * (0.35 + 0.65 * ease(l, 0.05, 0.6)) * table)[..., None] ** np.array([1.18, 1.05, 0.72], np.float32)   # (snow in the shade is blue)
+    q = (x - 0.53) ** 2 + ((y - 0.44) * 0.86) ** 2
+    return p * (1.0 - much * 0.9 * ease(q * 1.9, 0.16, 0.85))[..., None]
+
+
 def film_curve(c):
     """Linear light to a picture: soft in the highlights, deep in the blacks, colours kept strong when bright."""
     a, b, cc, d, e = 2.51, 0.03, 2.43, 0.59, 0.14

@@ -11,6 +11,7 @@ extends "res://scripts/ui/stage_3d.gd"
 const Arena := preload("res://scripts/duel/arena_3d.gd")
 const Props := preload("res://scripts/duel/arena_props.gd")
 const Touch := preload("res://scripts/duel/arena_touch.gd")
+const Holiday := preload("res://scripts/holiday.gd")
 const EYE := [0.0, 8.0, 8.9]
 const LOOK := [0.0, 0.0, 0.35]
 const FOV := 42.0
@@ -26,6 +27,7 @@ signal shown
 var props: Node2D
 var touch: Node                      # what a click does (arena_touch.gd)
 var _id := ""
+var _reel := ""                      # which film and set of it: _id, or its own for the time of the year (scripts/holiday.gd)
 var _names: Array = []
 var _light := {}
 var _grade: ShaderMaterial
@@ -46,8 +48,9 @@ static func wanted(id: String) -> bool:
 
 ## Start loading an arena before its match (the roulette has landed on it).
 static func warm(id: String) -> void:
-	if wanted(id) and not ResourceLoader.has_cached(set_path(id)):
-		ResourceLoader.load_threaded_request(set_path(id))
+	var file := set_path(Holiday.film(id))
+	if wanted(id) and not ResourceLoader.has_cached(file):
+		ResourceLoader.load_threaded_request(file)
 
 
 ## names: the three objects round the board (data/arenas.json "props").
@@ -56,11 +59,12 @@ static func open(id: String, names := [], light := {}) -> TextureRect:
 		return null
 	var a := Arena.new()
 	a._id = id
+	a._reel = Holiday.film(id)
 	a._names = names
 	a._light = light
 	a._build()
 	a.modulate.a = 0.0
-	a._want(set_path(id))
+	a._want(set_path(a._reel))
 	a._want_film()
 	return a
 
@@ -68,13 +72,21 @@ static func open(id: String, names := [], light := {}) -> TextureRect:
 func _want_film() -> void:
 	if _filmed():
 		for k in REELS:
-			if ResourceLoader.exists(FILM % [_id, REELS[k]]):
-				_want(FILM % [_id, REELS[k]])
+			if ResourceLoader.exists(FILM % [_reel, REELS[k]]):
+				_want(FILM % [_reel, REELS[k]])
+
+
+func _about(id: String) -> Dictionary:
+	return Holiday.place(id, super(id)) if _reel != id else super(id)
+
+
+func _set_file(id: String) -> String:
+	return set_path(_reel if id == _id else id)
 
 
 ## Has it been filmed (its light all in a picture), or is it lit here?
 func _filmed() -> bool:
-	return ResourceLoader.exists(FILM % [_id, ".webp"])
+	return ResourceLoader.exists(FILM % [_reel, ".webp"])
 
 
 func _build() -> void:
@@ -110,11 +122,11 @@ func _roll(about: Dictionary) -> void:
 		var m := ShaderMaterial.new()
 		m.shader = preload("res://shaders/film3d.gdshader")
 		for k in ["pic", "back", "lamps", "marks"]:
-			var f: String = FILM % [_id, REELS["moves" if moving and k == "pic" else k]]
+			var f: String = FILM % [_reel, REELS["moves" if moving and k == "pic" else k]]
 			if ResourceLoader.exists(f):
 				m.set_shader_parameter(k, load(f))
 		m.set_shader_parameter("moves", moving)
-		m.set_shader_parameter("behind", 1.0 if ResourceLoader.exists(FILM % [_id, REELS.back]) else 0.0)
+		m.set_shader_parameter("behind", 1.0 if ResourceLoader.exists(FILM % [_reel, REELS.back]) else 0.0)
 		m.set_shader_parameter("seen", _seen(table, OVER, float(table.get("shape", SHAPE))))
 		m.set_shader_parameter("still", 1.0 if Game.photosafe() else 0.0)
 		m.set_shader_parameter("rain", 1.0 if str(about.get("weather", "")) == "rain" else 0.0)

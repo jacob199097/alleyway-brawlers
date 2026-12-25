@@ -88,6 +88,7 @@ const AttackArrow := preload("res://scripts/duel/attack_arrow.gd")
 const Tutorial := preload("res://scripts/duel/tutorial.gd")
 const Puzzle := preload("res://scripts/duel/puzzle.gd")
 const Keywords := preload("res://scripts/keywords.gd")
+const Holiday := preload("res://scripts/holiday.gd")   # (the arenas at a time of the year)
 const GhostLook := preload("res://scripts/ui/ghost_look.gd")   # (another player's deck, played by the CPU)
 const Weight := preload("res://scripts/duel/weight_fx.gd")   # (how hard a card lands, and on what)
 const ArenaRoulette := preload("res://scripts/ui/arena_roulette.gd")
@@ -116,10 +117,11 @@ const Hype := preload("res://scripts/duel/hype.gd")     # the crowd's meter besi
 const Coach := preload("res://scripts/duel/coach.gd")   # tips in a new player's first matches
 const Forecast := preload("res://scripts/duel/forecast.gd")   # (what an attack would do, shown on its targets while you aim)
 const ForecastTag := preload("res://scripts/duel/forecast_tag.gd")
+const LeaderHurt := preload("res://scripts/duel/leader_hurt.gd")   # (leaders show what they've been through)
 ## What a match can sound like, read while it opens
 const SOUNDS := ["draw", "whoosh", "slam", "hit", "heavy", "thump", "debris", "damage", "ko", "anvil", "promote", "shimmer", "airdrop", "gunshot",
 	"glass_smash", "effect", "heartbeat", "set", "flip", "click", "hover", "down", "ambush", "legendary", "boom", "riser", "heal", "cleanse", "karat",
-	"phase_deployment", "phase_brawl", "phase_regroup", "turn_yours", "turn_theirs", "combo", "phase", "neon_buzz", "error", "fire_roar", "laser",
+	"phase_deployment", "phase_brawl", "phase_regroup", "turn_yours", "turn_theirs", "combo", "phase", "neon_buzz", "error", "tear", "fire_roar", "laser",
 	"laser_beam", "lockon", "ignite", "creak", "cannon", "splash", "coin_flip", "coin_land", "dice_roll", "dice_land", "shuffle", "achievement"]
 const COOP_BOSS_K := 0.74   # the boss's board is bigger than yours and your ally's
 const REPLAY_GAP := 0.35   # seconds between moves when watching a replay
@@ -210,6 +212,7 @@ var _spectating := false  # watching a friend's match live (mp:spectate): their 
 var _names := {}          # side -> name, for a spectator's texts
 var _chosen_back := {"player": "", "opponent": ""}   # side -> card back the player chose ("" = their clan's)
 var _vets := {}   # side -> that player's veteran cards {card id: tier} (the match's profiles): their marks
+var _covers := {}  # side -> the variant covers that player's cards wear {card id: style} (the profiles' covers)
 var _anims := {}   # side -> that player's animated cards {card id: true} (the match's profiles' anim): they move
 var _vet_kos := {}   # side -> that player's cards' knockouts {card id: kos} (the profiles' vet_kos, counted on here: _count_ko)
 var _ko_by := {}   # whose attack it is: {side, id}
@@ -310,6 +313,7 @@ var _turf: TurfShow = null # its cutscenes, plate and intel (scripts/duel/turf_s
 
 func _ready() -> void:
 	randomize()
+	CardView.cover_uids.clear()
 	CardView.anim_uids.clear()   # (a new table: whose cards move is this match's)
 	CardView.scene_light = Color(0, 0, 0, 0)   # (and its light is this arena's, below)
 	CardView.depth_at = _depth   # (and its table perspective: the far rows smaller)
@@ -334,7 +338,7 @@ func _ready() -> void:
 			arena_id = "rooftop" if roof else "alley"
 		elif arena_id == "" and str(Game.duel_setup.get("mode", "")) != "tutorial":
 			arena_id = ArenaRoulette.random_id()
-		arena = ArenaRoulette.find(arena_id)
+		arena = Holiday.dress(ArenaRoulette.find(arena_id))
 		if not arena.is_empty():
 			bg = "res://assets/" + str(arena.image)
 			_ambience = str(arena.get("ambience", "city_rain"))   # (rain only where it rains)
@@ -367,7 +371,7 @@ func _ready() -> void:
 		_setup_ffa_sides(online_start)
 		if crossroads and ResourceLoader.exists("res://assets/arena_ffa.jpg"):   # the crossroads, covering the screen
 			var mat := TextureRect.new()
-			mat.texture = UI.tex("arena_ffa.jpg")
+			mat.texture = UI.tex(Holiday.picture("arena_ffa.jpg"))
 			var px := UI.tex_size(mat.texture)
 			# Scaled so it covers the screen with its manhole at FFA_MID
 			var k := maxf(maxf(FFA_MID.x / FFA_MANHOLE.x, (1920.0 - FFA_MID.x) / (px.x - FFA_MANHOLE.x)),
@@ -424,6 +428,9 @@ func _ready() -> void:
 			_anims[side] = {}
 			for id in pa:
 				_anims[side][str(id)] = true
+		var pc = profs[side].get("covers") if profs[side] is Dictionary else null
+		if pc is Dictionary:
+			_covers[side] = pc
 		if profs[side] is Dictionary:
 			_profiles[side] = profs[side]
 		var sc = profs[side].get("showcase") if profs[side] is Dictionary else null
@@ -575,6 +582,7 @@ func _make_leader_views() -> void:
 			Finisher.warm(_clan_key(l))
 			UI.VeteranLook.warm(_vets.get(side, {}), _clan_key(l))
 			_leader_seen[side] = l
+			_hurt(side)
 
 
 func _exit_tree() -> void:
@@ -709,7 +717,7 @@ func _match_intro(effect_title := "") -> void:
 			var sc := CardDB.get_card(str(id))
 			if sc.is_empty():
 				continue
-			var tile := CardTile.make(sc, Vector2(64, 90))
+			var tile := CardTile.make(sc.merged({"cover": str(_covers.get(side, {}).get(str(id), ""))}), Vector2(64, 90))
 			tile.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			tiles.add_child(tile)
 		if tiles.get_child_count() > 0:
@@ -1050,6 +1058,10 @@ func _start_tips(start: Dictionary) -> void:
 		var left := int(ct.get("matches_left", 1))
 		told.append(["CONTRACT  ·  %d KARAT" % int(ct.get("payout", 0)), "%s%s.\n%s" % [str(ct.get("text", "")), " (and win)" if ct.get("win", false) else "",
 			"Do it in this match to get paid." if left <= 1 else "Do it in this match or the next %d to get paid." % (left - 1)], GOLD])
+	if start.get("raid") is Dictionary:   # (an attack in the week's crew battle: backend/economy/crewBattles.js)
+		var need: Array = start.raid.get("stars", [2000, 4000])
+		told.append(["CREW BATTLE  ·  %s" % str(start.raid.get("crew", {}).get("name", "")).to_upper(),
+			"Win for a star: two with %d Morale left, three with %d or more." % [int(need[0]), int(need[1])], RED])
 	var twist := _twist_of()
 	if not twist.is_empty():
 		told.append(["TWIST  ·  %s" % str(twist.get("name", "")).to_upper(), str(twist.get("text", "")), GOLD])
@@ -1702,6 +1714,7 @@ func _build_from_view() -> void:
 		p.shown = float(s.morale)
 		p.morale.text = str(int(s.morale))
 		p.bar.size.x = p.bar.get_parent().size.x * clampf(float(s.morale) / _max_morale(side), 0.0, 1.0)
+		_hurt(side)
 	_ui.turn_num.text = "TURN %d" % duel.turn
 	CardView.turn_now = int(duel.turn)
 	_say_turn(_turn_text(duel.active == "player"))
@@ -2468,7 +2481,7 @@ func _find_neon(tex: Texture2D, to_screen: Callable) -> Array:
 	if tex == null:
 		return []
 	var zone := 160
-	var cells = _neon_zones().get(tex.resource_path.get_file())
+	var cells = _neon_zones().get(Holiday.plain(tex.resource_path.get_file()))
 	if not cells is Array:   # (a picture the tool hasn't seen: look at the picture itself)
 		cells = _neon_cells(tex, zone)
 	var out: Array = []
@@ -7775,6 +7788,8 @@ func _finish_match(won: bool) -> void:
 	for key in _damage_log:
 		if _mvp_score(_damage_log[key]) > 0 and (mvp.is_empty() or _mvp_score(_damage_log[key]) > _mvp_score(mvp)):   # (a card that only brawled isn't one)
 			mvp = _damage_log[key]
+	if mvp.get("card") is Dictionary:   # (in its owner's cover)
+		mvp.card = (mvp.card as Dictionary).merged({"cover": str(_covers.get(str(mvp.get("owner", "")), {}).get(str(mvp.card.get("id", "")), ""))}, true)
 	var snap: Texture2D = _end_snap
 	if snap == null and DisplayServer.get_name() != "headless":
 		snap = ImageTexture.create_from_image(get_viewport().get_texture().get_image())
@@ -7811,6 +7826,7 @@ func _finish_match(won: bool) -> void:
 		Game.match_result.mastery = _over.get("mastery")
 		Game.match_result.veterans = _over.get("veterans", [])   # cards that reached a new veteran tier
 		Game.match_result.turf = _over.get("turf")               # the turf map influence won
+		Game.match_result.crew_battle = _over.get("crew_battle") # an attack in the week's crew battle, or a rival of it met online
 		Game.match_result.contract = _over.get("contract")       # their contract: done, or how many matches it has left
 		if _over.get("hype") is Dictionary and _hype:           # the crowd's best, as the server counted it, and the Karat it paid
 			Game.match_result.hype = _hype.rank_of(str(_over.hype.get("letter", ""))).merged({"karat": int(_over.hype.get("karat", 0))})
@@ -7883,6 +7899,7 @@ func _new_view(c: Dictionary, side: String, up: bool) -> CardView:
 	v.vets = _vets.get(side, {})
 	v.vet_kos = _vet_kos.get(side, {})   # (the same dictionary: it's counted on in _count_ko)
 	v.anims = _anims.get(side, {})
+	v.covers = _covers.get(side, {})
 	v.setup(c, side, up)
 	v.scale = Vector2.ONE * v.board_scale   # (starts at its board's size: FFA opponents' are smaller)
 	v.set_back(_back_for(side), CardDB.back_style(_back_clan(side)))
@@ -9426,6 +9443,7 @@ func _show_detail(c: Dictionary, live_stats := [], live_status := []) -> void:
 		for style in CardDB.BACK_STYLES.values():
 			_ui.detail_art.material.set_shader_parameter(style, 1.0 if style == _detail_spin else 0.0)
 		UI.rarity_fx(_ui.detail_art.material, 1)
+		UI.cover_fx(_ui.detail_art.material, "", {})
 		_ui.detail_art.texture = _back_for("player") if mine else null
 		_ui.detail_title.text = ""
 		_ui.detail_kind.text = ""
@@ -9439,6 +9457,7 @@ func _show_detail(c: Dictionary, live_stats := [], live_status := []) -> void:
 	_ui.detail_art.texture = tex if tex else back
 	var dm: ShaderMaterial = _ui.detail_art.material
 	UI.rarity_fx(dm, int(c.get("rarity", 1)) if tex else 1, 0.37, c if tex and CardView.anim_uids.get(int(c.get("uid", -1)), false) else {})
+	UI.cover_fx(dm, str(CardView.cover_uids.get(int(c.get("uid", -1)), "")) if tex else "", c)
 	# A clan back moves here too, like on the field (the Nebula galaxy turns, the Militia radar sweeps)
 	_detail_spin = CardDB.back_style(_back_clan(str(c.back_side))) if not tex and c.has("back_side") else ""
 	for style in CardDB.BACK_STYLES.values():
@@ -9487,6 +9506,7 @@ func _show_idle() -> void:
 	var tex := CardDB.art_for(c)
 	_ui.detail_art.texture = tex if tex else _back_for(side)
 	UI.rarity_fx(_ui.detail_art.material, int(c.get("rarity", 1)) if tex else 1, 0.37, c if tex and CardView.anim_uids.get(int(c.get("uid", -1)), false) else {})
+	UI.cover_fx(_ui.detail_art.material, str(CardView.cover_uids.get(int(c.get("uid", -1)), "")) if tex else "", c)
 	_detail_spin = ""
 	for style in CardDB.BACK_STYLES.values():
 		_ui.detail_art.material.set_shader_parameter(style, 0.0)
@@ -9624,11 +9644,41 @@ func _build_panel(side: String, p: Panel, display_name: String, avatar: String, 
 		"flash": flash, "shown": float(DuelState.START_MORALE), "base": p.position, "pic": av}
 
 
+## A side's leader shows what it's been through (leader_hurt.gd): its card, wherever it is by now, and the picture on its
+## plate. was: the Morale it had, when it has just changed (-1: a board being put back).
+func _hurt(side: String, was := -1.0) -> void:
+	if not _panels.has(side):
+		return
+	var full := maxf(1.0, _max_morale(side))
+	var share := clampf(float(_panels[side].shown) / full, 0.0, 1.0)
+	var whose := hash(side) % 997 + hash(str(_leader_seen.get(side, {}).get("id", ""))) % 991
+	var mats: Array[ShaderMaterial] = []
+	for which in ["pic", "tag_pic"]:
+		var pic := LeaderHurt.plate(_panels[side].get(which))
+		if pic:
+			LeaderHurt.apply(pic, share, whose, true)
+			mats.append(pic)
+	var on: Array = [leaders.get(side)]
+	for other in field:                      # (awake: on the field, whoever's it stands on)
+		for slot in field[other]:
+			on.append(field[other][slot])
+	var uid := int(_leader_seen.get(side, {}).get("uid", -1))
+	for v in on:
+		if v != null and is_instance_valid(v) and v is CardView and uid >= 0 and v.uid == uid:
+			LeaderHurt.apply(v.face_material(), share, whose)
+			mats.append(v.face_material())
+	if was >= 0.0 and share > 0.0 and LeaderHurt.marks(share) > LeaderHurt.marks(clampf(was / full, 0.0, 1.0)):
+		Sfx.play("tear", randf_range(0.9, 1.1), -4.0)
+		for m in mats:
+			LeaderHurt.fresh(self, m)
+
+
 func _set_morale(side: String, value: int) -> void:
 	_tension.call_deferred()
 	var p: Dictionary = _panels[side]
 	var from: float = p.shown
 	p.shown = float(value)
+	_hurt(side, from)
 	var label: Label = p.morale
 	var t := create_tween().set_parallel().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	t.tween_method(func(x: float): label.text = str(int(x)), from, float(value), 0.7)
@@ -10723,6 +10773,7 @@ func _zoom_hovered() -> bool:
 	zc.live_status = _live_statuses(v)   # (the zoom explains its statuses too: DOWNED, STASIS, ...)
 	zc.veteran = v.veteran   # (its owner's frame, not yours)
 	zc.anim = v.animated   # (and its owner's animated version)
+	zc.cover = v.cover     # (and the variant cover they put on it)
 	if _vet_xp.has(v.side) and not v.card.get("token", false):
 		zc.vet_xp = int(_vet_xp[v.side].get(str(v.card.get("id", "")), 0))   # (and its owner's card XP)
 	if _vet_kos.has(v.side) and not v.card.get("token", false):
@@ -11633,6 +11684,8 @@ func _build_my_tag(players: Dictionary) -> void:
 	av.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	UI.season_border(av, prof.get("border_tier", Game.player.get("border_tier")), 52.0)
 	tag.add_child(av)
+	if _panels.has("player"):
+		_panels.player.tag_pic = av   # (hurt with the one on your panel)
 	var n := _label(20, Color.WHITE, true)
 	n.text = str(prof.get("username", Game.player.get("username", "YOU"))).to_upper().left(14)
 	n.position = Vector2(68, 4)
@@ -11709,7 +11762,7 @@ func _build_plate(side: String, p: Panel, prof: Dictionary, accent: Color) -> vo
 	flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	p.add_child(flash)
 	_panels[side] = {"root": p, "morale": morale, "bar": bar, "auth": auth, "piles": piles,
-		"flash": flash, "shown": float(DuelState.START_MORALE), "base": p.position, "accent": accent}
+		"flash": flash, "shown": float(DuelState.START_MORALE), "base": p.position, "accent": accent, "pic": av}
 
 
 ## An opponent's colour (their plate's): red, orange, violet. You: blue.

@@ -86,6 +86,7 @@ func run(download := true) -> Dictionary:
 	out.reachable = true
 	var m: Dictionary = r.data
 	out.version = m.get("client", {})
+	out.holiday = m.get("holiday")
 	if not download:
 		return out
 	DirAccess.make_dir_recursive_absolute(DIR + "/cards")

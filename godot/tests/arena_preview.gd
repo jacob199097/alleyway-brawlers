@@ -7,12 +7,20 @@ extends Node
 ## touch: everything in it that can be touched is, then a picture a moment after. bare: only the arena. match: a few turns in, both sides played by the CPU's rules (with --no-intro --autoplay).
 
 const Arena := preload("res://scripts/duel/arena_3d.gd")
+const Holiday := preload("res://scripts/holiday.gd")
 var _out := "."
 
 
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	_out = args[0]
+	for a in args:                 # (--season=winter: with the packs in builds/holiday, tools/make_holiday.mjs)
+		if a.begins_with("--season="):
+			Holiday.on = a.trim_prefix("--season=")
+			var from := ProjectSettings.globalize_path("res://").path_join("../builds/holiday")
+			for f in DirAccess.get_files_at(from):
+				if f.begins_with(Holiday.on + "_"):
+					ProjectSettings.load_resource_pack(from.path_join(f), false)
 	for id in args.slice(2):
 		if id.begins_with("--"):
 			continue

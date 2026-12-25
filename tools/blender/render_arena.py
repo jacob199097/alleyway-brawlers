@@ -2,6 +2,7 @@
 # (arena_3d.gd), given the comic's ink and paint (develop.py), and laid back over the same shapes in the game (film3d.gdshader). How a place is lit and what
 # its floor has been through is its line in LOOKS, below. Files: assets/film/<arena>*.webp|png|jpg, assets/models/set_<arena>.glb.
 #   blender --background --factory-startup --python tools/blender/render_arena.py -- <folder> <size: 1> <full|quick|look|spots|flat> <arena>...
+# <arena>@winter, <arena>@halloween: the same place at that time of the year (set_season.py): its files are <arena>_winter...
 import json
 import math
 import os
@@ -18,6 +19,7 @@ import develop                              # noqa: E402
 import film                                 # noqa: E402
 import make_sets                            # noqa: E402
 import set_fine                             # noqa: E402
+import set_season                           # noqa: E402
 
 ROOT = film.ROOT
 EYE, AT, FOV, ASIDE = (0.0, 8.0, 8.9), (0.0, 0.0, 0.35), 42.0, 0.222      # (arena_3d.gd's: Godot's axes)
@@ -135,6 +137,9 @@ def under_cards(name, mid, size, look):
         inside |= (np.hypot(x, y) < 1) & (mid[:, 2] + size[:, 2] / 2 < 0.2)
     if p[1] in ("rock", "soil", "brick", "sand", "blocks", "concrete"):
         inside &= size.max(1) > 0.13
+    if look.get("buried") and p[0] == "S" and len(p) < 4 and p[1] != "snow":    # (deep snow: nothing small lies on top of it anywhere)
+        top = mid[:, 2] + size[:, 2] / 2
+        inside |= (top < 0.12) & (top > -0.3) & (size.max(1) < 0.45) & (np.abs(mid[:, 0]) < 12)
     return inside
 
 
@@ -509,9 +514,14 @@ def arena(name, about, names, out, k, only):
     import set_places
     t0 = time.time()
     bpy.ops.wm.read_factory_settings(use_empty=True)
+    name, _, season = name.partition("@")
     s = set_places.make_set(name)
     look = dict(LOOKS.get(name, {}))
-    set_fine.fine(s, name, rays(about.get("table", {})), TABLE + (), keep=[(p[0], -p[1], 0.55) for p in about.get("table", {}).get("props") or PLACES])
+    keep = [(p[0], -p[1], 0.55) for p in about.get("table", {}).get("props") or PLACES]
+    set_fine.fine(s, name, rays(about.get("table", {})), TABLE + (), keep=keep)
+    if season:
+        look = set_season.look(name, season, look)
+        set_season.dress(s, name, season, rays(about.get("table", {})), TABLE + (), keep)
     if look.get("apron"):                                                    # (more ground, where the picture sees past the set's edge)
         s.ground(make_sets.S(*look["apron"]), -45, -16, 45, 45, -0.25, 0.12, 1.0, 1.5)
     table = about.get("table", {})
@@ -547,6 +557,10 @@ def arena(name, about, names, out, k, only):
     for o in swims:
         o.hide_render = True
     print("%s: built in %.1f s, %d faces" % (name, time.time() - t0, sum(len(o.data.polygons) for o in got.back + got.stands + got.moves)), flush=True)
+    koi = "koi" in alive(name)
+    when = json.load(open(os.path.join(ROOT, "godot", "data", "holidays.json"), encoding="utf-8"))[season] if season else {}
+    snowed = when.get("weather") == "snow" and name not in when["inside"]
+    name += "_" + season if season else ""
     w, h, pen = int(W * k), int(H * k), min(k, 1.0 + (k - 1.0) * 0.3)          # (filmed bigger than life, its lines and brush stay fine)
     pic = lambda n: os.path.join(out, n)                                    # noqa: E731
     if only == "look":                                                      # (one picture to judge it by, moving things in it)
@@ -559,11 +573,12 @@ def arena(name, about, names, out, k, only):
 
     def flat():                                                             # (the still picture; where the game's own koi swim over it, none of the set's)
         for o in swims:
-            o.hide_render = "koi" in alive(name)
+            o.hide_render = koi
         for o in got.things:                                                # (the game stands those three in front of a still one itself)
             o.hide_render = True
         a = shoot(name, 2880, 1920, 1280 / 1080, table, got.back + got.stands + got.moves, got.things, 72, out)
-        develop.write(pic(name + "_flat.jpg"), burnt(develop.develop(a, {**look, "span": (1.5 / SHAPE * 1280 / 1080 / OVER, 1280 / 1080 / OVER)}, 1.1), a, got, table, 1280 / 1080), 90)
+        p = burnt(develop.develop(a, {**look, "span": (1.5 / SHAPE * 1280 / 1080 / OVER, 1280 / 1080 / OVER)}, 1.1), a, got, table, 1280 / 1080)
+        develop.write(pic(name + "_flat.jpg"), develop.calm(p, 1280 / 1080) if snowed else p, 90)
         spots(got, table, a, pic(name + "_spots.json"))
     if only == "flat":                                                      # (that one again)
         flat()
@@ -608,7 +623,7 @@ def main():
     places = json.load(open(os.path.join(ROOT, "godot", "data", "stage.json"), encoding="utf8"))["places"]
     names = {a["id"]: a.get("props", []) for a in json.load(open(os.path.join(ROOT, "godot", "data", "arenas.json"), encoding="utf8"))}
     for name in args[3:]:
-        arena(name, places.get(name, {}), names.get(name, []), out, k, only)
+        arena(name, places.get(name.split("@")[0], {}), names.get(name.split("@")[0], []), out, k, only)
 
 
 # How each place is lit and what its floor has been through (film.py reads these).

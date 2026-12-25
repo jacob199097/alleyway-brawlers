@@ -1,0 +1,169 @@
+'use strict';
+
+/**
+ * VARIANT COVERS
+ * A card's picture printed another way: noir, pencils, newsprint, blacklight, gold foil. The styles, their prices and which
+ * mastery levels give one are in godot/data/variants.json, which the game reads too; the printing itself is a shader, so
+ * every card (new ones too) can have every cover. A player's copies of a card wear the cover they put on it, in their
+ * collection and in their matches (both players see it: the match profiles' `covers`). Only a look.
+ *
+ * Getting one, always for a card the player has:
+ *   - for Contraband (price, by rarity), any style that's sold; a day's FEATURED ones cost less (UTC, the same for everyone);
+ *   - with a free cover (a token): some achievements (reward.cover, economy/achievements.js) and clan mastery levels
+ *     (economy/mastery.js) each give one of a style, for a card of the player's choosing (of that clan, for a clan's).
+ *     Tokens aren't stored: they're what the player has unlocked, less those a cover was taken with (variant_cards.source),
+ *     so what was unlocked before there were covers counts, and none can be used twice.
+ * A cover is never scrapped, traded or sold, and stays when copies of the card are scrapped.
+ */
+
+const fs = require('fs');
+const path = require('path');
+const { pool } = require('../db/pool');
+const { bump } = require('./counters');
+const { featured: shuffled } = require('./animated');
+
+const DATA = JSON.parse(fs.readFileSync(path.join(__dirname, '../../godot/data/variants.json'), 'utf8'));
+const STYLES = DATA.styles;
+const SOLD = Object.keys(STYLES).filter(s => STYLES[s].buy);
+
+const dayNumber = (now = Date.now()) => Math.floor(now / 86400000);
+const secondsToNextDay = (now = Date.now()) => Math.ceil(((dayNumber(now) + 1) * 86400000 - now) / 1000);
+
+class VariantError extends Error {}
+
+const validId = (id) => typeof id === 'string' && /^[a-z0-9_]{1,64}$/.test(id);
+const validStyle = (s) => typeof s === 'string' && Object.hasOwn(STYLES, s);
+const priceOf = (rarity) => DATA.price[rarity] || DATA.price[1];
+
+/** The cards that can wear a cover: every one but tokens. {gameId: {rarity, clan, name}} */
+async function coverable() {
+    const { CARD_CATALOG } = await import('../../shared/cards.js');
+    const out = {};
+    for (const [id, c] of Object.entries(CARD_CATALOG)) if (!c.token) out[id] = { rarity: Number(c.rarity) || 1, clan: c.clan, name: c.name };
+    return out;
+}
+
+/** Today's covers in the shop, at less than their price: [{card, style, price, full}] (every sold style in turn). */
+function featured(cards, day = dayNumber()) {
+    return shuffled(Object.keys(cards), day * 7 + 3).slice(0, DATA.featured).map((card, i) => {
+        const full = priceOf(cards[card].rarity);
+        return { card, style: SOLD[(i + day) % SOLD.length], price: Math.ceil(full * (1 - DATA.off)), full };
+    });
+}
+
+/** The free covers a player has earned and not used yet: [{source, style, clan, name}] (name: what earned it). */
+async function tokens(playerId, client = pool) {
+    const achievements = require('./achievements');
+    const mastery = require('./mastery');
+    const [defs, { rows: got }, { rows: levels }, { rows: used }] = [
+        await achievements.definitions(),
+        await client.query('SELECT achievement_id FROM player_achievements WHERE player_id = $1', [playerId]),
+        await client.query('SELECT clan, xp FROM clan_mastery WHERE player_id = $1 ORDER BY clan', [playerId]),
+        await client.query("SELECT source FROM variant_cards WHERE player_id = $1 AND source LIKE 'token:%'", [playerId]),
+    ];
+    const have = new Set(got.map(r => r.achievement_id));
+    const gone = new Set(used.map(r => r.source));
+    const out = defs.filter(a => a.reward.cover && have.has(a.id))
+        .map(a => ({ source: `token:${a.id}`, style: a.reward.cover, clan: a.clan || null, name: a.name }));
+    for (const r of levels) out.push(...await mastery.covers(r.clan, r.xp));
+    return out.filter(t => validStyle(t.style) && !gone.has(t.source));
+}
+
+/** The achievements still to earn that give a free cover: [{style, clan, name, desc}] (the mastery levels that do are in the data). */
+async function ways(playerId) {
+    const { rows } = await pool.query('SELECT achievement_id FROM player_achievements WHERE player_id = $1', [playerId]);
+    const have = new Set(rows.map(r => r.achievement_id));
+    return (await require('./achievements').definitions()).filter(a => a.reward.cover && !have.has(a.id))
+        .map(a => ({ style: a.reward.cover, clan: a.clan || null, name: a.name, desc: a.desc }));
+}
+
+/** GET /api/variants: the player's covers, the free ones they may still pick, how to earn more, and the shop's today. */
+async function overview(playerId) {
+    const [cards, { rows }, free, more] = [
+        await coverable(),
+        await pool.query('SELECT card_id AS card, style, worn FROM variant_cards WHERE player_id = $1 ORDER BY acquired_at', [playerId]),
+        await tokens(playerId),
+        await ways(playerId),
+    ];
+    return { owned: rows, tokens: free, ways: more, featured: featured(cards), resetsIn: secondsToNextDay() };
+}
+
+/** What a player's cards wear: {gameId: style} (all, or only these ids: a match's deck). */
+async function worn(playerId, cardIds = null) {
+    if (!playerId) return {};
+    const { rows } = cardIds
+        ? await pool.query('SELECT card_id, style FROM variant_cards WHERE player_id = $1 AND worn AND card_id = ANY($2::text[])',
+            [playerId, [...new Set(cardIds)].filter(validId)])
+        : await pool.query('SELECT card_id, style FROM variant_cards WHERE player_id = $1 AND worn', [playerId]);
+    return Object.fromEntries(rows.filter(r => validStyle(r.style)).map(r => [r.card_id, r.style]));
+}
+
+/** Take a cover: how = {contraband: true} (its price today) or {token: source}. It goes on the card at once. */
+async function acquire(playerId, card, style, { token = null } = {}) {
+    const cards = await coverable();
+    const about = validId(card) && Object.hasOwn(cards, card) ? cards[card] : null;
+    if (!about) throw new VariantError("That card can't have a cover.");
+    if (!token && !validStyle(style)) throw new VariantError("There's no such cover.");
+    if (!token && !STYLES[style].buy) throw new VariantError(`${STYLES[style].name} covers are never sold: they're earned.`);
+    const client = await pool.connect();
+    try {
+        await client.query('BEGIN');
+        const { rows: [p0] } = await client.query('SELECT contraband FROM players WHERE id = $1 FOR UPDATE', [playerId]);   // (one at a time)
+        if (!p0) throw new VariantError('Log in again.');
+        let source = 'contraband', cost = 0;
+        if (token) {
+            const t = (await tokens(playerId, client)).find(x => x.source === token);
+            if (!t) throw new VariantError("You've used that free cover already.");
+            if (t.clan && t.clan !== about.clan) throw new VariantError("That free cover is for one of its own clan's cards.");
+            style = t.style;
+            source = t.source;
+        } else {
+            cost = featured(cards).find(f => f.card === card && f.style === style)?.price ?? priceOf(about.rarity);
+        }
+        const { rows: [own] } = await client.query(
+            'SELECT pi.quantity FROM player_inventory pi JOIN cards c ON c.id = pi.card_id WHERE pi.player_id = $1 AND c.art_url = $2', [playerId, card]);
+        if (!(own?.quantity > 0)) throw new VariantError(`Find or craft ${about.name} first: a cover is for a card you have.`);
+        const { rows: [has] } = await client.query('SELECT 1 FROM variant_cards WHERE player_id = $1 AND card_id = $2 AND style = $3', [playerId, card, style]);
+        if (has) throw new VariantError(`You already have the ${STYLES[style].name} ${about.name}.`);
+        if (cost > 0) {
+            const { rows: [p] } = await client.query(
+                'UPDATE players SET contraband = contraband - $1 WHERE id = $2 AND contraband >= $1 RETURNING contraband', [cost, playerId]);
+            if (!p) throw new VariantError(`You need ${cost} Contraband for the ${STYLES[style].name} ${about.name}.`);
+        }
+        await client.query('UPDATE variant_cards SET worn = FALSE WHERE player_id = $1 AND card_id = $2 AND worn', [playerId, card]);
+        await client.query('INSERT INTO variant_cards (player_id, card_id, style, source, worn) VALUES ($1, $2, $3, $4, TRUE)', [playerId, card, style, source]);
+        await bump(client, playerId, 'covers', 1);
+        const { rows: [now] } = await client.query('SELECT contraband FROM players WHERE id = $1', [playerId]);
+        await client.query('COMMIT');
+        return { card, style, spent: cost, contraband: now.contraband };
+    } catch (err) {
+        await client.query('ROLLBACK');
+        throw err;
+    } finally {
+        client.release();
+    }
+}
+
+/** Put one of the player's covers on its card, or (style null) none: the card's own picture. */
+async function wear(playerId, card, style = null) {
+    if (!validId(card) || (style !== null && !validStyle(style))) throw new VariantError("There's no such cover.");
+    const client = await pool.connect();
+    try {
+        await client.query('BEGIN');
+        await client.query('SELECT 1 FROM players WHERE id = $1 FOR UPDATE', [playerId]);
+        await client.query('UPDATE variant_cards SET worn = FALSE WHERE player_id = $1 AND card_id = $2 AND worn', [playerId, card]);
+        if (style !== null) {
+            const { rowCount } = await client.query('UPDATE variant_cards SET worn = TRUE WHERE player_id = $1 AND card_id = $2 AND style = $3', [playerId, card, style]);
+            if (!rowCount) throw new VariantError("You don't have that cover.");
+        }
+        await client.query('COMMIT');
+        return { card, style };
+    } catch (err) {
+        await client.query('ROLLBACK');
+        throw err;
+    } finally {
+        client.release();
+    }
+}
+
+module.exports = { overview, tokens, worn, acquire, wear, featured, coverable, priceOf, VariantError, STYLES, DATA };

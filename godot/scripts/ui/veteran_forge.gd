@@ -58,6 +58,7 @@ func _ready() -> void:
 	_art.material = _mat
 	add_child(_art)
 	UI.veteran_fx(_mat, _tier - 1, _card)      # (as it was)
+	UI.cover_fx(_mat, Game.cover_of(_card), _card)
 	var said := UI.label("%s HAS EARNED ITS %s" % [str(_card.get("name", "?")).to_upper(), ["BRONZE", "STEEL", "GOLD"][_tier - 1]], 30, Color(1, 1, 1, 0.9), true)
 	said.size = Vector2(1920, 40)
 	said.position = Vector2(0, 64)

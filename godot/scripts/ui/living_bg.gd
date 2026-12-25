@@ -1,10 +1,11 @@
 extends Control
 ## Full-screen menu backdrop that never sits still: the art drifts and follows the mouse a
 ## little (parallax), rain streaks across it (outdoors), warm embers float up, and a vignette pulls
-## the eye to the middle. Built by UI.background(). A picture with a map of itself (assets/film/<picture>_z.png:
+## the eye to the middle. Built by UI.background(). The alley in winter (scripts/holiday.gd): snow for the rain. A picture with a map of itself (assets/film/<picture>_z.png:
 ## tools/blender/render_rooms.py for the filmed rooms, tools/live_art/make_rooms.py for the painted ones) has
 ## depth: near things slide past far ones, wet floors shiver, lamps breathe (room.gdshader).
 
+const Holiday := preload("res://scripts/holiday.gd")
 const PARALLAX := 22.0   # px the art shifts toward the mouse at the screen edge
 const OVERSCAN := 1.07   # art is drawn slightly larger so the drift never shows an edge
 const LEAN := Vector2(0.030, 0.018)   # how far the nearest things slide against the farthest, the mouse at an edge (of the picture)
@@ -43,7 +44,7 @@ func setup(texture: Texture2D, dim: float, rain := true) -> Control:
 	veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(veil)
 	if rain:
-		_rain_p = _rain()
+		_rain_p = _snow() if texture and Holiday.falling(texture.resource_path) == "snow" else _rain()
 		add_child(_rain_p)
 	_embers_p = _embers()
 	add_child(_embers_p)
@@ -108,6 +109,36 @@ func _rain() -> CPUParticles2D:
 	p.scale_amount_min = 0.6
 	p.scale_amount_max = 1.2
 	p.color = Color(1, 1, 1, 0.13)
+	return p
+
+
+func _snow() -> CPUParticles2D:
+	var g := Gradient.new()
+	g.colors = PackedColorArray([Color.WHITE, Color(1, 1, 1, 0.9), Color(1, 1, 1, 0)])
+	g.offsets = PackedFloat32Array([0.0, 0.45, 1.0])
+	var flake := GradientTexture2D.new()
+	flake.gradient = g
+	flake.fill = GradientTexture2D.FILL_RADIAL
+	flake.fill_from = Vector2(0.5, 0.5)
+	flake.fill_to = Vector2(1.0, 0.5)
+	flake.width = 24
+	flake.height = 24
+	var p := CPUParticles2D.new()
+	p.texture = flake
+	p.amount = 90 if Game.mobile() else 220
+	p.lifetime = 14.0
+	p.preprocess = 14.0
+	p.position = Vector2(1060, -60)
+	p.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+	p.emission_rect_extents = Vector2(1300, 10)
+	p.direction = Vector2(-0.16, 1.0)
+	p.spread = 12.0
+	p.gravity = Vector2.ZERO
+	p.initial_velocity_min = 85.0
+	p.initial_velocity_max = 210.0
+	p.scale_amount_min = 0.16
+	p.scale_amount_max = 0.62
+	p.color = Color(0.94, 0.97, 1.0, 0.75)
 	return p
 
 

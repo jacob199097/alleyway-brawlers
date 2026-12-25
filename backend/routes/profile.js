@@ -9,6 +9,7 @@ const mastery         = require('../economy/mastery');
 const veterans        = require('../economy/veterans');
 const seasons         = require('../economy/seasons');   // (a season border's rank)
 const showcase        = require('../economy/showcase');
+const variants        = require('../economy/variants');
 const crews           = require('../economy/crews');
 const ghosts          = require('../economy/ghosts');
 
@@ -89,7 +90,8 @@ router.get('/player/:id', requireAuth, async (req, res) => {
             .map(([cardId, v]) => ({ id: cardId, plays: v.plays, wins: v.wins, tier: v.tier }));
         res.json({ ...rows[0], title: await achievements.titleText(rows[0].title_id, id), border_tier: await seasons.borderTier(id, rows[0].border).catch(() => null),
             rank_next: require('../economy/postMatch').rankNext(rows[0].rank_points), mastery: ms, best_cards: best, crew: await crews.badge(id).catch(() => null),
-            most_played: await mastery.mostPlayed(id).catch(() => null), showcase: await showcase.get(id).catch(() => []) });
+            most_played: await mastery.mostPlayed(id).catch(() => null), showcase: await showcase.get(id).catch(() => []),
+            covers: await variants.worn(id).catch(() => ({})) });
     } catch (err) {
         res.status(500).json({ error: err.message });
     }

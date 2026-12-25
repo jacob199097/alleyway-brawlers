@@ -3,6 +3,7 @@ extends Screen
 ## (scripts/content_sync.gd), then resumes a saved session or goes to login.
 
 const ContentSync := preload("res://scripts/content_sync.gd")
+const Holiday := preload("res://scripts/holiday.gd")
 const WarmUp := preload("res://scripts/ui/warm_up.gd")
 const STALL_MS := 60000   # a patch download that gets nothing for this long gives up
 ## Shown on the download panel while new cards or an update come down, a new one every few seconds.
@@ -37,6 +38,7 @@ var _flipping: Tween
 
 
 func _ready() -> void:
+	Holiday.wake()
 	UI.background(self, "menu_background.jpg", 0.4)
 	var logo := UI.texture_rect(UI.tex("title_alleyway.png"), Vector2(1000, 545))
 	logo.position = Vector2(460, 120)
@@ -99,6 +101,7 @@ func _check_content() -> bool:
 		sync.started.connect(_on_started)
 		sync.progress.connect(_on_progress)
 		var r: Dictionary = await sync.run()
+		Holiday.told(probe.get("holiday"), Game)
 		if r.downloaded > 0:
 			_bar_label.text = "CARDS UP TO DATE"
 			Sfx.play("promote", 1.2, -6.0)

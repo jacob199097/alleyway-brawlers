@@ -4,6 +4,7 @@ extends Screen
 ## among the crews and the districts it runs. In no crew: start one, or join one.
 
 const Badge := preload("res://scripts/ui/crew_badge.gd")
+const Clash := preload("res://scripts/ui/crew_clash.gd")
 const LEFT := Rect2(60, 0, 700, 0)
 const RIGHT := Rect2(790, 0, 1070, 0)   # (how high they stand: _panel)
 
@@ -137,7 +138,8 @@ func _yours(c: Dictionary) -> void:
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 22)
 	v.add_child(top)
-	top.add_child(Badge.make(c, 150))
+	var tight := UI.cut() > 100.0   # (a phone: the explaining makes way)
+	top.add_child(Badge.make(c, 104 if tight else 150))
 	var head := VBoxContainer.new()
 	head.alignment = BoxContainer.ALIGNMENT_CENTER
 	head.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -149,10 +151,12 @@ func _yours(c: Dictionary) -> void:
 		_text(v, "RUNS  %s" % ", ".join(c.runs), 20, UI.GOLD, true)
 	_goal(v, int(c.points), col)
 	_reward(v)
+	_battle(v)
 	var gap := Control.new()
 	gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	v.add_child(gap)
-	_text(v, "Every match that wins influence on the turf map wins the same for your crew: online, Turf Defense and VS CPU. The most influence in a district runs it.", 17, UI.MUTED)
+	if not tight:
+		_text(v, "Every match that wins influence on the turf map wins the same for your crew: online, Turf Defense and VS CPU. The most influence in a district runs it.", 17, UI.MUTED)
 	var foot := HBoxContainer.new()
 	foot.add_theme_constant_override("separation", 12)
 	v.add_child(foot)
@@ -205,8 +209,19 @@ func _yours(c: Dictionary) -> void:
 ## Karat waiting from a finished week (also for someone who has left their crew since).
 func _reward(v: VBoxContainer) -> void:
 	if _data.get("reward") is Dictionary:
-		v.add_child(UI.label("YOUR CREW REACHED ITS GOAL", 17, UI.GREEN, true))
-		v.add_child(UI.button("CLAIM %d KARAT" % int(_data.reward.karat), _claim, Vector2(0, 62), UI.GREEN))
+		v.add_child(UI.button("GOAL REACHED  ·  CLAIM %d KARAT" % int(_data.reward.karat), _claim, Vector2(0, 58), UI.GREEN))
+
+
+## This week's battle with another crew, in short (screens/crew_battle.gd): the score, and a way in.
+func _battle(v: VBoxContainer) -> void:
+	if not (_data.get("battle") is Dictionary) or not (_data.battle.get("us") is Dictionary):   # (a server without them)
+		return
+	var b: Dictionary = _data.battle
+	var strip: Control = Clash.make(b.us, b.them, Vector2(LEFT.size.x - 44, UI.low(88, 74)))
+	v.add_child(strip)
+	strip.play(0.5)
+	var words := "CREW BATTLE  ·  CLAIM %d KARAT" % int(b.reward) if int(b.reward) > 0 else "CREW BATTLE  ·  %s" % ("%d ATTACK%s LEFT" % [int(b.left), "" if int(b.left) == 1 else "S"] if int(b.left) > 0 else "SEE HOW IT'S GOING")
+	v.add_child(UI.button(words, func(): Game.go("crew_battle"), Vector2(0, 58), UI.GREEN if int(b.reward) > 0 else UI.RED))
 
 
 ## The week's goal: how far the crew is, and what each step pays.
@@ -248,6 +263,8 @@ func _goal(v: VBoxContainer, points: int, col: Color) -> void:
 	bar.create_tween().tween_method(func(x: float):
 		st.p = x
 		bar.queue_redraw(), 0.0, float(points), 0.9).set_delay(0.25).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	if UI.cut() > 100.0 and _data.get("reward") is Dictionary:
+		return
 	_text(v, "Paid when the week ends to every member who put in %d or more. The week's top crew gets %d Karat each on top." % [int(_data.minOwn), int(_data.topKarat)], 17, UI.MUTED)
 
 

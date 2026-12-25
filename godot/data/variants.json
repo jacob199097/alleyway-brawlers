@@ -1,0 +1,14 @@
+{
+	"_about": "Variant covers: a card's picture printed another way (scripts/ui/cover_look.gd, shaders/card_cover.gdshaderinc: `n` is the look there), read by the game and the server (backend/economy/variants.js). styles: buy: sold for Contraband (else only earned). price: by the card's rarity. featured: how many are in the shop a day, at how much off. mastery: what a clan's mastery level gives, for a card of that clan. Achievements give theirs as reward.cover (backend/economy/achievements.js).",
+	"styles": {
+		"noir": {"n": 1, "name": "Noir", "about": "Black and white, with the clan's colour left in.", "buy": true, "color": "#d8d8e0"},
+		"sketch": {"n": 2, "name": "Pencils", "about": "The artist's page, before the inks went on.", "buy": true, "color": "#e6dcc4"},
+		"newsprint": {"n": 3, "name": "Newsprint", "about": "Four inks on cheap paper, a little out of line.", "buy": true, "color": "#f0b85a"},
+		"blacklight": {"n": 4, "name": "Blacklight", "about": "A poster that glows in the dark.", "buy": true, "color": "#c060ff"},
+		"foil": {"n": 5, "name": "Gold Foil", "about": "Stamped in gold. Never sold: only earned.", "buy": false, "color": "#ffd060"}
+	},
+	"price": {"1": 80, "2": 120, "3": 200, "4": 350, "5": 600},
+	"featured": 6,
+	"off": 0.25,
+	"mastery": {"4": "newsprint", "7": "noir", "10": "foil"}
+}

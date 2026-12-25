@@ -895,7 +895,7 @@ def make(m, look):
     m.use_nodes = True
     p = m.name.split("|")
     if p[0] == "S":
-        surface(m, p[1], p[2], look)
+        surface(m, p[1], p[2], look if len(p) < 4 else {**look, "cover": None})         # ("clean": no snow lies on it)
     elif p[0] == "Glow":
         glow(m, p[1], float(p[2]), p[3] if len(p) > 3 else "", look)
     elif p[0] == "Front":

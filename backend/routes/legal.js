@@ -64,14 +64,15 @@ Questions: ${contactLink()}.</p>
   your Steam ID, the number that identifies your Steam account, so we can sign you in. Steam confirms the sign-in to
   us; we never get your Steam password. The first time you sign in with Steam, we read your Steam display name once
   to suggest a username. A Steam account doesn't need an email address or password with us.</li>
- <li><b>Your game:</b> your cards (and which you own animated) and packs, decks, Karat, Contraband and Dust, level and XP, rank, wins and losses,
+ <li><b>Your game:</b> your cards (which you own animated, and the variant covers you have and put on them) and packs, decks, Karat, Contraband and Dust, level and XP, rank, wins and losses,
   achievements, quests, daily rewards, the Daily Puzzles you tried and solved (how many tries and moves it took), the contracts you buy (and whether you completed them), clan mastery, the Story Mode missions you have tried and cleared (and how many times), the way you went through each campaign and the endings you have seen, your chosen clan, title, profile picture and its season border, card back and the three cards you showcase, and
   when you last played. How each of your decks has done (its matches, wins and draws, its last 10 results, and how it did against
   each clan), whether you let your ghost be used, and how many matches it won and lost. For each card you have played: how many matches you played it in and how many of those you
   won, and what it did in them for its mastery quests (characters it KO'd or Downed, its direct damage, the times its effects were used, it PROMOTED or Awakened): its card XP and veteran frame. On the turf map: the influence you won for a clan in each district each week, and the
   weekly rewards you claimed.</li>
  <li><b>Crews:</b> if you join or start a crew: its name, tag and badge, your place in it and when you joined, invites and
-  requests to join, the influence you won for it in each district each week, and the weekly rewards you claimed.</li>
+  requests to join, the influence you won for it in each district each week, and the weekly rewards you claimed. For the week's
+  crew battle: the attacks you made (against whom, when, the Morale you had left and the stars they took) and the rewards you claimed.</li>
  <li><b>Nearby play:</b> nothing. Those matches go straight between the devices of the people playing, which see each other's name,
   picture and deck; none of it comes to our server.</li>
  <li><b>The auction house:</b> the cards you put up for auction, their reserve and Buy Now prices, the bids you make, and who
@@ -127,13 +128,15 @@ phone number, contacts or location.</p>
 <h2>What other players can see</h2>
 <p>Your username, profile picture (and its season border), title, level, rank and win record (on the leaderboard and your profile; your opponent also
 sees your username, picture, level, rank and mastery of the clan you're playing, and how many matches each of you has won against the other, as a match begins; your finisher is gold if you finished that clan's Story Mode campaign), the
-cards you play in a match with their veteran frames, card XP and animated art, the cards you showcase (on your profile and in the match intro), replays of matches you played against them, and your username on the cards you sell in the auction house (bidders'
+cards you play in a match with their veteran frames, card XP, animated art and variant covers, the cards you showcase (on your profile and in the match intro), replays of matches you played against them, and your username on the cards you sell in the auction house (bidders'
 names aren't shown). When a player has nobody to play, the game may offer them your ghost: your active deck, played by the
 computer, shown with your username, picture, level, rank, title, crew and showcase and always marked as a ghost. You can turn this off on your
 profile (Decks). On the turf
 map, the player who won the most influence in a district for the clan holding it is shown by username. Your crew's name and
 badge show on your profile and as a match begins, and anyone can see a crew's name, how many members it has and its influence that week; its members also see each other's
-username, picture, level, profile, whether they're online and the influence each won for the crew that week, and the players a crew invites or who ask to join it are shown to its boss and captains. Direct messages are seen only by the
+username, picture, level, profile, whether they're online and the influence each won for the crew that week, and the players a crew invites or who ask to join it are shown to its boss and captains. In a crew battle, the crew yours is
+drawn against sees your username, picture and level, your active deck's clan and leader, and the attacks made on both sides; its members can attack your deck, played by the
+computer (a starter deck stands in for it if you've turned your ghost off). Direct messages are seen only by the
 person you send them to. Your email address and Steam ID aren't shown to other players.</p>
 
 <h2>Who we share it with</h2>

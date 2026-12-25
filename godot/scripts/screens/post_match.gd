@@ -6,6 +6,7 @@ extends Screen
 
 const Cutscene := preload("res://scripts/ui/cutscene.gd")
 const CrewBadge := preload("res://scripts/ui/crew_badge.gd")
+const Clash := preload("res://scripts/ui/crew_clash.gd")
 const PlayOfMatch := preload("res://scripts/ui/play_of_match.gd")
 const VeteranForge := preload("res://scripts/ui/veteran_forge.gd")
 const ART_SIZE := Vector2(920, 613)     # victory.png / defeat.png are 1536×1024
@@ -75,6 +76,8 @@ func _ready() -> void:
 	var again := "nearby" if near else "turf_defense" if d.get("coop", false) else "ffa_lobby" if d.get("ffa", false) else "fight_mode"
 	if str(d.get("mode", "")) == "cpu_ghost":   # (back to the queue: somebody may be there by now)
 		again = "matchmaking"
+	elif str(d.get("mode", "")) == "cpu_crew":   # (the week's crew battle: the next attack)
+		again = "crew_battle"
 	var story: Dictionary = d.get("story", {}) if d.get("story") is Dictionary else {}
 	if not story.is_empty():   # (on to the next mission, or this one again)
 		again = "story"
@@ -90,7 +93,7 @@ func _ready() -> void:
 				else:
 					Game.start_tutorial())
 	else:
-		_result_button(Vector2(645, 488), ("NEXT MISSION" if _won and not story.get("pick") is String else "THE STORY") if not story.is_empty() else "FIGHT AGAIN" if d.get("coop", false) else "BRAWL AGAIN", UI.RED, func(): Game.go(again))
+		_result_button(Vector2(645, 488), ("NEXT MISSION" if _won and not story.get("pick") is String else "THE STORY") if not story.is_empty() else "FIGHT AGAIN" if d.get("coop", false) else "THE CREW BATTLE" if again == "crew_battle" else "BRAWL AGAIN", UI.RED, func(): Game.go(again))
 	_result_button(Vector2(975, 488), "LEAVE" if near else "MENU", UI.BLUE, (func(): _leave_party()) if near else func(): Game.go("main_menu"))
 	if not play.is_empty():
 		var again_ := UI.button("▶ PLAY OF THE MATCH", func(): PlayOfMatch.open(self, play, str(d.get("arena", "")), true), Vector2(320, 52), UI.GOLD)
@@ -100,6 +103,7 @@ func _ready() -> void:
 	var prize := str(d.get("rewards", {}).get("prize", "")) if d.get("rewards") is Dictionary and d.rewards.get("prize") is String else ""
 	var side_panel: Control = _prize_panel(prize) if prize != "" else _mvp_panel(d.get("mvp", {}) if d.get("mvp") is Dictionary else {})
 	var panels: Array[Control] = [_stats_strip(d, _won), _progress_panel(_won), side_panel]
+	_show_crew_battle(d.get("crew_battle"))
 	_show_mastery(d.get("mastery"))
 	_show_turf(d.get("turf"))
 	_show_contract(d.get("contract"))
@@ -950,6 +954,7 @@ func _mvp_spotlight(card: Dictionary, rarity: int, line: String, into: Control, 
 	var big := UI.texture_rect(UI.card_art(card) if UI.card_art(card) else CardDB.back(), Vector2(400, 566))
 	big.position = Vector2(960, 470) - big.size / 2.0
 	big.material = UI.card_material(big.size, rarity, Game.anim_card(card) if mine else {}, true)
+	UI.cover_fx(big.material, Game.cover_of(card) if mine or card.has("cover") else "", card)
 	big.pivot_offset = big.size / 2.0
 	big.scale = Vector2.ONE * 0.6
 	big.modulate.a = 0.0
@@ -1306,6 +1311,56 @@ func _free_pack_button() -> void:
 	var t := b.create_tween()
 	t.tween_interval(1.6 + INTRO)
 	t.tween_property(b, "modulate:a", 1.0, 0.3)
+
+
+## An attack in the week's crew battle, or a rival of it beaten online (backend/economy/crewBattles.js): its stars, stamped on one
+## at a time, and what they do to the score.
+func _show_crew_battle(b) -> void:
+	if not (b is Dictionary and b.get("us") is Dictionary and b.get("them") is Dictionary):
+		return
+	var n := int(b.get("stars", 0))
+	var raid: bool = b.get("kind", "raid") == "raid"
+	var h := HBoxContainer.new()
+	h.alignment = BoxContainer.ALIGNMENT_CENTER
+	h.add_theme_constant_override("separation", 14)
+	_mastery_box.add_child(h)
+	var of := 3 if raid else 1
+	var row := Control.new()
+	row.custom_minimum_size = Vector2(of * 42, 40)
+	h.add_child(row)
+	for i in of:
+		var hollow := Clash.stars(0, 1, 15.0)
+		hollow.position = Vector2(i * 42, 0)
+		row.add_child(hollow)
+		if i >= n:
+			continue
+		var s := Clash.stars(1, 1, 15.0)
+		s.position = hollow.position
+		s.pivot_offset = Vector2(18.75, 20.25)
+		s.modulate.a = 0.0
+		row.add_child(s)
+		var t := s.create_tween()
+		t.tween_interval(0.7 + INTRO + i * 0.32)
+		t.tween_callback(func():
+			s.modulate.a = 1.0
+			s.scale = Vector2.ONE * 2.6
+			Sfx.play("slam", 1.0 + i * 0.14, -6.0))
+		t.tween_property(s, "scale", Vector2.ONE, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	var foe := str(b.get("target", "")).to_upper()
+	var words := "%s HELD YOU OFF" % foe if n == 0 else "%d STAR%s OFF %s" % [n, "" if n == 1 else "S", foe]
+	var l := UI.label(words, 24, UI.GOLD if n > 0 else UI.MUTED, true)
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	h.add_child(l)
+	var mid := CenterContainer.new()
+	var strip: Control = Clash.make(b.us, b.them, Vector2(560, 72))
+	mid.add_child(strip)
+	_mastery_box.add_child(mid)
+	strip.play(0.8 + INTRO + n * 0.32, maxi(0, int(b.us.get("stars", 0)) - n))
+	if raid:
+		var left := int(b.get("left", 0))
+		var more := UI.label("%d ATTACK%s LEFT THIS WEEK" % [left, "" if left == 1 else "S"] if left > 0 else "THAT WAS YOUR LAST ATTACK THIS WEEK", 17, UI.MUTED, true)
+		more.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_mastery_box.add_child(more)
 
 
 ## The turf map influence the match won (backend/economy/territory.js), under clan mastery:

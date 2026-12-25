@@ -1,0 +1,17 @@
+{
+	"_about": "The times of the year the arenas dress up for (not the ranked seasons). from / to: month-day, both days in it, by the server's clock (backend/utils/holiday.js). Their pictures and sets are filmed by tools/blender/render_arena.py (<arena>@<id>, tools/blender/set_season.py) and come to the game as packs of their own (tools/make_holiday.mjs, scripts/holiday.gd), only while it's on. inside: arenas under a roof (only their picture changes). Out of doors: falls (what comes down: a duel/arena_life.gd kind, and the 3D arenas' weather), takes (what stops), alive (the still picture's own rain, sheen and haze), quiet (street sounds that stop), ground (what a landing card throws up). loose: what lies by the board in place of the arena's own four (null: that one stays).",
+	"winter": {
+		"name": "Winter", "from": "12-01", "to": "01-06",
+		"inside": ["casino", "clocktower", "crypt", "lab", "pit", "observatory", "caldera"],
+		"falls": [{"kind": "snow", "amount": 200, "wind": 0.2}], "weather": "snow",
+		"takes": ["rain", "ripples", "lightning", "leaves", "heat", "koi"],
+		"alive": {"rain": 0.0, "sheen": 0.04}, "quiet": ["city_rain"],
+		"ground": {"kind": "snow", "color": "#eaf6ff"},
+		"loose": ["snowball", null, "snowball", "snowball"]
+	},
+	"halloween": {
+		"name": "Halloween", "from": "10-17", "to": "11-02",
+		"inside": [], "falls": [], "weather": "", "takes": [], "alive": {}, "quiet": [], "ground": null,
+		"loose": ["pumpkin", null, "skull", "pumpkin"]
+	}
+}

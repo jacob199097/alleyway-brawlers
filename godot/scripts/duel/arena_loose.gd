@@ -16,6 +16,7 @@ signal landed(at: Vector2, power: float, thing: String)      # one came down her
 const Self := preload("res://scripts/duel/arena_loose.gd")
 const Arena := preload("res://scripts/duel/arena_3d.gd")
 const Props := preload("res://scripts/duel/arena_props.gd")
+const Holiday := preload("res://scripts/holiday.gd")
 const Totem := preload("res://scripts/duel/totem.gd")
 const Fx := preload("res://scripts/ui/model_fx.gd")
 const DATA := "res://data/loose.json"
@@ -70,7 +71,7 @@ static func make(id: String, light: Dictionary, arena: TextureRect) -> Node:
 	if DisplayServer.get_name() == "headless" or Game.arena_level() < 0.3:
 		return null
 	var all: Dictionary = about()
-	var names: Array = all.get("arenas", {}).get(id, [])
+	var names: Array = Holiday.loose(id, all.get("arenas", {}).get(id, []))   # (snowballs in winter)
 	if names.size() < EACH or names.any(func(n): return not all.things.has(n) or not ResourceLoader.exists(MODEL % n)):
 		return null
 	var l := Self.new()
@@ -106,6 +107,7 @@ func _ready() -> void:
 		_world = _arena._view
 		_arena._cam.cull_mask &= ~OVER
 		_arena._rim.light_cull_mask |= OVER
+		_arena._rim.layers |= OVER
 	_over_cards()
 	for side in 2:
 		for k in EACH:
@@ -136,7 +138,7 @@ func _own_world() -> void:
 	var tint := Color(str(_light.get("color", "#9fb8ff")))
 	var from: Array = _light.get("from", [-0.5, -1]) if _light.get("from") is Array else [-0.5, -1]
 	for l in [[Vector3(float(from[0]) * 3.0, 3.6, float(from[1]) * 1.5), tint.lightened(0.35), 1.15], [Vector3(1.5, 3.0, 4.0), Color(1.0, 0.95, 0.9), 0.45]]:
-		Fx.lamp(_world, l[0], l[1], l[2], false)
+		Fx.lamp(_world, l[0], l[1], l[2] * _snowlit(), false).layers = UNDER | OVER   # (a camera only sees by lamps on its own layers)
 	var we := WorldEnvironment.new()
 	we.environment = _room(tint)
 	_world.add_child(we)
@@ -192,6 +194,11 @@ func _camera(layer: int) -> Camera3D:
 	return c
 
 
+## A picture with snow lying in it is light from below too: a snowball there isn't a grey stone.
+func _snowlit() -> float:
+	return 1.6 if not _arena and "snowball" in _names else 1.0
+
+
 func _room(tint: Color) -> Environment:
 	var env := Environment.new()
 	var sky := Sky.new()
@@ -205,7 +212,7 @@ func _room(tint: Color) -> Environment:
 	env.background_mode = Environment.BG_CLEAR_COLOR
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
-	env.ambient_light_energy = 0.55
+	env.ambient_light_energy = 0.55 * _snowlit()
 	return env
 
 

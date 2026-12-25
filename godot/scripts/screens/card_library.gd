@@ -5,6 +5,7 @@ extends Screen
 ## (the bar along the bottom): scrap it into Dust, or craft it from Dust (backend/routes/craft.js).
 
 const Keywords := preload("res://scripts/keywords.gd")
+const CoverPicker := preload("res://scripts/ui/cover_picker.gd")   # (variant covers: its picture printed another way)
 
 const TILE := Vector2(150, 212)
 
@@ -99,7 +100,7 @@ func _ready() -> void:
 		var spin := UI.spinner(self, Vector2(690, 580))
 		var r := await Api.request("GET", "/api/profile/inventory")
 		await Game.load_veterans()   # (each card's veteran marks)
-		await Game.load_animated()   # (which cards move: owned animated versions)
+		await Game.load_looks()   # (which cards move, and the covers they wear)
 		spin.queue_free()
 		if r.ok:
 			for row in r.data:
@@ -343,6 +344,17 @@ func _try_on(tier: int, c: Dictionary) -> void:
 		UI.VeteranLook.try_on(_hero, _hero_mat, tier, c)
 
 
+## Its variant covers (ui/cover_picker.gd): what's put on shows on its tile and the big card.
+func _covers(c: Dictionary) -> void:
+	var id := str(c.get("id", ""))
+	CoverPicker.open(self, c, _have(c)).changed.connect(func():
+		var tile = _tiles.get(id)
+		if is_instance_valid(tile):
+			(tile as CardTile).recover()
+		_detail_id = "-"
+		_show_detail(c))
+
+
 func _anim_label(b: Button) -> void:
 	b.text = "■  SHOW STILL" if _show_anim else "▶  SHOW ANIMATED"
 
@@ -371,6 +383,7 @@ func _show_detail(c: Dictionary) -> void:
 	_hero.pivot_offset = _hero.size / 2
 	if _hero.texture:
 		_hero_mat = UI.card_material(_hero.size, int(c.get("rarity", 1)), c if _show_anim else {}, true)
+		UI.cover_fx(_hero_mat, Game.cover_of(c), c)
 		_hero.material = _hero_mat
 	holder.add_child(_hero)
 	var vet := Game.veteran_tier(id)
@@ -391,21 +404,24 @@ func _show_detail(c: Dictionary) -> void:
 	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	below.add_child(info)
 	info.add_child(UI.label(str(c.get("name", "?")), 34, Color.WHITE, true))
-	if CardDB.get_card(id).get("artFx") is Dictionary:   # (it has an animated version: the card above shows it at a press)
+	var looks := HBoxContainer.new()   # its other looks: the animated version (the card above shows it at a press) and its covers
+	looks.add_theme_constant_override("separation", 12)
+	info.add_child(looks)
+	if CardDB.get_card(id).get("artFx") is Dictionary:
 		var mine: bool = Game.animated.has(id)
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 14)
-		var cap := UI.label("✦ ANIMATED  ·  YOURS" if mine else "✦ ANIMATED VERSION", 18, UI.GOLD if mine else UI.PURPLE, true)
-		cap.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		cap.tooltip_text = "Every copy of this card moves, in your collection and in your matches." if mine \
-			else "Craft it below for Dust, or buy it in the Shop (ANIMATED) for Contraband: every copy of this card moves, in your collection and in your matches."
-		cap.mouse_filter = Control.MOUSE_FILTER_PASS
-		row.add_child(cap)
-		var flip := UI.button("", func(): pass, Vector2(190, 40), UI.GOLD if mine else UI.PURPLE)
+		var flip := UI.button("", func(): pass, Vector2(222, 42), UI.GOLD if mine else UI.PURPLE)
 		flip.pressed.connect(_flip_anim.bind(flip, c))
+		flip.tooltip_text = "You have its animated version: every copy moves, in your collection and in your matches." if mine \
+			else "Its animated version. Craft it below for Dust, or buy it in the Shop (ANIMATED) for Contraband: every copy of this card moves, in your collection and in your matches."
 		_anim_label(flip)
-		row.add_child(flip)
-		info.add_child(row)
+		looks.add_child(flip)
+	if not Game.offline and not Game.variants.is_empty() and not CardDB.get_card(id).get("token", false):
+		var worn := Game.cover_of(c)
+		var free := CoverPicker.free_for(c).size()
+		var b := UI.button("COVERS  ·  %s" % UI.CoverLook.title(worn).to_upper() if worn != "" else ("COVERS  ·  %d FREE" % free if free > 0 and int(c.get("quantity", 0)) > 0 else "COVERS"),
+			_covers.bind(c), Vector2(222, 42), Color(str(UI.CoverLook.style(worn).get("color", "#ffd060"))) if worn != "" or free > 0 else UI.BLUE)
+		b.tooltip_text = "Its picture printed another way: noir, pencils, newsprint, blacklight, gold foil."
+		looks.add_child(b)
 	var rarity := int(c.get("rarity", 1))
 	var kind := str(UI.TYPE_NAMES.get(c.get("cardType", ""), "CARD"))
 	var sub = c.get("subtype")
@@ -871,6 +887,7 @@ func _reveal(c: Dictionary, tile) -> void:
 	art.position = centre - size / 2
 	art.pivot_offset = size / 2
 	var mat := UI.card_material(size, rarity, c)
+	UI.cover_fx(mat, Game.cover_of(c), c)
 	art.material = mat
 	veil.add_child(art)
 	art.scale = Vector2.ONE * 0.2

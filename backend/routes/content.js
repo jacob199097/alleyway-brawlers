@@ -15,6 +15,8 @@
  *   GET /api/content/back/<id>.png   a card back (assets/card_back*.png), e.g. card_back_militia
  *   The manifest also lists backs: { <id>: {hash, size} }, so a new clan's back needs no new build.
  *   GET /api/content/sfx/<file>      a sound (assets/sfx/*.ogg|wav), listed in the manifest as sfx: { <file>: {hash, size} }
+ *   GET /api/content/holiday/<file>  a pack of the arenas at this time of the year (utils/holiday.js), listed in the manifest
+ *                                    while one is on as holiday: {id, until, packs: { <name>: {hash, size} }}
  *
  * The catalogue is read once per server start (restart after `git pull`); image fingerprints
  * are re-checked when the files change.
@@ -26,6 +28,7 @@ const path    = require('path');
 const crypto  = require('crypto');
 
 const { patchInfo } = require('./download');
+const holiday = require('../utils/holiday');
 
 const router = express.Router();
 const ART_DIR      = path.join(__dirname, '../../assets/cards');
@@ -74,6 +77,14 @@ const art = () => fingerprints(ART_DIR, (f) => f.endsWith('.png'));
 const backs = () => fingerprints(BACK_DIR, (f) => /^card_back(_[a-z0-9_]+)?\.png$/.test(f));
 const sfx = () => fingerprints(SFX_DIR, (f) => SFX_FILE.test(f));
 
+/** The time of the year that's on and its packs: {id, until, packs}, or null. */
+function season() {
+    const h = holiday.current();
+    if (!h) return null;
+    const files = Object.entries(fingerprints(holiday.DIR, (f) => holiday.FILE.test(f) && f.startsWith(h.id + '_')));
+    return files.length ? { ...h, packs: Object.fromEntries(files.map(([f, e]) => [f.slice(h.id.length + 1, -4), e])) } : null;
+}
+
 /** Versions for a platform ('windows', 'macos' or 'android'): the same latest / minimum for all (they
  *  play each other online), each with its own patch (from its own patchBase build) and full download. */
 function versions(platform = 'windows') {
@@ -106,7 +117,7 @@ router.get('/manifest', async (req, res) => {
         const s = sfx();
         const contentVersion = sha256(c.hash + JSON.stringify(a) + JSON.stringify(b) + JSON.stringify(s)).slice(0, 16);
         res.set('Cache-Control', 'no-cache');
-        res.json({ contentVersion, client: versions(['macos', 'android'].includes(req.query.platform) ? req.query.platform : 'windows'), cards: { hash: c.hash, size: c.size }, art: a, backs: b, sfx: s });
+        res.json({ contentVersion, client: versions(['macos', 'android'].includes(req.query.platform) ? req.query.platform : 'windows'), cards: { hash: c.hash, size: c.size }, art: a, backs: b, sfx: s, holiday: season() });
     } catch (err) {
         console.error('[content/manifest]', err.message);
         res.status(500).json({ error: 'Could not build the content manifest.' });
@@ -138,6 +149,15 @@ router.get('/back/:file', (req, res) => {
     if (!/^card_back(_[a-z0-9_]+)?\.png$/.test(file)) return res.status(404).end();
     res.set('Cache-Control', 'public, max-age=86400');
     res.sendFile(path.join(BACK_DIR, file), (err) => {
+        if (err && !res.headersSent) res.status(404).end();
+    });
+});
+
+router.get('/holiday/:file', (req, res) => {
+    const file = String(req.params.file);
+    if (!holiday.FILE.test(file)) return res.status(404).end();
+    res.set('Cache-Control', 'public, max-age=3600');
+    res.sendFile(path.join(holiday.DIR, file), (err) => {
         if (err && !res.headersSent) res.status(404).end();
     });
 });

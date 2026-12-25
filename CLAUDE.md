@@ -140,6 +140,20 @@
   then the coach's tips in their first matches (`duel/coach.gd`). `tests/tutorial_smoke.tscn` (`--clan=`), `tests/coach_test.tscn`; pictures: `tests/screens_tour.tscn -- <folder> <server> --newcomer`.
 - Crews (up to 20 players; influence won on the turf map counts for the crew too: a weekly goal that pays its members, its standing, the
   districts it leads): `backend/economy/crews.js` (every number at its top) + `routes/crews.js`, `screens/crew.gd`, `ui/crew_badge.gd`.
+- Crew battles (two crews drawn against each other Monday to Monday, UTC; a street gang when there's no crew to be had): `backend/economy/crewBattles.js`
+  (every number at its top: attacks, stars, pay), `screens/crew_battle.gd`, `ui/crew_clash.gd` (the two badges). An attack is a match against a rival
+  member's own deck, played by the CPU (`onlineMatch.js`, mode `cpu_crew`); online wins over a rival's member take a star too. An attack is written down as it
+  starts, so quitting loses it; one lost with the server is given back.
+- Variant covers (a card's picture printed another way: noir, pencils, newsprint...): styles, prices and which mastery level gives one in
+  `godot/data/variants.json`, read by both sides; `backend/economy/variants.js` (bought for Contraband, or a free cover from a mastery level or an achievement's
+  `reward.cover`), the printing `card_cover.gdshaderinc`, the look `ui/cover_look.gd`, choosing one `ui/cover_picker.gd` (the Card Library). A new style: its
+  line in the data and its look in the shader; every card has it at once. In a match both players see them (the profiles' `covers`).
+- Leaders show damage: as Morale falls their card and the picture on their plate are slashed, inked and scorched, a mark at a time
+  (`duel/leader_hurt.gd`, `wounds.gdshaderinc`; `duel.gd _hurt`). Only a look.
+- Seasonal arenas (winter, Halloween: `godot/data/holidays.json` says when, and what falls): every arena, and the main menu's alley, filmed again with
+  `tools/blender/set_season.py` (`docks@winter`), and fetched by the game as packs while it's on, from the menus (`scripts/holiday.gd`;
+  `backend/utils/holiday.js`: `HOLIDAY=winter|off` in .env forces it). Ask `Holiday` for an arena's film, picture or line, never the everyday file by hand.
+  Making and sending the packs: `tools/make_holiday.mjs`, `node tools/deploy.mjs --holiday` ("Seasonal arenas" in `godot/README.md`).
 - Game feel in a match: cards by their weight (`duel/weight_fx.gd`; what a landing throws up is an arena's `ground`, how its sounds ring
   its `echo`, both in `arenas.json`), each clan's knockout (`duel/ko_fx.gd`) and its Legendaries' comic entrance (`duel/clan_entrance.gd`,
   `data/entrances.json`), Play of the Match before the results (`ui/play_of_match.gd`; the turn is picked in `duel.gd _note_play`).

@@ -23,6 +23,7 @@ var _p := {}          # the profile shown
 var _views := {}       # tab -> its Control (built when first opened)
 var _tabs := {}
 var _case_at := Rect2()    # where the showcase stands
+var _covers := {}          # (a friend's profile: the variant covers their cards wear)
 
 
 func _low() -> bool:
@@ -96,6 +97,7 @@ func _render(p: Dictionary) -> void:
 		_showcase(stats_view)
 	else:
 		var shown: Array = p.get("showcase", []) if p.get("showcase") is Array else []
+		_covers = p.get("covers", {}) if p.get("covers") is Dictionary else {}
 		if shown.is_empty():
 			_friend_cards(stats_view, p.get("best_cards", []) if p.get("best_cards") is Array else [])
 		else:
@@ -446,11 +448,12 @@ func _mastery(view: Control) -> void:
 
 
 static func _mastery_reward(r: Dictionary) -> String:
+	var cover := " and a free %s cover" % UI.CoverLook.title(r.cover) if r.get("cover") is String else ""
 	if r.get("title") is String:
-		return "the title \"%s\"" % r.title
+		return "the title \"%s\"%s" % [r.title, cover]
 	if r.get("avatar") is String:
 		var c := CardDB.get_card(str(r.avatar).substr(5))
-		return "%s's profile picture" % str(c.get("name", "a card"))
+		return "%s's profile picture%s" % [str(c.get("name", "a card")), cover]
 	return UI.reward_text(r)
 
 
@@ -601,6 +604,8 @@ func _showcase_row(parent: Control, ids: Array, heading: String, mine: bool) -> 
 		var at := _case_slot(i)
 		var c := CardDB.get_card(str(ids[i])) if i < ids.size() else {}
 		if not c.is_empty():
+			if not mine:
+				c = c.merged({"cover": str(_covers.get(str(ids[i]), ""))})
 			var t := CardTile.make(c, at.size)
 			t.position = at.position
 			t.zoomed.connect(func(tt): UI.card_zoom(self, tt.card))
@@ -774,6 +779,7 @@ func _friend_cards(parent: Control, best: Array) -> void:
 		var c := CardDB.get_card(str(b.get("id", "")))
 		if c.is_empty() or row.size() >= 3:
 			continue
+		c = c.merged({"cover": str(_covers.get(str(b.get("id", "")), ""))})
 		var at := _case_slot(row.size())
 		var t := CardTile.make(c, at.size)
 		t.position = at.position
@@ -837,7 +843,7 @@ func _recent_matches(parent: Control, y: float, who := "") -> void:
 
 
 const MODES := {"casual": "Casual", "ranked": "Ranked", "friendly": "Friendly", "cpu": "VS CPU", "cpu_ranked": "Ranked vs CPU",
-	"cpu_challenge": "Weekly Challenge", "cpu_story": "Story Mode", "cpu_ghost": "Ghost"}
+	"cpu_challenge": "Weekly Challenge", "cpu_story": "Story Mode", "cpu_ghost": "Ghost", "cpu_crew": "Crew Battle"}
 
 
 ## One match: how it went, against whom, and when; WATCH plays it, SAVE keeps it.

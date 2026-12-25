@@ -1,0 +1,81 @@
+extends Node
+## Seasonal arenas (scripts/holiday.gd, data/holidays.json) without a server or a screen: everyday while nothing's on or its
+## pack isn't here, dressed once it is, and everything the data names exists.
+##   godot --headless --path godot res://tests/holiday_test.tscn
+
+const Holiday := preload("res://scripts/holiday.gd")
+const Stage := preload("res://scripts/ui/stage_3d.gd")
+const PACK := "user://holiday_test.pck"
+var _bad := 0
+
+
+func _ok(what: String, right: bool) -> void:
+	if not right:
+		_bad += 1
+		print("FAIL ", what)
+
+
+func _json(f: String):
+	return JSON.parse_string(FileAccess.get_file_as_string("res://data/" + f))
+
+
+## A file at another place that's really this one: what a pack brings, without the pictures.
+func _as(p: PCKPacker, path: String, real: String) -> void:
+	var f := "user://%s.import" % path.get_file()
+	var w := FileAccess.open(f, FileAccess.WRITE)
+	w.store_string(FileAccess.get_file_as_string(real + ".import"))
+	w.close()
+	p.add_file(path + ".import", f)
+
+
+func _ready() -> void:
+	var arenas: Array = _json("arenas.json")
+	var ids: Array = arenas.map(func(a): return str(a.id))
+	var loose: String = FileAccess.get_file_as_string("res://data/loose.json")
+	var docks: Dictionary = arenas.filter(func(a): return a.id == "docks")[0]
+	for id in Holiday.data():
+		if str(id).begins_with("_"):
+			continue
+		var h: Dictionary = Holiday.data()[id]
+		for a in h.inside:
+			_ok("%s: no arena called %s" % [id, a], a in ids)
+		_ok("%s: no weather called %s" % [id, h.weather], h.weather == "" or Stage.WEATHER.has(h.weather))
+		for n in h.loose:
+			_ok("%s: nothing loose called %s" % [id, n], n == null or ResourceLoader.exists("res://assets/models/loose_%s.glb" % n) and '"%s"' % n in loose)
+		_ok("%s: from and to" % id, str(h["from"]).length() == 5 and str(h["to"]).length() == 5)
+
+	Holiday.on = ""
+	_ok("nothing's on: the everyday film", Holiday.film("docks") == "docks")
+	_ok("nothing's on: the everyday arena", Holiday.dress(docks) == docks)
+	Holiday.on = "winter"
+	_ok("its pack isn't here: the everyday film", Holiday.film("docks") == "docks")
+	_ok("its pack isn't here: the everyday picture", Holiday.picture(docks.image) == docks.image)
+	_ok("its pack isn't here: the everyday weather", Holiday.place("docks", {"weather": "rain"}).weather == "rain")
+
+	var p := PCKPacker.new()
+	p.pck_start(PACK)
+	var still: String = str(docks.image).get_basename() + "_winter.jpg"
+	_as(p, "res://assets/film/docks_winter.webp", "res://assets/film/docks.webp")
+	_as(p, "res://assets/models/set_docks_winter.glb", "res://assets/models/set_docks.glb")
+	_as(p, "res://assets/" + still, "res://assets/" + docks.image)
+	p.flush()
+	_ok("the pack mounts", ProjectSettings.load_resource_pack(PACK, false))
+	_ok("dressed: its film", Holiday.film("docks") == "docks_winter")
+	_ok("snow in its picture, and only there", Holiday.falling("res://assets/" + still) == "snow" and Holiday.falling("res://assets/" + str(docks.image)) == "")
+	_ok("the others stay as they are", Holiday.film("alley") == "alley")
+	_ok("dressed: its picture", Holiday.picture(docks.image) == still)
+	_ok("its picture's own name again", Holiday.plain(still) == docks.image)
+	_ok("it snows", Holiday.place("docks", {"weather": "rain", "sky": "x"}) == {"weather": "snow", "sky": "x"})
+	var d := Holiday.dress(docks)
+	_ok("dressed: the arena's line", d.image == still and d.fx.any(func(e): return e.kind == "snow") and d.ground.kind == "snow")
+	_ok("the arena's own line isn't touched", docks.image != still and not docks.get("fx", []).any(func(e): return e.kind == "snow"))
+	_ok("the match's rules don't change", d.get("bonus") == docks.get("bonus") and d.get("weather") == docks.get("weather"))
+	_ok("snowballs", "snowball" in Holiday.loose("docks", ["a", "b", "c", "d"]) and "b" in Holiday.loose("docks", ["a", "b", "c", "d"]))
+	_ok("none under a roof", Holiday.loose("pit", ["a", "b", "c", "d"]) == ["a", "b", "c", "d"])
+	var was = Game.settings.get("holiday_arenas", true)
+	Game.settings.holiday_arenas = false
+	_ok("switched off: everyday again", Holiday.film("docks") == "docks" and Holiday.dress(docks) == docks)
+	Game.settings.holiday_arenas = was
+	Holiday.on = ""
+	print("seasonal arenas: all good" if _bad == 0 else "%d wrong" % _bad)
+	get_tree().quit(0 if _bad == 0 else 1)

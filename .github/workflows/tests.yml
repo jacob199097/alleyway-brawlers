@@ -43,6 +43,8 @@ jobs:
         run: node shared/puzzles.test.mjs
       - name: MARKED (reveal) shows only the viewer their opponents' hidden cards
         run: node backend/socket/reveal.test.cjs
+      - name: Crew battle attacks (a rival's deck, once, given back if it can't start; a rival met online)
+        run: node backend/socket/raid.test.cjs
       - name: Contracts in matches (shown at the start, paid when done, a match used up when not, Easy CPU left alone)
         run: node backend/socket/contracts.test.cjs
       - name: The Card Forge (every effect setting survives the import, cards do what their text says)
@@ -103,6 +105,8 @@ jobs:
         run: npm ci --prefix backend --omit=dev
       - name: Only the game and the server's own pages may call in (CORS)
         run: node backend/utils/origins.test.cjs
+      - name: The arenas at a time of the year (when, over New Year too)
+        run: node backend/utils/holiday.test.cjs
       - name: Arena bonuses (not in Ranked)
         run: node backend/utils/arenas.test.cjs
       - name: Mid-match weather (effects, not in Ranked)
@@ -131,6 +135,13 @@ jobs:
           DB_PASS: postgres
       - name: Animated cards (crafted for Dust, bought for Contraband)
         run: node backend/economy/animated.test.cjs
+        env:
+          DB_HOST: localhost
+          DB_PORT: 5432
+          DB_USER: postgres
+          DB_PASS: postgres
+      - name: Variant covers (bought for Contraband, free ones from achievements and clan mastery, put on and off)
+        run: node backend/economy/variants.test.cjs
         env:
           DB_HOST: localhost
           DB_PORT: 5432
@@ -208,6 +219,13 @@ jobs:
           DB_PASS: postgres
       - name: Crews (joining, who may do what, influence, the weekly goal paid once)
         run: node backend/economy/crews.test.cjs
+        env:
+          DB_HOST: localhost
+          DB_PORT: 5432
+          DB_USER: postgres
+          DB_PASS: postgres
+      - name: Crew battles (the week's draw, attacks and their stars, a rival met online, a battle's end paid once)
+        run: node backend/economy/crewBattles.test.cjs
         env:
           DB_HOST: localhost
           DB_PORT: 5432
@@ -309,6 +327,8 @@ jobs:
         run: timeout 300 ~/godot/godot --headless --path godot res://tests/coach_test.tscn
       - name: What the foes say in a match fits its balloon, and comes when it should
         run: timeout 300 ~/godot/godot --headless --path godot res://tests/foe_talk_test.tscn
+      - name: Seasonal arenas
+        run: timeout 120 ~/godot/godot --headless --path godot res://tests/holiday_test.tscn
       - name: Touch controls (Android)
         run: timeout 300 ~/godot/godot --headless --path godot res://tests/touch_smoke.tscn -- --touch
       - name: Touch controls on a 20:9 phone screen (no black bars)

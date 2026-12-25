@@ -103,6 +103,11 @@ var _tag_pop := 0.0:
 var anims: Dictionary = {}
 var animated := false
 static var anim_uids := {}
+## The covers on the table, by uid (the card panel's big card)
+static var cover_uids := {}
+## The variant covers its owner's cards wear (card id → style, the profiles' covers; set before setup) and this one's ("": none)
+var covers: Dictionary = {}
+var cover := ""
 ## The arena's light on every card (the duel sets it from data/arenas.json "light"; a = strength) and the
 ## way it comes from on screen; a big effect nearby flashes its own (light_up), fading in a moment.
 static var scene_light := Color(0, 0, 0, 0)
@@ -260,8 +265,10 @@ func set_card(c: Dictionary) -> void:
 	uid = int(c.get("uid", uid))
 	veteran = int(vets.get(str(c.get("id", "")), 0)) if not c.get("token", false) else 0
 	animated = not c.get("token", false) and anims.has(str(c.get("id", "")))
+	cover = str(covers.get(str(c.get("id", "")), "")) if not c.get("token", false) else ""
 	if uid >= 0:
 		anim_uids[uid] = animated
+		cover_uids[uid] = cover
 	var tex: Texture2D = null
 	if not c.is_empty():
 		tex = CardDB.art_for(c)   # (a token picks one of its artworks)
@@ -288,6 +295,7 @@ func set_face(up: bool) -> void:
 	# Rare and up shimmer face-up (staggered by the card's uid so they don't all glint together)
 	UI.rarity_fx(_mat, int(card.get("rarity", 1)) if shown else 1, fposmod(float(uid) * 0.618, 1.0), card if shown and animated else {})
 	UI.veteran_fx(_mat, veteran if up else 0, card)
+	UI.cover_fx(_mat, cover if shown else "", card)
 	_mat.set_shader_parameter("parallax", 1.0 if shown else 0.0)   # (the art behind its window; a back has none)
 	if _fallback:
 		_fallback.visible = shown and _front.texture == null
@@ -337,6 +345,11 @@ var peek := false:
 		if v != peek:
 			peek = v
 			set_face(face_up)
+
+
+## Its face's material (leader_hurt.gd marks a leader's).
+func face_material() -> ShaderMaterial:
+	return _mat
 
 
 ## Turn the card over in 3D (awaitable).

@@ -213,6 +213,11 @@ vec3 zone_at(sampler2D card_tex, vec2 q, float lod, float far) {
 	return k > 0.0 ? mix(c, textureLod(live_behind, clamp(q, vec2(0.003), vec2(0.997)), 0.0).rgb, k) : c;
 }
 
+#endif
+const vec3 LUM = vec3(0.30, 0.59, 0.11);
+#include "res://shaders/card_cover.gdshaderinc"
+#include "res://shaders/wounds.gdshaderinc"
+#ifdef LIVE
 // One frame of an effect: r heat or thickness, g light. e: which (its three rows on the sheet), q: 0..1, foot at the bottom
 vec2 fx_cell(float e, float f, vec2 q, float l) {   // (l: how much smaller than the sheet it's drawn, as a mip level)
 	vec2 c = vec2(mod(f, 16.0), e * 3.0 + floor(f / 16.0));
@@ -287,6 +292,7 @@ void fragment() {
 	vec2 cdx = dFdx(cuv), cdy = dFdy(cuv);
 	vec4 vet_fig = vec4(0.0);            // the figure where it's past the window, and its shadow there
 	float vet_sh = 0.0, vet_who = 0.0;
+	vec2 pic_at = uv;                    // where in its picture this is, for a variant cover to look round it
 #ifndef LIVE   // (living art looks round its picture by itself)
 	if (vet_pop.z > 0.0) {
 		vec2 span = art_rect.zw - art_rect.xy;
@@ -300,6 +306,7 @@ void fragment() {
 			vet_fig = vec4(textureGrad(TEXTURE, at + 0.5, cdx * 0.8 / vet_pop.z, cdy * 0.8 / vet_pop.z).rgb, vet_out(p));
 			vet_sh = vet_shade(p - vec2(0.012, 0.020));
 		}
+		pic_at = at;
 	} else if (parallax > 0.0) {
 		// Parallax: inside the art window the picture is zoomed in a touch and slides against the tilt, easing to
 		// nothing at the window's edge, so the art reads as behind the frame (everything after follows the art)
@@ -310,6 +317,7 @@ void fragment() {
 			vec2 mid = (lo + hi) * 0.5;
 			vec2 slide = clamp(vec2(-y_rot, x_rot) / 24.0, vec2(-1.0), vec2(1.0)) * vec2(0.018, 0.012);
 			uv = mix(uv, mid + (uv - mid) * 0.955 + slide, k);
+			pic_at = uv;
 		}
 	}
 #endif
@@ -361,6 +369,7 @@ void fragment() {
 			at.y += sin(t * 1.7) * 0.0032 * live_breath * smoothstep(0.25, 0.6, hitd) * (1.0 - at.y);   // (whoever's there breathes)
 			vec3 raw = art_at(TEXTURE, at, lod);
 			pic = raw;
+			pic_at = at;
 			if (small > 0.0) pic = max(vec3(0.0), pic + (pic - art_at(TEXTURE, at, lod + 1.6)) * 0.32 * small);   // (its edges picked out)
 			// What moves in the picture itself
 			for (int i = 0; i < live_zn; i++) {
@@ -996,6 +1005,16 @@ void fragment() {
 		col.rgb += vec3(1.0, 0.9, 0.65) * exp(-d * d * 180.0) * step(sweep, 1.0) * brass * (0.7 + 0.3 * galaxy_glow) * (1.0 - calm) * tide;
 	}
 
+	vec2 cp = vec2(cuv.x, cuv.y * aspect);
+	float cpx = max(length(cdx), 1e-5);
+	if (cover > 0.5) {
+		vec2 lean = clamp(vec2(-y_rot, x_rot) / 18.0, vec2(-1.5), vec2(1.5));
+		vec2 rim = smoothstep(vec2(0.0), vec2(max(0.0008, cpx)), min(cuv - LIVE_WIN.xy, LIVE_WIN.zw - cuv));
+		float win = rim.x * rim.y;
+		if (win < 1.0) col.rgb = mix(cover_frame(col.rgb, cp, lean), col.rgb, win);
+		if (win > 0.0) col.rgb = mix(col.rgb, covered(TEXTURE, col.rgb, pic_at, cp, cpx, lean), win);
+		if (vet_fig.a > 0.003) vet_fig.rgb = covered(TEXTURE, vet_fig.rgb, pic_at, cp, cpx, lean);
+	}
 	// A soft diagonal band of light that slides across as the card tilts
 	float band = uv.x * 0.8 + uv.y * 0.55 + y_rot / 40.0 - x_rot / 55.0;
 	float sheen = exp(-band * band * 14.0);
@@ -1004,7 +1023,7 @@ void fragment() {
 		float h = fract(band * 1.3 + uv.y * 0.4 + TIME * 0.04);
 		vec3 rainbow = 0.5 + 0.5 * cos(6.28318 * (h + vec3(0.0, 0.33, 0.67)));
 		float lum = dot(col.rgb, vec3(0.299, 0.587, 0.114));
-		col.rgb += rainbow * foil * (0.04 + 0.2 * sheen + 0.22 * glare) * (0.3 + lum);
+		col.rgb += rainbow * foil * (cover > 1.5 && cover < 3.5 ? 0.35 : 1.0) * (0.04 + 0.2 * sheen + 0.22 * glare) * (0.3 + lum);     // (less of it on paper)
 	}
 	if (holo > 0.0) {
 		// Rainbow bands that slide as the card tilts, plus scattered glints that twinkle
@@ -1120,6 +1139,14 @@ void fragment() {
 		}
 		col.a = card_a;
 		inside = 1.0;
+	}
+	if (hurt_n > 0) {
+		// A leader the worse for wear: its colour going, soot round the edges, and every blow that told
+		float e = min(0.5 - abs(cuv.x), (0.5 - abs(cuv.y)) * aspect);
+		float soot = smoothstep(0.16, 0.0, e - 0.05 * vnoise(cp * 9.0) - 0.03 * vnoise(cp * 31.0)) * hurt;
+		col.rgb = mix(col.rgb, vec3(dot(col.rgb, LUM)) * vec3(1.02, 0.93, 0.90), 0.38 * hurt) * (1.0 - 0.62 * soot);
+		vec3 hl = normalize(vec3(-0.40 + clamp(-y_rot / 18.0, -1.5, 1.5), 0.62 + clamp(x_rot / 18.0, -1.5, 1.5), 1.0));
+		if (cp.y > -0.548) for (int i = 0; i < hurt_n; i++) col.rgb = wounded(col.rgb, hurt_at[i], cp, cpx, hl, i == hurt_n - 1 ? hurt_new : 0.0);     // (never over its name)
 	}
 	if (shine > 0.0 && calm < 0.5) {
 		// A glint crosses the card in the first ~2 s of every 6.5 s, then rests

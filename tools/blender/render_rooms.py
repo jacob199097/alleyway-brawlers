@@ -4,6 +4,7 @@
 #   blender --background --factory-startup --python tools/blender/render_rooms.py -- <folder> <size: 1> <full|look|map> <screen>...
 # Files: bg_<screen>.jpg, and bg_<screen>_z.png (how far off everything is, what's wet, what burns: living_bg.gd moves the picture by it);
 # "look" makes one small picture to judge it by, "map" only the second file again.
+# alley@winter, alley@halloween: the main menu's alley at that time of the year (set_season.py), menu_background_winter.jpg...
 import math
 import os
 import random
@@ -20,6 +21,7 @@ import film                                 # noqa: E402
 import render_arena as ra                   # noqa: E402
 import set_fine                             # noqa: E402
 import set_cards as kit                     # noqa: E402
+import set_season                           # noqa: E402
 from make_sets import Glow, RX, RY, RZ, S, Set, T, TAU, paint                                   # noqa: E402
 from set_dress import HALF, bags, bottle, cans, cartons, cloth, figure, fusebox, grid, leaves, pallet, paper, poster, screen, shelf, slab, spots, text, tyres, vent, wallL, wallR   # noqa: E402
 from set_dress import folk, wreck   # noqa: E402
@@ -2569,12 +2571,16 @@ def heavens(m, low, high, cloud, lift):
 def shot(name, out, k, how):
     t0 = time.time()
     bpy.ops.wm.read_factory_settings(use_empty=True)
+    name, _, season = name.partition("@")                                     # ("alley@winter": set_season.py)
     s, look = Set(name, sum(map(ord, name))), dict(LOOKS[name])
-    name_ = look.get("file", "bg_" + name)                                   # (what the picture's called)
+    name_ = look.get("file", "bg_" + name) + ("_" + season if season else "")  # (what the picture's called)
     ROOMS[name](s)
     g = lambda p: (p[0], p[2], -p[1])                                        # noqa: E731  (Blender's axes to Godot's, as the arenas' tables have them)
     table = {"eye": g(look.get("eye", EYE)), "look": g(look.get("at", AT)), "fov": look.get("fov", FOV)}
     set_fine.fine(s, "room_" + name, ra.rays(table, 1.0, W, H), None, 40000)
+    if season:
+        look = set_season.room_look(name, season, look)
+        set_season.dress_room(s, name, season, ra.rays(table, 1.0, W, H))
     objs = []
     for key, bm in list(s.bm.items()) + [(key, bm) for how, _, where, bms, _ in s.movers for key, bm in bms.items() if not bmesh.ops.transform(bm, matrix=where, verts=bm.verts)]:
         me = bpy.data.meshes.new(key.split("|")[0])

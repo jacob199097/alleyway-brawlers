@@ -26,6 +26,7 @@ const SCREENS := {
 	"profile": "res://scenes/profile.tscn",
 	"social": "res://scenes/social.tscn",
 	"crew": "res://scenes/crew.tscn",
+	"crew_battle": "res://scenes/crew_battle.tscn",
 	"mailbox": "res://scenes/mailbox.tscn",
 	"achievements": "res://scenes/achievements.tscn",
 	"leaderboard": "res://scenes/leaderboard.tscn",
@@ -38,6 +39,7 @@ const DEFAULT_SETTINGS := {
 	"resolution": "1920x1080",      # the window's size when windowed (fit to the screen: window_size)
 	"graphics": "high",             # high | medium | low | custom: a preset for the three below (GRAPHICS)
 	"arena_fx": 1.0,                # how much moves in the arenas and on the turf map: 1 full, 0.6 reduced, 0.25 minimal
+	"holiday_arenas": true,         # the arenas dressed for the time of the year (scripts/holiday.gd)
 	"arena_3d": true,               # matches in live 3D arenas and the turf map a 3D city (computers), else their pictures
 	"card_motion": true,            # Epic / Legendary art that moves, and Legendary sparkles (UI.rarity_fx)
 	"vsync": true,
@@ -108,6 +110,11 @@ var veteran_tiers: Array = []
 var animated := {}
 var animated_offers: Array = []
 var animated_resets_in := 0   # seconds until the shop's featured animated cards change (midnight UTC)
+## Variant covers (GET /api/variants, backend/economy/variants.js): the style each of the player's cards wears (card id → style),
+## and all of it: {owned: [{card, style, worn}], tokens: [{source, style, clan, name}], featured: [{card, style, price, full}], resetsIn}
+var covers := {}
+var variants := {}
+var _covers_busy := false
 
 ## Music, ambience and stings (scripts/audio/soundscape.gd): Game.sound.music("duel"), .ambience("crowd")
 var sound: Node
@@ -452,6 +459,8 @@ func set_setting(key: String, value) -> void:
 		for g in GRAPHICS:
 			if GRAPHICS[g].keys().all(func(k): return settings[k] == GRAPHICS[g][k]):
 				settings.graphics = g
+	if key in ["holiday_arenas", "arena_3d", "graphics"]:
+		load("res://scripts/holiday.gd").again(self)   # (which of the season's arenas it needs now)
 	apply_settings()
 	_save_settings()
 
@@ -661,6 +670,42 @@ func load_animated() -> void:
 		for o in animated_offers:
 			if o is Dictionary and o.get("owned", false):
 				animated[str(o.get("id", ""))] = true
+
+
+## The player's variant covers.
+func load_covers() -> void:
+	if offline or Api.token == "" or _covers_busy:
+		return
+	_covers_busy = true
+	var r := await Api.request("GET", "/api/variants")
+	_covers_busy = false
+	if r.ok and r.data is Dictionary:
+		take_covers(r.data)
+
+
+## The server's word on them, as it stands now (its answer to every change says it all again).
+func take_covers(d: Dictionary) -> void:
+	variants = d
+	covers = {}
+	for o in d.get("owned", []):
+		if o is Dictionary and o.get("worn", false):
+			covers[str(o.get("card", ""))] = str(o.get("style", ""))
+
+
+## How the player's cards look, both at once: which are animated, and the covers they wear.
+func load_looks() -> void:
+	load_covers()
+	await load_animated()
+	while _covers_busy:
+		await get_tree().process_frame
+
+
+## The variant cover a card shows ("": its own picture). A card dict may say so itself ("cover": a duel's card, its owner's;
+## a preview); otherwise what the player's own copy wears.
+func cover_of(c: Dictionary) -> String:
+	if c.has("cover"):
+		return str(c.cover)
+	return str(covers.get(str(c.get("art_url", c.get("id", ""))), "")) if not c.get("token", false) else ""
 
 
 ## The card to animate (UI.card_material / rarity_fx's card): c if its art plays, else {}. A card dict may

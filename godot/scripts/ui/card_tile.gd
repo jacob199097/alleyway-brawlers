@@ -87,6 +87,7 @@ func _ready() -> void:
 	if art_tex:
 		_mat = UI.card_material(_art.size, int(card.get("rarity", 1)), Game.anim_card(card), true)
 		UI.veteran_fx(_mat, veteran, card)
+		UI.cover_fx(_mat, Game.cover_of(card), card)
 		_art.material = _mat
 	set_process(false)
 	if art_tex == null:
@@ -180,6 +181,12 @@ func _perimeter_point(d: float) -> Vector2:
 	if d < w:
 		return Vector2(w - d, h)
 	return Vector2(0, h - (d - w))
+
+
+## Its variant cover, as it is now (put on or taken off while it's showing).
+func recover() -> void:
+	if _mat:
+		UI.cover_fx(_mat, Game.cover_of(card), card)
 
 
 func set_rest_rotation(v: float) -> void:

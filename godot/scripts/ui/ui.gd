@@ -28,6 +28,7 @@ const TYPE_NAMES := {"gang_member": "CHARACTER", "hustle": "HUSTLE", "ambush": "
 
 const LivingBackground := preload("res://scripts/ui/living_bg.gd")
 const Keywords := preload("res://scripts/keywords.gd")
+const Holiday := preload("res://scripts/holiday.gd")   # (the time of the year: its own menu backdrop)
 const Plate := preload("res://scripts/ui/plate.gd")   # (the panel and button look)
 
 static var _font: Font
@@ -601,6 +602,7 @@ static func tex_size(t: Texture2D) -> Vector2:
 ## The Wildcard back's roulette wheel as its own layer (shaders/card.gdshader roulette)
 const ROULETTE_TEX := preload("res://shaders/wildcard_roulette.png")
 const KoTag := preload("res://scripts/ui/ko_tag.gd")   # (their knockouts, on a tag)
+const CoverLook := preload("res://scripts/ui/cover_look.gd")   # (variant covers: a picture printed another way)
 const VeteranLook := preload("res://scripts/ui/veteran_look.gd")   # (veteran cards: metalwork, scars, figures stepping out)
 const LiveArt := preload("res://scripts/ui/live_art.gd")   # (animated cards whose pictures are alive)
 
@@ -742,7 +744,7 @@ static func background(parent: Control, path := "menu_background.jpg", dim := 0.
 	if own:   # (its own scene stays in view: the panels over it are glass, see glass())
 		dim = minf(dim, 0.3)
 	var indoors: bool = own != null or path.begins_with("bg_")
-	parent.add_child(LivingBackground.new().setup(own if own else tex(path), dim, not indoors))
+	parent.add_child(LivingBackground.new().setup(own if own else tex(Holiday.picture(path)), dim, not indoors))
 
 
 ## Turns a panel into frosted glass: the art behind it shows through, blurred and tinted
@@ -1195,6 +1197,8 @@ static func reward_text(r: Dictionary) -> String:
 		parts.append("Avatar")
 	if r.get("back") is String:
 		parts.append("Card back")
+	if r.get("cover") is String:   # (a free variant cover, for a card of the player's choosing: cover_picker.gd)
+		parts.append("%s cover" % CoverLook.title(r.cover))
 	return "  ·  ".join(parts)
 
 
@@ -1285,6 +1289,11 @@ const VETERAN_COLORS := [Color.WHITE, Color("d0905a"), Color("dfe8f8"), Color("f
 ## where its figure steps out of the picture.
 static func veteran_fx(m: ShaderMaterial, tier: int, card: Dictionary) -> void:
 	VeteranLook.apply(m, tier, card)
+
+
+## A card's variant cover (backend/economy/variants.js: noir, pencils, newsprint...); "" for its own picture.
+static func cover_fx(m: ShaderMaterial, style: String, card: Dictionary) -> void:
+	CoverLook.apply(m, style, card)
 
 
 ## Season borders (backend/economy/seasons.js honours): the rank a border is in → how lively it is
@@ -1475,6 +1484,7 @@ static func card_zoom(parent: Control, c: Dictionary, instant := false) -> void:
 	art.position = Vector2(400, 172.0 - cut() / 2.0)
 	var rarity_ := int(c.get("rarity", 1)) if c.get("rarity") != null else 1
 	var mat := card_material(art.size, rarity_, Game.anim_card(c), not c.is_empty())
+	cover_fx(mat, Game.cover_of(c), c)
 	art.material = mat
 	veil.add_child(art)
 	# The big card tilts toward the mouse and catches the light

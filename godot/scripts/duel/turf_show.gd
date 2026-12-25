@@ -399,7 +399,7 @@ func build_plate(p: Panel) -> Dictionary:
 	p.add_child(flash)
 	_plate = {"ticks": ticks, "tag": tag}
 	return {"root": p, "morale": morale, "bar": bar, "auth": auth, "piles": piles,
-		"flash": flash, "shown": float(most), "base": p.position, "accent": color}
+		"flash": flash, "shown": float(most), "base": p.position, "accent": color, "pic": av}
 
 
 ## The intel panel (top right, where a 1v1 opponent's plate goes): the boss's level and its phases,

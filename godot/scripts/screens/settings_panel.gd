@@ -133,6 +133,7 @@ func _show(tab: String) -> void:
 			_cycle("Arena Effects", [1.0, 0.6, 0.25], ["FULL", "REDUCED", "MINIMAL"], "arena_fx", true)
 			if not Game.mobile():   # (a phone's build has only their pictures)
 				_cycle("3D Arenas", [true, false], ["ON", "OFF"], "arena_3d", true)
+			_cycle("Seasonal Arenas", [true, false], ["ON", "OFF"], "holiday_arenas", true)
 			_cycle("Animated Card Art", [true, false], ["ON", "OFF"], "card_motion", true)
 			_cycle("V-Sync", [true, false], ["ON", "OFF"], "vsync")
 			_cycle("FPS Cap", FPS_CAPS, FPS_CAPS.map(func(f): return "UNLIMITED" if f == 0 else str(f)), "fps_cap")

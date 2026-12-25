@@ -844,6 +844,7 @@ func _show_face(k: Dictionary) -> void:
 		mat.set_shader_parameter(style, 0.0)
 	mat.set_shader_parameter("galaxy_glow", 0.0)
 	UI.rarity_fx(mat, k.rarity, randf(), Game.anim_card(k.c))
+	UI.cover_fx(mat, Game.cover_of(k.c), k.c)
 	if k.motes:
 		k.motes.emitting = false
 

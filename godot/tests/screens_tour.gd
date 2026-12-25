@@ -1,6 +1,7 @@
 extends Node
 
 const WarmUp := preload("res://scripts/ui/warm_up.gd")
+const Holiday := preload("res://scripts/holiday.gd")
 ## Visits every menu screen against the mock server (tests/mock_server.mjs) and saves a
 ## screenshot of each. Nothing is written to the player's saved settings or session.
 ## Run (windowed):  godot --path godot res://tests/screens_tour.tscn -- <out_dir> [server_url] [--ffa-only]
@@ -17,6 +18,7 @@ const WarmUp := preload("res://scripts/ui/warm_up.gd")
 ## --ghosts: nobody in the queue: the ghosts offered, one picked and its match; the menu's news of your own; the decks' records.
 ## --puzzle: the Daily Puzzle: the menus' ways in, a try that fails, the hint, and it solved (the mock server's PUZZLE_DAY, PUZZLE_STREAK).
 ## --coach: a first match with the coach's tips on, and the crowd's Karat after it.
+## --season=winter (with any of them): as it is then, with the packs in builds/holiday (tools/make_holiday.mjs).
 ## --site: the pictures on the website (tools/site_shots.mjs turns them into website/shots).
 
 var _out := "user://tour"
@@ -28,6 +30,13 @@ func _ready() -> void:
 		_out = args[0]
 	Game.settings.server_url = args[1] if args.size() > 1 and not args[1].begins_with("--") else "http://127.0.0.1:3999"
 	Game.settings.show_fps = false   # (the pictures don't show it)
+	for a in args:
+		if a.begins_with("--season="):
+			Holiday.on = a.trim_prefix("--season=")
+			var from := ProjectSettings.globalize_path("res://").path_join("../builds/holiday")
+			for f in DirAccess.get_files_at(from):
+				if f.begins_with(Holiday.on + "_"):
+					ProjectSettings.load_resource_pack(from.path_join(f), false)
 	DirAccess.make_dir_recursive_absolute(_out)
 	# (no waiting for the screen: out of sight, a window is only shown about ten times a second)
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
@@ -1440,6 +1449,122 @@ func _press_named(under: Node, text: String) -> void:
 	print("NO BUTTON %s" % text)
 
 
+## A CPU match played out, a picture whenever a leader has a new mark (and one when one's awake).
+func _hurt_leaders() -> void:
+	Game.settings.coach = false
+	Game.settings.play_of_match = false
+	Game.duel_setup = await Game.load_duel_deck()
+	Game.duel_setup.merge({"first": "player", "arena": "docks"}, true)
+	Game.go("duel")
+	await _until(func(): return _screen() and _screen().get("duel") != null)
+	var scr := _screen()
+	var Hurt = load("res://scripts/duel/leader_hurt.gd")
+	var was := {"player": 0, "opponent": 0}
+	var awake := {}
+	for i in 6000:
+		await get_tree().create_timer(0.04).timeout
+		if not is_instance_valid(scr) or not scr.is_inside_tree() or scr.duel.winner != "":
+			break
+		for side in was:
+			var n: int = Hurt.marks(float(scr._panels[side].shown) / scr._max_morale(side))
+			if n != was[side]:
+				was[side] = n
+				await _shot("hurt_%s_%d" % [side, n], 0.25)
+			for slot in scr.field[side]:
+				var v = scr.field[side][slot]
+				if is_instance_valid(v) and str(v.card.get("cardType", "")) == "leader" and not awake.has(side) and was[side] > 0 and not scr._playing:
+					awake[side] = true
+					await _shot("hurt_awake_%s" % side, 0.9)
+		if scr._playing or not scr._queue.is_empty():
+			continue
+		var ask: Dictionary = scr.duel.pending
+		if not ((ask.is_empty() and scr.duel.active == "player") or ask.get("side", "") == "player"):
+			continue
+		var move := DuelAI.choose(scr.duel, "player")
+		if move.get("kind") == "choose":
+			scr._pick(str(move.option))
+		else:
+			scr._act("player", move if not move.is_empty() else {"kind": "next"})
+
+
+func _hurt_plates(mode: String) -> void:
+	Net.connect_to_server()
+	await get_tree().create_timer(1.5).timeout
+	if mode == "boss":
+		Net.coop_join = {"boss": SITE_BOSS, "level": 1}
+		Game.go("turf_defense")
+	else:
+		Game.go("ffa_lobby")
+		await get_tree().create_timer(2.5).timeout
+		_screen()._toggle_ready()
+	var waited := 0.0
+	while _screen().name != "Duel" and waited < 90.0:
+		await get_tree().create_timer(0.25).timeout
+		waited += 0.25
+	await get_tree().create_timer(9.0).timeout
+	var scr := _screen()
+	if scr.name != "Duel":
+		print("no match")
+		return
+	for words in ["SKIP", "KEEP THIS HAND"]:   # (the boss's entrance, then the opening hand)
+		for i in 40:
+			var there := scr.find_children("*", "Button", true, false).filter(func(b): return b.is_visible_in_tree() and str(b.text).strip_edges().begins_with(words))
+			if not there.is_empty():
+				there[0].pressed.emit()
+				await get_tree().create_timer(1.5).timeout
+				break
+			if i > 8 and mode != "boss":
+				break
+			await get_tree().create_timer(0.25).timeout
+	for share in [0.8, 0.55, 0.3, 0.05, 0.9]:
+		for side in scr._panels:
+			scr._set_morale(side, int(scr._max_morale(side) * share))
+		await _shot("hurt_%s_%d" % [mode, int(share * 100)], 0.9)
+
+
+## Variant covers: the Card Library in them, a card's covers (looked at, a free one used, one bought), the shop's.
+func _covered() -> void:
+	Game.go("card_library")
+	await get_tree().create_timer(3.0).timeout
+	var scr := _screen()
+	var worn: Array = Game.covers.keys()
+	scr._show_detail(CardDB.get_card(str(worn[0])).merged({"quantity": 2}))
+	await _shot("covers_library", 1.4)
+	var id := str(worn[3])
+	var c: Dictionary = CardDB.get_card(id).merged({"quantity": 2})
+	scr._show_detail(c)
+	scr._covers(c)
+	await _shot("covers_picker", 1.2)
+	var picker: Control = scr.get_child(scr.get_child_count() - 1)
+	for style in ["foil", "noir", ""]:
+		picker._pick = style
+		picker._show()
+		await _shot("covers_pick_%s" % (style if style != "" else "original"), 0.9)
+	picker._pick = "noir" if not picker.owns(id, "noir") else "foil"
+	picker._show()
+	await get_tree().create_timer(0.6).timeout
+	picker._claim(picker.free_for(c, picker._pick)[0])
+	await _shot("covers_claim", 0.6)
+	_press_named(picker, "USE IT")
+	await _shot("covers_claimed", 0.35)
+	await _shot("covers_claimed2", 1.4)
+	picker._close()
+	await _shot("covers_library2", 0.8)
+	Game.go("shop")
+	await get_tree().create_timer(1.5).timeout
+	_screen()._show("covers")
+	await _shot("covers_shop", 1.6)
+	_screen()._pick_free()
+	await _shot("covers_free", 0.8)
+	var b: Button = null
+	for x in _screen().find_children("*", "Button", true, false):
+		if str(x.text).begins_with("NEWSPRINT") and x.is_visible_in_tree():
+			b = x
+	b.pressed.emit()
+	await _shot("covers_spend", 2.0)
+	print("done")
+
+
 ## Every move a tutorial step could be asking for.
 func _tutorial_moves(d) -> Array:
 	var out: Array = [{"kind": "next"}, {"kind": "choose", "option": "keep"}]
@@ -1499,6 +1624,19 @@ func _run() -> void:
 		await _ghosted()
 		get_tree().quit()
 		return
+	if "--covers" in OS.get_cmdline_user_args():   # (variant covers: the library, a card's covers, the shop's; MOCK_COVERS=1 for the mock server)
+		await _covered()
+		get_tree().quit()
+		return
+	if "--hurt" in OS.get_cmdline_user_args():   # (leaders marked by what they've been through, down and back up; awake too)
+		await _hurt_leaders()
+		get_tree().quit()
+		return
+	for how in ["--hurt=ffa", "--hurt=boss"]:   # (on a free-for-all's and a Turf Defense match's plates; the boss's needs a partner: online_bot)
+		if how in OS.get_cmdline_user_args():
+			await _hurt_plates(how.trim_prefix("--hurt="))
+			get_tree().quit()
+			return
 	if "--puzzle" in OS.get_cmdline_user_args():
 		await _puzzled()
 		get_tree().quit()
@@ -2583,6 +2721,32 @@ func _run() -> void:
 		return
 	if "--craft-only" in OS.get_cmdline_user_args():   # (the card zoom and craft reveal, a shot every 0.3 s)
 		await _craft_shots()
+		get_tree().quit()
+		return
+	if "--crewbattle" in OS.get_cmdline_user_args():   # (the week's crew battle: in no crew, the battle, asking, paid, and after an attack)
+		Game.go("crew_battle")
+		await _shot("10_battle_none", 2.4)
+		await Api.request("POST", "/api/crews/crew-0/join")
+		Game.go("crew")
+		await _shot("10_battle_crew", 3.4)
+		Game.go("crew_battle")
+		await _shot("10_battle", 3.4)
+		var them: Array = _screen()._data.battle.them.members
+		_screen()._ask(them[1], _screen()._data.battle, null)
+		await _shot("10_battle_ask", 1.0)
+		UI.dialog_open(_screen()).queue_free()
+		_screen()._claim()
+		await _shot("10_battle_paid", 1.6)
+		_screen()._tab = "fights"
+		_screen()._build(true)
+		await _shot("10_battle_fights", 1.2)
+		var both: Dictionary = _screen()._data.battle
+		for won in [3, 0]:
+			Game.match_result = {"result": "win" if won else "loss", "online": true, "mode": "cpu_crew", "turns": 9, "player_morale": 4200 if won else 0, "opponent_morale": 0 if won else 2600,
+				"cards_played": 11, "crew_battle": {"kind": "raid", "stars": won, "target": "Mister Midnight", "us": both.us, "them": both.them, "left": 1 if won else 0},
+				"turf": {"points": 3, "clan": "NEBULA", "name": "The Docks"}, "rewards": {"xp": 60, "karat": 25}}
+			Game.go("post_match")
+			await _shot("10_battle_after_%d" % won, 5.5)
 		get_tree().quit()
 		return
 	if "--crews" in OS.get_cmdline_user_args():   # (crews: none yet, then the boss of one, and where else they show)

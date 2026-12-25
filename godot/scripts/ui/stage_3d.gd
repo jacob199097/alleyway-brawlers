@@ -10,15 +10,15 @@ const DATA := "res://data/stage.json"
 const SURFACE := "res://assets/surfaces/%s_%s.webp"
 const PROPS := 2                    # the layer props are lit on (the set, on 1, has its light baked in)
 const WEATHER := {
-	"rain": {"n": 900, "life": 0.55, "box": Vector3(8, 0.5, 8), "at": Vector3(0, 7.5, -1.5), "way": Vector3(0.6, -13, 0), "size": Vector2(0.006, 0.42), "col": Color(0.62, 0.72, 0.95, 0.24), "line": true},
-	"snow": {"n": 420, "life": 7.0, "box": Vector3(9, 0.5, 8), "at": Vector3(0, 6.5, -1.5), "way": Vector3(0.35, -0.95, 0.1), "size": Vector2(0.032, 0.032), "col": Color(0.92, 0.96, 1.0, 0.85), "sway": 0.6},
-	"ash": {"n": 130, "life": 8.0, "box": Vector3(8, 0.5, 7), "at": Vector3(0, 5.5, -1.5), "way": Vector3(0.45, -0.6, 0), "size": Vector2(0.028, 0.02), "col": Color(0.42, 0.38, 0.36, 0.8), "sway": 0.8},
-	"embers": {"n": 170, "life": 5.0, "box": Vector3(9, 0.3, 7), "at": Vector3(0, -0.2, -2), "way": Vector3(0.2, 1.1, 0), "size": Vector2(0.018, 0.018), "col": Color(1.0, 0.48, 0.12, 1.0), "sway": 0.9, "add": true},
-	"dust": {"n": 90, "life": 11.0, "box": Vector3(6, 2.2, 5), "at": Vector3(0, 2.0, -1), "way": Vector3(0.05, 0.03, 0), "size": Vector2(0.011, 0.011), "col": Color(1.0, 0.92, 0.78, 0.5), "sway": 0.3, "add": true},
-	"motes": {"n": 120, "life": 9.0, "box": Vector3(7, 2.5, 6), "at": Vector3(0, 1.8, -2), "way": Vector3(0.0, 0.22, 0), "size": Vector2(0.02, 0.02), "col": Color(0.78, 0.5, 1.0, 0.9), "sway": 0.5, "add": true},
-	"petals": {"n": 90, "life": 8.0, "box": Vector3(9, 0.6, 7), "at": Vector3(-1, 5.0, -2), "way": Vector3(0.55, -0.62, 0.05), "size": Vector2(0.05, 0.034), "col": Color(1.0, 0.62, 0.76, 0.95), "sway": 1.0},
-	"sand": {"n": 240, "life": 3.0, "box": Vector3(9, 1.4, 7), "at": Vector3(-3, 1.0, -2), "way": Vector3(3.2, 0.15, 0), "size": Vector2(0.05, 0.006), "col": Color(1.0, 0.8, 0.55, 0.30), "sway": 0.5},
-	"mist": {"n": 16, "life": 14.0, "box": Vector3(9, 0.2, 5), "at": Vector3(0, 0.35, -2.5), "way": Vector3(0.22, 0.01, 0), "size": Vector2(5.0, 1.5), "col": Color(0.62, 0.75, 0.88, 0.075), "sway": 0.1},
+	"rain": {"n": 900, "life": 0.55, "box": Vector3(8, 0.5, 8), "at": Vector3(0, 7.5, -1.5), "way": Vector3(0.6, -13, 0), "size": Vector2(0.008, 0.46), "col": Color(0.70, 0.80, 1.0, 0.32), "line": true},
+	"snow": {"n": 1000, "life": 7.0, "box": Vector3(9, 0.5, 8), "at": Vector3(0, 6.5, -1.5), "way": Vector3(0.35, -0.95, 0.1), "size": Vector2(0.055, 0.055), "col": Color(0.95, 0.98, 1.0, 0.95), "spread": 22.0},
+	"ash": {"n": 260, "life": 8.0, "box": Vector3(8, 0.5, 7), "at": Vector3(0, 5.5, -1.5), "way": Vector3(0.45, -0.6, 0), "size": Vector2(0.055, 0.034), "col": Color(0.60, 0.56, 0.53, 0.85), "spread": 26.0},
+	"embers": {"n": 170, "life": 5.0, "box": Vector3(9, 0.3, 7), "at": Vector3(0, -0.2, -2), "way": Vector3(0.2, 1.1, 0), "size": Vector2(0.036, 0.036), "col": Color(1.0, 0.48, 0.12, 1.0), "sway": 0.9, "add": true},
+	"dust": {"n": 90, "life": 11.0, "box": Vector3(6, 2.2, 5), "at": Vector3(0, 2.0, -1), "way": Vector3(0.05, 0.03, 0), "size": Vector2(0.026, 0.026), "col": Color(1.0, 0.92, 0.78, 0.4), "sway": 0.3, "add": true},
+	"motes": {"n": 120, "life": 9.0, "box": Vector3(7, 2.5, 6), "at": Vector3(0, 1.8, -2), "way": Vector3(0.0, 0.22, 0), "size": Vector2(0.04, 0.04), "col": Color(0.78, 0.5, 1.0, 0.9), "sway": 0.5, "add": true},
+	"petals": {"n": 110, "life": 8.0, "box": Vector3(9, 0.6, 7), "at": Vector3(-1, 5.0, -2), "way": Vector3(0.55, -0.62, 0.05), "size": Vector2(0.10, 0.06), "col": Color(1.0, 0.62, 0.76, 0.95), "sway": 1.0},
+	"sand": {"n": 240, "life": 3.0, "box": Vector3(9, 1.4, 7), "at": Vector3(-3, 1.0, -2), "way": Vector3(3.2, 0.15, 0), "size": Vector2(0.09, 0.009), "col": Color(1.0, 0.8, 0.55, 0.34), "sway": 0.5},
+	"mist": {"n": 16, "life": 14.0, "box": Vector3(9, 0.2, 5), "at": Vector3(0, 0.35, -2.5), "way": Vector3(0.22, 0.01, 0), "size": Vector2(5.0, 1.5), "col": Color(0.62, 0.75, 0.88, 0.075), "sway": 0.1, "soft": true},
 }
 
 static var _data := {}
@@ -156,13 +156,22 @@ func loaded() -> bool:
 
 # ── The place ────────────────────────────────────────────────────────────────
 
+## What's known of a place, and its set (duel/arena_3d.gd has another for a time of the year).
+func _about(id: String) -> Dictionary:
+	return data().places.get(id, {})
+
+
+func _set_file(id: String) -> String:
+	return set_path(id)
+
+
 func go(id: String) -> void:
 	place = id
-	var about: Dictionary = data().places.get(id, {})
+	var about := _about(id)
 	if _set:
 		_set.queue_free()
 	_lamps.clear()
-	_set = (load(set_path(id)) as PackedScene).instantiate()
+	_set = (load(_set_file(id)) as PackedScene).instantiate()
 	_view.add_child(_set)
 	_dress(about)
 	_key.light_color = Color(about.get("key", "ffffff"))
@@ -318,6 +327,26 @@ static func _shade() -> StandardMaterial3D:
 	return _shade_mat
 
 
+static var _flakes := {}
+
+## A flake, a petal, an ember: solid, with a soft edge (a mere glow is lost against the arena). rim: a thin dark one, so snow
+## shows against snow.
+static func _flake(rim := false) -> GradientTexture2D:
+	if not _flakes.has(rim):
+		var t := GradientTexture2D.new()
+		t.width = 32
+		t.height = 32
+		t.gradient = Gradient.new()
+		var edge := Color(0.30, 0.38, 0.58) if rim else Color.WHITE
+		t.gradient.offsets = PackedFloat32Array([0.0, 0.5, 0.68, 1.0])
+		t.gradient.colors = PackedColorArray([Color.WHITE, Color(1, 1, 1, 0.95), Color(edge, 0.6), Color(edge, 0.0)])
+		t.fill = GradientTexture2D.FILL_RADIAL
+		t.fill_from = Vector2(0.5, 0.5)
+		t.fill_to = Vector2(1.0, 0.5)
+		_flakes[rim] = t
+	return _flakes[rim]
+
+
 func _rain(kind: String) -> void:
 	if _weather:
 		_weather.queue_free()
@@ -337,13 +366,13 @@ func _rain(kind: String) -> void:
 	m.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
 	m.emission_box_extents = w.box
 	m.direction = (w.way as Vector3).normalized()
-	m.spread = 3.0 if w.get("line", false) else 14.0
+	m.spread = 3.0 if w.get("line", false) else float(w.get("spread", 14.0))     # (snow and ash: a gust would carry nearly all of it off)
 	var v: float = (w.way as Vector3).length()
 	m.initial_velocity_min = v * 0.8
 	m.initial_velocity_max = v * 1.2
 	m.gravity = Vector3.ZERO
-	m.scale_min = 0.6
-	m.scale_max = 1.4
+	m.scale_min = 0.5
+	m.scale_max = 1.5
 	if w.has("sway"):
 		m.turbulence_enabled = true
 		m.turbulence_noise_strength = float(w.sway) * 0.6
@@ -367,7 +396,12 @@ func _rain(kind: String) -> void:
 	s.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y if w.get("line", false) else BaseMaterial3D.BILLBOARD_PARTICLES
 	s.cull_mode = BaseMaterial3D.CULL_DISABLED
 	if not w.get("line", false):
-		s.albedo_texture = Totem.glow()
+		s.albedo_texture = Totem.glow() if w.get("soft", false) else _flake(kind == "snow")
+	if kind in ["petals", "ash", "snow"]:          # (they turn as they come down)
+		m.angle_min = -180.0
+		m.angle_max = 180.0
+		m.angular_velocity_min = -70.0
+		m.angular_velocity_max = 70.0
 	q.material = s
 	_weather.draw_pass_1 = q
 	_view.add_child(_weather)

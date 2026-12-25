@@ -9,9 +9,11 @@
 //   node tools/deploy.mjs --build-mac     also copy builds/AlleywayBrawlers-<latest>-macos.zip (tools/build_mac.mjs)
 //   node tools/deploy.mjs --build-android also copy builds/AlleywayBrawlers-<latest>-android.apk (tools/build_android.mjs)
 //   node tools/deploy.mjs --sync-cards    also run backend/scripts/sync_cards.mjs after pulling
+//   node tools/deploy.mjs --holiday       also copy the arenas' seasonal packs (builds/holiday, tools/make_holiday.mjs) into
+//                                         downloads/holiday/; the server hands out the ones whose time of the year it is
 //   node tools/deploy.mjs --logs [n]      just show the backend's last n log lines (default 60)
 //   node tools/deploy.mjs <file> ...      also copy these files into downloads/
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -78,6 +80,19 @@ for (const f of files) {
 if (files.length) {
     console.log(`Copying ${files.length} file(s) to ${REPO}/downloads/ …`);
     const r = spawnSync('scp', [...SSH_OPTS, ...files, `${HOST}:${REPO}/downloads/`], { stdio: 'inherit' });
+    if (r.status !== 0) process.exit(r.status || 1);
+}
+
+if (has('--holiday')) {
+    const dir = join(ROOT, 'builds', 'holiday');
+    const packs = existsSync(dir) ? readdirSync(dir).filter(f => f.endsWith('.pck')).map(f => join(dir, f)) : [];
+    if (!packs.length) {
+        console.error('No seasonal packs in builds/holiday (node tools/make_holiday.mjs <godot>).');
+        process.exit(1);
+    }
+    console.log(`Copying ${packs.length} seasonal pack(s) to ${REPO}/downloads/holiday/ …`);
+    if (ssh(`mkdir -p ${REPO}/downloads/holiday`) !== 0) process.exit(1);
+    const r = spawnSync('scp', [...SSH_OPTS, ...packs, `${HOST}:${REPO}/downloads/holiday/`], { stdio: 'inherit' });
     if (r.status !== 0) process.exit(r.status || 1);
 }
 

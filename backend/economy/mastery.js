@@ -4,7 +4,8 @@
  * CLAN MASTERY: experience for each clan a player plays (the clan their deck is mostly made of).
  * Every finished match counts (online and CPU): a win 100 XP, anything else 40. Ten levels; each
  * one past the first pays something (REWARDS): Karat, a profile picture of one of the clan's
- * rarest characters, or a title. Titles and pictures are worn like achievement ones
+ * rarest characters, or a title; three of them a free variant cover too, for a card of that clan (economy/variants.js;
+ * which, in godot/data/variants.json). Titles and pictures are worn like achievement ones
  * (economy/achievements.js cosmetics: title ids "mastery:<clan>:<level>").
  */
 
@@ -26,6 +27,8 @@ const REWARDS = {
     10: { title: 'Legend' },
 };
 
+const COVERS = require('../../godot/data/variants.json').mastery;   // level → the style of its free cover
+
 const levelOf = (xp) => LEVELS.filter(t => xp >= t).length;
 
 /** The clan's characters for mastery pictures: rarest first, not ones everyone has already. */
@@ -44,8 +47,20 @@ async function clanName(clan) {
     return clanList().find(c => c.id === clan)?.name || clan;
 }
 
-/** A level's reward as the client shows it: {karat} | {avatar: "card:id"} | {title: "Nebula Veteran"}. */
+/** The free covers a player's XP with a clan has given them (variants.js tokens): [{source, style, clan, name}]. */
+async function covers(clan, xp) {
+    const name = await clanName(clan);
+    return Object.entries(COVERS).filter(([lv]) => Number(lv) <= levelOf(xp))
+        .map(([lv, style]) => ({ source: `token:mastery:${clan}:${lv}`, style, clan, name: `${name} Mastery ${lv}` }));
+}
+
+/** A level's reward as the client shows it: {karat} | {avatar: "card:id"} | {title: "Nebula Veteran"}, some with {cover: style} as well. */
 async function rewardAt(clan, level) {
+    const cover = COVERS[level] ? { cover: COVERS[level] } : {};
+    return { ...await mainReward(clan, level), ...cover };
+}
+
+async function mainReward(clan, level) {
     const r = REWARDS[level];
     if (!r) return {};
     if (r.karat) return { karat: r.karat };
@@ -145,4 +160,4 @@ async function mostPlayed(playerId) {
     return { clan: rows[0].clan, name: c?.name || rows[0].clan, color: c?.color || null, level: levelOf(rows[0].xp), games: rows[0].games };
 }
 
-module.exports = { record, progress, overview, cosmetics, titleText, level, mostPlayed, LEVELS, REWARDS };
+module.exports = { covers, record, progress, overview, cosmetics, titleText, level, mostPlayed, LEVELS, REWARDS };

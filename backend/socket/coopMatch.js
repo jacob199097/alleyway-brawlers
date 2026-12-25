@@ -142,7 +142,7 @@ function createCoopService(io, deps) {
     function profileOf(e) {
         const p = e.profile || {};
         return { username: p.username, level: p.level, avatar_url: p.avatar_url, title: p.title || null,
-            card_back: p.card_back || null, cpu: !!e.bot, boss: !!e.bot, vets: e.vets || {}, vet_xp: e.vetXp || {}, vet_kos: veterans.kosNow(e.vetKos, e.vet), anim: e.anim || [], border_tier: p.border_tier || null };
+            card_back: p.card_back || null, cpu: !!e.bot, boss: !!e.bot, vets: e.vets || {}, vet_xp: e.vetXp || {}, vet_kos: veterans.kosNow(e.vetKos, e.vet), anim: e.anim || [], covers: e.covers || {}, border_tier: p.border_tier || null };
     }
 
     // ── Quick match ──
@@ -310,6 +310,7 @@ function createCoopService(io, deps) {
             e.vetXp = await deps.veteranXp?.(e.playerId, ids)?.catch?.(() => ({})) ?? {};
             e.vetKos = await deps.veteranKos?.(e.playerId, ids)?.catch?.(() => ({})) ?? {};
             e.anim = await deps.animatedCards?.(e.playerId, ids)?.catch?.(() => []) ?? [];
+            e.covers = await deps.covers?.(e.playerId, ids)?.catch?.(() => ({})) ?? {};
         }
         const seats = ['p1', 'p2', 'boss'];
         const pick = (k) => Object.fromEntries(seats.map(s => [s, entries[s].setup[k]]));

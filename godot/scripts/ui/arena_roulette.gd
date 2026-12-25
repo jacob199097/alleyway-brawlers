@@ -12,6 +12,7 @@ extends Control
 signal landed(id: String)
 
 const Arena3D := preload("res://scripts/duel/arena_3d.gd")
+const Holiday := preload("res://scripts/holiday.gd")
 const SIZE := Vector2(440, 290)
 const PIC := Vector2(412, 204)
 
@@ -44,7 +45,7 @@ static func arenas(with_crossroads := false) -> Array:
 
 ## Where an arena picture's small copy is (tools/make_arena_thumbs.gd), else the picture itself.
 static func thumb_path(image: String) -> String:
-	var small := "res://assets/arena_thumbs/" + image
+	var small := "res://assets/" + Holiday.picture("arena_thumbs/" + image)   # (as it is at this time of the year)
 	return small if ResourceLoader.exists(small) else "res://assets/" + image
 
 

@@ -1,5 +1,15 @@
 [
     {
+        "version": "0.9.207",
+        "notes": [
+            "Crew battles: every week your crew faces another. Three attacks each, against your rivals' own decks, up to three stars an attack. More stars wins, and everyone who fought is paid.",
+            "Variant covers: dress your cards in noir, pencils, newsprint, blacklight or gold foil. Buy them for Contraband, or earn them with clan mastery and achievements. Your opponent sees them too.",
+            "Leaders show the damage: as your Morale falls your leader gets slashed, splashed with ink, cracked and scorched. Win Morale back and they heal.",
+            "It's winter in the city: every arena and the main menu are under snow and lights until January 6, with snowballs to throw. Halloween gets its own in October. Settings can turn them off.",
+            "Fixed: weather in the 3D arenas was drawn far too faint to see, things to pick up and throw were badly lit with 3D Arenas off, and the menus' rooms had doubled outlines as they moved."
+        ]
+    },
+    {
         "version": "0.9.206",
         "notes": [
             "Every Story Mode mission is now a fight of its own: 48 twists, from a spinning slot machine to cracking ice and a ticking bomb, each told to you before you start.",

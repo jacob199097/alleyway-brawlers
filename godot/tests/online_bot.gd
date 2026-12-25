@@ -7,7 +7,8 @@ extends Node
 ## mid-match to test reconnecting), "--concede" (concedes after a few turns), "--cpu" (plays the
 ## server's CPU instead of queueing; Ranked is against players only), "--ffa" (joins a
 ## free-for-all lobby, readies up, and plays its seat), "--turf=<boss>:<level>" (quick-matches Turf Defense
-## for that boss level and plays its seat with its partner).
+## for that boss level and plays its seat with its partner), "--raid" (joins a crew
+## and makes an attack in the week's crew battle, from its screen).
 ## At the end it prints the KOs its veterans' tags counted (duel.gd _count_ko): the mock server prints its own count of the
 ## same match ("VETERAN KOS"), and the two must be the same.
 
@@ -51,6 +52,9 @@ func _run() -> void:
 			_finish(1, why)
 	elif "--ffa" in args:
 		Game.go("ffa_lobby")
+	elif "--raid" in args:
+		await Api.request("POST", "/api/crews/crew-0/join")
+		Game.go("crew_battle")
 	elif _turf_spec() != "":
 		Net.coop_join = {"boss": _turf_spec().get_slice(":", 0), "level": int(_turf_spec().get_slice(":", 1))}
 		Game.go("turf_defense")
@@ -79,6 +83,11 @@ func _process(delta: float) -> void:
 		_readied = true
 		print("[%s] in the lobby: ready" % _email)
 		scene._toggle_ready()
+	if scene.name == "CrewBattle" and not _readied and not (scene.get("_data") as Dictionary).is_empty():
+		var rivals: Array = scene._data.battle.them.members.filter(func(m): return m.mine == null)
+		_readied = true
+		print("[%s] attacks %s" % [_email, rivals[0].username])
+		scene._attack(rivals[0], null)
 	if scene.name == "Duel" and scene.get("_vet_kos") != null and scene._vet_kos.has("player"):
 		if _kos_before.is_empty():
 			_kos_before = scene._vet_kos.player.duplicate()
@@ -101,6 +110,8 @@ func _process(delta: float) -> void:
 				else "  ·  TURF %s %s, prize %s" % [d.get("boss", {}).get("id"), d.get("boss", {}).get("level_name"), (rw.get("prize") if rw is Dictionary else null)] if d.get("coop", false) else "",
 			d.get("turns"), d.get("player_morale"), d.get("opponent_morale"),
 			"+%s XP +%s Karat" % [rw.xpEarned, rw.karatEarned] if rw is Dictionary else "none"])
+		if "--raid" in args:
+			print("[%s] mode %s, crew battle %s" % [_email, d.get("mode"), JSON.stringify(d.get("crew_battle"))])
 
 
 func _finish(code: int, msg: String) -> void:

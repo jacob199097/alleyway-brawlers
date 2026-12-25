@@ -380,5 +380,5 @@ async function forgetPlayer(client, playerId) {
     if (me) await remove(client, me.crew_id, playerId);
 }
 
-module.exports = { overview, view, search, standings, badge, together, record, claim, unclaimed, create, join, invite, answer, decline, leave, kick, setRole, edit, forgetPlayer,
+module.exports = { memberOf, overview, view, search, standings, badge, together, record, claim, unclaimed, create, join, invite, answer, decline, leave, kick, setRole, edit, forgetPlayer,
     GOALS, MIN_OWN, TOP_KARAT, RUNS, MAX_MEMBERS, SHAPES };

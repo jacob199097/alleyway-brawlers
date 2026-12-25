@@ -4,6 +4,7 @@ shader_type canvas_item;
 uniform sampler2D map : filter_nearest, repeat_disable;   // (nearest: halfway between two things there's nothing)
 uniform vec2 lean = vec2(0.0);      // how far the nearest things move, against the farthest (in the picture's uv)
 uniform float alive = 1.0;          // 0: nothing moves by itself
+const float EDGE = 3.0;             // how wide an ink line is, in the map's dots
 
 float hash(vec2 p) {
 	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
@@ -26,6 +27,7 @@ void fragment() {
 	// (Something found on the way that belongs elsewhere is passed behind: a wire is a wire, not the edge of a wall.)
 	vec2 at = UV;
 	bool found = false;
+	float seen = 0.0;   // (how near it is)
 	int steps = clamp(int(ceil(length(lean * vec2(textureSize(map, 0))) / 2.5)), 4, 36);   // (never past a thin thing in one step)
 	for (int i = 0; i <= steps; i++) {
 		float level = 1.0 - float(i) / float(steps);
@@ -35,39 +37,69 @@ void fragment() {
 			float there = 1.0 - textureLod(map, UV - lean * (near - 0.35), 0.0).r;
 			if (abs(there - near) < 0.04) {
 				at = UV - lean * (there - 0.35);
+				seen = there;
 				found = true;
 				break;
 			}
 		}
 	}
-	// What was behind something that has slid away isn't in the picture: what's seen beside it is drawn across, clear of its outline
-	vec3 across = vec3(0.0);
-	if (!found) {
-		float sum = 0.0, was = 0.0, clear = 0.0;
-		for (int i = 0; i <= steps; i++) {
-			float level = 1.0 - float(i) / float(steps);
-			vec2 by = UV - lean * (level - 0.35);
-			float under = level + 0.002 - (1.0 - textureLod(map, by, 0.0).r);
-			clear = under > 0.0 ? clear + 1.0 : 0.0;
-			if (clear > 0.0) {
-				float w = exp(-under * 9.0) * (clear > 2.0 ? 1.0 : 0.02);
-				across += textureLod(TEXTURE, by, 0.0).rgb * w;
-				sum += w;
-				if (w > was) {
-					was = w;
-					at = by;
-				}
+	// What was behind something that has slid away isn't in the picture, nor should its ink line stay behind: both show what's
+	// beside them turned over, as in a mirror standing just clear of that line (EDGE), so the ground carries on without a seam.
+	vec2 texel = 1.0 / vec2(textureSize(map, 0));
+	float slide = length(lean / texel);          // (how far apart the nearest and the farthest are, in the map's dots)
+	vec2 onward = lean / max(slide, 1e-4);       // (one dot, towards what has slid away)
+	if (found && slide > 2.0) {
+		for (float k = 0.0; k <= EDGE; k++) {
+			float beside = 1.0 - textureLod(map, at + onward * k, 0.0).r;
+			if (beside - seen > 0.05 && (beside - seen) * slide > 1.5) {
+				at -= onward * 2.0 * (EDGE + 1.0 - k);
+				break;
 			}
 		}
-		across /= max(sum, 1e-5);
-		found = sum <= 0.0;
+	} else if (!found) {
+		float open = 1.0, shut = 1.0, behind = 0.0, least = 10.0;
+		float last = 1.0, last_near = 0.0;
+		bool was = false;
+		for (int i = 0; i <= steps; i++) {
+			float level = 1.0 - float(i) / float(steps);
+			float near = 1.0 - textureLod(map, UV - lean * (level - 0.35), 0.0).r;
+			bool clear = near < level - 0.002;
+			if (was && !clear && last - last_near < least) {   // (the nearest miss: what would have been seen there)
+				least = last - last_near;
+				open = last;
+				shut = level;
+				behind = last_near;
+			}
+			was = clear;
+			last = level;
+			last_near = near;
+		}
+		for (int i = 0; i < 5; i++) {   // (exactly where it's cut off)
+			float mid = (open + shut) * 0.5;
+			float near = 1.0 - textureLod(map, UV - lean * (mid - 0.35), 0.0).r;
+			if (near < mid - 0.002) {
+				open = mid;
+				behind = near;
+			} else {
+				shut = mid;
+			}
+		}
+		vec2 edge = UV - lean * (open - 0.35);
+		float back = max(open - behind, 0.0) * slide;
+		for (int i = 0; i < 4; i++) {   // (not into the next thing along)
+			at = edge - onward * (back + 2.0 * EDGE);
+			if (abs(1.0 - textureLod(map, at, 0.0).r - behind) < 0.08) {
+				break;
+			}
+			back *= 0.5;
+		}
 	}
 	vec3 what = texture(map, at).rgb;
 	float t = TIME;
 	// Water on the floor: what's in it wavers, more up and down than across
 	float wave = smooth_noise(at * vec2(70.0, 190.0) + vec2(t * 0.35, -t * 0.9)) - 0.5;
 	at += vec2(0.0006, 0.0034) * wave * what.g * alive;
-	vec3 c = found ? textureLod(TEXTURE, at, 0.0).rgb : across;
+	vec3 c = textureLod(TEXTURE, at, 0.0).rgb;
 	// Lamps: they ebb a little, each patch of them in its own time; one here and there isn't well
 	vec2 patch = at * vec2(9.0, 5.0);
 	float breath = 0.22 * (smooth_noise(patch + vec2(t * 0.45, -t * 0.3)) - 0.5);

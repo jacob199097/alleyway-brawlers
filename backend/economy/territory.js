@@ -20,7 +20,7 @@ const CLAIM_WEEKS = 4;
 /** Influence a match is worth, by mode and outcome; CPU ones only when they paid rewards. */
 const POINTS = {
     online: { win: 3, draw: 2, loss: 1 },          // casual, ranked, friendly
-    cpu_hard: { win: 2, draw: 1, loss: 0 },         // Ranked (hard CPU), the weekly challenge, Hard VS CPU, ghosts
+    cpu_hard: { win: 2, draw: 1, loss: 0 },         // Ranked (hard CPU), the weekly challenge, Hard VS CPU, ghosts, crew battles
     cpu: { win: 1, draw: 0, loss: 0 },              // Easy and Normal VS CPU
     coop: { win: 3, draw: 1, loss: 1 },             // Turf Defense, each player
 };
@@ -62,10 +62,12 @@ function weekOf(at = new Date()) {
 }
 const addDays = (week, n) => new Date(Date.parse(week + 'T00:00:00Z') + n * 86400000).toISOString().slice(0, 10);
 
+const gangName = (h) => `The ${GANG_FIRST[h % GANG_FIRST.length]} ${GANG_LAST[(h >>> 8) % GANG_LAST.length]}`;
+
 /** The gang that runs a district when no clan has it: the same name every week, a new strength each week. */
 function locals(district, week) {
     const h = hash(district);
-    return { name: `The ${GANG_FIRST[h % GANG_FIRST.length]} ${GANG_LAST[(h >>> 8) % GANG_LAST.length]}`,
+    return { name: gangName(h),
         strength: LOCALS_MIN + hash(`${week}:${district}`) % LOCALS_SPREAD };
 }
 
@@ -95,7 +97,7 @@ function pointsFor({ mode, outcome, difficulty = null, stars = null }) {
     let table = POINTS.online;
     if (GANG_STARS[stars]) table = GANG_STARS[stars].points;
     else if (mode === 'cpu_coop' || mode === 'coop') table = POINTS.coop;
-    else if (mode === 'cpu_ranked' || mode === 'cpu_challenge' || (['cpu', 'cpu_ghost'].includes(mode) && difficulty === 'hard')) table = POINTS.cpu_hard;
+    else if (mode === 'cpu_ranked' || mode === 'cpu_challenge' || (['cpu', 'cpu_ghost', 'cpu_crew'].includes(mode) && difficulty === 'hard')) table = POINTS.cpu_hard;
     else if (String(mode).startsWith('cpu')) table = POINTS.cpu;
     return table[outcome] ?? 0;
 }
@@ -224,4 +226,4 @@ async function claim(playerId, now = new Date()) {
     }
 }
 
-module.exports = { record, overview, claim, unclaimed, weekMap, payFrom, pointsFor, locals, weekOf, gangOf, starsOf, DISTRICTS, KARAT, POINTS, GANG_STARS };
+module.exports = { record, overview, claim, unclaimed, weekMap, payFrom, pointsFor, locals, gangName, weekOf, gangOf, starsOf, DISTRICTS, KARAT, POINTS, GANG_STARS };

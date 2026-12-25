@@ -128,6 +128,7 @@ Everything 3D is built by scripts in `tools/blender` (Blender 5.3; each file's t
 | `set_places.py`, `set_dress.py` | The arenas' places: buildings, trees, what they're built of (`make_sets.py`: how a set is made). |
 | `set_table.py`, `set_rim.py` | What's round the board: rails and what's piled along them, what moves, what can be touched (`s.touch`); each place's own big shapes and small clutter. |
 | `set_fine.py` | The last layer: hundreds of small things lying about, by what the camera can see of a finished set (it looks from the camera and puts each on a surface of the right kind, never under the cards): pipes, posters, bottles, tools, animals... An arena's list is the function with its name, a menu room's `room_<name>` (both marked `@own`). |
+| `set_season.py` | What an arena, and the main menu's alley, has put out for winter and Halloween ("Seasonal arenas", below). |
 | `render_arena.py` | Films an arena: its set through the game's camera, with Cycles (`film.py`: the surfaces, `develop.py`: ink and paint). Each arena's light and floor is its line in `LOOKS` (`nook`: how near a thing has to be to darken a corner; `rust`, `waves`, `coarse`: how worn, how rough the water, how big the grain and cracks; `ambient`: the colour of the light from everywhere; `mist`: its colour, how thick, how high it lies, lit by the lamps near it; `halo`: the glow round each lamp; `rim`, `outline`, `grain`: the ink's bright edge, its line and the paper's speckle, 1 being as they are everywhere; `streaks`: the sky in a car's windows). |
 | `set_life.py` | What makes a city lived in, life size: people of several sorts, cars, buses, boats, market stalls, benches, trees, roof gardens, billboards with the game's own faces (`Town`: finds room for each). For the turf map (`set_turf.py`, `OWN`: what each district has) and Story Mode's city (`make_city.py`, `LIFE`). |
 | `set_turf.py` | The turf map's city, every district the arena it is. |
@@ -160,6 +161,17 @@ To film an arena again (after changing its set, or for a new one):
 2. Copy `<id>*.webp`, `<id>_z.png` to `assets/film`, `set_<id>.glb` to `assets/models`, `<id>_flat.jpg` to `assets/arena_1v1_<id>.jpg`
    (the alley's is `arena_1v1.jpg`, the crossroads' `arena_ffa.jpg`).
 3. `node tools/arena_spots.mjs <folder> <id>` (the still one's flickering lights), `godot/tools/make_arena_thumbs.gd`, `tools/sync_assets`.
+
+**Seasonal arenas.** `render_arena.py ... docks@winter` (or `@halloween`) films an arena dressed for that time of the year by `set_season.py`, and
+`render_rooms.py ... alley@winter` the main menu's alley. When each is on, what falls and what lies by the board: `data/holidays.json`. They
+aren't in the game or in git, they're too big: the game fetches them from the server while they're on (`scripts/holiday.gd`), all of them on a PC with 3D
+arenas (about 150 MB), only the still pictures on a phone (about 20 MB). After changing an arena, or for a new one, film its seasons again too:
+1. `... render_arena.py -- builds/holiday_src 1.35 full <id>@winter <id>@halloween` (and `render_rooms.py -- builds/holiday_src 1 full alley@winter`).
+   An arena that isn't there simply stays as it always is.
+2. `node tools/make_holiday.mjs <godot> [winter|halloween]`: the packs, in `builds/holiday`.
+3. To look at them: `tests/arena_preview.tscn -- <folder> match docks --season=winter --no-intro --autoplay` (`--flat`: as on a phone), and the
+   menus, `tests/screens_tour.tscn -- <folder> <server> --backdrops --season=winter`.
+4. `node tools/deploy.mjs --holiday`: to the server, which hands out the ones whose time it is (`HOLIDAY=halloween` in its .env: at any time, `HOLIDAY=off`: none).
 
 The turf map again (after `set_turf.py` or a new arena): `render_turf.py -- <folder> 1 full` (`0.22 look` for a small one first), copy `turf*.webp` and
 `turf_z.png` to `assets/film`, `set_turf.glb` to `assets/models`, `turf_city.jpg` to `assets` (the still map, and Story Mode's city), then
@@ -208,6 +220,7 @@ godot --path godot -- --autoplay                                         # the C
 godot --headless --fixed-fps 60 --path godot res://tests/tutorial_smoke.tscn  # plays the whole tutorial (-- --clan=<id>: as that clan's player)
 godot --headless --path godot res://tests/coach_test.tscn                     # the coach's tips in the first matches
 godot --headless --path godot res://tests/foe_talk_test.tscn                  # what Story Mode's foes and the bosses say: every line fits, and comes when it should
+godot --headless --path godot res://tests/holiday_test.tscn              # the seasonal arenas: everyday until their pack is here, dressed once it is
 godot --headless --path godot --script res://tests/forecast_test.gd      # the attack forecast against what the attacks really do
 godot --headless --path godot res://tests/puzzle_test.tscn               # every Daily Puzzle's answer wins on the game's rules
 ```
@@ -219,7 +232,7 @@ node godot/tests/mock_server.mjs
 godot --path godot res://tests/screens_tour.tscn -- <folder for screenshots>
 ```
 The tour takes only a part of it with `--puzzle` (the Daily Puzzle; the fake server's `PUZZLE_DAY=2026-12-27` picks the day), `--forecast`,
-`--hud`, `--newcomer`, `--menus`...; `--hitches` takes no pictures but lists every frame of two matches that took too long.
+`--hud`, `--newcomer`, `--menus`, `--covers`, `--crewbattle`...; `--hitches` takes no pictures but lists every frame of two matches that took too long.
 
 The fake server also runs the real online-match service. Two test players can queue and play
 each other; add `--drop` to one to test reconnecting, or `--concede` to test conceding.

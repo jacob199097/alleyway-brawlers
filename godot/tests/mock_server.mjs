@@ -39,6 +39,28 @@ const crewOf = (c) => ({ id: c.id, name: c.name, tag: String(c.tag).toUpperCase(
         .map(([id, username, role, points, on], i) => ({ id: i ? id : player.id, username, avatar: i ? 'level:' + (i * 5) : player.avatar_url, level: 4 + i * 6, online: on, role, points })),
     requests: [{ id: 'r1', username: 'Knuckles', avatar: 'level:10', level: 12, kind: 'request' }], invites: [{ id: 'r2', username: 'Sparrow', avatar: null, level: 7, kind: 'invite' }] });
 let myCrew = null, crewClaimed = false;
+// This week's crew battle (backend/economy/crewBattles.js overview shape): two attacks made, last week's not paid yet
+let battlePaid = false;
+const battleStars = { us: 14, them: 11 };
+const battleSide = (c, stars) => ({ name: c.name, tag: c.tag, color: c.color, shape: c.shape, stars });
+function crewBattle() {
+    const faces = Object.values(CARD_CATALOG).filter(c => c.cardType === 'gang_member' && (c.rarity || 1) >= 3);
+    const heads = Object.values(CARD_CATALOG).filter(c => c.cardType === 'leader');
+    const theirs = ['Vex', 'Mister Midnight', 'Ratchet', 'Saint Nine', 'Big Dolores', 'Cobble', 'Wire'].map((username, i) => {
+        const l = heads[(i * 5 + 2) % heads.length], own = i !== 3 && i !== 6;
+        return { id: i === 6 ? 'gang:6' : 'foe-' + i, username, avatar: 'card:' + faces[(i * 11 + 4) % faces.length].id, level: i === 6 ? null : 31 - i * 4, leader: own ? l.id : null, clan: l.clan, standin: !own, hired: i === 6,
+            best: [3, 2, 0, 1, 0, 3, 0][i], tries: [2, 1, 1, 2, 0, 1, 0][i], mine: [3, null, 0, null, null, null, null][i] };
+    });
+    const ago = (h) => new Date(Date.now() - h * 3600e3).toISOString();
+    return { attacks: 3, starMorale: [2000, 4000], streetMax: 3, pays: { win: 200, draw: 120, loss: 75 },
+        reward: battlePaid ? null : { karat: 200, weeks: [{ week: '2026-12-14', karat: 200, result: 'win', us: battleSide(myCrew || CREWS[0], 19), them: battleSide(CREWS[3], 12) }] },
+        battle: myCrew && { endsAt: new Date(Date.now() + 2 * 86400e3 + 5 * 3600e3).toISOString(), counted: 15, gang: false, left: 1,
+            us: { ...battleSide(myCrew, battleStars.us), made: 8, members: myCrew.members.map((m, i) => ({ id: m.id, username: m.username, avatar: m.avatar, level: m.level, made: [2, 3, 2, 1, 0][i] ?? 0, stars: [3, 6, 4, 1, 0][i] ?? 0 })) },
+            them: { ...battleSide(CREWS[1].id === myCrew.id ? CREWS[2] : CREWS[1], battleStars.them), made: 6, members: theirs },
+            log: [['us', 'raid', 3, 'AlleyCat', 'Vex', 0.4], ['them', 'raid', 2, 'Ratchet', 'Lucky', 1.2], ['us', 'street', 1, 'Brickhouse', 'Saint Nine', 3], ['us', 'raid', 0, player.username, 'Ratchet', 5], ['them', 'raid', 0, 'Vex', 'AlleyCat', 7], ['us', 'raid', 3, player.username, 'Vex', 9], ['them', 'raid', 3, 'Big Dolores', 'NewKid', 26]]
+                .map(([side, kind, stars, who, target, h]) => ({ side, kind, stars, who, target, at: ago(h) })),
+            record: { wins: 3, losses: 1, draws: 0, last: null } } };
+}
 let turfClaimed = false;
 
 const cards = Object.values(CARD_CATALOG).map(c => ({
@@ -115,6 +137,30 @@ const friends = [
     { friendship_id: randomUUID(), status: 'accepted', friend_id: randomUUID(), friend_username: 'Brickhouse', friend_avatar: null, is_online: false, level: 3 },
     { friendship_id: randomUUID(), status: 'pending', friend_id: randomUUID(), friend_username: 'NewKid', friend_avatar: null, is_online: false, level: 1 },
 ];
+// Variant covers: each player's, as the server would say them
+const VARIANTS = createRequire(import.meta.url)('../../backend/economy/variants.js');
+const coverBoxes = new Map();
+function coverBox(p = player) {
+    if (!coverBoxes.has(p.id)) {
+        const mine = [...deckCards.keys()].map(id => cards.find(c => c.id === id)).sort((a, b) => b.rarity - a.rarity).map(c => c.art_url);
+        const styles = Object.keys(VARIANTS.STYLES);
+        coverBoxes.set(p.id, !process.env.MOCK_COVERS ? { owned: [], tokens: [] } : {
+            owned: mine.slice(0, 10).map((card, i) => ({ card, style: styles[i % styles.length], worn: true })),
+            tokens: [{ source: 'token:flawless', style: 'noir', clan: null, name: 'Untouchable' }, { source: 'token:mastery:nebula:4', style: 'newsprint', clan: 'nebula', name: 'Nebula Mastery 4' },
+                { source: 'token:wins_100', style: 'foil', clan: null, name: 'King of the Alley' }] });
+    }
+    return coverBoxes.get(p.id);
+}
+async function coverState() {
+    return { ...coverBox(), featured: VARIANTS.featured(await VARIANTS.coverable()), resetsIn: 11 * 3600 + 420,
+        ways: [{ style: 'foil', clan: null, name: 'The Whole Story', desc: '' }, { style: 'newsprint', clan: null, name: 'Street Fighter', desc: '' },
+            { style: 'blacklight', clan: null, name: 'The Main Event', desc: '' }, { style: 'sketch', clan: null, name: 'Archivist', desc: '' }] };
+}
+async function coverGot(card, style, spent) {
+    for (const o of coverBox().owned) if (o.card === card) o.worn = false;
+    coverBox().owned.push({ card, style, worn: true });
+    return [200, { ...await coverState(), got: { card, style, spent, contraband: player.contraband }, contraband: player.contraband }];
+}
 const quests = {
     daily: [
         { id: 'daily_win_1', label: 'Win 1 Match', target: 1, rewardKarat: 50, rewardContraband: 0, progress: 1, claimed: false },
@@ -282,9 +328,30 @@ const routes = {
         const pool = [...new Set(ids.length ? ids : cards.map(c => c.id))].slice(0, 6);
         return [200, { tiers: VET_TIERS, cards: Object.fromEntries(pool.map((id, i) => [id, { wins: vetWins(i), plays: vetWins(i) + 4, xp: vetXp(i), tier: vetTier(vetXp(i)), kos: [118, 41, 24, 8, 3, 0][i] ?? 0 }])) }];
     },
-    // Crews (backend/economy/crews.js): five made-up ones; the player starts in none, invited by one (MOCK_CREW=1: the boss of one)
-    'GET /api/crews': () => [200, { crew: myCrew, invites: myCrew ? [] : [{ ...CREWS[1], members: 7 }], asked: [], goals: [{ at: 40, karat: 50 }, { at: 100, karat: 100 }, { at: 200, karat: 200 }],
+    // Variant covers (backend/economy/variants.js; MOCK_COVERS=1: some got already, and free ones to use)
+    'GET /api/variants': async () => [200, await coverState()],
+    'POST /api/variants/buy': async (b) => {
+        const s = await coverState();
+        const f = s.featured.find(x => x.card === b.card && x.style === b.style);
+        const cost = f ? f.price : VARIANTS.priceOf((await VARIANTS.coverable())[b.card].rarity);
+        if ((player.contraband ?? 0) < cost) return [400, { error: `You need ${cost} Contraband for it.` }];
+        player.contraband -= cost;
+        return coverGot(b.card, b.style, cost);
+    },
+    'POST /api/variants/claim': (b) => {
+        const t = coverBox().tokens.find(x => x.source === b.token);
+        coverBox().tokens = coverBox().tokens.filter(x => x !== t);
+        return coverGot(b.card, t.style, 0);
+    },
+    'POST /api/variants/wear': async (b) => {
+        for (const o of coverBox().owned) if (o.card === b.card) o.worn = o.style === b.style;
+        return [200, { ...await coverState(), got: { card: b.card, style: b.style ?? null } }];
+    },
+    // Crews (backend/economy/crews.js): five made-up ones; the player starts in none, invited by one (POST /api/crews/crew-0/join: its boss)
+    'GET /api/crews': () => [200, { crew: myCrew, battle: myCrew && { us: battleSide(myCrew, battleStars.us), them: battleSide(CREWS[1], battleStars.them), left: 1, reward: battlePaid ? 0 : 200 }, invites: myCrew ? [] : [{ ...CREWS[1], members: 7 }], asked: [], goals: [{ at: 40, karat: 50 }, { at: 100, karat: 100 }, { at: 200, karat: 200 }],
         reward: myCrew && !crewClaimed ? { karat: 150, weeks: [] } : null, endsAt: new Date(Date.now() + 3 * 86400e3 + 5 * 3600e3).toISOString(), minOwn: 5, topKarat: 50, max: 20, shapes: 6 }],
+    'GET /api/crews/battle': () => [200, crewBattle()],
+    'POST /api/crews/battle/claim': () => { battlePaid = true; player.karat += 200; return [200, { karat: 200, newKarat: player.karat, won: 1 }]; },
     'GET /api/crews/search': () => [200, CREWS.map((c, i) => ({ ...c, open: i % 2 === 0, members: 20 - i * 4, full: i === 0, points: 131 - i * 24 }))],
     'POST /api/crews': (b) => { if (!b.name || !b.tag) return [400, { error: 'A crew name is 3 to 20 letters or digits.' }]; myCrew = crewOf({ ...b, id: 'crew-mine' }); return [200, {}]; },
     'PATCH /api/crews': (b) => { Object.assign(myCrew, b); return [200, { ok: true }]; },
@@ -494,7 +561,7 @@ const server = http.createServer((req, res) => {
     }
     let raw = '';
     req.on('data', d => raw += d);
-    req.on('end', () => {
+    req.on('end', async () => {
         const path = req.url.split('?')[0];
         const handler = route(req.method, path);
         let body = {};
@@ -502,7 +569,7 @@ const server = http.createServer((req, res) => {
         const me = players.get(String(req.headers.authorization || '').replace(/^Bearer /, ''));
         if (me) player = me;
         const authed = path.startsWith('/api/auth') || path === '/api/steam/login' || path === '/api/steam/status' || path === '/health' || !!me;
-        const [code, data] = !handler ? [404, { error: 'Not found.' }] : !authed ? [401, { error: 'Unauthorized.' }] : handler(body);
+        const [code, data] = !handler ? [404, { error: 'Not found.' }] : !authed ? [401, { error: 'Unauthorized.' }] : await handler(body);
         res.writeHead(code, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify(data));
         console.log(req.method, path, code);
@@ -633,6 +700,7 @@ const serviceDeps = {
         return Object.fromEntries(ids.map((id, i) => [id, [3, 2, 1][i % 3]]));
     },
     recordMatch: process.env.MOCK_RECORD ? async () => [] : undefined,   // (MOCK_RECORD=1: what follows a match is recorded, veterans too)
+    covers: async (playerId, ids) => Object.fromEntries(coverBox(byPlayerId(playerId)).owned.filter(o => o.worn && ids.includes(o.card)).map(o => [o.card, o.style])),
     animatedCards: async (playerId, ids) => (process.env.MOCK_ANIMATED ? ids : []),   // (MOCK_ANIMATED=1: every card in a match moves)
     async veteranKos(playerId, ids) {
         return Object.fromEntries(ids.map((id, i) => [id, [118, 41, 9][i % 3]]));
@@ -656,6 +724,23 @@ const serviceDeps = {
             rankChanged: false, rankPointDelta: ranked ? (win ? 25 : -10) : 0 };
     },
 };
+// An attack in the crew battle, with the server's own stars
+const { starsOf } = require('../../backend/economy/crewBattles.js');
+Object.assign(serviceDeps, {
+    async beginRaid(_id, target) {
+        const foe = crewBattle().battle?.them.members.find(m => m.id === target);
+        if (!foe) throw Object.assign(new Error("They're not in that crew any more. Pick another rival."), { status: 400 });
+        const { name, tag, color, shape } = crewBattle().battle.them;
+        return { id: 'raid-1', owner: null, clan: foe.clan, name: foe.username, avatar: foe.avatar, level: foe.level, crew: { name, tag, color, shape } };
+    },
+    undoRaid: async () => console.log('RAID UNDONE'),
+    async finishRaid(_id, { outcome, morale }) {
+        const stars = starsOf(outcome, morale), b = crewBattle().battle;
+        battleStars.us += stars;
+        console.log(`RAID OVER ${outcome} morale ${morale} stars ${stars}`);
+        return { kind: 'raid', stars, target: 'Vex', us: battleSide(b.us, battleStars.us), them: battleSide(b.them, battleStars.them), left: 0 };
+    },
+});
 const service = createOnlineService(io, serviceDeps);
 ffa = createFfaService(io, {
     loadSetup: serviceDeps.loadSetup,

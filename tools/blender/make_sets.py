@@ -63,7 +63,7 @@ def paint(name):
         e.inputs["Strength"].default_value = float(rest[1]) * 3.0
         m.node_tree.links.new(e.outputs[0], next(x for x in n if x.type == "OUTPUT_MATERIAL").inputs[0])
         return m
-    tint = rgb(rest[-1])
+    tint = rgb(rest[1] if kind == "S" else rest[-1])
     base = MEAN.get(rest[0], (0.12, 0.12, 0.13)) if kind == "S" else (0.08, 0.08, 0.09)
     b.inputs["Base Color"].default_value = (*[min(0.9, x * y * 2.0) for x, y in zip(base, lin(tint))], 1)
     b.inputs["Roughness"].default_value = 0.8

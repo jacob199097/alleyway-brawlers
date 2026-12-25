@@ -23,7 +23,7 @@ func _low() -> bool:
 func _ready() -> void:
 	UI.background(self, "menu_background.jpg", 0.24)
 	UI.prefetch("arena_rooftop.jpg")   # (PLAY's screen, fight_mode.gd: its backdrop loads in the background)
-	Game.load_animated()   # (which of the player's cards move: packs, the library, the deck builder)
+	Game.load_looks()   # (which of the player's cards move, and the covers they wear: packs, the library, the deck builder)
 	Game.play_menu_music()
 	if not Game.offline and not await Game.refresh_player():
 		Game.sign_out()
@@ -367,11 +367,12 @@ func _build_bar(p: Dictionary) -> void:
 	UI.count_up(_karat, int(k * 0.6), k, 0.8)
 	_hotspot(_bar(1392, 124), func(): SettingsPanel.open(self))
 	var mail := _hotspot(_bar(1524, 126), func(): Game.go("mailbox"))
-	_hotspot(_bar(1656, 126), func(): Game.go("social"))
+	var friends := _hotspot(_bar(1656, 126), func(): Game.go("social"))
 	_hotspot(_bar(1858, 126), func(): Game.go("contraband"))   # the briefcase and the Contraband count: the CB store
 	_hotspot(_bar(1975, 112), func(): Game.go("contraband"))
 	if not Game.offline:
 		_mail_badge(mail)
+		_crew_badge(friends)
 
 
 ## The XP bar fills from where it last stood: from empty the first time, else from the XP before this
@@ -443,10 +444,27 @@ func _mail_badge(anchor: Control) -> void:
 	var r := await Api.request("GET", "/api/mail")
 	if not r.ok or int(r.data.get("unread", 0)) <= 0 or not is_instance_valid(anchor):
 		return
-	var dot := UI.label(str(int(r.data.unread)), 18, Color.WHITE, true)
+	_dot(anchor, str(int(r.data.unread)), UI.RED)
+
+
+## Attacks still to make in the week's crew battle, or its pay waiting (backend/economy/crewBattles.js), on the friends' sign.
+func _crew_badge(anchor: Control) -> void:
+	if not (Game.player.get("crew") is Dictionary):
+		return
+	var r := await Api.request("GET", "/api/crews")
+	if not r.ok or not (r.data is Dictionary) or not (r.data.get("battle") is Dictionary) or not is_instance_valid(anchor):
+		return
+	var b: Dictionary = r.data.battle
+	if int(b.get("reward", 0)) > 0:
+		_dot(anchor, "!", UI.GREEN)
+	elif int(b.get("left", 0)) > 0:
+		_dot(anchor, str(int(b.left)), UI.RED)
+
+
+func _dot(anchor: Control, words: String, col: Color) -> void:
 	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", UI.box(UI.RED, Color.WHITE, 2, 14))
-	p.add_child(dot)
+	p.add_theme_stylebox_override("panel", UI.box(col, Color.WHITE, 2, 14))
+	p.add_child(UI.label(words, 18, Color.WHITE, true))
 	p.position = anchor.position + Vector2(56, -4)
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(p)

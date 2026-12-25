@@ -20,6 +20,7 @@
  *                    mp:resync, mp:rematch, mp:rematch_decline, mp:spectate {targetPlayerId}, mp:unspectate,
  *                    mp:arena {matchId, do, ...} (only for show, passed on to the other player: arenaPlay.js),
  *                    mp:ghost {id} (one of the ghosts offered, while still in the queue)
+ *                    mp:crew {target} (one of the week's crew battle attacks: economy/crewBattles.js)
  *   server → client  mp:queued, mp:cancelled, mp:error {message}, mp:challenge {fromPlayerId, fromUsername},
  *                    mp:declined {byUsername}, mp:start {matchId, you, opponent, view, resync, clock},
  *                    mp:update {matchId, events, view, clock, away}, mp:opponent {status, graceSecs?},
@@ -44,6 +45,7 @@ const rivalry = require('../economy/rivalry');   // (two players' record against
 const contracts = require('../economy/contracts');   // (judging them; the database parts come in through deps)
 const veterans = require('../economy/veterans');   // (card mastery quests: what each card did, counted from the events)
 const hype = require('../economy/hype');           // (Crowd Hype: counted from the same events)
+const crewBattles = require('../economy/crewBattles');   // (its numbers; the battles come in through deps)
 const ghosts = require('../economy/ghosts');       // (its numbers; whose ghosts comes in through deps)
 
 const TURN_SECS        = 90;    // a player who doesn't act for this long is auto-played
@@ -231,6 +233,7 @@ function forSeat(v, seat) {
  * @param {(a, b) => Promise<boolean>} [deps.areFriends]  may a watch b's match (mp:spectate)
  * @param {(m) => Promise<Array>} [deps.recordMatch]  a player's match for achievements → what it unlocked
  * @param {(playerId, cardIds) => Promise<object>} [deps.veteranTiers]  their veteran cards' tiers {cardId: tier}
+ * @param {(playerId, cardIds) => Promise<object>} [deps.covers]  the variant covers these cards wear {id: style} (economy/variants.js)
  * @param {(playerId, cardIds) => Promise<string[]>} [deps.animatedCards]  which of these cards they own animated (economy/animated.js)
  * @param {(playerId, cardIds) => Promise<object>} [deps.veteranXp]  their cards' card XP {cardId: xp}
  * @param {(playerId, cardIds) => Promise<object>} [deps.veteranKos]  their cards' knockouts {cardId: kos}
@@ -241,6 +244,10 @@ function forSeat(v, seat) {
  * @param {(deckId, outcome, {foe, mode}) => Promise} [deps.recordDeck]  a deck's record (foe: the clan it met, if it was a clan's deck)
  * @param {(playerId, level) => Promise<Array>} [deps.ghosts]  whose ghosts could meet a player (economy/ghosts.js) → [{id, wins, losses}]
  * @param {(ownerId, outcome) => Promise} [deps.recordGhost]  how a ghost's match went, for its owner
+ * @param {(playerId, target) => Promise<object>} [deps.beginRaid]  a crew battle attack starts (economy/crewBattles.js begin); throws with why not
+ * @param {(id) => Promise} [deps.undoRaid]  one whose match never started
+ * @param {(id, {outcome, morale}) => Promise<object|null>} [deps.finishRaid]  how it went → what the results screen shows
+ * @param {(winnerId, loserId) => Promise<object|null>} [deps.crewStreet]  a match online between two crews battling each other → the same
  * @param {number} [deps.ghostSecs]  how long the queue is empty before ghosts are offered (tests)
  * @param {(playerId, tracker, {pays, cpu}) => Promise} [deps.settleHype]  a match's Crowd Hype (economy/hype.js) → {letter, karat}
  * @param {(row) => Promise} [deps.recordStats]  a finished match for the balance dashboard (match_stats)
@@ -397,6 +404,7 @@ function createOnlineService(io, deps) {
             e.vetXp = await deps.veteranXp?.(owner, deckIds(e.setup))?.catch?.(() => ({})) ?? {};
             e.vetKos = await deps.veteranKos?.(owner, deckIds(e.setup))?.catch?.(() => ({})) ?? {};
             e.anim = await deps.animatedCards?.(owner, deckIds(e.setup))?.catch?.(() => []) ?? [];   // (their animated cards: both see them move)
+            e.covers = await deps.covers?.(owner, [...deckIds(e.setup), ...(e.profile?.showcase || [])])?.catch?.(() => ({})) ?? {};   // (and the covers they wear)
             const c = counts && !e.bot ? await deps.activeContract?.(e.playerId)?.catch?.(() => null) ?? null : null;
             e.contract = c ? contracts.tracker(c) : null;
         }
@@ -430,7 +438,7 @@ function createOnlineService(io, deps) {
     function profileOf(seat) {
         return { username: seat.profile.username, level: seat.profile.level, avatar_url: seat.profile.avatar_url, rank: seat.profile.rank || null,
             clan: seat.profile.clan || null, clan_level: seat.profile.clan_level || null,
-            title: seat.profile.title || null, card_back: seat.profile.card_back || null, vets: seat.vets || {}, vet_xp: seat.vetXp || {}, vet_kos: veterans.kosNow(seat.vetKos, seat.vet), anim: seat.anim || [],
+            title: seat.profile.title || null, card_back: seat.profile.card_back || null, vets: seat.vets || {}, vet_xp: seat.vetXp || {}, vet_kos: veterans.kosNow(seat.vetKos, seat.vet), anim: seat.anim || [], covers: seat.covers || {},
             showcase: seat.profile.showcase || [], champion: seat.profile.champion || [], crew: seat.profile.crew || null, border_tier: seat.profile.border_tier || null,
             ...(seat.profile.bot ? { bot: true, subtitle: seat.profile.subtitle || 'CPU OPPONENT', ...(seat.profile.stars ? { stars: seat.profile.stars } : {}), ...(seat.ghost ? { ghost: true } : {}) } : {}) };   // (a CPU: who it is; a turf gang's stars; a player's ghost)
     }
@@ -512,8 +520,15 @@ function createOnlineService(io, deps) {
             contract: contractView(s),   // (theirs only)
             rivalry: rivalryView(s.rivalry, match.mode),
             story: storyInfo(match),
+            raid: raidInfo(match),
         });
     }
+
+    /** A crew battle's attack for the game's screen: whose person it is, and the Morale its stars take. */
+    const raidInfo = (match) => {
+        const raid = match.seats.opponent.raid;
+        return raid ? { crew: raid.crew, name: raid.name, stars: crewBattles.STAR_MORALE } : null;
+    };
 
     /** A story match for the game's screen: the campaign and chapter, and its foe (shaped like Turf Defense's boss). */
     function storyInfo(match) {
@@ -677,7 +692,7 @@ function createOnlineService(io, deps) {
                 }) || null : await deps.resolveCpuMatch?.({
                     playerId: human.playerId,
                     outcome: !winnerSeat ? 'draw' : winner === human ? 'win' : 'loss',
-                    ranked: match.mode === 'cpu_ranked', turns: match.state.turn, difficulty: bot.level || 'normal', stars: bot.stars || null, ghost: !!bot.ghost,
+                    ranked: match.mode === 'cpu_ranked', turns: match.state.turn, difficulty: bot.level || 'normal', stars: bot.stars || null, ghost: !!bot.ghost || !!bot.raid,
                 }) || null;
                 if (human.cardsPlayed > 0) deps.incrementDailyQuest?.(human.playerId, 'daily_play_10', Math.min(40, human.cardsPlayed))?.catch?.(() => {});
             } catch (err) {
@@ -708,13 +723,26 @@ function createOnlineService(io, deps) {
         } catch (err) {
             console.error('[Online] Rewards failed:', err.message);
         }
+        // Crew battles: an attack's stars, or a rival met online (before achievements: they count them)
+        const raids = {};
+        try {
+            if (bot?.raid) {
+                const [seat, s] = Object.entries(match.seats).find(([, x]) => !x.bot);
+                raids[s.playerId] = await deps.finishRaid?.(bot.raid.id, { outcome: !winnerSeat ? 'draw' : winnerSeat === seat ? 'win' : 'loss',
+                    morale: match.state.sides[seat].morale }) || null;
+            } else if (!bot && winner && ['casual', 'ranked'].includes(match.mode)) {
+                raids[winner.playerId] = await deps.crewStreet?.(winner.playerId, loser.playerId) || null;
+            }
+        } catch (err) {
+            console.error('[Online] Crew battle failed:', err.message);
+        }
         // The crowd (economy/hype.js): each player's best rank, paid win or lose (before achievements: they count it)
         const hypes = {};
         for (const [seat, s] of Object.entries(match.seats)) {
             if (s.bot || !deps.settleHype) continue;
             const r = rewards[s.playerId];
             hypes[s.playerId] = await Promise.resolve(deps.settleHype(s.playerId, s.hype, { pays: !match.story && !!r && !r.dailyCapReached,
-                cpu: bot ? { difficulty: bot.level || 'normal', ranked: match.mode === 'cpu_ranked', stars: bot.stars || null, ghost: !!bot.ghost } : null }))
+                cpu: bot ? { difficulty: bot.level || 'normal', ranked: match.mode === 'cpu_ranked', stars: bot.stars || null, ghost: !!bot.ghost || !!bot.raid } : null }))
                 .catch(err => { console.error('[Online] Hype failed:', seat, err.message); return null; });
             if (r?.newKarat !== undefined) r.newKarat += hypes[s.playerId]?.karat || 0;
         }
@@ -805,6 +833,7 @@ function createOnlineService(io, deps) {
                 mastery: mastery[s.playerId] || null,
                 veterans: veterans[s.playerId] || [],
                 turf: turf[s.playerId] || null,
+                crew_battle: raids[s.playerId] || null,
                 hype: hypes[s.playerId] || null,
                 player_morale: match.state.sides[seat].morale,
                 opponent_morale: match.state.sides[other(seat)].morale,
@@ -926,6 +955,30 @@ function createOnlineService(io, deps) {
             profile: { ...profile, username: `${profile.username}'s ghost`, bot: true, subtitle: 'GHOST  ·  PLAYED BY THE CPU' } }, 'cpu_ghost');
     }
 
+    // ── Crew battles (economy/crewBattles.js): a rival's own deck, played by the CPU ──
+    const attacking = new Set();   // (players whose attack is being set up: a second press does nothing)
+    async function startRaid(me, target) {
+        if (!deps.beginRaid || attacking.has(me)) return;
+        attacking.add(me);
+        let raid = null;
+        try {
+            const entry = await prepare(me);
+            raid = await deps.beginRaid(me, String(target ?? ''));
+            // Their deck as it is now; one that can't be played (or a ghost at rest): their clan's starter in its place
+            const own = raid.owner ? await prepare(raid.owner).catch(() => null) : null;
+            const { cpuSetup } = await cpu;
+            const by = `${raid.crew.name.toUpperCase()}  ·  PLAYED BY THE CPU`;
+            await startMatch(entry, { playerId: `cpu:${randomUUID()}`, bot: true, level: ghosts.levelFor(entry.profile.level), raid,
+                ...(own ? { ghost: raid.owner, setup: own.setup } : { setup: cpuSetup(raid.clan) }),
+                profile: own ? { ...own.profile, username: `${own.profile.username}'s ghost`, bot: true, subtitle: by }
+                    : { username: raid.name, level: raid.level || 1, avatar_url: raid.avatar || 'cpu', bot: true, subtitle: by, crew: raid.crew } }, 'cpu_crew');
+            raid = null;
+        } finally {
+            attacking.delete(me);
+            if (raid) await deps.undoRaid?.(raid.id)?.catch?.(() => {});   // (it never started: not one of their attacks)
+        }
+    }
+
     function register(socket, playerData) {
         const me = playerData.playerId;
         sockets.set(me, socket);
@@ -990,6 +1043,17 @@ function createOnlineService(io, deps) {
             if (busy(me)) return;   // (somebody real turned up as they picked: that match is on)
             try {
                 await startGhost(me, id);
+            } catch (err) {
+                socket.emit('mp:error', { message: err.message || 'Could not start the match.' });
+            }
+        });
+
+        // One of the week's attacks in the crew battle: target is one of the rivals GET /api/crews/battle named
+        socket.on('mp:crew', async ({ target } = {}) => {
+            if (busy(me)) return socket.emit('mp:error', { message: 'You are already in a match.' });
+            leaveQueue(me);
+            try {
+                await startRaid(me, target);
             } catch (err) {
                 socket.emit('mp:error', { message: err.message || 'Could not start the match.' });
             }
