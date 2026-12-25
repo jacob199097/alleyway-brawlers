@@ -9,14 +9,29 @@ var attacks := 0
 var prompts := {}
 var set_slot := -1          # where the test's Hustle was set
 var set_activated := false
+var _done := false          # (it has ended the test itself)
 var set_broken := 0         # times the CPU destroyed it first (its deck can break face-down cards)
 
 
 func _ready() -> void:
+	tree_exiting.connect(_left)
 	duel_screen = load("res://scenes/duel.tscn").instantiate()
 	add_child(duel_screen)
 	_watchdog()
 	_run()
+	if "--leave" in OS.get_cmdline_user_args():   # (tries the case itself: the match is left while the test waits)
+		await get_tree().create_timer(4.0).timeout
+		Game.go("post_match")
+
+
+## The match ended while the test was waiting for something: the game goes on to the results, which frees this scene
+## and everything in it that waits (the watchdog too), so nobody would be left to end the test. It ends here, with what it saw.
+func _left() -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree.root.is_queued_for_deletion() or _done:
+		return
+	print("UI smoke: the match ended first: summons %d, attacks %d, set Hustle activated %s, prompts answered %s" % [summons, attacks, set_activated, prompts])
+	tree.quit(0 if summons >= 1 and set_activated else 1)
 
 
 ## A test that waits on a state that never comes would hang until CI's timeout with nothing to go on: after
@@ -214,6 +229,7 @@ func _run() -> void:
 		summons, attacks, set_activated, set_broken, duel_screen.duel.turn if is_instance_valid(duel_screen) else -1, prompts])
 	# (the main loop, not get_tree(): a match that ends while this waits takes the game to the post-match
 	# screen, which frees this scene, and get_tree() is then null: the process would never quit)
+	_done = true
 	(Engine.get_main_loop() as SceneTree).quit(0 if summons >= 1 and set_activated else 1)
 
 
