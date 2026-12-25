@@ -2,6 +2,7 @@ extends Control
 ## The menus' backdrops (scripts/ui/living_bg.gd) one after the other, each leaned to the left and to the right as far as the
 ## mouse can lean it, so a tear or a stretched edge shows. Run (windowed):
 ##   godot --path godot res://tests/room_preview.tscn -- <out_dir> [picture]...      (bg_shop, menu_background ...)
+## With --clips: the people who go about in them instead (tools/blender/clips.py), six pictures of each thing they do.
 ## With MAPS=<folder> in the environment, their depth comes from the <picture>_z.png there, not the game's own: to judge new ones by.
 
 const ALL := ["menu_background", "arena_lobby", "arena_rooftop", "bg_achievements", "bg_auction_house", "bg_card_library",
@@ -12,7 +13,10 @@ func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	var out: String = args[0] if args.size() > 0 else "user://rooms"
 	DirAccess.make_dir_recursive_absolute(out)
-	var list: Array = Array(args.slice(1)) if args.size() > 1 else ALL
+	var people := "--clips" in args
+	var list: Array = Array(args.slice(1)).filter(func(a): return not a.begins_with("--"))
+	if list.is_empty():
+		list = ALL
 	for p in list:
 		var tex: Texture2D = UI.tex(p + ".jpg")
 		if not tex:
@@ -21,6 +25,11 @@ func _ready() -> void:
 		var bg = preload("res://scripts/ui/living_bg.gd").new().setup(tex, 0.0, false)
 		add_child(bg)
 		bg.set_process(false)
+		if people:
+			await _people(bg, p, out)
+			bg.queue_free()
+			await get_tree().process_frame
+			continue
 		var map := "%s/%s_z.png" % [OS.get_environment("MAPS"), p]
 		if bg._room and FileAccess.file_exists(map):
 			bg._room.set_shader_parameter("map", ImageTexture.create_from_image(Image.load_from_file(map)))
@@ -37,3 +46,23 @@ func _ready() -> void:
 		bg.queue_free()
 		await get_tree().process_frame
 	get_tree().quit()
+
+
+func _people(bg, picture: String, out: String) -> void:
+	if bg._clips.is_empty():
+		print("nobody in ", picture)
+		return
+	while bg._sheet != "":
+		bg._go_about(0.0)
+		await get_tree().process_frame
+	for c in bg._clips.size():
+		bg._doing = c
+		var n: int = bg._clips[c].frames.size()
+		for i in 6:
+			bg._shown = -1
+			bg._since = (n * (i + 0.5) / 6.0) / float(bg._about.fps)
+			bg._go_about(0.0)
+			for f in 3:
+				await get_tree().process_frame
+			get_viewport().get_texture().get_image().save_jpg("%s/%s_%d_%d.jpg" % [out, picture, c, i], 0.92)
+		print("clip ", picture, " ", c, ": ", n, " frames")

@@ -4,7 +4,7 @@ set -e
 here=$(cd "$(dirname "$0")" && pwd)
 src="$here/../../assets"
 dst="$here/../assets"
-for dir in cards ranks levels emblems; do
+for dir in cards ranks levels emblems contraband; do
     mkdir -p "$dst/$dir"
     cp "$src/$dir"/*.png "$dst/$dir/"
 done
@@ -42,15 +42,16 @@ for dir in surfaces surfaces/small; do
     done
 done
 # What's been filmed: the arenas, the turf map and the rooms behind the menus (film), Story Mode's city (city). Pictures seen big, a
-# little smaller than they are; _z.png is numbers, not colours
+# little smaller than they are; _z.png and _s.png are numbers, not colours; _p.webp the people going about in them, frame by frame
 for dir in film city; do
     mkdir -p "$dst/$dir"
     for f in "$src/$dir"/*.webp "$src/$dir"/*.png; do
         [ -e "$f" ] || continue
         cp "$f" "$dst/$dir/"
         imp="$dst/$dir/$(basename "$f").import"
-        case "$(basename "$f")" in *_z.png) mode=0; mips=false ;; *) mode=1; mips=true ;; esac
-        [ -e "$imp" ] || printf '[remap]\n\nimporter="texture"\ntype="CompressedTexture2D"\n\n[params]\n\ncompress/mode=%s\ncompress/lossy_quality=0.92\nmipmaps/generate=%s\ndetect_3d/compress_to=0\n' "$mode" "$mips" > "$imp"
+        case "$(basename "$f")" in *_z.png|*_s.png) mode=0; mips=false ;; *_p.webp) mode=1; mips=false ;; *) mode=1; mips=true ;; esac
+        case "$(basename "$f")" in *_p.webp) q=0.8 ;; *) q=0.92 ;; esac
+        [ -e "$imp" ] || printf '[remap]\n\nimporter="texture"\ntype="CompressedTexture2D"\n\n[params]\n\ncompress/mode=%s\ncompress/lossy_quality=%s\nmipmaps/generate=%s\ndetect_3d/compress_to=0\n' "$mode" "$q" "$mips" > "$imp"
     done
 done
 # The small pictures of things (tools/blender/render_icons.py): shown far smaller than they are, so with mipmaps

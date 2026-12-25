@@ -451,7 +451,8 @@ const routes = {
         return [200, { success: true, totalCopies: n }];
     },
     'PATCH /api/deck/:id/activate': (_b, id) => { decks.forEach(d => d.is_active = d.id === id); return [200, { success: true }]; },
-    'GET /api/shop/contraband': () => [200, { open: !process.env.CB_CLOSED, message: process.env.CB_CLOSED ? 'Contraband goes on sale when the game is released.' : '' }],
+    'GET /api/shop/contraband': () => [200, { open: !process.env.CB_CLOSED, message: process.env.CB_CLOSED ? 'Contraband goes on sale when the game is released.' : '',
+        bundles: [[500, 499], [1200, 999], [2500, 1999], [7000, 4999], [15000, 9999]].map(([n, c]) => ({ id: `cb_${n}`, contraband: n, priceCents: c })) }],
     'GET /api/shop/packs': () => [200, { karat: player.karat, freePacks: player.free_packs, contrabandOpen: !process.env.CB_CLOSED, packs: [...new Set(cards.filter(c => c.clan).map(c => c.clan))]
         .map(id => ({ id, name: id, cost: 200, cards: 3, odds: { 3: 1, 4: 0.504, 5: 0.134 } })).concat(extraClans().map(c => ({ id: c.id, name: c.name, cost: 200, cards: 3 }))) }],
     'GET /api/shop/starters': () => [200, { cost: { karat: 800, contraband: 400 }, starters: pickableClans().map(c => ({ id: c.id, name: c.name, leader: starterRecipe(c.id).leader, blurb: clanBlurb(c.id) })) }],

@@ -12,6 +12,7 @@ from make_sets import Glow, RX, RY, RZ, S, T, TAU, paint
 from set_dress import (HALF, angel, bags, bottle, cable, cans, cartons, cloth, figure, fish, folk, fusebox, grass, grid, leaves, pallet, paper, poster,
                        screen, shop_door, shopfront, slab, spots, tarp, text, tyres, vent, watcher, wreck, FONTS)
 import set_table as st
+from sways import goes
 
 RIM = {}
 
@@ -81,6 +82,7 @@ def splash(s, q, tint, k, seed=0, n=7):
         b.faces.new(pts)
 
 
+@goes("plant", 0.045)
 def bush(s, x, y, z, r, tints, n=220, size=0.06, flat=0.8, dense=0.55, kind="grass"):
     """A cloud of leaves or blossom."""
     ms = [s.mesh(S(kind, t)) for t in tints]
@@ -164,6 +166,7 @@ def ragged(s, tint, q, w, h, seed=0, folds=3):
     cloth(s, S("canvas", tint), q, w, h, folds, 0.07, 0.75, 0.06, seed, 30, 14)
 
 
+@goes("cloth", 0.03)
 def tent(s, x, y, turn, w, d, h, tint, wood="6a5444"):
     """A lean-to: poles, a patched sheet sagging between them."""
     q = T(x, y, 0) @ RZ(turn)
@@ -275,47 +278,6 @@ def rooftop(s):
     splash(s, T(-7.62, 0.8, 0.4) @ RZ(HALF), "8c1c60", 0.35, 3)
     paper(s, spots(s, 34, -7.6, -6, 7.6, 7.6, lambda x, y: math.hypot(x / 5, (y - 1) / 5) < 1))
     s.rubble(S("rock", "7c7c8c"), -7.6, -6, 7.6, 7.6, 260, 0.02, 0.06)
-
-
-@own
-def crossroads(s):
-    # Tram lines and years of patches; the corners' shops push out their light, their tables, their rubbish
-    st_, dk = S("plates", "8c8c94"), S("asphalt", "5c5c64")
-    for i in range(16):
-        x, y = s.r.choice((-1, 1)) * r_(s, 4.8, 9), r_(s, -5.5, 9)
-        slab(s, dk, T(x, y, 0.006) @ RZ(r_(s, -0.2, 0.2)), r_(s, 0.6, 1.8), r_(s, 0.5, 1.5), 0.008)
-    for sx, col, w, c2 in ((-1, "ff3050", "BAR", "8c1c40"), (1, "ffa030", "PIZZA", "8c4c1c")):
-        for y, k in ((8.2, 1.0),):
-            q = T(sx * 7.6, y, 0) @ RZ(0)
-            slab(s, S("brick", "8c7468"), q, 4.4, 0.4, 3.4, (0, 0.6, 1.7))
-            slab(s, S("canvas", c2), q @ T(0, 0.1, 2.2) @ RX(-0.5), 4.0, 1.1, 0.04)
-            for u, wide in ((-1.28, 1.5), (1.36, 1.3)):
-                shopfront(s, q @ T(u, 0.4, 0.42), wide, 1.55, "bottles" if sx < 0 else "pies", 0.30)
-            shop_door(s, q @ T(0.08, 0.4, 0.02), 0.84, 1.98, "6c2028" if sx < 0 else "2c5c3c")
-            slab(s, S("concrete", "8c8c94"), q, 1.2, 0.5, 0.10, (0.08, 0.12, 0.05))
-            text(s, Glow(col, 3.2), w, q @ T(0, 0.34, 2.85), 0.75, 0.03, 3.0, 0.02)
-            s.lamp(sx * 7.0, y - 1.4, 1.8, col, 300, 0.5, 2.4, 8)
-        for i in range(3):                                                   # stools and a table out in the wet
-            x, y = sx * (6.6 + 0.9 * i), 5.9 + 0.5 * (i % 2)
-            s.turned(st_, x, y, 0, [(0.2, 0), (0.03, 0.05), (0.03, 0.62), (0.3, 0.64), (0.3, 0.67), (0, 0.67)], 18)
-            for a in (0.4, 2.4, 4.6):
-                s.turned(S("plaster", "a02430"), x + 0.5 * math.cos(a), y + 0.45 * math.sin(a), 0, [(0.12, 0), (0.1, 0.4), (0.15, 0.42), (0, 0.44)], 12)
-    for x, y, a in ((-8.6, 2.0, 0.1), (8.0, 1.2, -0.1), (-7.4, -1.6, 0.2)):  # cabinets, painted
-        s.box(S("plates", "5c6a70"), x, y, 0, 0.8, 0.5, 1.25, a, 0.03)
-        tag(s, T(x, y - 0.26, 0.7) @ RZ(a), s.r.choice(["ZED", "KO", "7X"]), 0.5, s.r.choice(["ff40a0", "40d0ff"]), "101014", None, int(x * 9))
-    for x, y, c in ((-6.6, 3.6, "ff3050"), (6.6, 3.8, "ff9030"), (-6.1, -1.0, "a040ff"), (6.2, -1.0, "3090ff")):      # kerbs with light along them, clear of the ring and the bikes
-        for k in range(4):
-            s.box(S("concrete", "8c8c94"), x, y + 0.9 * (k - 1.5), 0, 0.3, 0.86, 0.17, 0, 0.03)
-        s.tube(Glow(c, 2.6), [(x, y - 1.7, 0.2), (x, y + 1.7, 0.2)], 0.022, 6)
-        s.lamp(x * 0.95, y, 0.8, c, 260, 0.3, 1.8, 5)
-    for x, y in ((-5.7, 6.4), (5.9, 6.6)):                                   # traffic lights, leaning in
-        s.tube(S("plates", "38383e"), [(x, y, 0), (x, y, 2.9), (x * 0.86, y, 3.2)], 0.06, 8)
-        s.box(S("plates", "28282c"), x * 0.84, y, 2.5, 0.26, 0.22, 0.75, 0, 0.03)
-        for j, c in enumerate(("40ff80", "402c10", "401010") if x < 0 else ("103018", "402c10", "ff3020")):
-            s.turned(Glow(c, 3.0 if c in ("40ff80", "ff3020") else 0.2), x * 0.84, y - 0.13, 2.62 + 0.23 * j, [(0, 0), (0.08, 0), (0.08, 0.02)], 14, RX(HALF))
-    paper(s, spots(s, 70, -9.5, -6, 8.5, 9, lambda x, y: math.hypot(x / 5.2, (y - 1) / 4.8) < 1))
-    cans(s, spots(s, 40, -9.5, -6, 8.5, 9, lambda x, y: math.hypot(x / 5, (y - 1) / 4.6) < 1))
-    s.rubble(S("asphalt", "7c7c84"), -9, -6, 9, 9, 300, 0.02, 0.07)
 
 
 def gunship(s, q, tint="66744a", star="d8d4b8"):

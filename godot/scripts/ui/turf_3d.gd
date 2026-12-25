@@ -1,7 +1,7 @@
 extends "res://scripts/duel/arena_3d.gd"
 ## The turf map in 3D (screens/territory.gd): the whole city, made by tools/blender/set_turf.py, every district the arena
 ## it is, seen from the air. Scroll to fly in, drag to look round; a wall of light stands round each district in its
-## holder's colour; cars follow the streets. It's been filmed, as the arenas are (tools/blender/render_turf.py), from one spot: it
+## holder's colour; cars follow the streets, people the pavements. It's been filmed, as the arenas are (tools/blender/render_turf.py), from one spot: it
 ## flies in by narrowing its lens. The same picture flat (data/turf_city.json) is there without it.
 ## (No class_name: a patch can't add one. Use preload.)
 
@@ -13,6 +13,8 @@ const ZOOM_MAX := 4.4
 const FILM_ZOOM_MAX := 3.8               # (as far in as the film is sharp)
 const BORDER := 8.7                     # a district's border, from its middle
 const CARS := 64
+const WALKERS := 380
+const PAVED := [1.06, 1.16]             # how far the pavement is from the middle of a street, of a ring
 
 var _spots := {}                        # district -> where it is
 var _walls := {}                        # district -> its border's material
@@ -27,6 +29,9 @@ var _exits: Array = []                  # a ring's ways off it: [point on the ri
 var _cars: Array = []                   # {way, at, dir, speed}
 var _bodies: MultiMesh
 var _beams: MultiMesh
+var _walkers: Array = []                # {way, at, dir, speed, off}
+var _folk: MultiMesh
+var _third := 0                          # (a third of them take their steps each frame)
 
 
 ## The city, or null: its painting then. (Every arena has to be in it: one made since isn't until set_turf.py has it.)
@@ -98,6 +103,7 @@ func _process(delta: float) -> void:
 	super(delta)
 	if _up:
 		_drive(minf(delta, 0.1))
+		_stroll(minf(delta, 0.1))
 
 
 # ── Looking round ────────────────────────────────────────────────────────────
@@ -286,6 +292,16 @@ func _streets() -> void:
 	for i in CARS:
 		var w := randi() % _ways.size()
 		_cars.append({"way": w, "at": randf() * _ways[w][1][-1], "dir": 1 if randf() < 0.5 else -1, "speed": randf_range(2.6, 4.6)})
+	var long := 0.0
+	for w in _ways:
+		long += w[1][-1]
+	for w in _ways.size():               # (as many as there's street for)
+		for i in roundi(WALKERS * _ways[w][1][-1] / long):
+			_walkers.append({"way": w, "at": randf() * _ways[w][1][-1], "dir": 1 if randf() < 0.5 else -1, "speed": randf_range(0.36, 0.60),
+				"off": (PAVED[1 if _ways[w][2] else 0] + randf_range(-0.12, 0.12)) * (1.0 if randf() < 0.5 else -1.0)})
+	_folk = _many(_somebody(), _walkers.size())
+	for i in _walkers.size():
+		_folk.set_instance_color(i, Color(["a83838", "38609c", "c8a040", "4c8858", "7c4898", "c8c0b8", "383844", "d87038", "3c8c98", "8c7058", "b04878", "64687c"].pick_random()))
 	_bodies = _many(_car(), CARS)
 	for i in CARS:
 		_bodies.set_instance_color(i, Color(["50505e", "b03038", "3c68a8", "c8c8d4", "d8a038", "3c8074", "8c4c9c"][i % 7]))
@@ -344,6 +360,61 @@ func _car() -> Mesh:
 	m.shader = preload("res://shaders/turf_car.gdshader")
 	st.set_material(m)
 	return st.commit()
+
+
+## Somebody, a fifth of life size, a few dots high on the screen. (Their front's to -Z.)
+func _somebody() -> Mesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# where it is, half its size at the foot and at the top (across, deep), how high, what it's of, how it swings, from where
+	for b in [[-0.026, 0.0, Vector2(0.018, 0.024), Vector2(0.024, 0.028), 0.0, 0.19, 3, 1.0], [0.026, 0.0, Vector2(0.018, 0.024), Vector2(0.024, 0.028), 0.0, 0.19, 3, -1.0],
+			[0.0, 0.0, Vector2(0.056, 0.042), Vector2(0.060, 0.036), 0.15, 0.335, 0, 0.0], [-0.070, 0.0, Vector2(0.013, 0.015), Vector2(0.018, 0.020), 0.17, 0.325, 0, -0.8],
+			[0.070, 0.0, Vector2(0.013, 0.015), Vector2(0.018, 0.020), 0.17, 0.325, 0, 0.8], [0.0, -0.006, Vector2(0.022, 0.026), Vector2(0.030, 0.034), 0.335, 0.385, 1, 0.0],
+			[0.0, 0.004, Vector2(0.032, 0.038), Vector2(0.018, 0.022), 0.375, 0.415, 4, 0.0]]:
+		var c: Array[Vector3] = []
+		for up in 2:
+			var h: Vector2 = b[2 + up]
+			for s in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+				c.append(Vector3(b[0] + s.x * h.x, b[4 + up], b[1] + s.y * h.y))
+		for f in [[4, 5, 6, 7, 1.5], [0, 1, 5, 4, 0.85], [1, 2, 6, 5, 1.0], [2, 3, 7, 6, 0.6], [3, 0, 4, 7, 0.7]]:
+			for i in [0, 1, 2, 0, 2, 3]:
+				st.set_uv(Vector2(f[4], b[6]))
+				st.set_uv2(Vector2(b[7], b[5]))
+				st.add_vertex(c[f[i]])
+	for i in 8:                           # the dark at their feet
+		for v: Vector2 in [Vector2.ZERO, Vector2.from_angle(TAU * i / 8), Vector2.from_angle(TAU * (i + 1) / 8)]:
+			st.set_uv(Vector2(1, 2))
+			st.set_uv2(Vector2.ZERO)
+			st.add_vertex(Vector3(v.x * 0.075, 0.004, v.y * 0.060))
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://shaders/turf_walker.gdshader")
+	st.set_material(m)
+	return st.commit()
+
+
+func _stroll(delta: float) -> void:
+	_third = (_third + 1) % 3
+	for i in range(_third, _walkers.size(), 3):
+		var c: Dictionary = _walkers[i]
+		var way: Array = _ways[c.way]
+		var l: float = way[1][-1]
+		c.at += c.speed * c.dir * delta * 3.0
+		if way[2]:
+			c.at = fposmod(c.at, l)
+		elif c.at < 0.4 or c.at > l - 0.4:
+			c.dir = 1 if c.at < 0.4 else -1
+			c.off = -c.off                # (over the road, and back)
+		var k: int = clampi((way[1] as PackedFloat32Array).bsearch(c.at), 1, way[0].size() - 1)
+		var a: Vector3 = way[0][k - 1]
+		var b: Vector3 = way[0][k]
+		var on := (b - a).normalized()
+		if on.length() < 0.5:
+			continue
+		var p: Vector3 = a.lerp(b, inverse_lerp(way[1][k - 1], way[1][k], c.at)) + on.cross(Vector3.UP).normalized() * c.off
+		c.pos = (c.get("pos", p) as Vector3).lerp(p, 1.0 - exp(-6.0 * delta * 3.0))
+		c.face = (c.get("face", on * c.dir) as Vector3).lerp(on * c.dir, 1.0 - exp(-9.0 * delta * 3.0))
+		if c.face.length() > 0.1:
+			_folk.set_instance_transform(i, Transform3D(Basis.looking_at(c.face, Vector3.UP), c.pos + Vector3(0, 0.02, 0)))
 
 
 func _many(mesh: Mesh, n: int) -> MultiMesh:

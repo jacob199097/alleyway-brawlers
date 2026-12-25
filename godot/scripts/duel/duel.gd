@@ -1283,7 +1283,7 @@ func _build_log() -> void:
 	ui.move_child(b, overlay.get_index())   # (dimmed with the rest behind a panel's veil)
 	var p := PanelContainer.new()
 	p.add_theme_stylebox_override("panel", _box(Color(0.03, 0.035, 0.085, 0.98), PROMPT_EDGE, 2, 10))
-	p.position = Vector2(20, 250)
+	p.position = Vector2(20, 170 if Game.mobile() else 250)   # (a phone's plates are taller: clear of yours)
 	p.size = Vector2(560, 640)
 	p.visible = false
 	p.z_index = 40

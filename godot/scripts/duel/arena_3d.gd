@@ -17,7 +17,7 @@ const LOOK := [0.0, 0.0, 0.35]
 const FOV := 42.0
 const ASIDE := 0.222                  # the board's middle is right of the screen's (1080 of 1920): the place's middle goes with it
 const FILM := "res://assets/film/%s%s"   # an arena's pictures (tools/blender/render_arena.py): film3d.gdshader says what each is
-const REELS := {"pic": ".webp", "back": "_b.webp", "lamps": "_l.webp", "marks": "_z.png", "moves": "_m.webp"}
+const REELS := {"pic": ".webp", "back": "_b.webp", "lamps": "_l.webp", "marks": "_z.png", "moves": "_m.webp", "sways": "_s.png"}
 const OVER := 1.10                   # how much more than the screen the picture shows (render_arena.py's)
 const SHAPE := 2.2                   # and how wide it is for its height
 const LEAN := Vector2(0.42, 0.24)    # how far the camera goes with the mouse, metres
@@ -36,6 +36,7 @@ var _lean := Vector2.ZERO
 var _turn := 0.0
 var _turn_to := 0.0
 var _heat := 0.0                     # the lamps flaring at a hit
+var _blew := false                   # what stirs was still jumping a moment ago
 var _up := false
 var _film: Array = []                # its materials, when it's been filmed: [what stands, what moves, and the props']
 var _bursts: Array = []              # light thrown for a moment: [where, colour, how bright]
@@ -126,6 +127,12 @@ func _roll(about: Dictionary) -> void:
 			var f: String = FILM % [_reel, REELS["moves" if moving and k == "pic" else k]]
 			if ResourceLoader.exists(f):
 				m.set_shader_parameter(k, load(f))
+		var stirs: String = FILM % [_reel, REELS.sways]            # what sways in it (tools/blender/sways.py)
+		if not moving and ResourceLoader.exists(stirs):
+			m.set_shader_parameter("sways", load(stirs))
+			m.set_shader_parameter("sway_kinds", load(stirs))
+			m.set_shader_parameter("swaying", true)
+			m.set_shader_parameter("shape", float(table.get("shape", SHAPE)))
 		m.set_shader_parameter("moves", moving)
 		m.set_shader_parameter("behind", 1.0 if ResourceLoader.exists(FILM % [_reel, REELS.back]) else 0.0)
 		m.set_shader_parameter("seen", _seen(table, OVER, float(table.get("shape", SHAPE))))
@@ -285,6 +292,10 @@ func _process(delta: float) -> void:
 	_burn_down(delta)
 	_frame(delta)
 	_move(delta)
+	if _gust > 0.0 or _blew:                            # (the crowd in the picture jumps too)
+		_blew = _gust > 0.0
+		for m in _film:
+			m.set_shader_parameter("gust", _gust * Game.flash_level())
 
 
 ## A computer that can't keep up: a softer picture, no shadows, and at last a still one.

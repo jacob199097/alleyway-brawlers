@@ -1221,8 +1221,8 @@ const RANK_COLORS := {
 }
 
 
-## A new rank: the screen dims, the rank's badge slams in under light in its colour with RANK UP! over
-## it and its name under it; a click (or a few seconds) and it's gone.
+## A new rank: the screen dims, the old rank's badge shakes and is knocked away by the new one, slamming in under light in its
+## colour with RANK UP! over it and its name under it; a click (or a few seconds) and it's gone.
 func _rank_up(rank: String) -> void:
 	await get_tree().create_timer(1.2 + INTRO).timeout
 	var col: Color = RANK_COLORS.get(rank, UI.GOLD)
@@ -1242,25 +1242,56 @@ func _rank_up(rank: String) -> void:
 	var rays := _spin_rays(centre, 900.0, col, 22)
 	layer.add_child(rays)
 	rays.modulate.a = 0.4
-	var badge := UI.texture_rect(UI.tex("ranks/%s.png" % rank), Vector2(320, 320))
+	# The rank they had, about to be knocked out of the way
+	var ladder: Array = RANK_COLORS.keys()
+	var before := ladder.find(rank) - 1
+	var old: TextureRect = null
+	if before >= 0 and UI.tex("ranks/%s.png" % ladder[before]):
+		old = UI.texture_rect(UI.tex("ranks/%s.png" % ladder[before]), Vector2(340, 340))
+		old.position = centre - old.size / 2
+		old.pivot_offset = old.size / 2
+		old.modulate.a = 0.0
+		layer.add_child(old)
+	var halo := TextureRect.new()
+	halo.texture = preload("res://scripts/duel/totem.gd").glow()
+	halo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	halo.size = Vector2(980, 980)
+	halo.position = centre - halo.size / 2
+	halo.modulate = Color(col, 0.0)
+	halo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(halo)
+	var badge := UI.texture_rect(UI.tex("ranks/%s.png" % rank), Vector2(540, 540))
 	badge.position = centre - badge.size / 2
 	badge.pivot_offset = badge.size / 2
-	badge.scale = Vector2.ONE * 3.0
+	badge.scale = Vector2.ONE * 2.6
 	badge.modulate.a = 0.0
 	layer.add_child(badge)
 	var head := UI.label("RANK UP!", 64, UI.GOLD, true)
 	head.size = Vector2(1920, 80)
-	head.position = Vector2(0, centre.y - 260)
+	head.position = Vector2(0, centre.y - 362)
 	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	layer.add_child(head)
 	var name := UI.label(rank.replace("_", " ").to_upper(), 58, col, true)
 	name.size = Vector2(1920, 80)
-	name.position = Vector2(0, centre.y + 175)
+	name.position = Vector2(0, centre.y + 262)
 	name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	name.modulate.a = 0.0
 	layer.add_child(name)
 	Sfx.play("riser", 1.0, -4.0)
 	var t := create_tween()
+	if old:   # (it's there a moment, and starts to shake)
+		t.tween_property(old, "modulate:a", 1.0, 0.25)
+		t.tween_interval(0.25)
+		for i in 12:
+			t.tween_property(old, "position", centre - old.size / 2 + Vector2(randf_range(-1, 1), randf_range(-1, 1)) * (2.0 + i) * Game.flash_level(), 0.035)
+		t.tween_callback(func():   # (struck: over the side with it)
+			var way := -1.0 if randf() < 0.5 else 1.0
+			var fall := old.create_tween().set_parallel()
+			fall.tween_property(old, "position:x", old.position.x + way * 900.0, 0.8)
+			fall.tween_property(old, "position:y", old.position.y - 160.0, 0.22).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+			fall.tween_property(old, "position:y", 1250.0, 0.58).set_delay(0.22).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+			fall.tween_property(old, "rotation", way * 5.0, 0.8)
+			fall.tween_property(old, "modulate:a", 0.0, 0.2).set_delay(0.6))
 	t.tween_property(badge, "modulate:a", 1.0, 0.12)
 	t.parallel().tween_property(badge, "scale", Vector2.ONE, 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	t.tween_callback(func():
@@ -1273,6 +1304,8 @@ func _rank_up(rank: String) -> void:
 			flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			layer.add_child(flash)
 			flash.create_tween().tween_property(flash, "color:a", 0.0, 0.5)
+		halo.create_tween().tween_property(halo, "modulate:a", 0.55, 0.25)
+		layer.add_child(_sparks_off(centre, col))
 		_shake_screen(14.0))
 	t.tween_property(name, "modulate:a", 1.0, 0.3)
 	# A slow float while it's up
@@ -1281,7 +1314,7 @@ func _rank_up(rank: String) -> void:
 	bob.tween_property(badge, "position:y", badge.position.y, 1.4).set_trans(Tween.TRANS_SINE)
 	var gone := [false]
 	layer.gui_input.connect(func(e): if e is InputEventMouseButton and e.pressed: gone[0] = true)
-	for i in 70:
+	for i in 90:
 		if gone[0] or not is_instance_valid(layer):
 			break
 		await get_tree().create_timer(0.05).timeout
@@ -1290,6 +1323,31 @@ func _rank_up(rank: String) -> void:
 	var out := layer.create_tween()
 	out.tween_property(layer, "modulate:a", 0.0, 0.35)
 	out.tween_callback(layer.queue_free)
+
+
+## What flies off a new rank as it lands.
+func _sparks_off(at: Vector2, col: Color) -> CPUParticles2D:
+	var p := CPUParticles2D.new()
+	p.texture = preload("res://scripts/duel/totem.gd").glow()
+	p.position = at
+	p.one_shot = true
+	p.explosiveness = 1.0
+	p.amount = 24 if Game.mobile() else 60
+	p.lifetime = 1.1
+	p.emission_shape = CPUParticles2D.EMISSION_SHAPE_SPHERE
+	p.emission_sphere_radius = 190.0
+	p.spread = 180.0
+	p.gravity = Vector2(0, 900)
+	p.initial_velocity_min = 260.0
+	p.initial_velocity_max = 900.0
+	p.scale_amount_min = 0.03
+	p.scale_amount_max = 0.09
+	var ramp := Gradient.new()
+	ramp.colors = PackedColorArray([Color.WHITE, col.lightened(0.3), Color(col, 0.0)])
+	ramp.offsets = PackedFloat32Array([0.0, 0.35, 1.0])
+	p.color_ramp = ramp
+	p.emitting = true
+	return p
 
 
 ## A short shake of the whole screen.

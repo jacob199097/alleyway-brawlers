@@ -1,15 +1,17 @@
 extends Screen
-## Contraband bundles. The client only names a bundle; the server owns price and amount and
-## grants it once per verified payment. The server also says whether Contraband is on sale at all
-## (not before the game is released): if not, the bundles are shown but can't be bought.
+## Contraband bundles. The client only names a bundle; the server owns price and amount (GET /api/shop/contraband says them,
+## BUNDLES is what's shown until it has) and grants it once per verified payment. The server also says whether Contraband is on
+## sale at all (not before the game is released): if not, the bundles are shown but can't be bought.
+## Their pictures: tools/blender/render_contraband.py (no words in them: the game writes the amount and the price).
 
 const BUNDLES := [
-	{"id": "cb_500", "image": "contraband_4.99.png", "label": "500 CB · $4.99"},
-	{"id": "cb_1200", "image": "contraband_9.99.png", "label": "1,200 CB · $9.99", "tag": "STARTER"},
-	{"id": "cb_2500", "image": "contraband_19.99.png", "label": "2,500 CB · $19.99"},
-	{"id": "cb_7000", "image": "contraband_49.99.png", "label": "7,000 CB · $49.99", "tag": "BEST VALUE"},
-	{"id": "cb_15000", "image": "contraband_99.99.png", "label": "15,000 CB · $99.99"},
+	{"id": "cb_500", "contraband": 500, "priceCents": 499},
+	{"id": "cb_1200", "contraband": 1200, "priceCents": 999},
+	{"id": "cb_2500", "contraband": 2500, "priceCents": 1999},
+	{"id": "cb_7000", "contraband": 7000, "priceCents": 4999},
+	{"id": "cb_15000", "contraband": 15000, "priceCents": 9999},
 ]
+const WIDE := 330.0
 
 var _balance: Label
 var _closed := ""   # why nothing can be bought (the server's words), "" while Contraband is on sale
@@ -33,29 +35,68 @@ func _ready() -> void:
 	if not needs_server("Purchasing"):
 		return
 	var slab := UI.glass(UI.panel(UI.PURPLE, Color(0, 0, 0, 0.9)), Color(0.04, 0.01, 0.06, 0.62))
-	slab.position = Vector2(60, UI.low(300, 220))
+	slab.position = Vector2(60, UI.low(300, 208))
 	slab.custom_minimum_size = Vector2(1800, 0)
 	add_child(slab)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 26)
 	slab.add_child(row)
 	for i in BUNDLES.size():
-		var b: Dictionary = BUNDLES[i]
-		var col := VBoxContainer.new()
-		col.add_theme_constant_override("separation", 12)
-		row.add_child(col)
-		var tag := UI.label(b.get("tag", " "), 22, UI.GOLD, true)
-		tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		col.add_child(tag)
-		col.add_child(_bundle_art(b, i))
-		var l := UI.label(b.label, 22, Color.WHITE, true)
-		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		col.add_child(l)
-		col.add_child(UI.button("PURCHASE", _purchase.bind(b), Vector2(330, 60), UI.PURPLE))
+		row.add_child(_bundle(BUNDLES[i], i))
+	_price(row, BUNDLES)
 	UI.stagger(row.get_children(), 0.1, 0.07)
 	var s := await Api.request("GET", "/api/shop/contraband")   # (an older server has no such page: on sale)
-	if s.ok and s.data is Dictionary and s.data.get("open", true) == false:
+	if not is_inside_tree() or not s.ok or not s.data is Dictionary:
+		return
+	if s.data.get("bundles") is Array:
+		_price(row, s.data.bundles)
+	if s.data.get("open", true) == false:
 		_close(row, str(s.data.get("message", "")))
+
+
+## One bundle: its picture, how much is in it, what it's worth beside the smallest one, and its price to buy it by.
+func _bundle(b: Dictionary, i: int) -> Control:
+	var col := VBoxContainer.new()
+	col.name = b.id
+	col.add_theme_constant_override("separation", 6)
+	col.add_child(_bundle_art(b, i))
+	var words := [["amount", 58, Color.WHITE], ["what", 24, UI.PURPLE.lightened(0.35)], ["value", 24, UI.GOLD]]
+	for w in words:
+		var l := UI.label("CONTRABAND" if w[0] == "what" else " ", w[1], w[2], true)
+		l.name = w[0]
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		col.add_child(l)
+	var gap := Control.new()
+	gap.custom_minimum_size = Vector2(0, 4)
+	col.add_child(gap)
+	var buy := UI.button("PURCHASE", _purchase.bind(b), Vector2(WIDE, 68), UI.PURPLE)
+	buy.name = "buy"
+	buy.add_theme_font_size_override("font_size", 30)
+	col.add_child(buy)
+	return col
+
+
+## The amounts and prices. Each bundle says how much more Contraband it gives for the money than the smallest one; the one that
+## gives the most says so.
+func _price(row: Control, bundles: Array) -> void:
+	var each := {}
+	for b in bundles:
+		each[str(b.id)] = float(b.contraband) / maxf(1.0, float(b.priceCents))
+	var least: float = each.values().min()
+	var most: float = each.values().max()
+	for b in bundles:
+		var col := row.get_node_or_null(str(b.id))
+		if col == null:
+			continue
+		var more := roundi((each[str(b.id)] / least - 1.0) * 100.0)
+		var best: bool = more > 0 and is_equal_approx(each[str(b.id)], most)
+		(col.get_node("amount") as Label).text = _thousands(int(b.contraband))
+		(col.get_node("value") as Label).text = " " if more <= 0 else ("BEST VALUE  +%d%%" if best else "+%d%% MORE FOR THE MONEY") % more
+		(col.get_node("buy") as Button).text = "$%d.%02d" % [int(b.priceCents) / 100, int(b.priceCents) % 100]
+
+
+func _thousands(n: int) -> String:
+	return "%d,%03d" % [n / 1000, n % 1000] if n >= 1000 else str(n)
 
 
 ## Not on sale (before the game is released): the bundles dimmed, every PURCHASE crossed out, and a
@@ -64,9 +105,7 @@ func _close(row: Control, why: String) -> void:
 	_closed = why if why != "" else "Contraband goes on sale when the game is released."
 	row.modulate = Color(0.62, 0.62, 0.7)
 	for col in row.get_children():
-		var b := col.get_child(col.get_child_count() - 1) as Button
-		if b:
-			UI.strike(b, _closed)
+		UI.strike(col.get_node("buy") as Button, _closed)
 	var banner := UI.label("ON SALE WHEN THE GAME IS RELEASED", 36, UI.GOLD, true)
 	banner.size = Vector2(1920, 48)
 	banner.position = Vector2(0, UI.low(176, 122))
@@ -83,11 +122,13 @@ func _close(row: Control, why: String) -> void:
 ## mouse (buying stays on the button under it).
 func _bundle_art(b: Dictionary, i: int) -> Control:
 	var holder := Control.new()
-	holder.custom_minimum_size = Vector2(330, 330)
+	var tall := UI.low(WIDE, 262.0)
+	holder.custom_minimum_size = Vector2(WIDE, tall)
 	holder.mouse_filter = Control.MOUSE_FILTER_PASS
-	var art := UI.texture_rect(UI.tex(b.image), Vector2(330, 330))
+	var art := UI.texture_rect(UI.tex("contraband/%s.png" % str(b.id).trim_prefix("cb_")), Vector2(tall, tall))
 	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	art.pivot_offset = Vector2(165, 165)
+	art.position.x = (WIDE - tall) / 2
+	art.pivot_offset = Vector2(tall, tall) / 2
 	holder.add_child(art)
 	if not Game.photosafe():
 		var bob := art.create_tween().set_loops()

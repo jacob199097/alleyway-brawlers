@@ -522,7 +522,7 @@ func _site_menus() -> void:
 	Game.go("post_match")
 	await _shot("site_victory", 2.6)
 	_screen()._rank_up("underboss")
-	await _shot("site_rank_up", 3.0)
+	await _shot("site_rank_up", 4.2)
 
 
 ## Turf Defense against SITE_BOSS with tests/online_bot.tscn as the partner (its entrance, then the fight),
@@ -1703,6 +1703,17 @@ func _run() -> void:
 		return
 	if "--polish" in OS.get_cmdline_user_args():   # (0.9.148's touches; with --phone --mobile, the same on a phone)
 		await _polish_shots()
+		get_tree().quit()
+		return
+	if "--rankup" in OS.get_cmdline_user_args():   # (a new rank after a match, a picture every so often)
+		Game.match_result = {"result": "win", "player_morale": 3400, "opponent_morale": 0, "turns": 14, "cards_played": 9}
+		Game.go("post_match")
+		await get_tree().create_timer(2.0).timeout
+		for rank in ["underboss", "legend"]:
+			_screen()._rank_up(rank)
+			for i in 14:
+				await _shot("rankup_%s_%02d" % [rank, i], 1.4 if i == 0 else 0.2)
+			await get_tree().create_timer(5.0).timeout
 		get_tree().quit()
 		return
 	if "--rest" in OS.get_cmdline_user_args():   # (Achievements, every Settings tab, the Auction House, the turf map, Turf Defense, the lobbies)
@@ -2923,7 +2934,7 @@ func _run() -> void:
 	await _shot("06_post_match_early", 1.6)
 	await _shot("06_post_match", 2.6)
 	_screen()._rank_up("underboss")
-	await _shot("06_rank_up", 3.0)
+	await _shot("06_rank_up", 4.2)
 	# After a match against a player: the rematch offer
 	Game.match_result = {"result": "loss", "player_morale": 0, "opponent_morale": 2100, "turns": 11,
 		"online": true, "mode": "casual", "reason": "afk", "rewards": {"xpEarned": 20, "karatEarned": 10},

@@ -12,6 +12,7 @@ from mathutils import Matrix, Vector, noise
 
 from make_sets import Glow, RX, RY, RZ, S, T, TAU, paint
 from set_dress import HALF, cloth, grid, slab
+from sways import goes
 
 ASSETS = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "assets")
 FLAT = RX(-HALF)
@@ -28,7 +29,7 @@ CARDS, PACKS, BACKS, MARKS = named("cards", "card_*"), named(".", "*_booster"), 
 
 
 with open(os.path.join(os.path.dirname(ASSETS), "godot", "data", "comic.json"), encoding="utf-8") as f:
-    FACES = {k: v for k, v in json.load(f)["faces"].items() if k in CARDS}    # (whose face is where on a card: Story Mode's list)
+    FACES = {k: v or (0.5, 0.42, 0.34) for k, v in json.load(f)["faces"].items() if k in CARDS}    # (whose face is where on a card: Story Mode's list; none: its middle)
 
 
 def portrait(name, shape, near=2.9):
@@ -413,6 +414,7 @@ def ladder(s, q, h=3.4, w=0.46, lean=0.22, tint="6a4028"):
         slab(s, S("planks", tint), p, w, 0.10, 0.028, (0, 0, 0.26 + 0.30 * i))
 
 
+@goes("plant", 0.03)
 def pot_plant(s, x, y, z=0.0, k=1.0, tint="3c6a40", n=26):
     """Broad leaves out of a glazed pot."""
     s.turned(S("tiles", "2c4a54"), x, y, z, [(a * k, b * k) for a, b in ((0, 0), (0.15, 0.0), (0.21, 0.20), (0.23, 0.36), (0.25, 0.37), (0.25, 0.40), (0.21, 0.40), (0.20, 0.33), (0, 0.33))], 28)

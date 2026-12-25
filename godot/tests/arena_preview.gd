@@ -4,6 +4,7 @@ extends Node
 ## play: a menu of the arenas, to play a match in one against the CPU; no server, nothing's recorded:
 ##   godot --path godot res://tests/arena_preview.tscn -- . play menu --decks=<file: {clan: {deck, hideout, leader}}>
 ## throw: a match's loose things picked up and thrown (yours, then the other player's).
+## alive: eight pictures, a third of a second apart, of an arena or a menu's backdrop (bg_social.jpg) with nothing on it: what moves by itself.
 ## touch: everything in it that can be touched is, then a picture a moment after. bare: only the arena. match: a few turns in, both sides played by the CPU's rules (with --no-intro --autoplay).
 
 const Arena := preload("res://scripts/duel/arena_3d.gd")
@@ -59,6 +60,19 @@ func _ready() -> void:
 			n = Arena.open(id, _props_of(id))
 			add_child(n)
 			await _frames(60)
+		elif args[1] == "alive":
+			if id.ends_with(".jpg"):
+				n = Control.new()
+				add_child(n)
+				UI.background(n, id, 0.0)
+			else:
+				n = Arena.open(id, _props_of(id))
+				add_child(n)
+			await _frames(75)
+			for i in 8:
+				await _frames(10)
+				await RenderingServer.frame_post_draw
+				get_viewport().get_texture().get_image().save_jpg("%s/alive_%s_%d.jpg" % [_out, id.get_basename(), i], 0.92)
 		elif args[1] == "touch":
 			n = Arena.open(id, _props_of(id))
 			add_child(n)

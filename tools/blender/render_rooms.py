@@ -16,12 +16,14 @@ import bmesh                                # noqa: E402
 import bpy                                  # noqa: E402
 import numpy as np                          # noqa: E402
 from mathutils import Matrix, Vector, noise   # noqa: E402
+import clips                                # noqa: E402
 import develop                              # noqa: E402
 import film                                 # noqa: E402
 import render_arena as ra                   # noqa: E402
 import set_fine                             # noqa: E402
 import set_cards as kit                     # noqa: E402
 import set_season                           # noqa: E402
+import sways                                # noqa: E402
 from make_sets import Glow, RX, RY, RZ, S, Set, T, TAU, paint                                   # noqa: E402
 from set_dress import HALF, bags, bottle, cans, cartons, cloth, figure, fusebox, grid, leaves, pallet, paper, poster, screen, shelf, slab, spots, text, tyres, vent, wallL, wallR   # noqa: E402
 from set_dress import folk, wreck   # noqa: E402
@@ -47,6 +49,7 @@ def beam(s, x, y, z, r, deep, colour, power=0.10, top=0.16, tilt=None):
     s.turned(paint("Beam|%.3g|%.4g|%.4g|%s" % (power, z, deep, colour)), x, y, z, [(top, 0), (r * 0.6 + top * 0.4, -deep * 0.6), (r, -deep)], 40, tilt)
 
 
+@sways.goes("hang", 0.035)
 def pendant(s, x, y, z, colour="ffb060", power=90, up=4.6, shade="2c3038", k=1.0, air=0.10):
     """A tin lamp on its cord."""
     s.tube(S("plaster", "18181c"), [(x, y, up), (x, y, z + 0.3 * k)], 0.012, 5)
@@ -57,6 +60,7 @@ def pendant(s, x, y, z, colour="ffb060", power=90, up=4.6, shade="2c3038", k=1.0
         beam(s, x, y, z, 1.15 * k * min(2.0, z / 1.5), z * 0.96, colour, air, 0.34 * k)
 
 
+@sways.goes("hang", 0.03)
 def bulbs(s, a, b, sag=0.4, n=9, colour="ffb060", power=9):
     """A string of them."""
     a, b = Vector(a), Vector(b)
@@ -1263,6 +1267,7 @@ def crowd(s, places, up=0.25, k=(0.92, 1.06), tops=("1c1826", "18202c", "2a1a1a"
     """People: (x, y, z, which way they face), dressed for the night: coats, hoods, caps. dark: they stand against the light, shapes and an edge."""
     r = s.r
     for x, y, z, a in places:
+        was = sways.mark(s)
         top, legs = r.choice(tops), r.choice(["14141a", "1a1c28", "1e1a18"])
         who = r.choice(folk(s))
         crown = max(v.co.z for v in who.vertices)
@@ -1304,6 +1309,7 @@ def crowd(s, places, up=0.25, k=(0.92, 1.06), tops=("1c1826", "18202c", "2a1a1a"
             s.turned(m, 0, 0, 0, [(0.106, crown - 0.125), (0.110, crown - 0.085), (0.092, crown - 0.02), (0.05, crown + 0.012), (0, crown + 0.02)], 18, q @ T(0, 0.012, 0) @ Matrix.Diagonal((0.92, 1.08, 1, 1)))
             if w < 0.60:
                 slab(s, m, q @ T(0, -0.150, crown - 0.112) @ RX(0.14), 0.17, 0.12, 0.012)
+        sways.done(s, was, "person", 0.055)
 
 
 @room(file="menu_background", eye=(1.15, -8.2, 1.55), at=(-3.05, 4.0, 2.45), fov=50.0, sky=0.10, lamps=3.0, fill=("6070c8", 60), wet=0.9, exposure=1.5, glow=1.8, rich=1.24, edge=0.24, window=(1.0, 1.65), front=0.10, lit=2.4,
@@ -2588,6 +2594,14 @@ def shot(name, out, k, how):
         if me.polygons:
             me.materials.append(bpy.data.materials[key])
             objs.append(ra.put(key, me))
+    if how == "sway":
+        props(s)
+        ra.cycles(1, False)
+        w, h = W // 4, H // 4
+        bpy.context.view_layer.use_pass_z = True
+        ra.sways_map(name_, w, h, 1.0, table, out)
+        print("%s: done in %.1f s" % (name, time.time() - t0), flush=True)
+        return
     for m in bpy.data.materials:
         p = m.name.split("|")
         if p[0] == "Beam":
@@ -2626,6 +2640,10 @@ def shot(name, out, k, how):
     ra.cycles(256)
     print("%s: built in %.1f s, %d faces" % (name, time.time() - t0, sum(len(o.data.polygons) for o in objs)), flush=True)
     w, h = int(W * k), int(H * k)
+    if how in ("clips", "clipslook"):
+        clips.film(name, name_, season, table, objs, look, out, w, h, k * H / 1600, how == "clipslook")
+        print("%s: done in %.1f s" % (name, time.time() - t0), flush=True)
+        return
     a = ra.shoot(name, w, h, 1.0, table, objs, [], {"look": 64, "map": 4}.get(how, 110), out)
     if how == "map":
         depth_map(a, name_, out)

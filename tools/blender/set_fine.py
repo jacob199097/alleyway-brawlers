@@ -15,6 +15,7 @@ from mathutils.bvhtree import BVHTree
 import set_cards as sc
 from make_sets import Glow, RX, RY, RZ, S, T, TAU, paint
 from set_dress import HALF, bottle, grid, slab, text
+from sways import goes
 
 FINE = {}
 CARDS = (0.0, 1.0, 4.9, 4.3)                  # what the cards cover (render_arena.py TABLE)
@@ -1304,6 +1305,7 @@ def washing(s, a, b, sag=0.35, n=8, tints=("a84038", "d8d0c0", "3c6a90", "c8a040
             slab(s, S("planks", "c8a878"), g, 0.014, 0.020, 0.055, (x, 0, 0.012))
 
 
+@goes("cloth", 0.06)
 def bunting(s, a, b, sag=0.3, n=14, tints=("c03830", "d8b040", "3870a8", "d8d0c0", "48906c")):
     a, b = Vector(a), Vector(b)
     at = lambda t: a.lerp(b, t) - Vector((0, 0, sag * 4 * t * (1 - t)))      # noqa: E731
@@ -1314,6 +1316,7 @@ def bunting(s, a, b, sag=0.3, n=14, tints=("c03830", "d8b040", "3870a8", "d8d0c0
         m.faces.new([m.verts.new(c) for c in (p, q, (p + q) / 2 + Vector((0, s.r.uniform(-0.06, 0.06), -0.26)))])
 
 
+@goes("hang", 0.03)
 def fairy_lights(s, a, b, sag=0.3, n=16, colours=("ffb860",), power=0):
     a, b = Vector(a), Vector(b)
     at = lambda t: a.lerp(b, t) - Vector((0, 0, sag * 4 * t * (1 - t)))      # noqa: E731
@@ -1388,33 +1391,6 @@ def rooftop(s, e):
     washing(s, (-7.4, 6.4, 2.9), (-2.6, 8.4, 3.0), 0.25, 8)
     fairy_lights(s, (-7.8, 4.6, 3.3), (0.2, 9.0, 3.4), 0.4, 24, ("ffb860", "ff70a0", "60d0ff"), 6)
     fairy_lights(s, (0.2, 9.0, 3.4), (8.0, 5.0, 3.5), 0.4, 24, ("60d0ff", "ffb860", "ff70a0"), 6)
-
-
-@own
-def crossroads(s, e):
-    e.lamps([(-7.6, 4.0, 2.6, "ff9050", 200), (7.8, 4.4, 2.6, "ffa060", 200), (-7.6, -1.4, 2.2, "b050ff", 170), (7.6, -1.6, 2.2, "50a0ff", 170), (-6.0, -4.6, 1.6, "ff60b0", 90), (5.8, -4.4, 1.6, "40c0ff", 90)])
-    for x, y, a, t in ((-9.2, 0.2, 1.50, "d0a020"), (9.6, -1.0, 1.66, "7a2430"), (-9.8, 4.9, 1.46, "2c4a6a")):       # cars left at the kerb, one of them a cab
-        car(s, x, y, a, t, t == "d0a020")
-    for x, y, a in ((-6.9, 1.6, 1.2), (6.9, 2.4, -1.3)):
-        kiosk(s, x, y, a)
-    e.put(2, 0.42, hydrant, on=HARD, off=1.14)
-    e.put(3, 0.46, manhole, on=HARD)
-    e.put(1, 0.62, trolley, off=1.12)
-    e.put(3, 0.40, telly, off=1.12)
-    e.put(5, 0.34, milk_crate)
-    e.put(1, 0.42, skateboard)
-    e.put(1, 0.38, boombox)
-    e.put(3, 0.36, bike_wheel)
-    e.put(6, 0.34, cone)
-    e.put(44, 0.22, RUBBISH)
-    e.put(10, 0.24, bricks())
-    e.put(24, 0.13, weeds(), nook=0.12)
-    e.put(5, 0.24, rat)
-    e.put(9, 0.17, pigeon, off=1.12)
-    e.put(8, 0.17, pigeon, "ledge", z=(0.3, 4.0))
-    e.put(10, 0.34, flyposter, "side", None, (0.4, 3.2))
-    fairy_lights(s, (-9.5, 5.4, 4.4), (-1.0, 9.2, 4.6), 0.6, 26, ("ffb860", "ff5080"), 8)
-    fairy_lights(s, (1.0, 9.2, 4.6), (9.5, 5.4, 4.4), 0.6, 26, ("ffb860", "ff9040"), 8)
 
 
 def car(s, x, y, turn, tint, cab=False):

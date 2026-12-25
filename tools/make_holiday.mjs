@@ -2,7 +2,8 @@
 // They're too big for the game's own updates, or for git, so they have a project and a folder of their own:
 //
 //   1. film them:  blender --background --factory-startup --python tools/blender/render_arena.py -- builds/holiday_src 1.35 full docks@winter ...
-//      (and the main menu's alley:  ... render_rooms.py -- builds/holiday_src menu_background@winter)
+//      (and the main menu's alley:  ... render_rooms.py -- builds/holiday_src 1 full alley@winter, then sway, then clips and tools/make_clips.mjs;
+//      a film that stays as it is but wants its shapes and what sways in it again:  render_arena.py ... again docks@winter)
 //   2. node tools/make_holiday.mjs <path to Godot console exe> [winter|halloween]
 //      imports them the way the game's own arenas are (in builds/holiday_project, with the same settings, at the paths the
 //      game knows them by) and writes builds/holiday/<id>_<arena>.pck: the arena's film, set, still and small still;
@@ -22,7 +23,8 @@ if (!godot || !existsSync(godot)) {
 const SRC = join(ROOT, 'builds/holiday_src'), PROJECT = join(ROOT, 'builds/holiday_project'), OUT = join(ROOT, 'builds/holiday');
 const { _about, ...HOLIDAYS } = JSON.parse(readFileSync(join(ROOT, 'godot/data/holidays.json'), 'utf8'));
 const arenas = [...JSON.parse(readFileSync(join(ROOT, 'godot/data/arenas.json'), 'utf8')).map(a => [a.id, a.image]), ['crossroads', 'arena_ffa.jpg']];
-const REELS = ['.webp', '_b.webp', '_l.webp', '_m.webp', '_z.png'];
+const REELS = ['.webp', '_b.webp', '_l.webp', '_m.webp', '_z.png', '_s.png'];
+const LIKE = { '_s.png': 'alley_s.png', '_p.webp': 'arena_lobby_p.webp' };      // (imported as these are, where the everyday one has none)
 
 rmSync(join(PROJECT, 'assets'), { recursive: true, force: true });
 mkdirSync(OUT, { recursive: true });
@@ -55,7 +57,7 @@ for (const id of Object.keys(HOLIDAYS).filter(h => !only || h === only)) {
             continue;
         }
         const files = [];
-        for (const r of REELS) if (existsSync(join(SRC, film + r))) files.push(put(join(SRC, film + r), `assets/film/${film}${r}`, `assets/film/${arena}${existsSync(join(ROOT, `godot/assets/film/${arena}${r}.import`)) ? r : '.webp'}`));
+        for (const r of REELS) if (existsSync(join(SRC, film + r))) files.push(put(join(SRC, film + r), `assets/film/${film}${r}`, existsSync(join(ROOT, `godot/assets/film/${arena}${r}.import`)) ? `assets/film/${arena}${r}` : `assets/film/${LIKE[r] ?? arena + '.webp'}`));
         files.push(put(set, `assets/models/set_${film}.glb`, `assets/models/set_${arena}.glb`));
         const stills = [put(still, `assets/${named(image, id)}`, `assets/${image}`)];
         if (existsSync(join(ROOT, `godot/assets/arena_thumbs/${image}.import`))) {
@@ -69,7 +71,8 @@ for (const id of Object.keys(HOLIDAYS).filter(h => !only || h === only)) {
     if (flat.length) packs[join(OUT, `${id}_flat.pck`)] = flat;
     const menu = join(SRC, `menu_background_${id}.jpg`);
     if (existsSync(menu)) packs[join(OUT, `${id}_menu.pck`)] = [put(menu, `assets/menu_background_${id}.jpg`, 'assets/menu_background.jpg'),
-        put(join(SRC, `menu_background_${id}_z.png`), `assets/film/menu_background_${id}_z.png`, 'assets/film/menu_background_z.png')];
+        ...['_z.png', '_s.png', '_p.webp'].filter(r => existsSync(join(SRC, `menu_background_${id}${r}`)))      // (how far, what sways, who goes about)
+            .map(r => put(join(SRC, `menu_background_${id}${r}`), `assets/film/menu_background_${id}${r}`, `assets/film/${LIKE[r] ?? 'menu_background_z.png'}`))];
 }
 if (!Object.keys(packs).length) {
     console.error(`Nothing filmed in ${SRC}.`);

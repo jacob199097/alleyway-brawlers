@@ -171,9 +171,12 @@ function salesOpen(res) {
     return contrabandSales;
 }
 
-// ── GET /api/shop/contraband — is Contraband on sale? (the game's Contraband screen asks) ────
+// ── GET /api/shop/contraband — is Contraband on sale, and what's in each bundle? (the game's Contraband screen asks) ────
 router.get('/contraband', requireAuth, (_req, res) => {
-    res.json({ open: contrabandSales, message: contrabandSales ? '' : SALES_CLOSED });
+    res.json({
+        open: contrabandSales, message: contrabandSales ? '' : SALES_CLOSED,
+        bundles: Object.entries(CONTRABAND_BUNDLES).map(([id, b]) => ({ id, ...b })),   // (what the game writes on them)
+    });
 });
 
 // ── POST /api/shop/contraband/create-intent — create Stripe PaymentIntent ────

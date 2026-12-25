@@ -91,15 +91,16 @@ def cloudy(x, y, seed=3):
     return out / much
 
 
-def air(c, z, eye, look, k):
+def air(c, z, eye, look, k, part=None):
     """What hangs in the air, worked out from where the lamps are (look["halo"]: how much of each lamp's light it catches on the way to the
     eye, brightest round the lamp) and lying low over the ground (look["mist"]: its colour, how thick, how high), lit by what's near."""
     step = 3
     at, turn, tx, ty, lamps = eye
     h, w = z.shape
     d = np.minimum(z[::step, ::step], 90.0)
-    u = (np.arange(0, w, step, dtype=np.float32) / w - 0.5) * 2 * tx
-    v = (0.5 - np.arange(0, h, step, dtype=np.float32) / h) * 2 * ty
+    x0, y0, W, H = part or (0, 0, w, h)
+    u = ((np.arange(0, w, step, dtype=np.float32) + x0) / W - 0.5) * 2 * tx
+    v = (0.5 - (np.arange(0, h, step, dtype=np.float32) + y0) / H) * 2 * ty
     way = u[None, :, None] * turn[:, 0] + v[:, None, None] * turn[:, 1] - turn[:, 2]
     long_ = np.linalg.norm(way, axis=-1)
     way, l = way / long_[..., None], d * long_
@@ -227,11 +228,12 @@ def develop(shot, look, k=1.0):
         f = (look["air"][0] * ease(z, look["air"][1], look["air"][2]) * (z < 5000.0))[..., None]
         c = c * (1 - f) + haze * f
     if "Eye" in shot:
-        c = air(c, z, shot["Eye"], look, k).astype(np.float32)
+        c = air(c, z, shot["Eye"], look, k, shot.get("Part")).astype(np.float32)
     # The edges of the place fall away into the dark (look["edge"]: how far; span: how much of the usual picture this one shows)
     sx, sy = look.get("span", (1.0, 1.0))
-    u = (np.linspace(-0.5, 0.5, c.shape[1], dtype=np.float32) * sx - 0.03) / 0.52
-    v = (np.linspace(-0.5, 0.5, c.shape[0], dtype=np.float32) * sy) / 0.60
+    x0, y0, w, h = shot.get("Part", (0, 0, c.shape[1], c.shape[0]))          # (a piece of the picture: where it starts, and how big the whole is)
+    u = (((np.arange(c.shape[1], dtype=np.float32) + x0) / max(1, w - 1) - 0.5) * sx - 0.03) / 0.52
+    v = (((np.arange(c.shape[0], dtype=np.float32) + y0) / max(1, h - 1) - 0.5) * sy) / 0.60
     c = c * (1 - look.get("edge", 0.30) * ease(np.hypot(u[None], v[:, None]), 0.62, 1.25))[..., None]
     # The lamps bloom
     hot = np.maximum(0, c - 1.1)

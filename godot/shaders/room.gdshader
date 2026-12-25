@@ -1,9 +1,18 @@
 shader_type canvas_item;
+#include "res://shaders/sway.gdshaderinc"
 // A menu's backdrop with room in it (scripts/ui/living_bg.gd): its picture, and a small map of it (assets/film/<picture>_z.png:
 // how far off everything is, what's wet, what's lit). Near things slide past far ones, wet floors shiver, lamps breathe.
 uniform sampler2D map : filter_nearest, repeat_disable;   // (nearest: halfway between two things there's nothing)
+uniform bool deep = true;           // false: there's no map of it (a phone)
 uniform vec2 lean = vec2(0.0);      // how far the nearest things move, against the farthest (in the picture's uv)
 uniform float alive = 1.0;          // 0: nothing moves by itself
+uniform sampler2D sways : filter_linear, repeat_disable;        // what moves by itself in it, how far (sway.gdshaderinc)
+uniform sampler2D sway_kinds : filter_nearest, repeat_disable;  // the same map: whose, and how
+uniform bool swaying = false;
+uniform sampler2D clip : filter_linear, repeat_disable;         // somebody going about in it (tools/blender/clips.py): every frame of them, cut out
+uniform vec4 clip_at = vec4(0.0);     // where this frame goes in the picture (x, y, wide, high, of 1)
+uniform vec4 clip_from = vec4(0.0);   // and where it is on the sheet
+uniform float clip_much = 0.0;        // 0: nobody there
 const float EDGE = 3.0;             // how wide an ink line is, in the map's dots
 
 float hash(vec2 p) {
@@ -29,7 +38,7 @@ void fragment() {
 	bool found = false;
 	float seen = 0.0;   // (how near it is)
 	int steps = clamp(int(ceil(length(lean * vec2(textureSize(map, 0))) / 2.5)), 4, 36);   // (never past a thin thing in one step)
-	for (int i = 0; i <= steps; i++) {
+	for (int i = 0; i <= steps && deep; i++) {
 		float level = 1.0 - float(i) / float(steps);
 		at = UV - lean * (level - 0.35);
 		float near = 1.0 - textureLod(map, at, 0.0).r;
@@ -56,7 +65,7 @@ void fragment() {
 				break;
 			}
 		}
-	} else if (!found) {
+	} else if (!found && deep) {
 		float open = 1.0, shut = 1.0, behind = 0.0, least = 10.0;
 		float last = 1.0, last_near = 0.0;
 		bool was = false;
@@ -94,12 +103,23 @@ void fragment() {
 			back *= 0.5;
 		}
 	}
-	vec3 what = texture(map, at).rgb;
+	vec3 what = deep ? texture(map, at).rgb : vec3(0.0);
 	float t = TIME;
+	vec2 there = at;
 	// Water on the floor: what's in it wavers, more up and down than across
 	float wave = smooth_noise(at * vec2(70.0, 190.0) + vec2(t * 0.35, -t * 0.9)) - 0.5;
 	at += vec2(0.0006, 0.0034) * wave * what.g * alive;
+	if (swaying) {
+		at -= sway(sways, sway_kinds, at, t, 0.0, 16.0 / 9.0) * alive;
+	}
 	vec3 c = textureLod(TEXTURE, at, 0.0).rgb;
+	if (clip_much > 0.0) {
+		vec2 p = (there - clip_at.xy) / clip_at.zw;
+		if (p.x > 0.0 && p.y > 0.0 && p.x < 1.0 && p.y < 1.0) {
+			vec4 k = textureLod(clip, clip_from.xy + p * clip_from.zw, 0.0);
+			c = mix(c, k.rgb, k.a * clip_much);
+		}
+	}
 	// Lamps: they ebb a little, each patch of them in its own time; one here and there isn't well
 	vec2 patch = at * vec2(9.0, 5.0);
 	float breath = 0.22 * (smooth_noise(patch + vec2(t * 0.45, -t * 0.3)) - 0.5);

@@ -136,6 +136,10 @@ Everything 3D is built by scripts in `tools/blender` (Blender 5.3; each file's t
 | `render_rooms.py` | Films the rooms behind the menus (the vault, the locker room, the bar...), each a function in it, and what's out of doors: the main menu's alley, the battle modes' rooftop, the waiting rooms' yard. |
 | `set_cards.py` | What's in the rooms that's to do with cards: the game's real ones, packs, card backs and emblems, printed on things (`film.py`'s `Pic|...`), and the furniture they lie in (cases, binders, long boxes, easels, frames, belts, sofas). |
 | `render_veterans.py` | Veteran cards' metalwork: seven styles (`godot/data/veterans.json` says which clan wears which), each in bronze, steel and gold (`-- <folder> full [style[:tier]]`, about 35 s each, into `assets/veteran`). `tag`: the plate their KOs are counted on (`tag.webp`, `scripts/ui/ko_tag.gd`). |
+| `sways.py` | What moves by itself in an arena or a room: people shift their weight, cloth fills, leaves stir, lamps swing. The makers of those things say so as they make them (`@goes`, `mark` / `done`); `render_arena.py` / `render_rooms.py` film it as a map (`sway`: seconds each), `assets/film/<place>_s.png`, and the game moves the picture by it (`shaders/sway.gdshaderinc`). |
+| `cast.py`, `clips.py` | People who really go about in the menus' rooms: `cast.py` has the jointed figure, its clothes, how it walks (each foot stays where it's put) and boxes; `clips.py` who does what in which room (`CLIPS`: a walk is a line of places in the picture), and films it there frame by frame ("People in the rooms", below). |
+| `render_ranks.py` | The ranked ladder's emblems, `assets/ranks/<rank>.png` (`-- <folder> full [rank]`). |
+| `render_contraband.py` | The bundles on the Contraband screen, `assets/contraband/<how much>.png` (`-- <folder> full [bundle]`). No prices in them: the server's (`backend/routes/shop.js`) are written by the game. |
 | `render_icons.py` | The small pictures of things: coins, Dust, trophies, a padlock... (256 pixels), and the gloves of Scissors Paper Rock (`rock paper scissors`, 512) |
 | `make_city.py` | Story Mode's city, every district a clan's. |
 | `render_city.py` | Films it: the whole of it and each district, with the lights on, off, and whose light is where. |
@@ -147,7 +151,7 @@ Matches are played in those places (`scripts/duel/arena_3d.gd`). They're filmed:
 game's camera stands, and the game lays that picture back on the arena's own shapes, simplified (`shaders/film3d.gdshader`), so it
 has a film's light and still shifts as the camera leans. What moves, the three props that break and the flames are separate and
 live. An arena's files: `assets/film/<id>.webp`, `_b` (what's behind what stands in front), `_l` (the lamps' light alone), `_m`
-(what moves), `_z.png` (how far off, water, what burns), `assets/models/set_<id>.glb` (the shapes) and, seen flat,
+(what moves), `_z.png` (how far off, water, what burns), `_s.png` (what sways), `assets/models/set_<id>.glb` (the shapes) and, seen flat,
 `assets/arena_1v1_<id>.jpg`, for phones and with 3D Arenas off. Clicking what's there does something (`arena_touch.gd`: every kind of touch is in its `TOUCH`). In a 1v1 the loose things round the
 board can be picked up and thrown (`arena_loose.gd`, `data/loose.json`): both players work a throw out from the same numbers, so it lands in the same place on
 both screens, turned about the board's middle. What's clicked and thrown goes to the other player as `mp:arena` (`backend/socket/arenaPlay.js` says what may be
@@ -158,7 +162,9 @@ picture (8K) does for every zoom. `tests/arena_preview.tscn` takes pictures of a
 To film an arena again (after changing its set, or for a new one):
 1. `blender --background --factory-startup --python tools/blender/render_arena.py -- <folder> 0.45 look <id>`: one small picture
    to judge it by. Then the same with `1.35 full` (some minutes each; 1.35, 4752 × 2160, is what the arenas in the game are filmed at: sharp on a 4K screen) for all its files. Four at once fit a 16 GB graphics card.
-2. Copy `<id>*.webp`, `<id>_z.png` to `assets/film`, `set_<id>.glb` to `assets/models`, `<id>_flat.jpg` to `assets/arena_1v1_<id>.jpg`
+   Then `1 sway <id>`, for what moves by itself in it (`1 again <id>`: that and the shapes, for a film that stays as it is. Leaves and petals too small to
+   be shapes of their own get a sheet to be shown on, `relief`; "had no shape" says how much of the picture that is).
+2. Copy `<id>*.webp`, `<id>_z.png`, `<id>_s.png` to `assets/film`, `set_<id>.glb` to `assets/models`, `<id>_flat.jpg` to `assets/arena_1v1_<id>.jpg`
    (the alley's is `arena_1v1.jpg`, the crossroads' `arena_ffa.jpg`).
 3. `node tools/arena_spots.mjs <folder> <id>` (the still one's flickering lights), `godot/tools/make_arena_thumbs.gd`, `tools/sync_assets`.
 
@@ -166,7 +172,8 @@ To film an arena again (after changing its set, or for a new one):
 `render_rooms.py ... alley@winter` the main menu's alley. When each is on, what falls and what lies by the board: `data/holidays.json`. They
 aren't in the game or in git, they're too big: the game fetches them from the server while they're on (`scripts/holiday.gd`), all of them on a PC with 3D
 arenas (about 150 MB), only the still pictures on a phone (about 20 MB). After changing an arena, or for a new one, film its seasons again too:
-1. `... render_arena.py -- builds/holiday_src 1.35 full <id>@winter <id>@halloween` (and `render_rooms.py -- builds/holiday_src 1 full alley@winter`).
+1. `... render_arena.py -- builds/holiday_src 1.35 full <id>@winter <id>@halloween` (and `render_rooms.py -- builds/holiday_src 1 full alley@winter`),
+   then the same with `sway`.
    An arena that isn't there simply stays as it always is.
 2. `node tools/make_holiday.mjs <godot> [winter|halloween]`: the packs, in `builds/holiday`.
 3. To look at them: `tests/arena_preview.tscn -- <folder> match docks --season=winter --no-intro --autoplay` (`--flat`: as on a phone), and the
@@ -186,6 +193,12 @@ says how far off everything in it is. `render_rooms.py` makes both for a filmed 
 they show whatever cards and packs are in `assets` that day. `tools/live_art/make_rooms.py <picture>` reads the second from a painting, should one stand in for a room. The pack opening's room is one of them (`bg_pack.jpg`), lit by the pack itself
 (`shaders/pack_stage.gdshader`). Three have names of their own, not `bg_`: `alley` makes `menu_background`, `rooftop` `arena_rooftop`, `yard` `arena_lobby`
 (shared by several screens). `tests/room_preview.tscn` photographs them, leaning (`MAPS=<folder>`: with the depth maps there, to judge new ones by).
+
+**People in the rooms.** Somebody walks through a room now and then, and two spar in the yard (`scripts/ui/living_bg.gd`, twelve pictures a second). Each frame was
+filmed where it happens, in the room's own light, and only the person, their shadow and their reflection cut out of it, so tables, fences and crates stand before
+them as they should. After changing a room, its seasons, or what's in `CLIPS` (`tools/blender/clips.py`):
+1. `render_rooms.py -- <folder> 0.34 clipslook <room>`: one small picture with every eighth frame in it, to see where they go. Then `-- <folder> 1 clips <room>` (minutes: four rooms at once fit a 16 GB card).
+2. `node tools/make_clips.mjs <folder>`: the sheets to `assets/film/<picture>_p.webp` (a season's to `builds/holiday_src`), where each frame goes to `data/clips.json`. Then `sync_assets`.
 
 The icons are `assets/icons/<name>.png`. A button or a heading that begins with an emoji in `UI.SIGNS` (🪙 💼 💎 🏆 🔒...) shows its
 picture instead by itself; elsewhere it's `UI.icon(name, size)`, `UI.sign_line(text)` or, for what the player has to spend, `UI.purse(y)`.

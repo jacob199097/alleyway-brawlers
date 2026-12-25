@@ -24,6 +24,7 @@ import numpy as np                          # noqa: E402
 from mathutils import Matrix, Vector, noise  # noqa: E402
 import detail                               # noqa: E402
 import make_totems as mt                    # noqa: E402
+import sways                                # noqa: E402
 from make_totems import OUT, curve          # noqa: E402
 
 TAU = math.tau
@@ -96,6 +97,7 @@ class Set:
         self.wide = False                  # a whole city (set_turf.py), not somewhere people stand
         self.roads, self.names = [], {}    # its streets and its districts, for the game: [which way, x, y, z], name -> (x, y)
         self.touches = []                  # [what, x, y, z, how big]: what a player can poke in a match (arena_3d.gd TOUCH)
+        self.lives = []                    # lights that come and go, and steam (godot/scripts/duel/arena_folk.gd): [kind, x, y, z, colour, how big (cm), a number of its own]
         self.under, self.table = self.bm, ""   # (what stands there without a match's own things)
 
     def mesh(self, m):
@@ -123,6 +125,13 @@ class Set:
 
     def touch(self, what, x, y, z=0.4, r=0.6):
         self.touches.append((what, x, y, z, r))
+
+    def live(self, kind, x, y, z, colour, reach=60, n=0):
+        """A light that does something by itself in the game: siren (two take turns: n 0 and 1), swap (one, then the other), blink, flick (a neon tube going)."""
+        self.lives.append((kind, x, y, z, colour, reach, n))
+
+    def steam(self, x, y, z, wide=0.5, tall=1.4, colour="d8dce8"):
+        self.lives.append(("steam", x, y, z, colour, tall * 100, round(wide * 100)))
 
     # ── Shapes ───────────────────────────────────────────────────────────────
 
@@ -371,7 +380,7 @@ class Set:
                         self.tube(m, [p - d.normalized() * 0.04, p + d.normalized() * 0.04], r * 1.35, 10)
 
     def tree(self, m, x, y, h=4.5, seed=0, leaf=None):
-        r = random.Random(seed)
+        r, was = random.Random(seed), sways.mark(self)
 
         def limb(p, d, l, rad, n):
             pts = [p]
@@ -396,6 +405,7 @@ class Set:
                     f = b.faces.new([b.verts.new(c + k) for k in (u, w * 0.8 + n * 0.02, -u, -w * 0.8 + n * 0.02)])
                     f.smooth = False
         limb(Vector((x, y, -0.1)), Vector((0, 0, 1)), h * 0.42, h * 0.045, 3)
+        sways.done(self, was, "plant", 0.016 * h)
 
     def crate(self, x, y, z=0.0, s=0.8, turn=0.0, tint="a08c70"):
         m = S("planks", tint)

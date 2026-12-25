@@ -9,6 +9,7 @@ from mathutils import Matrix, Vector, noise
 from mathutils.bvhtree import BVHTree
 
 from make_sets import Glow, RX, RY, RZ, S, T, TAU, paint
+from sways import done, goes, mark
 from set_dress import (HALF, bags, bones, bottle, cable, cans, cartons, cloth, coral, drum, fish, grass, grid, kelp, leaves, pallet, paper, poster, skull,
                        slab, spots, tarp, text, tyres)
 
@@ -671,7 +672,6 @@ def i_blossom(s, x, y):
 FRAMES = {
     "alley": dict(rx=4.55, rail="kerb", tint="5c5c68", lamp="beacon", colour="b050ff", touch="sparks", items=[(0.42, i_crate("8c7c6c")), (0.36, i_bags), (0.32, i_drum), (0.34, i_carton), (0.30, i_tyre), (0.22, i_junk), (0.16, i_bottles)]),
     "rooftop": dict(rail="kerb", tint="4c4c60", lamp="beacon", colour="40a0ff", touch="sparks", plain=0.9, items=[(0.45, i_box), (0.40, i_crate("8a8078")), (0.3, i_junk), (0.28, i_carton), (0.2, i_bottles)]),
-    "crossroads": dict(rail="kerb", tint="585862", lamp="beacon", colour="ff50a8", power=22, touch="sparks", n=170, items=[(0.36, i_bags), (0.34, i_carton), (0.42, i_crate("5c5048")), (0.3, i_tyre), (0.36, i_bags), (0.2, i_bottles), (0.22, i_junk)]),
     "base": dict(rail="block", tint="6c7458", lamp="flood", colour="ffe0a0", power=80, touch="lamp", items=[(0.45, i_crate("7c8860")), (0.40, i_crate("4c5438")), (0.36, i_sack("68604c")), (0.3, i_tyre), (0.45, i_box), (0.2, i_grass("90a060")), (0.22, i_junk)]),
     "junkyard": dict(rail="block", tint="8a6450", lamp="brazier", colour="ff8a30", touch="fire", items=[(0.3, i_junk), (0.34, i_tyre), (0.34, i_drum), (0.24, i_junk), (0.4, i_crate("9a7a60")), (0.22, i_junk), (0.2, i_grass("b0a060"))]),
     "docks": dict(rail="rope", tint="7c6454", lamp="lantern", colour="ffa848", power=80, touch="lamp", items=[(0.36, i_cask()), (0.42, i_crate("9a8064")), (0.34, i_sack("7c6444")), (0.36, i_coil), (0.3, i_cask("6c5444")), (0.16, i_bottles)]),
@@ -889,6 +889,7 @@ def bike(s, x, y, turn, tint, k=1.0, colour="ffd8a0"):
     s.turned(st, 0, 0, 0, [(0.085, 0.03), (0.09, 0), (0.05, -0.1), (0, -0.12)], 16, q @ T(0.62, 0, 0.8) @ RY(HALF))
 
 
+@goes("plant", 0.04, lambda a, k: a[2] > 0.5)
 def shroom(s, x, y, h, r, colour, cap, seed=0, z=0.0):
     """A mushroom with light in it: a leaning stem, a skirt, a bell of a cap, gills underneath, spots on top."""
     rr = __import__("random").Random(seed + int(x * 31 + y * 17))
@@ -922,6 +923,7 @@ def root(s, m, pts, r, n=6):
     s.tube(m, line, [r * (1 - 0.75 * i / (len(line) - 1)) for i in range(len(line))], 9, len(line) * n)
 
 
+@goes("plant", 0.03)
 def fern(s, x, y, k=1.0, tint="587848"):
     for i in range(8):
         a, l = TAU * i / 8 + s.r.uniform(-0.3, 0.3), k * s.r.uniform(0.45, 0.8)
@@ -2027,46 +2029,3 @@ def grove(s):
     grass(s, S("grass", "5c8c70"), [(x, y, f.z(x, y)) for x, y in spots(s, 420, -8, -6.4, 8, 8, lambda x, y: math.hypot(x, y - 1.2) < 3.8)], 0.26, 9, 0.12)
     leaves(s, spots(s, 420, -6, -5, 6, 7, None), ["3c6c58", "4c7c50", "5c5c84", "2c5c60"], 0.06, 0.03)
     s.touch("runes", 0, 1.2, 0.0, 1.0)
-
-
-@own
-def crossroads(s):
-    f = Floor(s, *_of(s, "asphalt"))
-    w, ye = S("plaster", "66666c"), S("plaster", "d0a030")
-    # The manhole everything meets at, zebra crossings, arrows, the skid of whoever left last
-    c = (0.0, 0.8)
-    for r, z in ((0.62, 0.012), (0.80, 0.004)):
-        s.turned(S("plates", "808088"), *c, 0, [(0, z + 0.012), (r - 0.03, z + 0.012), (r, z)], 40)
-    for k in range(4):
-        f.ring(S("plates", "505058"), 0.14 + 0.13 * k, 0.05, c, up=0.034)
-    for k in range(8):
-        a = TAU * k / 8
-        f.band(S("plates", "505058"), [(c[0] + 0.1 * math.cos(a), c[1] + 0.1 * math.sin(a)), (c[0] + 0.58 * math.cos(a), c[1] + 0.58 * math.sin(a))], 0.035, 0.034)
-    f.ring(w, 1.6, 0.10, c, worn=0.4)
-    f.ring(S("plaster", "b03048"), 1.8, 0.05, c, worn=0.4)
-    for i in range(8):
-        for y in (-4.9, 6.6):
-            f.band(w, [(-2.98 + 0.85 * i, y - 0.6), (-2.98 + 0.85 * i, y + 0.6)], 0.42, worn=0.3)
-        for x in (-5.0, 5.0):
-            f.band(w, [(x - 0.55, -2.18 + 0.85 * i), (x + 0.55, -2.18 + 0.85 * i)], 0.42, worn=0.3)
-    for x, y, t in ((-2.0, -2.6, 0.0), (2.0, 4.2, math.pi)):
-        f.shape(w, [(-0.09, -0.7), (0.09, -0.7), (0.09, 0.2), (0.3, 0.2), (0, 0.75), (-0.3, 0.2), (-0.09, 0.2)], 0.012, (x, y), t)
-    for d in (0, 0.75):
-        f.band(S("plaster", "0c0c10"), [(3.9 * math.cos(0.09 * i + 3.5) + 1.6, (3.0 + d) * math.sin(0.09 * i + 3.5) + 2.4) for i in range(20)], 0.17, 0.010, worn=0.35)
-    # Each corner somebody's: a kerb, a shopfront's light, bikes, cones, cabinets
-    for i, (sx, sy, col, word) in enumerate(((-1, 1, "ff3048", "BAR"), (1, 1, "ffa030", "PIZZA"), (-1, -1, "b050ff", "TATTOO"), (1, -1, "3090ff", "ARCADE"))):
-        x, y = sx * 7.0, (5.6 if sy > 0 else -5.4)
-        s.lamp(sx * 5.6, y - sy * 0.6, 1.8, col, 260, 0.6, 3.0, 8)
-        bike(s, sx * 5.9, y - sy * 1.7, HALF + sx * 0.5 + (0 if sy > 0 else math.pi), ["8a1c24", "b07020", "5a2c8c", "2450a0"][i], 0.95, "ffe0b0")
-        for j in range(3):
-            px, py = sx * (4.7 + 0.4 * j), y - sy * (0.5 + 0.9 * j) * 0.9 - sy * 0.4
-            s.turned(S("plaster", "e06020"), px, py, 0.0, [(0.2, 0), (0.2, 0.03), (0.13, 0.04), (0.03, 0.5), (0, 0.5)], 14)
-            s.turned(S("plaster", "d8d4cc"), px, py, 0.0, [(0.098, 0.18), (0.074, 0.30)], 14)
-        bags(s, [(sx * 6.7, y - sy * 2.3), (sx * 7.1, y - sy * 2.0)])
-        cartons(s, [(sx * 6.3, y - sy * 2.6)])
-    cans(s, spots(s, 14, -5, -6, 5, 6, None))
-    paper(s, spots(s, 8, -5, -6, 5, 6, lambda x, y: math.hypot(x, y - 1) < 3))
-    for x, y in ((0.0, 0.8),):
-        s.touch("steam", x, y, 0.05, 0.8)
-    for sx, sy in ((-1, 1), (1, 1), (-1, -1), (1, -1)):
-        s.touch("engine", sx * 5.9, (5.6 if sy > 0 else -5.4) - sy * 1.7, 0.6, 0.8)

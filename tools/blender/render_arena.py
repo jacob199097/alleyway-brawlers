@@ -1,7 +1,7 @@
 # Films the arenas matches are played in: each set (set_places.py, set_table.py, set_rim.py) is filmed once with Cycles through the camera the game has
 # (arena_3d.gd), given the comic's ink and paint (develop.py), and laid back over the same shapes in the game (film3d.gdshader). How a place is lit and what
 # its floor has been through is its line in LOOKS, below. Files: assets/film/<arena>*.webp|png|jpg, assets/models/set_<arena>.glb.
-#   blender --background --factory-startup --python tools/blender/render_arena.py -- <folder> <size: 1> <full|quick|look|spots|flat> <arena>...
+#   blender --background --factory-startup --python tools/blender/render_arena.py -- <folder> <size: 1> <full|quick|look|spots|flat|sway|shapes|again|folk|folklook|moves> <arena>...
 # <arena>@winter, <arena>@halloween: the same place at that time of the year (set_season.py): its files are <arena>_winter...
 import json
 import math
@@ -20,6 +20,7 @@ import film                                 # noqa: E402
 import make_sets                            # noqa: E402
 import set_fine                             # noqa: E402
 import set_season                           # noqa: E402
+import sways                                # noqa: E402
 
 ROOT = film.ROOT
 EYE, AT, FOV, ASIDE = (0.0, 8.0, 8.9), (0.0, 0.0, 0.35), 42.0, 0.222      # (arena_3d.gd's: Godot's axes)
@@ -329,9 +330,58 @@ def view(table, over=OVER, w=W, h=H):
     return at
 
 
-def proxy(parts, moves, flames, s, path, fine, tiny=(0.16, 0.05)):
+def relief(whole, depth, table, step=8, much=0.05):
+    """What the simplified shapes have lost but the film has (a tree in blossom is a thousand petals, each too small to keep: the game would show what's
+    behind them): sheets where the film saw them, from how far off it is. depth: the film's. Returns how much of the picture was lost."""
+    dg = bpy.context.evaluated_depsgraph_get()
+    from mathutils.bvhtree import BVHTree
+    b = bmesh.new()
+    b.from_object(whole, dg)
+    tree = BVHTree.FromBMesh(b)
+    b.free()
+    h, w = depth.shape[0] // step, depth.shape[1] // step
+    cells = depth[:h * step, :w * step].reshape(h, step, w, step).transpose(0, 2, 1, 3).reshape(h, w, -1)
+    near = np.sort(cells, -1)[:, :, step * step // 4]                          # (the front of it, not its nearest leaf)
+    ray = rays(table, OVER, depth.shape[1], depth.shape[0])
+    ahead = ray(0.5, 0.5)[1]
+    lost, at = np.zeros((h, w), bool), {}
+    for j in range(h):
+        for i in range(w):
+            eye, d = ray((i + 0.5) / w, (j + 0.5) / h)
+            hit = tree.ray_cast(eye, d)
+            k = d.dot(ahead)
+            far = (hit[0] - eye).length * k if hit[0] is not None else 1e4
+            lost[j, i] = near[j, i] < 60 and far - near[j, i] > much * far
+            at[j, i] = (eye, d / k)
+    grown = lost.copy()
+    for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0)):
+        grown |= np.roll(np.roll(lost, dy, 0), dx, 1) & (near < 60)
+    n = sum(np.roll(np.roll(lost, dy, 0), dx, 1).astype(int) for dy in (-1, 0, 1) for dx in (-1, 0, 1))
+    grown &= n >= 3                                                           # (not a wire, or a twig by itself)
+    bm, v = bmesh.new(), {}
+    for j, i in zip(*np.nonzero(grown)):
+        around = near[max(0, j - 1):j + 2, max(0, i - 1):i + 2][lost[max(0, j - 1):j + 2, max(0, i - 1):i + 2]]
+        eye, d = at[j, i]
+        v[j, i] = (bm.verts.new(eye + d * float(np.median(around))), float(np.median(around)))
+    for (j, i) in list(v):
+        q = [v.get(k) for k in ((j, i), (j + 1, i), (j + 1, i + 1), (j, i + 1))]
+        if all(q) and max(x[1] for x in q) < min(x[1] for x in q) * 1.10:
+            bm.faces.new([x[0] for x in q])
+    bmesh.ops.delete(bm, geom=[x for x in bm.verts if not x.link_faces], context="VERTS")
+    bmesh.ops.triangulate(bm, faces=bm.faces)
+    if len(bm.faces):
+        me = bpy.data.meshes.new("Relief")
+        bm.to_mesh(me)
+        me.materials.append(whole.data.materials[0])
+        put("Film_relief", me)
+    print("  relief: %.1f%% of the picture had no shape, %d faces for it" % (100 * lost.mean(), len(bm.faces)), flush=True)
+    bm.free()
+    return bpy.data.objects.get("Film_relief")
+
+
+def proxy(parts, moves, flames, s, path, fine, tiny=(0.16, 0.05), depth=None, table=None):
     """The shapes the pictures are laid on: only what the camera can see, simplified, nothing on them but where they are.
-    tiny: what's smaller than this, or lower, is left to the picture."""
+    tiny: what's smaller than this, or lower, is left to the picture. depth: the film's, to find what that lost by."""
     t = time.time()
     dg = bpy.context.evaluated_depsgraph_get()
     cam = bpy.context.scene.camera.matrix_world.translation
@@ -409,6 +459,9 @@ def proxy(parts, moves, flames, s, path, fine, tiny=(0.16, 0.05)):
         d = whole.modifiers.new("d", "DECIMATE")
         d.ratio = fine / len(me.polygons)
     keep = [whole]
+    if depth is not None:
+        more = relief(whole, depth, table)
+        keep += [more] if more else []
     # What moves: where each corner stood when it was filmed goes with it
     for o in moves:
         me = o.data
@@ -433,6 +486,10 @@ def proxy(parts, moves, flames, s, path, fine, tiny=(0.16, 0.05)):
     keep += flames
     for i, (what, x, y, z, r) in enumerate(s.touches):
         e = put("Touch_%s_%d_%d" % (what, round(r * 100), i), None)
+        e.location = (x, y, z)
+        keep.append(e)
+    for i, (kind, x, y, z, c, big, n) in enumerate(s.lives):                 # (lights that come and go, steam: arena_folk.gd)
+        e = put("Live_%s_%s_%d_%d_%d" % (kind, c, round(big), n, i), None)
         e.location = (x, y, z)
         keep.append(e)
     for i, (x, y, z, c, live, reach, only) in enumerate(s.lamps):
@@ -510,6 +567,15 @@ def burnt(p, a, got, table, over):
     return develop.burn(p, a["Depth"], fires(got, table, over, p.shape[1], p.shape[0]), sheet)
 
 
+def sways_map(name, w, h, over, table, out):
+    """assets/film/<name>_s.png: what in the picture moves by itself, how far and how (sways.py)."""
+    sways.film()
+    a = shoot(name + "_s", w, h, over, table, [o for o in bpy.data.objects if o.type == "MESH"], [], 1, out)
+    m = sways.chart(a["Combined"], a["Depth"], 2 * a["Eye"][3])
+    develop.write(os.path.join(out, name + "_s.png"), m)
+    print("  sways: %.1f%% of it" % (100 * (m[..., 0] > 0.02).mean()), flush=True)
+
+
 def arena(name, about, names, out, k, only):
     import set_places
     t0 = time.time()
@@ -526,12 +592,43 @@ def arena(name, about, names, out, k, only):
         s.ground(make_sets.S(*look["apron"]), -45, -16, 45, 45, -0.25, 0.12, 1.0, 1.5)
     table = about.get("table", {})
     got = build(s, look, names, table)
+    if only in ("sway", "again"):
+        for o in got.moves + got.things:
+            o.hide_render = True
+        cycles(1, False)
+        bpy.context.view_layer.use_pass_z = True
+        sways_map(name + ("_" + season if season else ""), W // 4, H // 4, OVER, table, out)
+    if only in ("shapes", "again"):                                                    # (the shapes again, for a film that stays as it is)
+        for o in got.moves + got.things:
+            o.hide_render = True
+        cycles(1, False)
+        bpy.context.scene.cycles.use_adaptive_sampling = False
+        bpy.context.view_layer.use_pass_z = True
+        name += "_" + season if season else ""
+        a = shoot(name, W // 2, H // 2, OVER, table, got.back + got.stands, [], 1, out)
+        camera(table, W, H)
+        proxy([(o, False) for o in got.back] + [(o, True) for o in got.stands], got.moves, got.flames, s, os.path.join(out, "set_%s.glb" % name), 70000, depth=a["Depth"], table=table)
+    if only in ("sway", "shapes", "again"):
+        print("%s: done in %.1f s" % (name, time.time() - t0), flush=True)
+        return
     look.setdefault("wet", about.get("wet", 0.0))
     if about.get("water"):
         look.setdefault("water", about["water"])
+    folk = None
+    if only in ("full", "flat", "look", "folk", "folklook"):                    # (who's there: clips.py)
+        import clips
+        folk = clips.folk(name, season)
     for was, now in look.get("swap", {}).items():
         if was in bpy.data.materials:
             bpy.data.materials[was].name = now
+    if season:                                                               # (no snow lies on what swims)
+        for o in got.moves:
+            for q in o.material_slots if o.parent.name.startswith("Move_swim") else ():
+                if q.material and q.material.name.startswith("S|") and q.material.name.count("|") == 2:
+                    n = q.material.name + "|clean"
+                    if n not in bpy.data.materials:
+                        q.material.copy().name = n
+                    q.material = bpy.data.materials[n]
     for m in bpy.data.materials:
         if m.name.split("|")[0] in film.KINDS:
             film.make(m, look)
@@ -563,6 +660,15 @@ def arena(name, about, names, out, k, only):
     name += "_" + season if season else ""
     w, h, pen = int(W * k), int(H * k), min(k, 1.0 + (k - 1.0) * 0.3)          # (filmed bigger than life, its lines and brush stay fine)
     pic = lambda n: os.path.join(out, n)                                    # noqa: E731
+    if only in ("folk", "folklook"):                                         # (only its people, over the film it has)
+        for o in got.things:
+            o.hide_render = True
+        a = shoot(name, w, h, OVER, table, got.back + got.stands, rest, 40 if only == "folklook" else 110, out)
+        clips.arena(name, folk, got, table, a, look, out, w, h, pen, only == "folklook")
+        print("%s: done in %.1f s" % (name, time.time() - t0), flush=True)
+        return
+    if folk:
+        folk.stand_by(True)
     if only == "look":                                                      # (one picture to judge it by, moving things in it)
         a = shoot(name, w, h, OVER, table, got.back + got.stands + rest, [], 64, out)
         develop.write(pic(name + "_look.webp"), burnt(develop.develop(a, look, pen), a, got, table, OVER), 90)
@@ -580,27 +686,7 @@ def arena(name, about, names, out, k, only):
         p = burnt(develop.develop(a, {**look, "span": (1.5 / SHAPE * 1280 / 1080 / OVER, 1280 / 1080 / OVER)}, 1.1), a, got, table, 1280 / 1080)
         develop.write(pic(name + "_flat.jpg"), develop.calm(p, 1280 / 1080) if snowed else p, 90)
         spots(got, table, a, pic(name + "_spots.json"))
-    if only == "flat":                                                      # (that one again)
-        flat()
-        return
-    for o in got.things:                                                    # (not even their shadows: once one's in pieces there's nothing there)
-        o.hide_render = True
-    a = shoot(name, w, h, OVER, table, got.back + got.stands, rest, 110, out)
-    develop.write(pic(name + ".webp"), develop.develop(a, look, pen), 90)
-    z = np.clip(np.log(np.clip(a["Depth"], 2.0, 60.0) / 2.0) / math.log(30.0), 0, 1)
-    half = lambda c: np.clip(c[:h // 2 * 2, :w // 2 * 2].reshape(h // 2, 2, w // 2, 2).mean((1, 3)), 0, 1)     # noqa: E731
-    develop.write(pic(name + "_z.png"), np.stack([z[::2, ::2], half(a["wet"]), half(a["hot"])], -1))
-    near = a["Depth"][::2, ::2]
-    lamps = develop.film_curve(np.maximum(0, develop.blur(a["Combined_lamps"], 6 * k)[::4, ::4] * np.array(look.get("white", (1, 1, 1)))))
-    develop.write(pic(name + "_l.webp"), lamps, 80)
-    if only != "quick":
-        a = shoot(name, w // 2, h // 2, OVER, table, got.back, got.stands + rest, 48, out)
-        # (the ground where nothing stands is the same picture's; what's under and behind things is spread in from round them)
-        p = develop.read_picture(pic(name + ".webp"))[::2, ::2]
-        covered = (a["Depth"] - near) / a["Depth"] > 0.02
-        far = fill(p, 1.0 - np.clip(develop.blur(covered.astype(np.float32), 2.0) * 4, 0, 1), 60 * k)
-        develop.write(pic(name + "_b.webp"), far, 80)
-    if got.moves or got.things:
+    def moving():                                                           # (what moves, and the three that break, on their own)
         for o in swims + got.things:
             o.hide_render = False
         bpy.context.scene.render.film_transparent = True
@@ -610,10 +696,39 @@ def arena(name, about, names, out, k, only):
         a["Combined"] = a["Combined"] / np.maximum(al, 0.05)[..., None]
         p = develop.develop(a, {**look, "thick": 0.0}, pen)
         develop.write(pic(name + "_m.webp"), fill(p, np.where(al > 0.9, 1.0, 0.0), 40 * k), 84)
+    if only in ("flat", "moves"):                                           # (that one again)
+        (flat if only == "flat" else moving)()
+        return
+    for o in got.things:                                                    # (not even their shadows: once one's in pieces there's nothing there)
+        o.hide_render = True
+    if folk:
+        folk.stand_by(False)
+    a = shoot(name, w, h, OVER, table, got.back + got.stands, rest, 110, out)
+    seen = a["Depth"]
+    develop.write(pic(name + ".webp"), develop.develop(a, look, pen), 90)
+    z = np.clip(np.log(np.clip(a["Depth"], 2.0, 60.0) / 2.0) / math.log(30.0), 0, 1)
+    half = lambda c: np.clip(c[:h // 2 * 2, :w // 2 * 2].reshape(h // 2, 2, w // 2, 2).mean((1, 3)), 0, 1)     # noqa: E731
+    develop.write(pic(name + "_z.png"), np.stack([z[::2, ::2], half(a["wet"]), half(a["hot"])], -1))
+    near = a["Depth"][::2, ::2]
+    lamps = develop.film_curve(np.maximum(0, develop.blur(a["Combined_lamps"], 6 * k)[::4, ::4] * np.array(look.get("white", (1, 1, 1)))))
+    develop.write(pic(name + "_l.webp"), lamps, 80)
+    if folk:
+        clips.arena(name, folk, got, table, a, look, out, w, h, pen)
     if only != "quick":
+        a = shoot(name, w // 2, h // 2, OVER, table, got.back, got.stands + rest, 48, out)
+        # (the ground where nothing stands is the same picture's; what's under and behind things is spread in from round them)
+        p = develop.read_picture(pic(name + ".webp"))[::2, ::2]
+        covered = (a["Depth"] - near) / a["Depth"] > 0.02
+        far = fill(p, 1.0 - np.clip(develop.blur(covered.astype(np.float32), 2.0) * 4, 0, 1), 60 * k)
+        develop.write(pic(name + "_b.webp"), far, 80)
+    if got.moves or got.things:
+        moving()
+    if only != "quick":
+        if folk:
+            folk.stand_by(True)
         flat()
         camera(table, w, h)
-    proxy([(o, False) for o in got.back] + [(o, True) for o in got.stands], got.moves, got.flames, s, pic("set_%s.glb" % name), 70000)
+    proxy([(o, False) for o in got.back] + [(o, True) for o in got.stands], got.moves, got.flames, s, pic("set_%s.glb" % name), 70000, depth=seen, table=table)
     print("%s: done in %.1f s" % (name, time.time() - t0), flush=True)
 
 
@@ -635,7 +750,7 @@ DEEP = [(0.9, 0.56, None, 0.55), (2.6, 0.62, None, 0.5)]
 LOOKS = {
     "alley": {"ground": {"tint": (0.55, "28303c"), "lift": 3.2, "stains": DEEP, "cracks": [{"scale": 0.55, "wide": 0.014}, {"scale": 1.4, "wide": 0.010, "from": 0.5}]}, "sky": 0.16, "exposure": 1.05, "rich": 1.25, "mist": ("8088b0", 0.10, 0.7)},
     "rooftop": {"ground": {"tint": (0.45, "242838"), "lift": 3.4, "stains": DEEP}, "sky": 0.2, "rich": 1.25},
-    "crossroads": {"ground": {"tint": (0.5, "282834"), "lift": 3.2, "stains": DEEP, "cracks": [{"scale": 0.5, "wide": 0.014}]}, "keep": ("asphalt",), "sky": 0.24, "exposure": 1.3, "rich": 1.2, "mist": ("8078b8", 0.08, 0.6)},
+    "crossroads": {"ground": {"tint": (0.45, "30303c"), "lift": 3.4, "stains": DEEP, "cracks": [{"scale": 0.5, "wide": 0.012, "from": 0.4}]}, "keep": ("asphalt", "plates"), "sky": 0.45, "key": 0.7, "over": ("c8ccf0", 420), "exposure": 1.25, "rich": 1.2, "mist": ("8078b8", 0.06, 0.6)},
     "base": {"bare": True, "apron": ("soil", "98a084"), "ground": {"tint": (0.6, "4a4846"), "lift": 2.8, "stains": [(0.9, 0.56, None, 0.4), (2.6, 0.62, None, 0.4), (1.6, 0.60, "2c2418", 0.6)], "cracks": [{"scale": 0.45, "wide": 0.016}, {"scale": 1.3, "wide": 0.010, "from": 0.48}]}, "wet": 0.8, "sky": 0.16, "key": 0.4, "over": ("fff0dc", 330), "white": (0.97, 0.98, 1.12)},
     "junkyard": {"ground": {"tint": (0.75, "4c3c30"), "lift": 2.8, "stains": DEEP + [(1.3, 0.62, "100c0a", 0.8)], "cracks": [{"scale": 0.9, "wide": 0.012, "from": 0.5}]}, "wet": 0.4, "sky": 0.9, "key": 2.2, "over": ("ffe4cc", 600), "exposure": 1.2, "rich": 1.05, "white": (0.94, 1.0, 1.12)},
     "docks": {"ground": {"stains": [(0.9, 0.56, None, 0.25), (2.6, 0.62, None, 0.35)]}, "wet": 0.85, "sky": 0.45, "key": 1.0, "over": ("b8c8e0", 380), "water": "2c7484", "waves": (1.0, 0.8), "white": (0.94, 1.0, 1.12), "mist": ("90a8c0", 0.12, 0.8)},

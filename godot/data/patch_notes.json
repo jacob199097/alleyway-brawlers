@@ -1,5 +1,18 @@
 [
     {
+        "version": "0.9.210",
+        "notes": [
+            "New emblems for the six ranks, made in 3D: a manhole cover, brass knuckles, a welded mask, a viper, a gold skull and a winged diamond.",
+            "Ranking up is a bigger moment: the new emblem knocks the old one clean off the screen.",
+            "The Contraband screen has new pictures for every bundle, says how much more each gives for the money, and marks the best value by what it really is.",
+            "The menus' rooms are alive: somebody walks down the alley, through the bar, the garage, the vault and more, and two boxers spar in the yard while you wait for a match.",
+            "In the arenas and the rooms, people shift their weight, crowds jump at big hits, cloth fills with the wind, leaves stir and lamps swing.",
+            "The turf map's city has people walking its pavements.",
+            "Fixed: most of the cherry blossom was missing from the Koi Garden in 3D, and leaves and small things from other arenas.",
+            "The winter arenas have been brought up to date with all of this. They arrive by themselves while you're in the menus."
+        ]
+    },
+    {
         "version": "0.9.209",
         "notes": [
             "Fixed: opening the turf map in 3D crashed the game (since 0.9.207).",

@@ -109,7 +109,8 @@
   sit behind their frame's window (card.gdshader `parallax`, `UI.card_material(..., face)`). The 1v1 board has a slight table
   perspective (`duel.gd _depth`: the far rows smaller and closer together; cards size to their home slot, `CardView.depth_at`).
 - Menu backdrops: `assets/bg_<screen>.jpg` (+ `assets/film/bg_<screen>_z.png`, its depth) by `UI.background` / `living_bg.gd` / `room.gdshader`; every one is
-  filmed by `tools/blender/render_rooms.py` (the main menu's alley, `menu_background`; the battle modes' rooftop, `arena_rooftop`; the waiting rooms' yard,
+  filmed by `tools/blender/render_rooms.py` (people go about in them: `tools/blender/clips.py`, `data/clips.json`; what sways, in the arenas too: `sways.py`, `assets/film/*_s.png`,
+  `sway.gdshaderinc`; see "People in the rooms" in `godot/README.md`) (the main menu's alley, `menu_background`; the battle modes' rooftop, `arena_rooftop`; the waiting rooms' yard,
   `arena_lobby`, too), with the game's own cards, packs and card backs in them (`set_cards.py`, by listing `assets`; people's portraits by `comic.json`'s
   faces). A painting standing in for one gets its depth from `tools/live_art/make_rooms.py`. The TURF MAP sign's city: `tools/make_turf_sign.py` (a new district: run it again). Icons: `assets/icons` (`render_icons.py`), shown for
   the emoji in `UI.SIGNS` at the start of a button or heading, or with `UI.icon` / `sign_line` / `purse`: don't put bare emoji in the interface.
@@ -163,7 +164,8 @@
 - The auction house (players sell cards for Karat): `backend/economy/auction.js` + `screens/auction_house.gd`, every number
   (price floors and ceilings, fees, level / account-age limits) in `backend/economy/auction_settings.js`. Sales that look like one
   person trading with their own accounts get flagged: `node backend/scripts/auction_report.mjs` on the server.
-  Rank emblems made in ChatGPT come in with `godot/tools/import_rank_icons.gd`.
+- Rank emblems (`assets/ranks`) and the Contraband screen's bundles (`assets/contraband/<how much>.png`) are Blender's: `tools/blender/render_ranks.py`,
+  `render_contraband.py`. What a bundle holds and costs comes from the server (`bundles`, `backend/routes/shop.js`); the screen works out "more for the money" itself.
 - Steam (`docs/STEAM.md`): GodotSteam in `godot/addons/godotsteam`, `godot/scripts/steam.gd` (on only in the "Windows Steam"
   export, feature `steam`, or with `--steam`); server `backend/routes/steam.js`; `tools/steam_build.mjs` builds and uploads.
 - Android (`docs/ANDROID.md`): `node tools/build_android.mjs <godot>` (lighter pictures, from a copy in `builds/android_project/`),

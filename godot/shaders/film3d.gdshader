@@ -4,10 +4,16 @@
 // breathe and flare, and a blow lights up what's near it.
 shader_type spatial;
 render_mode unshaded, cull_disabled, fog_disabled, shadows_disabled;
+#include "res://shaders/sway.gdshaderinc"
 uniform sampler2D pic : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D back : source_color, filter_linear_mipmap, repeat_disable;     // what's behind what stands in front
 uniform sampler2D lamps : source_color, filter_linear, repeat_disable;           // only what the lamps give
 uniform sampler2D marks : filter_linear, repeat_disable;                         // r: how far off (2 to 60 m, by its log), g: water, b: what burns
+uniform sampler2D sways : filter_linear, repeat_disable;                         // what moves by itself in it, how far (sway.gdshaderinc)
+uniform sampler2D sway_kinds : filter_nearest, repeat_disable;                   // the same map: whose, and how
+uniform bool swaying = false;
+uniform float gust = 0.0;       // a blow: it all jumps
+uniform float shape = 2.2;      // how wide the picture is for its height
 uniform mat4 seen;              // the world -> the picture
 uniform bool moves = false;     // it moves by itself: where each corner stood when it was filmed is in its uvs
 uniform bool thing = false;     // or it's one of the three that break: home says where it stood
@@ -73,7 +79,8 @@ void fragment() {
 			go *= m.g;
 			go *= smoothstep(0.02, 0.3, texture(marks, uv + go * 2.0).g);          // (only what's water shows in it)
 		}
-		c = texture(pic, uv + go).rgb;
+		vec2 gone = swaying && still < 0.5 ? sway(sways, sway_kinds, uv, TIME, gust, shape) : vec2(0.0);
+		c = texture(pic, uv + go - gone).rgb;
 		c *= 1.0 + 16.0 * (go.x + go.y);
 		if (hidden > 0.0) { c = mix(c, texture(back, uv).rgb, hidden); }
 	}

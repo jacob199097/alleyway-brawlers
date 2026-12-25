@@ -10,6 +10,7 @@ from mathutils import Matrix, Vector, noise
 
 from make_sets import Glow, RX, RY, RZ, S, T, TAU, paint
 from make_totems import ROOT
+from sways import goes
 
 FONTS = os.path.join(ROOT, "godot", "fonts")
 HALF = math.pi / 2
@@ -90,6 +91,7 @@ def text(s, m, words, q, size, deep=0.01, fit=None, neon=0.0, font="BarlowConden
 
 # ── On the ground ────────────────────────────────────────────────────────────
 
+@goes("plant", 0.035, lambda a, k: (a[2] if len(a) > 2 else k.get("h", 0.25)) > 0.12)
 def grass(s, m, places, h=0.25, blades=9, wide=0.10):
     """Tufts of it."""
     b = s.mesh(m)
@@ -262,6 +264,7 @@ def vent(s, q, w=0.7, h=0.5):
         slab(s, m, q @ T(0, -0.05, -h / 2 + 0.05 + 0.07 * i) @ RX(0.6), w, 0.06, 0.006)
 
 
+@goes("cloth", 0.05)
 def cloth(s, m, q, w, h, folds=7, deep=0.09, torn=0.0, sag=0.0, seed=0.0, nx=36, nz=12, narrow=0.0):
     """Hanging from q's origin (its top edge along X, facing -Y): curtains, banners, tarpaulins."""
     rows = []
@@ -483,6 +486,7 @@ def folk(s):
     return s.folk
 
 
+@goes("person", 0.055)
 def figure(s, q, mats, arms=(0.0, 0.0), wide=1.0, coat=0.024, long=0.9, which=None):
     """Somebody standing: mats(where: skin, top, legs, shoes, hair) names what each part is of. arms: how far each is raised."""
     from body import JOINTS
@@ -570,7 +574,7 @@ def angel(s, x, y, turn=0.0, k=1.15, tint="98a0ac"):
         p = q @ Vector((0, 0, 0))
         s.box(S("blocks", tint), p.x, p.y, z, w, w, h, turn, 0.03)
     q = q @ T(0, 0, 0.9) @ Matrix.Scale(k, 4)
-    figure(s, q, lambda _: m, (0.0, 0.0), 1.05, 0.012, 0.9, folk(s)[1])
+    figure.__wrapped__(s, q, lambda _: m, (0.0, 0.0), 1.05, 0.012, 0.9, folk(s)[1])    # (stone: it doesn't sway)
     rows = []
     for i in range(15):                                                  # her robe
         t = i / 14
