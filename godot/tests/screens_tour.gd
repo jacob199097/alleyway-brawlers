@@ -792,11 +792,23 @@ func _phone_shots() -> void:
 				_screen()._pick(a)
 				await _shot("pa_auction_lot", 1.2)
 				break
+		for a in _screen()._auctions:   # (one with a cover)
+			if a.get("cover") is String and not a.get("leading", false):
+				_screen()._pick(a)
+				await _shot("pa_auction_cover", 1.2)
+				break
 		_screen()._show("sell")
 		await get_tree().create_timer(2.0).timeout
 		if not _screen()._owned.is_empty():
 			_screen()._pick(CardDB.get_card(str(_screen()._owned[0].get("art_url", ""))))
 			await _shot("pa_auction_sell", 1.2)
+			for row in _screen()._owned:   # (one with a cover to sell with it: MOCK_COVERS=1)
+				if not _screen()._sellable_covers(str(row.get("art_url", ""))).is_empty():
+					_screen()._pick(CardDB.get_card(str(row.get("art_url", ""))))
+					await _shot("pa_auction_sell_cover", 1.2)
+					_screen()._list_card(_screen()._picked, 1000, 0)
+					await _shot("pa_auction_sell_ask", 1.2)
+					break
 		Game.go("profile")
 		await get_tree().create_timer(2.5).timeout
 		_screen()._tab("mastery")
@@ -1651,6 +1663,29 @@ func _run() -> void:
 		return
 	if "--ghosts" in OS.get_cmdline_user_args():   # (GHOST_SECS=1 for the mock server)
 		await _ghosted()
+		get_tree().quit()
+		return
+	if "--library" in OS.get_cmdline_user_args():   # (the Card Library's filters: owned / not / all, of the cards, the animated versions and the covers)
+		Game.go("card_library")
+		await get_tree().create_timer(3.0).timeout
+		for look in ["", "anim", "cover"]:
+			for show in ["owned", "missing", "all"]:
+				_screen()._look = look
+				_screen()._show = show
+				_screen()._show_anim = look == "anim"
+				_screen()._sync_chips()
+				_screen()._render()
+				await get_tree().create_timer(0.4).timeout
+				for id in _screen()._tiles:
+					_screen()._show_detail(_screen()._tiles[id].card)
+					break
+				await _shot("lib_%s_%s" % [look if look != "" else "cards", show], 1.0)
+		Game.animated = {}
+		_screen()._look = "anim"
+		_screen()._show = "owned"
+		_screen()._sync_chips()
+		_screen()._render()
+		await _shot("lib_none", 1.0)
 		get_tree().quit()
 		return
 	if "--covers" in OS.get_cmdline_user_args():   # (variant covers: the library, a card's covers, the shop's; MOCK_COVERS=1 for the mock server)

@@ -25,8 +25,9 @@
   section) drives `card.gdshader`'s `art_anim` uniforms through `UI.art_anim_fx` (every card material goes through `UI.rarity_fx`).
   That's now only the fallback: a card with layers in `assets/live` is living art (`scripts/ui/live_art.gd`, `card_live.gdshader`, which shares
   `card_core.gdshaderinc` with `card.gdshader`): its picture as a relief, with Blender-made effects placed by its own line in
-  `godot/data/live_art.json`. New or repainted cards: `tools/live_art/make_layers.py` + `set_lines.py` ("Living art" in `docs/CARD_PIPELINE.md`).
-  Only owned animated versions move (`backend/economy/animated.js`: crafted for Dust, bought for Contraband; `Game.anim_card`,
+  `godot/data/live_art.json`. New or repainted cards: `tools/live_art/set_lines.py` + `make_layers.py` ("Living art" in `docs/CARD_PIPELINE.md`).
+  The painted fire itself burns (`flame`, `burn` in a card's line, found by `tools/live_art/burn.py`): never flames drawn over painted ones.
+  Every card needs an `artFx`, or it has no animated version to own (the import warns). Only owned animated versions move (`backend/economy/animated.js`: crafted for Dust, bought for Contraband; `Game.anim_card`,
   the match profiles' `anim`); the Card Library's big card shows it still, with a SHOW ANIMATED switch.
 - New cards come from the Card Forge (or Card Forge 2, more art storage): `node tools/import_forge.mjs <zip>`, then on the server
   `node backend/scripts/sync_cards.mjs` (see `docs/CARD_PIPELINE.md`). Clans come from the card data
@@ -158,6 +159,8 @@
   `godot/data/variants.json`, read by both sides; `backend/economy/variants.js` (bought for Contraband, or a free cover from a mastery level or an achievement's
   `reward.cover`), the printing `card_cover.gdshaderinc`, the look `ui/cover_look.gd`, choosing one `ui/cover_picker.gd` (the Card Library). A new style: its
   line in the data and its look in the shader; every card has it at once. In a match both players see them (the profiles' `covers`).
+  A bought cover can be sold with a copy of its card in the auction house (`auctions.cover`): the buyer gets it, the seller hasn't it any more (they can
+  get it again); one that's only earned (`buy`: false) can't.
 - Leaders show damage: when a leader itself is attacked (its Influence, or in a brawl once it's on the field; never for Morale lost) its card and the
   picture on its plate are slashed, inked and scorched, a mark at a time (`duel/leader_hurt.gd`, `wounds.gdshaderinc`; `duel.gd _leader_left`, `_hurt`). Only a look.
 - Seasonal arenas (winter, Halloween: `godot/data/holidays.json` says when, and what falls): every arena, and the main menu's alley, filmed again with

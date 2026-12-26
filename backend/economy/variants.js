@@ -11,9 +11,11 @@
  *   - for Contraband (price, by rarity), any style that's sold; a day's FEATURED ones cost less (UTC, the same for everyone);
  *   - with a free cover (a token): some achievements (reward.cover, economy/achievements.js) and clan mastery levels
  *     (economy/mastery.js) each give one of a style, for a card of the player's choosing (of that clan, for a clan's).
- *     Tokens aren't stored: they're what the player has unlocked, less those a cover was taken with (variant_cards.source),
- *     so what was unlocked before there were covers counts, and none can be used twice.
- * A cover is never scrapped, traded or sold, and stays when copies of the card are scrapped.
+ *     Tokens aren't stored: they're what the player has unlocked, less those used (variant_tokens_used: kept even when the
+ *     cover is sold), so what was unlocked before there were covers counts, and none can be used twice;
+ *   - with a card bought in the auction house (economy/auction.js). Only styles that are sold for Contraband can be: a seller's
+ *     cover goes with the card, and they'd have to get it again. The earned-only ones are never sold.
+ * A cover is never scrapped, and stays when copies of the card are scrapped or sold without it.
  */
 
 const fs = require('fs');
@@ -59,7 +61,7 @@ async function tokens(playerId, client = pool) {
         await achievements.definitions(),
         await client.query('SELECT achievement_id FROM player_achievements WHERE player_id = $1', [playerId]),
         await client.query('SELECT clan, xp FROM clan_mastery WHERE player_id = $1 ORDER BY clan', [playerId]),
-        await client.query("SELECT source FROM variant_cards WHERE player_id = $1 AND source LIKE 'token:%'", [playerId]),
+        await client.query('SELECT source FROM variant_tokens_used WHERE player_id = $1', [playerId]),
     ];
     const have = new Set(got.map(r => r.achievement_id));
     const gone = new Set(used.map(r => r.source));
@@ -125,6 +127,14 @@ async function acquire(playerId, card, style, { token = null } = {}) {
         if (!(own?.quantity > 0)) throw new VariantError(`Find or craft ${about.name} first: a cover is for a card you have.`);
         const { rows: [has] } = await client.query('SELECT 1 FROM variant_cards WHERE player_id = $1 AND card_id = $2 AND style = $3', [playerId, card, style]);
         if (has) throw new VariantError(`You already have the ${STYLES[style].name} ${about.name}.`);
+        const { rows: [lot] } = await client.query(
+            `SELECT a.seller_id = $1 AS selling FROM auctions a JOIN cards c ON c.id = a.card_id
+             WHERE a.status = 'active' AND (a.seller_id = $1 OR a.high_bidder = $1) AND c.art_url = $2 AND a.cover = $3 LIMIT 1`, [playerId, card, style]);
+        if (lot) {
+            throw new VariantError(lot.selling
+                ? `Your ${STYLES[style].name} ${about.name} is in the auction house: it comes back to you if nobody buys it.`
+                : `You're the top bidder for a ${STYLES[style].name} ${about.name} in the auction house: see if you win it first.`);
+        }
         if (cost > 0) {
             const { rows: [p] } = await client.query(
                 'UPDATE players SET contraband = contraband - $1 WHERE id = $2 AND contraband >= $1 RETURNING contraband', [cost, playerId]);
@@ -132,6 +142,7 @@ async function acquire(playerId, card, style, { token = null } = {}) {
         }
         await client.query('UPDATE variant_cards SET worn = FALSE WHERE player_id = $1 AND card_id = $2 AND worn', [playerId, card]);
         await client.query('INSERT INTO variant_cards (player_id, card_id, style, source, worn) VALUES ($1, $2, $3, $4, TRUE)', [playerId, card, style, source]);
+        if (token) await client.query('INSERT INTO variant_tokens_used (player_id, source) VALUES ($1, $2)', [playerId, source]);
         await bump(client, playerId, 'covers', 1);
         const { rows: [now] } = await client.query('SELECT contraband FROM players WHERE id = $1', [playerId]);
         await client.query('COMMIT');

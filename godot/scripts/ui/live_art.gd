@@ -10,8 +10,8 @@ const LIVE := preload("res://shaders/card_live.gdshader")
 const FLAT := preload("res://shaders/card.gdshader")
 
 const SPRITES := {"fire": 0.0, "smoke": 1.0, "burst": 2.0, "splash": 3.0, "bolt": 4.0, "sparks": 5.0, "lamp": 6.0, "glint": 7.0,
-	"orb": 8.0, "muzzle": 9.0, "ring": 10.0}
-const ZONES := {"flow": 1.0, "spin": 2.0, "scroll": 3.0, "sway": 4.0, "ripple": 5.0, "swirl": 6.0, "hum": 7.0}
+	"orb": 8.0, "muzzle": 9.0, "ring": 10.0, "flame": 11.0}
+const ZONES := {"flow": 1.0, "spin": 2.0, "scroll": 3.0, "sway": 4.0, "ripple": 5.0, "swirl": 6.0, "hum": 7.0, "burn": 8.0}
 const MASKS := {"all": 0.0, "hot": 1.0, "glow": 2.0, "smoky": 3.0, "key": 4.0, "pale": 5.0}
 const AIR := {"embers": 1.0, "ash": 2.0, "rain": 3.0, "bubbles": 4.0, "motes": 5.0, "snow": 6.0, "stars": 7.0}
 const PROPS := ["card", "spade", "chip", "coin", "die", "casing", "tag", "crystal", "rock", "bone", "leaf", "glass", "plank", "note",
@@ -42,6 +42,7 @@ static var _lines := {}      # card id -> its line, from the data file
 static var _parsed := {}     # card id -> the shader's numbers
 static var _loaded := false
 static var _kept := {}       # card id -> its layers, the ones used last
+static var _faces := {}      # card id -> where its face is (data/comic.json)
 static var _sheets: Array = []   # the effects' and the tumbling things' pictures
 static var _asked := {}      # files being read in the background
 
@@ -52,6 +53,9 @@ static func line_of(id: String) -> String:
 		var d = JSON.parse_string(FileAccess.get_file_as_string("res://data/live_art.json"))
 		if d is Dictionary and d.get("cards") is Dictionary:
 			_lines = d.cards
+		d = JSON.parse_string(FileAccess.get_file_as_string("res://data/comic.json"))
+		if d is Dictionary and d.get("faces") is Dictionary:
+			_faces = d.faces
 	return str(_lines.get(id, ""))
 
 
@@ -103,7 +107,7 @@ static func _dress(m: ShaderMaterial, id: String, card: Dictionary, got: Array) 
 
 static func _paths(id: String) -> Array[String]:
 	var out: Array[String] = [DIR + id + ".webp", DIR + id + "_b.webp"]
-	if ResourceLoader.exists(DIR + id + "_p.webp"):
+	if line_of(id).contains("clean ") and ResourceLoader.exists(DIR + id + "_p.webp"):   # (an update can't take an old one away)
 		out.append(DIR + id + "_p.webp")
 	return out
 
@@ -162,6 +166,8 @@ static func _numbers(id: String, card: Dictionary) -> Dictionary:
 	if line == "":
 		line = _from_fx(card.get("artFx", CardDB.get_card(id).get("artFx")))
 	var out := read(line)
+	var f = _faces.get(id)
+	out.live_face = Vector3(f[0], f[1], f[2]) if f is Array and f.size() > 2 else Vector3.ZERO
 	_parsed[id] = out
 	return out
 
@@ -244,6 +250,12 @@ static func read(line: String) -> Dictionary:
 			sa.append(Vector4(n[0], n[1], n[2], o.turn))
 			sb.append(Vector4(SPRITES[verb], near, fposmod(sa.size() * 0.382 + n[0], 1.0), maxi(0, pals.find(pal))))
 			sc.append(Vector4(o.out, o.hid, o.amt, o.flip))
+		elif verb == "burn":   # (make_layers.py has read it: the shader only needs to know of one that doesn't burn upward)
+			for x in words:
+				if x.length() > 1 and x[0] == "a" and x.substr(1).is_valid_float() and n.size() >= 4 and za.size() < 6:
+					za.append(Vector4(n[0], n[1], maxf(n[2], 0.001), maxf(n[3], 0.001)))
+					zb.append(Vector4(ZONES.burn, deg_to_rad(x.substr(1).to_float()), 0.0, 0.0))
+					zc.append(Vector4.ZERO)
 		elif ZONES.has(verb) and n.size() >= 4 and za.size() < 6:
 			var mask := 0.0
 			var where := 0.0

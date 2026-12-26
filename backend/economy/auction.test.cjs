@@ -203,6 +203,76 @@ async function rejects(promise, pattern) {
     assert.equal(await owned(seller, commons[0]), 3, 'a cancelled card comes back');
     await rejects(auction.cancel(buyer, r.auction.id), /isn't yours/);
 
+    // ── With a variant cover: it goes along with the card ──
+    await q('INSERT INTO player_inventory (player_id, card_id, quantity) VALUES ($1, $2, 3) ON CONFLICT (player_id, card_id) DO UPDATE SET quantity = 3', [seller, await cardId(commons[0])]);
+    await q('DELETE FROM player_inventory WHERE player_id = $1 AND card_id = $2', [buyer, await cardId(commons[0])]);
+    await q(`UPDATE auctions SET created_at = NOW() - INTERVAL '2 days' WHERE seller_id = $1`, [seller]);
+    await q('UPDATE players SET contraband = 5000 WHERE id = ANY($1)', [[seller, buyer, rival]]);
+    const variants = require('./variants');
+    const covers = async (id) => (await variants.overview(id)).owned.filter(o => o.card === commons[0]).map(o => o.style + (o.worn ? '*' : ''));
+    const range = auction.priceRange(1, 'noir');
+    assert.deepEqual(range, { min: c1.min * S.COVER_PRICE.min, max: c1.max * S.COVER_PRICE.max });
+    await rejects(auction.list(seller, commons[0], range.min, null, null, 'noir'), /don't have the/);
+    await rejects(auction.list(seller, commons[0], range.min, null, null, 'foil'), /never sold/);
+    await rejects(auction.list(seller, commons[0], range.min, null, null, 'constructor'), /no such cover/);
+    assert.equal(await owned(seller, commons[0]), 3, '(a refused listing takes nothing)');
+    // A free cover (as if from an achievement) and a bought one
+    await q("INSERT INTO player_achievements (player_id, achievement_id) VALUES ($1, 'flawless')", [seller]);
+    const [free] = await variants.tokens(seller);
+    await variants.acquire(seller, commons[0], null, { token: free.source });
+    const styles = Object.keys(variants.STYLES).filter(s => variants.STYLES[s].buy && s !== free.style);
+    await variants.acquire(seller, commons[0], styles[0]);
+    assert.deepEqual(await covers(seller), [free.style, styles[0] + '*']);
+    await rejects(auction.list(seller, commons[0], c1.min, null, null, styles[0]), /with its cover/);
+    r = await auction.list(seller, commons[0], range.min, null, range.max, styles[0]);
+    assert.equal(r.auction.cover, styles[0]);
+    assert.equal(r.auction.maxPrice, range.max);
+    assert.deepEqual(await covers(seller), [free.style], 'it leaves the seller with the card, whatever else they have');
+    assert.deepEqual(await variants.worn(seller, [commons[0]]), {}, 'their other copies show their own picture');
+    await rejects(variants.acquire(seller, commons[0], styles[0]), /is in the auction house/);
+    await auction.cancel(seller, r.auction.id);
+    assert.deepEqual(await covers(seller), [free.style, styles[0] + '*'], 'taken down: the cover comes back, and on');
+    // Nobody bids: back too, the free one as a free one (its token stays used all along)
+    if (variants.STYLES[free.style].buy) {
+        r = await auction.list(seller, commons[0], range.min, null, null, free.style);
+        assert.deepEqual(await variants.tokens(seller), [], 'a sold cover never gives its free one back');
+        await expire(r.auction.id);
+        await auction.settleDue();
+        assert.deepEqual((await covers(seller)).sort(), [free.style, styles[0] + '*'].sort());
+        assert.equal((await q('SELECT source FROM variant_cards WHERE player_id = $1 AND style = $2', [seller, free.style])).rows[0].source, free.source);
+    }
+    // Sold: the buyer has the card and its cover, the seller would have to get it again
+    await q(`UPDATE auctions SET created_at = NOW() - INTERVAL '2 days' WHERE seller_id = $1`, [seller]);
+    r = await auction.list(seller, commons[0], range.min, null, range.min + 50, styles[0]);
+    const plain = await auction.list(seller, commons[0], c1.min);
+    assert.equal(plain.auction.cover, null);
+    assert.deepEqual((await auction.browse(buyer, { covers: true })).map(a => a.id), [r.auction.id], 'only the lots with a cover');
+    await auction.bid(buyer, r.auction.id, range.min);
+    await rejects(variants.acquire(buyer, commons[0], styles[0]), /first/, '(leading: see if you win it)');
+    await give(rival, commons[0], 1);
+    await variants.acquire(rival, commons[0], styles[0]);
+    await rejects(auction.bid(rival, r.auction.id, range.max), /already have the/);
+    await expire(r.auction.id);
+    await auction.settleDue();
+    assert.equal(await owned(buyer, commons[0]), 1);
+    assert.deepEqual(await covers(buyer), [styles[0] + '*'], 'the winner has its cover, on the card');
+    assert.deepEqual(await covers(seller), [free.style]);
+    assert.ok((await mails(buyer)).some(m => m.startsWith('You won') && m.includes(variants.STYLES[styles[0]].name)));
+    await variants.acquire(seller, commons[0], styles[0]);   // (they can get it again, for its price)
+    // Bought outright, by someone who wears another one: theirs stays on
+    r = await auction.list(seller, commons[0], range.min, null, range.min + 50, styles[0]);
+    await rejects(auction.buyNow(buyer, r.auction.id), /already have the/);
+    await q('DELETE FROM variant_cards WHERE player_id = $1', [rival]);
+    await variants.acquire(rival, commons[0], styles[1]);
+    await auction.buyNow(rival, r.auction.id);
+    assert.deepEqual(await covers(rival), [styles[1] + '*', styles[0]]);
+    await auction.cancel(seller, plain.auction.id);
+    await q(`UPDATE auctions SET created_at = NOW() - INTERVAL '2 days' WHERE seller_id = $1`, [seller]);
+    r = await auction.list(seller, commons[0], c1.min);   // (two today, as the limits below count)
+    await auction.cancel(seller, r.auction.id);
+    r = await auction.list(seller, commons[0], c1.min);
+    await auction.cancel(seller, r.auction.id);
+
     // ── Limits: auctions per day, and running at once (newer accounts get fewer) ──
     const reg = S.LIMITS.regular;
     const today = (await auction.overview(seller)).limits.todayUsed;

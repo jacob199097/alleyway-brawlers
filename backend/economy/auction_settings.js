@@ -35,6 +35,7 @@ module.exports = {
         4: { min: 150, max: 1500 },
         5: { min: 500, max: 5000 },
     },
+    COVER_PRICE: { min: 2, max: 3 },   // sold with a variant cover: the lowest price × min, the highest × max
 
     // ── Fees (they leave the game: an auction house needs a Karat sink) ──
     LISTING_FEE_PCT: 5,         // of the starting price, paid when listing, not refunded...

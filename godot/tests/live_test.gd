@@ -30,6 +30,9 @@ func _ready() -> void:
 				continue
 			if Live.SPRITES.has(w[0]):
 				want.s += 1
+			elif w[0] == "burn":   # (the shader only hears of one that doesn't burn upward: the rest is in the card's layers)
+				if Array(w.slice(1)).any(func(x): return x[0] == "a" and x.substr(1).is_valid_float()):
+					want.z += 1
 			elif Live.ZONES.has(w[0]):
 				want.z += 1
 			else:

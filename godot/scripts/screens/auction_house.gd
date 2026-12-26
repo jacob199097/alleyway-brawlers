@@ -4,10 +4,13 @@ extends Screen
 ##   LIVE AUCTIONS  running auctions as lots: pick one, bid (or Buy Now, before the first bid)
 ##   SELL           your cards: pick one, set a reserve (the lowest bid) and maybe a Buy Now price, list it
 ##   MY AUCTIONS    what you're selling and bidding on (and the last 7 days' results, stamped)
+## A card can go with one of your variant covers for it (SELL WITH, beside the card): then it's the buyer's; a lot shows the cover
+## it comes with, never yours.
 ## A neon back-room market: gold dust in the air, a ticker of what's hot, lots that flash when someone
 ## bids (it checks for new bids every REFRESH seconds), coins and stamps when Karat changes hands.
 ## Its backdrop is assets/bg_auction_house.jpg once that exists (UI.background), the shop's until then.
 
+const CoverPicker := preload("res://scripts/ui/cover_picker.gd")
 const LOT := Vector2(196, 277)          # a lot's card
 const PLATE_H := 96.0                   # the price plate under it
 const COLS := 5
@@ -27,6 +30,8 @@ var _sell_tiles := {}            # card id -> CardTile (sell)
 var _rarity := 0                 # filter: 0 = any
 var _clan := ""
 var _search := ""
+var _covers := false             # filter: only lots with a variant cover
+var _sell_cover := ""            # the cover that goes with the card being sold ("": none, its own picture)
 var _sort := "ending"            # ending | low | high | bids
 var _busy := false
 var _since_refresh := 0.0
@@ -367,6 +372,7 @@ func _load(quiet := false) -> void:
 			var r := await Api.request("GET", "/api/profile/inventory")
 			_owned = r.data if r.ok and r.data is Array else []
 			_owned.sort_custom(func(a, b): return _sort_rarest(a, b))
+			await Game.load_covers()   # (one sold or come back since)
 		"mine":
 			var r := await Api.request("GET", "/api/auction/mine")
 			_auctions = []
@@ -391,6 +397,8 @@ func _query() -> String:
 		q.append("clan=" + _clan.uri_encode())
 	if _search != "":
 		q.append("search=" + _search.uri_encode())
+	if _covers:
+		q.append("covers=1")
 	return ("?" + "&".join(q)) if not q.is_empty() else ""
 
 
@@ -447,7 +455,7 @@ func _render(entrance := true) -> void:
 		"browse":
 			var list := _sorted(_auctions)
 			if list.is_empty():
-				_empty_state("NO LOTS ON THE BLOCK" if _rarity == 0 and _clan == "" and _search == "" else "NOTHING MATCHES",
+				_empty_state("NO LOTS ON THE BLOCK" if _rarity == 0 and _clan == "" and _search == "" and not _covers else "NOTHING MATCHES",
 					"Check back soon, or be the first: list a card in SELL.")
 			else:
 				roots = _lot_grid(list, "")
@@ -559,9 +567,36 @@ func _lot_grid(list: Array, heading: String) -> Array:
 	return roots
 
 
+## A lot's card, in the cover it's sold with (or its own picture: not the cover the player's own copy wears).
+func _lot_card(a: Dictionary) -> Dictionary:
+	var card := CardDB.get_card(str(a.get("card", ""))).duplicate()
+	card["cover"] = _cover_in(a)
+	return card
+
+
+func _cover_in(a: Dictionary) -> String:
+	return str(a.get("cover")) if a.get("cover") is String else ""
+
+
+## "Mary", or "Mary (Noir cover)".
+func _lot_name(a: Dictionary) -> String:
+	var cover := _cover_in(a)
+	return str(a.get("name", "")) + (" (%s cover)" % UI.CoverLook.title(cover) if cover != "" else "")
+
+
+## The player's covers for a card that can be sold (the earned-only ones can't).
+func _sellable_covers(id: String) -> Array:
+	var out: Array = []
+	if _rules().has("coverPrice"):
+		for o in Game.variants.get("owned", []):
+			if o is Dictionary and str(o.get("card", "")) == id and UI.CoverLook.style(str(o.get("style", ""))).get("buy", false):
+				out.append(str(o.style))
+	return out
+
+
 ## A lot: the card, a price plate under it, and its tags (Buy Now, leading / outbid, the result stamp).
 func _lot(a: Dictionary) -> Control:
-	var card := CardDB.get_card(str(a.get("card", "")))
+	var card := _lot_card(a)
 	var root := Control.new()
 	root.custom_minimum_size = Vector2(LOT.x, LOT.y + PLATE_H + 8)
 	var tile := CardTile.make(card, LOT)
@@ -585,6 +620,12 @@ func _lot(a: Dictionary) -> Control:
 	var sub := UI.label("", 15, UI.MUTED)
 	sub.position = Vector2(14, 44)
 	plate.add_child(sub)
+	if _cover_in(a) != "":   # (what it comes with, in that cover's own colour)
+		var cov := UI.label(UI.CoverLook.title(_cover_in(a)).to_upper(), 15, _cover_color(_cover_in(a)), true)
+		cov.position = Vector2(LOT.x - 122, 44)
+		cov.size = Vector2(112, 20)
+		cov.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		plate.add_child(cov)
 	var chip := Panel.new()   # (the time left, top right of the plate)
 	chip.add_theme_stylebox_override("panel", UI.box(Color(0, 0, 0, 0.55), Color(UI.BLUE, 0.6), 1, 12))
 	chip.position = Vector2(LOT.x - 98, 10)
@@ -603,6 +644,10 @@ func _lot(a: Dictionary) -> Control:
 		"timer": timer, "tag": tag}
 	_update_lot(a, false)
 	return root
+
+
+func _cover_color(style: String) -> Color:
+	return Color(str(UI.CoverLook.style(style).get("color", "#ffffff"))).lerp(Color.WHITE, 0.25)
 
 
 func _plate_box(rc: Color, selected: bool) -> UI.Plate:
@@ -714,6 +759,9 @@ func _pick(item: Dictionary) -> void:
 	if item.is_empty():
 		return
 	_picked = item
+	if _tab == "sell":   # (as they see it: in the cover it wears, if that can be sold)
+		var wears := str(Game.covers.get(str(item.get("id", "")), ""))
+		_sell_cover = wears if wears in _sellable_covers(str(item.get("id", ""))) else ""
 	# The gold outline moves to it (no rebuild: the grid stays where it is)
 	if _tab == "sell":
 		for id in _sell_tiles:
@@ -739,7 +787,9 @@ func _render_side() -> void:
 	if _picked.is_empty():
 		_side_intro()
 		return
-	var card: Dictionary = _picked if _tab == "sell" else CardDB.get_card(str(_picked.get("card", "")))
+	var card: Dictionary = _picked.duplicate() if _tab == "sell" else _lot_card(_picked)
+	if _tab == "sell":
+		card["cover"] = _sell_cover
 	var stage := Control.new()
 	var k := UI.low(1.0, 0.72)   # (a phone's lower panel: its card smaller, a tap shows it big)
 	stage.custom_minimum_size = Vector2(560, 16 + 356 * k)
@@ -750,6 +800,12 @@ func _render_side() -> void:
 	tile.pressed.connect(func(t): UI.card_zoom(self, t.card))
 	stage.add_child(tile)
 	_float(tile)
+	if _tab == "sell":
+		_sell_with(stage, card)
+	elif _cover_in(_picked) != "":
+		var cover := _cover_in(_picked)
+		_beside(stage, true, "%s COVER" % UI.CoverLook.title(cover).to_upper(), _cover_color(cover), "Comes with the card." if not CoverPicker.owns(str(card.get("id", "")), cover) or _picked.get("mine", false)
+			else "Comes with the card. You have this one.")
 	if _tab != "sell" and str(_picked.get("status", "active")) != "active":
 		_stamp_on(stage, _result(_picked), _result_color(_picked), false, Vector2(280, 190 * k))
 	var name_l := UI.label(str(card.get("name", "?")), 34, Color.WHITE, true)
@@ -773,6 +829,60 @@ func _render_side() -> void:
 	Sfx.play("flip", 0.9, -10.0)
 
 
+## A few words beside the big card: a heading in a colour, and what about it.
+func _beside(stage: Control, left: bool, head: String, color: Color, text: String) -> void:
+	var col := VBoxContainer.new()
+	col.position = Vector2(4 if left else 418, 14)
+	col.custom_minimum_size = Vector2(138, 0)
+	col.add_theme_constant_override("separation", 4)
+	for part in [[head, 19, color, true], [text, 16, Color(0.86, 0.85, 0.95), false]]:
+		var l := UI.label(part[0], part[1], part[2], part[3])
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.custom_minimum_size = Vector2(138, 0)
+		col.add_child(l)
+	stage.add_child(col)
+
+
+## Selling a card you have covers for: which of them goes with it (on the right), and what that means (on the left).
+func _sell_with(stage: Control, card: Dictionary) -> void:
+	var id := str(card.get("id", ""))
+	var have := _sellable_covers(id)
+	var wears := str(Game.covers.get(id, ""))
+	if have.is_empty():
+		if wears != "" and _rules().has("coverPrice"):
+			_beside(stage, true, "%s COVER" % UI.CoverLook.title(wears).to_upper(), _cover_color(wears), "Stays with you: it's only ever earned.")
+		return
+	var col := VBoxContainer.new()
+	col.position = Vector2(418, 14)
+	col.custom_minimum_size = Vector2(138, 0)
+	col.add_theme_constant_override("separation", 7)
+	col.add_child(UI.label("SELL WITH", 17, UI.MUTED, true))
+	for style: String in have + [""]:
+		var b := Button.new()
+		b.text = (UI.CoverLook.title(style) if style != "" else "No cover").to_upper()
+		b.custom_minimum_size = Vector2(138, 40)
+		b.add_theme_font_size_override("font_size", 17)
+		var c := _cover_color(style) if style != "" else Color(0.75, 0.8, 0.95)
+		var on := style == _sell_cover
+		b.add_theme_color_override("font_color", Color.BLACK if on else c)
+		b.add_theme_color_override("font_hover_color", Color.BLACK if on else Color.WHITE)
+		b.add_theme_stylebox_override("normal", UI.box(c if on else Color(0, 0, 0, 0.45), c, 2, 18))
+		b.add_theme_stylebox_override("hover", UI.box(c if on else Color(c, 0.25), c, 2, 18))
+		UI.juice(b)
+		b.pressed.connect(func():
+			if _sell_cover == style:
+				return
+			_sell_cover = style
+			_render_side())
+		col.add_child(b)
+	stage.add_child(col)
+	if _sell_cover != "":
+		_beside(stage, true, "%s COVER" % UI.CoverLook.title(_sell_cover).to_upper(), _cover_color(_sell_cover),
+			"Goes with the card. Sold, it's the buyer's: you'd have to get it again. Not sold, it comes back.")
+	else:
+		_beside(stage, true, "NO COVER", Color(0.75, 0.8, 0.95), "Sold as printed. Your covers for it stay with you.")
+
+
 func _side_intro() -> void:
 	var head := ""
 	var text := ""
@@ -783,7 +893,7 @@ func _side_intro() -> void:
 		"sell":
 			var lim: Dictionary = _info.get("limits", {})
 			head = "PICK A CARD TO SELL"
-			text = "It leaves your collection while the auction runs (copies your decks use can't be sold). Set a reserve, the lowest bid you'll take, and if you like a Buy Now price anyone can pay to take it at once, until the first bid.\n\nAuctions run %d hours. Listing costs %d%% of the reserve (at least %d Karat), and a sale pays a %d%% fee.\n\nRunning: %d of %d.   Started today: %d of %d." % [
+			text = "It leaves your collection while the auction runs (copies your decks use can't be sold). Set a reserve, the lowest bid you'll take, and if you like a Buy Now price anyone can pay to take it at once, until the first bid. A variant cover can go with it: then the buyer has it, not you.\n\nAuctions run %d hours. Listing costs %d%% of the reserve (at least %d Karat), and a sale pays a %d%% fee.\n\nRunning: %d of %d.   Started today: %d of %d." % [
 				int(_rules().get("durationHours", 24)), int(_rules().get("listingFeePct", 5)), int(_rules().get("listingFeeMin", 5)),
 				int(_rules().get("saleFeePct", 10)), int(lim.get("activeUsed", 0)), int(lim.get("active", 0)), int(lim.get("todayUsed", 0)), int(lim.get("perDay", 0))]
 		"mine":
@@ -884,6 +994,9 @@ func _auction_panel(a: Dictionary) -> void:
 		_side.add_child(w)
 		_side.add_child(_small("If someone outbids you, your Karat comes back and your mailbox tells you.", true))
 		return
+	if _cover_in(a) != "" and CoverPicker.owns(str(a.get("card", "")), _cover_in(a)):
+		_side.add_child(_small("You already have the %s cover for this card, so this lot's for someone else." % UI.CoverLook.title(_cover_in(a)), true))
+		return
 	if a.get("minBid") == null:
 		_side.add_child(_small("It has reached its highest price.", true))
 		return
@@ -930,10 +1043,13 @@ func _sell_panel(card: Dictionary) -> void:
 	var band: Dictionary = _rules().get("prices", {}).get(str(rarity), {"min": 10, "max": 150})
 	var lo := int(band.get("min", 10))
 	var hi := int(band.get("max", 150))
+	if _sell_cover != "":   # (worth more with a cover)
+		lo *= int(_rules().get("coverPrice", {}).get("min", 1))
+		hi *= int(_rules().get("coverPrice", {}).get("max", 1))
 	if not _info.get("eligible", false):
 		_side.add_child(_lock_box())
 		return
-	_side.add_child(_small("Prices for this rarity: %d to %d Karat" % [lo, hi], true))
+	_side.add_child(_small(("Prices for this rarity%s: %d to %d Karat") % [" with a cover" if _sell_cover != "" else "", lo, hi], true))
 	var reserve := _price_row("RESERVE", lo, hi, lo)
 	var offer := CheckButton.new()
 	offer.text = "BUY NOW"
@@ -1086,7 +1202,7 @@ func _bid(a: Dictionary, amount: int) -> void:
 
 
 func _buy_now(a: Dictionary) -> void:
-	UI.dialog(self, "BUY %s NOW?" % str(a.get("name", "")).to_upper(),
+	UI.dialog(self, "BUY %s NOW?" % _lot_name(a).to_upper(),
 		"%d Karat, and it's yours at once. You have %d." % [int(a.buyNow), int(_info.get("karat", 0))],
 		[["BUY IT", func():
 			if _busy:
@@ -1100,7 +1216,9 @@ func _buy_now(a: Dictionary) -> void:
 				return
 			_set_karat(int(r.data.get("karat", 0)), true)
 			_sold_show(a, "SOLD", UI.GREEN)
-			UI.toast(self, "%s is yours. It's in your collection." % str(a.get("name", "")), UI.GREEN)
+			UI.toast(self, "%s is yours. It's in your collection." % _lot_name(a), UI.GREEN)
+			if _cover_in(a) != "":
+				Game.load_covers()
 			await get_tree().create_timer(1.6).timeout
 			_picked = {}
 			_load(), UI.GREEN], ["CANCEL", func(): pass]])
@@ -1123,15 +1241,29 @@ func _list_card(card: Dictionary, price: int, buy_now: int) -> void:
 		return
 	var text := "It leaves your collection for %d hours, with a reserve of %d Karat%s. The listing fee isn't refunded." % [
 		int(_rules().get("durationHours", 24)), price, (" and Buy Now at %d" % buy_now) if buy_now > 0 else ""]
+	var cover := _sell_cover
+	if cover != "":
+		text += "\n\nIts %s cover goes with it: if it sells you'd have to get the cover again.%s" % [UI.CoverLook.title(cover),
+			" Your other copies go back to the card's own picture." if _copies(str(card.get("id", ""))) > 1 and str(Game.covers.get(str(card.get("id", "")), "")) == cover else ""]
 	UI.dialog(self, "LIST %s?" % str(card.get("name", "")).to_upper(), text,
-		[["LIST IT", func(): _do_list(card, price, buy_now), UI.GOLD], ["CANCEL", func(): pass]])
+		[["LIST IT", func(): _do_list(card, price, buy_now, cover), UI.GOLD], ["CANCEL", func(): pass]])
 
 
-func _do_list(card: Dictionary, price: int, buy_now: int) -> void:
+## How many copies of a card the player has (SELL's list).
+func _copies(id: String) -> int:
+	for row in _owned:
+		if str(row.get("art_url", "")) == id:
+			return int(row.get("quantity", 1))
+	return 0
+
+
+func _do_list(card: Dictionary, price: int, buy_now: int, cover := "") -> void:
 	_busy = true
 	var body := {"card": str(card.get("id", "")), "startPrice": price}
 	if buy_now > 0:
 		body["buyNow"] = buy_now
+	if cover != "":
+		body["cover"] = cover
 	var r := await Api.request("POST", "/api/auction/list", body)
 	_busy = false
 	if not r.ok:
@@ -1146,13 +1278,15 @@ func _do_list(card: Dictionary, price: int, buy_now: int) -> void:
 	if _side.get_child_count() > 0:
 		_stamp_on(_side.get_child(0), "LISTED", HOT, true, Vector2(280, UI.low(190, 137)))
 	Sfx.play("whoosh", 0.9, -8.0)
-	UI.toast(self, "%s is on the block." % str(card.get("name", "")), UI.GREEN)
+	UI.toast(self, "%s is on the block." % _lot_name({"name": card.get("name", ""), "cover": cover}), UI.GREEN)
+	if cover != "":
+		Game.load_covers()
 	await get_tree().create_timer(1.3).timeout
 	_show("mine")
 
 
 func _cancel(a: Dictionary) -> void:
-	UI.dialog(self, "CANCEL THE AUCTION?", "%s comes back to your collection. The listing fee isn't refunded." % str(a.get("name", "")),
+	UI.dialog(self, "CANCEL THE AUCTION?", "%s comes back to your collection%s. The listing fee isn't refunded." % [str(a.get("name", "")), " with its cover" if _cover_in(a) != "" else ""],
 		[["TAKE IT DOWN", func():
 			var r := await Api.request("POST", "/api/auction/%d/cancel" % int(a.id))
 			if not r.ok:
@@ -1162,6 +1296,8 @@ func _cancel(a: Dictionary) -> void:
 			lim["activeUsed"] = maxi(0, int(lim.get("activeUsed", 0)) - 1)
 			_sold_show(a, "WITHDRAWN", UI.MUTED)
 			UI.toast(self, "Auction cancelled: the card is back.", UI.BLUE)
+			if _cover_in(a) != "":
+				Game.load_covers()
 			await get_tree().create_timer(1.2).timeout
 			_picked = {}
 			_load(), UI.RED], ["CANCEL", func(): pass]])
@@ -1336,6 +1472,24 @@ func _build_filters() -> void:
 			_build_filters()
 			_refilter())
 		_filters.add_child(b)
+	if _tab == "browse":
+		var cb := Button.new()
+		cb.text = "COVERS"
+		cb.tooltip_text = "Only lots that come with a variant cover"
+		cb.custom_minimum_size = Vector2(0, 44)
+		cb.add_theme_font_size_override("font_size", 16)
+		var cc := Color("ff7ad9")
+		cb.add_theme_color_override("font_color", Color.BLACK if _covers else cc)
+		cb.add_theme_color_override("font_hover_color", Color.BLACK if _covers else Color.WHITE)
+		cb.add_theme_stylebox_override("normal", UI.box(cc if _covers else Color(0, 0, 0, 0.45), cc, 2, 22))
+		cb.add_theme_stylebox_override("hover", UI.box(cc if _covers else Color(cc, 0.25), cc, 2, 22))
+		UI.juice(cb)
+		cb.pressed.connect(func():
+			Sfx.play("click", 1.2, -8.0)
+			_covers = not _covers
+			_build_filters()
+			_refilter())
+		_filters.add_child(cb)
 	var pick := OptionButton.new()
 	pick.add_item("ALL CLANS")
 	pick.set_item_metadata(0, "")
@@ -1364,9 +1518,9 @@ func _build_filters() -> void:
 			_render())
 		_filters.add_child(sort)
 	var search := LineEdit.new()
-	search.placeholder_text = "Search by name…"
+	search.placeholder_text = "Search…" if _tab == "browse" else "Search by name…"
 	search.text = _search
-	search.custom_minimum_size = Vector2(190 if _tab == "browse" else 300, 44)
+	search.custom_minimum_size = Vector2(136 if _tab == "browse" else 300, 44)
 	search.add_theme_font_size_override("font_size", 17)
 	search.text_submitted.connect(func(t):
 		_search = t.strip_edges()

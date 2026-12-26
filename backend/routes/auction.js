@@ -2,9 +2,10 @@
 
 // The auction house (economy/auction.js; its numbers: economy/auction_settings.js). Cards are named by game ID.
 //   GET  /api/auction                      → { eligible, reasons, karat, limits, rules }
-//   GET  /api/auction/browse?rarity=&clan=&search=   → { auctions: [...] }   running auctions, soonest to end first
+//   GET  /api/auction/browse?rarity=&clan=&search=&covers=1   → { auctions: [...] }   running auctions, soonest to end first
 //   GET  /api/auction/mine                 → { selling: [...], bidding: [...] }   yours, running and the last 7 days'
-//   POST /api/auction/list   {card, startPrice, buyNow?}  → { auction, karat }   startPrice = the reserve (lowest bid)
+//   POST /api/auction/list   {card, startPrice, buyNow?, cover?}  → { auction, karat }   startPrice = the reserve (lowest bid);
+//                                cover = one of your covers for it (its style), sold with it
 //   POST /api/auction/:id/bid  {amount}          → { auction, karat }
 //   POST /api/auction/:id/buy                    → { auction, karat }   Buy Now, only before the first bid
 //   POST /api/auction/:id/cancel                 → { ok }   only before the first bid
@@ -30,8 +31,8 @@ router.get('/', requireAuth, async (req, res) => {
 
 router.get('/browse', requireAuth, async (req, res) => {
     try {
-        const { rarity, clan, search } = req.query;
-        res.json({ auctions: await auction.browse(req.playerId, { rarity, clan, search }) });
+        const { rarity, clan, search, covers } = req.query;
+        res.json({ auctions: await auction.browse(req.playerId, { rarity, clan, search, covers: covers === '1' }) });
     } catch (err) {
         fail(res, err);
     }
@@ -46,10 +47,11 @@ router.get('/mine', requireAuth, async (req, res) => {
 });
 
 router.post('/list', requireAuth, async (req, res) => {
-    const { card, startPrice, buyNow } = req.body || {};
+    const { card, startPrice, buyNow, cover } = req.body || {};
     if (typeof card !== 'string') return res.status(400).json({ error: 'Which card?' });
     try {
-        res.json(await auction.list(req.playerId, card, Number(startPrice), ipHash(req), buyNow == null || buyNow === 0 ? null : Number(buyNow)));
+        res.json(await auction.list(req.playerId, card, Number(startPrice), ipHash(req), buyNow == null || buyNow === 0 ? null : Number(buyNow),
+            typeof cover === 'string' && cover ? cover : null));
     } catch (err) {
         fail(res, err);
     }

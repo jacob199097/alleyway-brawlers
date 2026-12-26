@@ -4,24 +4,27 @@
 
 For every card with an artFx (or the ones named) whose picture is new or changed, writes into assets/live/:
   <id>.webp       how near each part of the picture is (white: nearest), the size of the card's art window
-  <id>_b.webp     what's behind the near things, carried on under their edges: seen past them as the card tilts
+  <id>_b.webp     what's behind the near things, carried on under their edges: seen past them as the card tilts; and, in
+                  its alpha, where the painted fire is and how far it may lick (burn.py; 1: nowhere, down to .2: the most)
 and, for a card whose painted flames, bolts... are swapped for moving ones ("clean" in godot/data/live_art.json):
   <id>_p.webp     the picture without them
 <id>.txt has the fingerprint of the picture it was made from, so a second run only makes what changed.
 
-Needs: pip install onnxruntime numpy pillow. The depth model (Depth Anything V2 Small, Apache-2.0, 99 MB) is
+Needs: pip install onnxruntime numpy pillow scipy. The depth model (Depth Anything V2 Small, Apache-2.0, 99 MB) is
 downloaded once into builds/models/. Everything runs on this PC: no picture is sent anywhere.
 """
 import hashlib, json, os, subprocess, sys, time, urllib.request
 import numpy as np
 from PIL import Image, ImageFilter
+from scipy import ndimage as nd
+import burn
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 CARDS, OUT = os.path.join(ROOT, 'assets', 'cards'), os.path.join(ROOT, 'assets', 'live')
 MODEL = os.path.join(ROOT, 'builds', 'models', 'depth_anything_v2_small.onnx')
 URL = 'https://huggingface.co/onnx-community/depth-anything-v2-small/resolve/main/onnx/model.onnx'
 RECT = (-0.455, -0.374, 0.455, 0.07)   # card.gdshader's art_rect: the art window, from the card's middle
-VERSION = 3                            # raise it to make every card again
+VERSION = 4                            # raise it to make every card again
 
 
 def window(path):
@@ -114,6 +117,38 @@ def behind(a, d):
     return a * (1 - soft) + filled(a, ~near) * soft
 
 
+def rigid(d, face):
+    """Whoever's in the picture as one piece, their face above all: a relief that differs across a face pulls it out of shape
+    as the card tilts. face: where it is (godot/data/comic.json: across, down, how tall, 0..1 of the picture)."""
+    h, w = d.shape
+    # Everything a little calmer: gentle slopes level out, steps from one thing to the next stay
+    q = max(1, h // 170)
+    s = arr(gray(d, (w // q, h // q), Image.BOX))
+    for _ in range(140):
+        g = [np.diff(s, axis=k) for k in (0, 1)]
+        f = [x * np.exp(-(x / .022) ** 2) * .22 for x in g]
+        s = s + np.pad(f[0], ((0, 1), (0, 0))) - np.pad(f[0], ((1, 0), (0, 0))) + np.pad(f[1], ((0, 0), (0, 1))) - np.pad(f[1], ((0, 0), (1, 0)))
+    calm = arr(gray(s, (w, h)))
+    out = d + (calm - d) * np.clip(1.6 - np.abs(calm - d) / .06, 0, 1) * .8   # (never across an edge)
+    if not face:
+        return out
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    r = np.hypot((xx - face[0] * w) / (.42 * face[2] * h), (yy - face[1] * h) / (.55 * face[2] * h))
+    at = float(np.median(out[r < .8])) if (r < .8).any() else 0.0
+    # Their head and what's joined to it, about as near: at one depth
+    like = np.clip(2 - np.abs(out - at) / .11, 0, 1)
+    lab, _ = nd.label(like > .3)
+    mine = np.zeros(lab.max() + 1, bool)
+    n = np.bincount(lab[r < .8], minlength=lab.max() + 1)
+    mine[n > .1 * max(1, (r < .8).sum())] = True
+    mine[0] = False
+    whole = nd.gaussian_filter((mine[lab] & (like > .3)).astype(np.float32), h * .004) * like
+    far = np.clip((r - 1.0) / 2.6, 0, 1)   # (the further from the face, the more of its own shape it keeps)
+    out = out + (at - out) * whole * (1 - .55 * far)
+    inner = np.clip((1.25 - r) / .3, 0, 1) * np.clip(2.2 - np.abs(out - at) / .13, 0, 1)
+    return out + (at - out) * inner
+
+
 def main():
     args = sys.argv[1:]
     force = '--force' in args
@@ -126,6 +161,7 @@ def main():
         "import {CARD_CATALOG as c} from './shared/cards.js'; console.log(JSON.stringify(Object.values(c).filter(x=>x.artFx).map(x=>[x.id,x.art_url||x.id])))"], cwd=ROOT))
     data = os.path.join(ROOT, 'godot', 'data', 'live_art.json')
     live = json.load(open(data, encoding='utf8'))['cards'] if os.path.exists(data) else {}
+    faces = json.load(open(os.path.join(ROOT, 'godot', 'data', 'comic.json'), encoding='utf8')).get('faces', {})
     os.makedirs(OUT, exist_ok=True)
     net, done = None, 0
     for i, (cid, pic) in enumerate(sorted(cat)):
@@ -136,7 +172,8 @@ def main():
             print('no picture:', cid)
             continue
         boxes = [[float(x) for x in w[1:5]] + [w[5]] for w in (i.split() for i in live.get(cid, '').split(';')) if w and w[0] == 'clean']
-        mark = hashlib.sha256(open(src, 'rb').read() + json.dumps([VERSION, boxes]).encode()).hexdigest()[:16]
+        face = faces.get(cid) or None
+        mark = hashlib.sha256(open(src, 'rb').read() + json.dumps([VERSION, boxes, burn.spots(live.get(cid, '')), face]).encode()).hexdigest()[:16]
         note = os.path.join(OUT, cid + '.txt')
         if not force and os.path.exists(note) and open(note).read() == mark:
             continue
@@ -158,12 +195,20 @@ def main():
             Image.fromarray((np.clip(a, 0, 1) * 255).astype(np.uint8)).save(os.path.join(OUT, cid + '_p.webp'), quality=90, method=6)
         elif os.path.exists(os.path.join(OUT, cid + '_p.webp')):
             os.remove(os.path.join(OUT, cid + '_p.webp'))
+        found = []
+        fire = burn.reach(a, live.get(cid, ''), d, face, found)
+        for (verb, n, *_), much in zip(burn.spots(live.get(cid, '')), found):
+            if much < .02:
+                print(f"{cid}: no painted fire at {verb} {' '.join('%g' % x for x in n)}")
+        d = rigid(d, face)
         # (a touch wider than what it's of: a figure's ink outline goes with the figure)
         d = arr(gray(d).filter(ImageFilter.MaxFilter(5)).filter(ImageFilter.GaussianBlur(.8)))
         w, h = art.size
         gray(d).convert('RGB').save(os.path.join(OUT, cid + '.webp'), quality=88, method=6)
-        Image.fromarray((np.clip(behind(a, d), 0, 1) * 255).astype(np.uint8)).resize((w // 2, h // 2), Image.LANCZOS).save(
-            os.path.join(OUT, cid + '_b.webp'), quality=80, method=6)
+        back = Image.fromarray((np.clip(behind(a, d), 0, 1) * 255).astype(np.uint8)).resize((w // 2, h // 2), Image.LANCZOS)
+        if fire is not None:
+            back.putalpha(gray(1 - .8 * fire).resize(back.size, Image.BICUBIC))
+        back.save(os.path.join(OUT, cid + '_b.webp'), quality=80, alpha_quality=80, method=6, exact=True)
         open(note, 'w').write(mark)
         done += 1
         if done % 20 == 0:

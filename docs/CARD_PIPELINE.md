@@ -64,9 +64,18 @@ falls back on (a new card, until the steps below have been done for it):
 - **Layers** (`assets/live`): how near each part of the picture is, and what's behind the near things, so the card is a relief
   you can look round as it tilts. `tools/live_art/make_layers.py` makes them from the card's picture with a depth model that runs on
   this PC (nothing is sent anywhere).
-- **Effects** (`assets/live/fx.webp`, `props.webp`): fire, smoke and explosions simulated in Blender (`tools/blender/make_live_fx.py`),
-  water, lightning and sparks drawn by `tools/live_art/pack_fx.py`, and 17 tumbling things (cards, chips, coins, casings, bones...),
-  all inked in comic colours by the shader. They burn at their own depth: behind a shoulder, in front of a hand, out over the frame.
+  Whoever's in it is one piece, their face above all (`rigid`, by `comic.json`'s `faces`): a relief that differs across a face pulls it
+  out of shape as the card tilts.
+- **Its own fire** (since 0.9.214): the flames painted in a picture are what burns, not others drawn over them. `tools/live_art/burn.py`
+  finds them where the card's line says (`flame x y size`: one, by its foot; `burn x y rx ry`: all of it in there) and writes how far
+  each part may lick into the alpha of `<id>_b.webp`; the shader leans and stretches the painting with it, held at each flame's foot,
+  never touching a face or anyone in front. make_layers.py says when there's no painted fire at a place: take it out of the line (or
+  use `lamp`, only light, or `fire`, a drawn one, in a picture that has none). Changing a card's flames means its layers made again.
+- **Effects** (`assets/live/fx.webp`, `props.webp`): fire and smoke simulated in Blender (`tools/blender/make_live_fx.py`),
+  water, lightning and sparks drawn by `tools/live_art/pack_fx.py`, and 17 tumbling things modelled there too (cards, chips, coins,
+  casings, bones...; `PROPS=15` makes just that one again), which keep off the face `comic.json` gives.
+  They burn at their own depth: behind a shoulder, in front of a hand, out over the frame. Explosions, shots, energy balls and shock
+  waves are only light, worked out in the shader (an explosion's wave pushes the painting behind it too): what's painted always shows through.
 - **Directions** (`godot/data/live_art.json`): one line per card saying what happens where in its own picture, in a small language
   its `_about` explains.
 
@@ -75,8 +84,9 @@ cards don't pay for it). It stays still with Animated Card Art off and in Photos
 
 For new or repainted animated cards, after step 2 below:
 ```
-python tools/live_art/make_layers.py                      # only makes what's new or changed (pip install onnxruntime numpy pillow)
+python tools/live_art/find_faces.py                       # where their faces are (below)
 python tools/live_art/set_lines.py my_lines.txt           # "pira_054 | lamp .2 .3 .5 gold; rain 1" per line; it checks each
+python tools/live_art/make_layers.py                      # only makes what's new or changed (pip install onnxruntime numpy pillow scipy)
 godot/tools/sync_assets                                    # then let Godot import
 godot --path godot --resolution 1920x1080 res://tests/live_preview.tscn -- <folder> pira_054      # pictures of them, tilted both ways
 ```

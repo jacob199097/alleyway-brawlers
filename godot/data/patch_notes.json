@@ -1,5 +1,18 @@
 [
     {
+        "version": "0.9.214",
+        "notes": [
+            "Fire on animated cards has been redone. The flames painted in the picture are what moves now: they flicker, lean and throw light, instead of others being drawn over them.",
+            "Explosions are light now: they burst outward and push the picture behind them. Energy balls and shock waves glow over the painting rather than hiding it.",
+  "What flies through animated cards has been remade: skulls, bones, stones, planks, banknotes, playing cards, coins and more. It keeps off faces too.",
+  "Faces on animated cards keep their shape as a card tilts, and less of the picture is cut off at the edges.",
+            "30 cards that had no animated version have one: Flicker, Ashen, Ashfang, Cinderclaw, Cinderborn, Ashwing, Sister Cinder, Wickwick, Captain Blackwake, Powderpaw Pete, Marina Tidewhisper, Gerald Riverfist and more.",
+            "Sell a card together with its cover: pick SELL WITH in the Auction House, and the buyer gets that version of the card. You'd have to get the cover again to use it. Gold Foil can't be sold: it's only ever earned.",
+            "Buying in the Auction House, a card that comes with a cover shows it, and COVERS lists only those.",
+            "The Card Library's filters make sense now: OWNED, NOT OWNED or ALL, together with ANIMATED or COVERS. NOT OWNED and ANIMATED shows the animated versions you don't have yet."
+        ]
+    },
+    {
         "version": "0.9.213",
         "notes": [
             "Fixed the arena freezing in the middle of a match. On a computer that couldn't keep up, everything behind the cards stopped for good: now it's drawn a little less often instead, and never stops.",

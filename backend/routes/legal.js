@@ -75,7 +75,7 @@ Questions: ${contactLink()}.</p>
   crew battle: the attacks you made (against whom, when, the Morale you had left and the stars they took) and the rewards you claimed.</li>
  <li><b>Nearby play:</b> nothing. Those matches go straight between the devices of the people playing, which see each other's name,
   picture and deck; none of it comes to our server.</li>
- <li><b>The auction house:</b> the cards you put up for auction, their reserve and Buy Now prices, the bids you make, and who
+ <li><b>The auction house:</b> the cards you put up for auction (and any variant cover you sell with one), their reserve and Buy Now prices, the bids you make, and who
   bought what for how much. To spot one person using several accounts to move cards or Karat between them, we also
   keep a scrambled form of the IP address you signed up from and of the ones you list and bid from: a one-way code
   that shows when two accounts used the same connection, not the address itself.</li>
@@ -223,7 +223,7 @@ may end the service; if we do, we'll give notice in the game first.</p>
   aren't your property, have no value in real money, can't be exchanged for money, and can't be sold, traded or
   moved outside the game.</li>
  <li>In the auction house you can sell cards to other players for Karat. A card you list leaves your collection
-  until the auction ends; a bid holds your Karat until you're outbid; a card with a Buy Now price can be bought
+  until the auction ends, and so does a variant cover you choose to sell with it: once sold, both are the buyer's; a bid holds your Karat until you're outbid; a card with a Buy Now price can be bought
   outright until the first bid; sales are final. Listing costs a fee and each
   sale pays one, and prices have a lowest and highest amount by rarity. We may undo trades, or remove cards and
   Karat gained, that break these terms.</li>

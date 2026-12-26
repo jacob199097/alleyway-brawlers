@@ -14593,7 +14593,16 @@ export const FORGE_CARDS = {
         "defense": 500,
         "level": 1,
         "subtype": "striver",
-        "promotesTo": "card_arso_041"
+        "promotesTo": "card_arso_041",
+        "artFx": {
+            "kind": "fire",
+            "amp": 1.2,
+            "speed": 1,
+            "tint": "#ffb050",
+            "parts": "embers",
+            "partsAmt": 0.4,
+            "partsColor": "#ffa040"
+        }
     },
     "card_arso_041": {
         "id": "card_arso_041",
@@ -14622,7 +14631,16 @@ export const FORGE_CARDS = {
         "defense": 1100,
         "level": 2,
         "subtype": "striver",
-        "promotesTo": "card_arso_042"
+        "promotesTo": "card_arso_042",
+        "artFx": {
+            "kind": "fire",
+            "amp": 1.2,
+            "speed": 1,
+            "tint": "#ffb050",
+            "parts": "embers",
+            "partsAmt": 0.4,
+            "partsColor": "#ffa040"
+        }
     },
     "card_arso_042": {
         "id": "card_arso_042",
@@ -14663,7 +14681,16 @@ export const FORGE_CARDS = {
         "defense": 1900,
         "level": 3,
         "subtype": "striver",
-        "promotesTo": null
+        "promotesTo": null,
+        "artFx": {
+            "kind": "fire",
+            "amp": 1.2,
+            "speed": 1,
+            "tint": "#ffb050",
+            "parts": "embers",
+            "partsAmt": 0.4,
+            "partsColor": "#ffa040"
+        }
     },
     "card_arso_044": {
         "id": "card_arso_044",
@@ -14702,7 +14729,16 @@ export const FORGE_CARDS = {
         "defense": 2500,
         "level": 2,
         "subtype": "striver",
-        "promotesTo": "card_arso_045"
+        "promotesTo": "card_arso_045",
+        "artFx": {
+            "kind": "fire",
+            "amp": 1.2,
+            "speed": 1,
+            "tint": "#ffb050",
+            "parts": "embers",
+            "partsAmt": 0.4,
+            "partsColor": "#ffa040"
+        }
     },
     "card_arso_045": {
         "id": "card_arso_045",
@@ -14755,7 +14791,16 @@ export const FORGE_CARDS = {
         "defense": 3500,
         "level": 3,
         "subtype": "striver",
-        "promotesTo": null
+        "promotesTo": null,
+        "artFx": {
+            "kind": "fire",
+            "amp": 1.2,
+            "speed": 1,
+            "tint": "#ffb050",
+            "parts": "embers",
+            "partsAmt": 0.4,
+            "partsColor": "#ffa040"
+        }
     },
     "card_arso_046": {
         "id": "card_arso_046",
@@ -14784,7 +14829,16 @@ export const FORGE_CARDS = {
         "defense": 500,
         "level": 1,
         "subtype": "striver",
-        "promotesTo": "card_arso_047"
+        "promotesTo": "card_arso_047",
+        "artFx": {
+            "kind": "fire",
+            "amp": 1.2,
+            "speed": 1,
+            "tint": "#ffb050",
+            "parts": "embers",
+            "partsAmt": 0.4,
+            "partsColor": "#ffa040"
+        }
     },
     "card_arso_047": {
         "id": "card_arso_047",
@@ -14818,7 +14872,16 @@ export const FORGE_CARDS = {
         "defense": 1800,
         "level": 2,
         "subtype": "striver",
-        "promotesTo": "card_arso_048"
+        "promotesTo": "card_arso_048",
+        "artFx": {
+            "kind": "fire",
+            "amp": 1.2,
+            "speed": 1,
+            "tint": "#ffb050",
+            "parts": "embers",
+            "partsAmt": 0.4,
+            "partsColor": "#ffa040"
+        }
     },
     "card_arso_048": {
         "id": "card_arso_048",
@@ -14860,7 +14923,16 @@ export const FORGE_CARDS = {
         "defense": 2900,
         "level": 3,
         "subtype": "striver",
-        "promotesTo": null
+        "promotesTo": null,
+        "artFx": {
+            "kind": "fire",
+            "amp": 1.2,
+            "speed": 1,
+            "tint": "#ffb050",
+            "parts": "embers",
+            "partsAmt": 0.4,
+            "partsColor": "#ffa040"
+        }
     },
     "card_arso_049": {
         "id": "card_arso_049",
@@ -14889,7 +14961,16 @@ export const FORGE_CARDS = {
         "defense": 1000,
         "level": 1,
         "subtype": "striver",
-        "promotesTo": "card_arso_050"
+        "promotesTo": "card_arso_050",
+        "artFx": {
+            "kind": "fire",
+            "amp": 1.2,
+            "speed": 1,
+            "tint": "#ffb050",
+            "parts": "embers",
+            "partsAmt": 0.4,
+            "partsColor": "#ffa040"
+        }
     },
     "card_arso_050": {
         "id": "card_arso_050",
@@ -14925,7 +15006,16 @@ export const FORGE_CARDS = {
         "defense": 2200,
         "level": 2,
         "subtype": "striver",
-        "promotesTo": "card_arso_051"
+        "promotesTo": "card_arso_051",
+        "artFx": {
+            "kind": "fire",
+            "amp": 1.2,
+            "speed": 1,
+            "tint": "#ffb050",
+            "parts": "embers",
+            "partsAmt": 0.4,
+            "partsColor": "#ffa040"
+        }
     },
     "card_arso_051": {
         "id": "card_arso_051",
@@ -14965,7 +15055,16 @@ export const FORGE_CARDS = {
         "defense": 3400,
         "level": 3,
         "subtype": "striver",
-        "promotesTo": null
+        "promotesTo": null,
+        "artFx": {
+            "kind": "fire",
+            "amp": 1.2,
+            "speed": 1,
+            "tint": "#ffb050",
+            "parts": "embers",
+            "partsAmt": 0.4,
+            "partsColor": "#ffa040"
+        }
     },
     "card_arso_052": {
         "id": "card_arso_052",
@@ -14998,7 +15097,16 @@ export const FORGE_CARDS = {
         "level": 1,
         "subtype": "brawler",
         "promotesTo": null,
-        "varStats": true
+        "varStats": true,
+        "artFx": {
+            "kind": "fire",
+            "amp": 1.2,
+            "speed": 1,
+            "tint": "#ffb050",
+            "parts": "embers",
+            "partsAmt": 0.4,
+            "partsColor": "#ffa040"
+        }
     },
     "card_arso_053": {
         "id": "card_arso_053",
@@ -15033,7 +15141,16 @@ export const FORGE_CARDS = {
         "defense": 100,
         "level": 1,
         "subtype": "brawler",
-        "promotesTo": null
+        "promotesTo": null,
+        "artFx": {
+            "kind": "fire",
+            "amp": 1.2,
+            "speed": 1,
+            "tint": "#ffb050",
+            "parts": "embers",
+            "partsAmt": 0.4,
+            "partsColor": "#ffa040"
+        }
     },
     "card_arso_054": {
         "id": "card_arso_054",
@@ -15063,7 +15180,16 @@ export const FORGE_CARDS = {
         "defense": 1800,
         "level": 1,
         "subtype": "brawler",
-        "promotesTo": null
+        "promotesTo": null,
+        "artFx": {
+            "kind": "fire",
+            "amp": 1.2,
+            "speed": 1,
+            "tint": "#ffb050",
+            "parts": "embers",
+            "partsAmt": 0.4,
+            "partsColor": "#ffa040"
+        }
     },
     "card_arso_055": {
         "id": "card_arso_055",
@@ -15098,7 +15224,16 @@ export const FORGE_CARDS = {
         "defense": 2000,
         "level": 1,
         "subtype": "brawler",
-        "promotesTo": null
+        "promotesTo": null,
+        "artFx": {
+            "kind": "fire",
+            "amp": 1.2,
+            "speed": 1,
+            "tint": "#ffb050",
+            "parts": "embers",
+            "partsAmt": 0.4,
+            "partsColor": "#ffa040"
+        }
     },
     "card_arso_056": {
         "id": "card_arso_056",
@@ -15138,7 +15273,16 @@ export const FORGE_CARDS = {
         ],
         "clanName": "Arsonists",
         "clanColor": "#f45815",
-        "subtype": "continuous"
+        "subtype": "continuous",
+        "artFx": {
+            "kind": "fire",
+            "amp": 1.2,
+            "speed": 1,
+            "tint": "#ffb050",
+            "parts": "embers",
+            "partsAmt": 0.4,
+            "partsColor": "#ffa040"
+        }
     },
     "card_pira_054": {
         "id": "card_pira_054",
@@ -15172,7 +15316,16 @@ export const FORGE_CARDS = {
         ],
         "clanName": "Pirates",
         "clanColor": "#2ec4b6",
-        "forge": "forge2"
+        "forge": "forge2",
+        "artFx": {
+            "kind": "water",
+            "amp": 1,
+            "speed": 1,
+            "tint": "#7de8d8",
+            "parts": "rain",
+            "partsAmt": 0.4,
+            "partsColor": "#a5eef0"
+        }
     },
     "card_pira_055": {
         "id": "card_pira_055",
@@ -15204,7 +15357,16 @@ export const FORGE_CARDS = {
         "level": 1,
         "subtype": "striver",
         "promotesTo": "card_pira_056",
-        "forge": "forge2"
+        "forge": "forge2",
+        "artFx": {
+            "kind": "water",
+            "amp": 1,
+            "speed": 1,
+            "tint": "#7de8d8",
+            "parts": "rain",
+            "partsAmt": 0.4,
+            "partsColor": "#a5eef0"
+        }
     },
     "card_pira_056": {
         "id": "card_pira_056",
@@ -15244,7 +15406,16 @@ export const FORGE_CARDS = {
         "level": 2,
         "subtype": "striver",
         "promotesTo": "card_pira_057",
-        "forge": "forge2"
+        "forge": "forge2",
+        "artFx": {
+            "kind": "water",
+            "amp": 1,
+            "speed": 1,
+            "tint": "#7de8d8",
+            "parts": "rain",
+            "partsAmt": 0.4,
+            "partsColor": "#a5eef0"
+        }
     },
     "card_pira_057": {
         "id": "card_pira_057",
@@ -15286,7 +15457,16 @@ export const FORGE_CARDS = {
         "level": 3,
         "subtype": "striver",
         "promotesTo": null,
-        "forge": "forge2"
+        "forge": "forge2",
+        "artFx": {
+            "kind": "water",
+            "amp": 1,
+            "speed": 1,
+            "tint": "#7de8d8",
+            "parts": "rain",
+            "partsAmt": 0.4,
+            "partsColor": "#a5eef0"
+        }
     },
     "card_pira_058": {
         "id": "card_pira_058",
@@ -15317,7 +15497,16 @@ export const FORGE_CARDS = {
         "level": 1,
         "subtype": "striver",
         "promotesTo": "card_pira_059",
-        "forge": "forge2"
+        "forge": "forge2",
+        "artFx": {
+            "kind": "fire",
+            "amp": 1.2,
+            "speed": 1,
+            "tint": "#ffb050",
+            "parts": "embers",
+            "partsAmt": 0.4,
+            "partsColor": "#ffa040"
+        }
     },
     "card_pira_059": {
         "id": "card_pira_059",
@@ -15354,7 +15543,16 @@ export const FORGE_CARDS = {
         "level": 2,
         "subtype": "striver",
         "promotesTo": "card_pira_060",
-        "forge": "forge2"
+        "forge": "forge2",
+        "artFx": {
+            "kind": "fire",
+            "amp": 1.2,
+            "speed": 1,
+            "tint": "#ffb050",
+            "parts": "embers",
+            "partsAmt": 0.4,
+            "partsColor": "#ffa040"
+        }
     },
     "card_pira_060": {
         "id": "card_pira_060",
@@ -15399,7 +15597,16 @@ export const FORGE_CARDS = {
         "level": 3,
         "subtype": "striver",
         "promotesTo": null,
-        "forge": "forge2"
+        "forge": "forge2",
+        "artFx": {
+            "kind": "fire",
+            "amp": 1.2,
+            "speed": 1,
+            "tint": "#ffb050",
+            "parts": "embers",
+            "partsAmt": 0.4,
+            "partsColor": "#ffa040"
+        }
     },
     "card_pira_061": {
         "id": "card_pira_061",
@@ -15436,7 +15643,16 @@ export const FORGE_CARDS = {
         "level": 1,
         "subtype": "striver",
         "promotesTo": "card_pira_062",
-        "forge": "forge2"
+        "forge": "forge2",
+        "artFx": {
+            "kind": "water",
+            "amp": 1,
+            "speed": 0.9,
+            "tint": "#60ffd0",
+            "parts": "bubbles",
+            "partsAmt": 0.5,
+            "partsColor": "#a5eef0"
+        }
     },
     "card_pira_062": {
         "id": "card_pira_062",
@@ -15481,7 +15697,16 @@ export const FORGE_CARDS = {
         "level": 2,
         "subtype": "striver",
         "promotesTo": "card_pira_063",
-        "forge": "forge2"
+        "forge": "forge2",
+        "artFx": {
+            "kind": "water",
+            "amp": 1,
+            "speed": 0.9,
+            "tint": "#60ffd0",
+            "parts": "bubbles",
+            "partsAmt": 0.5,
+            "partsColor": "#a5eef0"
+        }
     },
     "card_pira_063": {
         "id": "card_pira_063",
@@ -15531,7 +15756,16 @@ export const FORGE_CARDS = {
         "level": 3,
         "subtype": "striver",
         "promotesTo": null,
-        "forge": "forge2"
+        "forge": "forge2",
+        "artFx": {
+            "kind": "water",
+            "amp": 1,
+            "speed": 0.9,
+            "tint": "#60ffd0",
+            "parts": "bubbles",
+            "partsAmt": 0.5,
+            "partsColor": "#a5eef0"
+        }
     },
     "card_pira_064": {
         "id": "card_pira_064",
@@ -15569,7 +15803,16 @@ export const FORGE_CARDS = {
         "level": 1,
         "subtype": "striver",
         "promotesTo": "card_pira_065",
-        "forge": "forge2"
+        "forge": "forge2",
+        "artFx": {
+            "kind": "fire",
+            "amp": 1.2,
+            "speed": 1,
+            "tint": "#ffb050",
+            "parts": "embers",
+            "partsAmt": 0.4,
+            "partsColor": "#ffa040"
+        }
     },
     "card_pira_065": {
         "id": "card_pira_065",
@@ -15617,7 +15860,16 @@ export const FORGE_CARDS = {
         "level": 2,
         "subtype": "striver",
         "promotesTo": "card_pira_066",
-        "forge": "forge2"
+        "forge": "forge2",
+        "artFx": {
+            "kind": "water",
+            "amp": 1,
+            "speed": 1,
+            "tint": "#7de8d8",
+            "parts": "rain",
+            "partsAmt": 0.4,
+            "partsColor": "#a5eef0"
+        }
     },
     "card_pira_066": {
         "id": "card_pira_066",
@@ -15668,7 +15920,16 @@ export const FORGE_CARDS = {
         "level": 3,
         "subtype": "striver",
         "promotesTo": null,
-        "forge": "forge2"
+        "forge": "forge2",
+        "artFx": {
+            "kind": "water",
+            "amp": 1,
+            "speed": 1,
+            "tint": "#7de8d8",
+            "parts": "rain",
+            "partsAmt": 0.4,
+            "partsColor": "#a5eef0"
+        }
     },
     "card_arso_043": {
         "id": "card_arso_043",
@@ -15702,6 +15963,15 @@ export const FORGE_CARDS = {
         "defense": 1200,
         "level": 1,
         "subtype": "striver",
-        "promotesTo": "card_arso_044"
+        "promotesTo": "card_arso_044",
+        "artFx": {
+            "kind": "fire",
+            "amp": 1.2,
+            "speed": 1,
+            "tint": "#ffb050",
+            "parts": "embers",
+            "partsAmt": 0.4,
+            "partsColor": "#ffa040"
+        }
     }
 };

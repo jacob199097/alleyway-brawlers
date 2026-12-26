@@ -10,7 +10,7 @@ const CoverPicker := preload("res://scripts/ui/cover_picker.gd")   # (variant co
 const TILE := Vector2(150, 212)
 
 var _owned: Dictionary = {}     # art_url -> inventory row
-var _show_all := false
+var _show := "owned"            # owned | missing | all: of the cards, or (with _look on) of that look
 var _dust_was := -1   # the Dust the bar last showed (it counts to a new amount)
 var _faction := "all"
 var _kind := "all"
@@ -20,7 +20,7 @@ const SUBS := [["any", "ANY KIND"], ["striver", "STRIVERS"], ["brawler", "BRAWLE
 	["heavy1", "HEAVIES · SACRIFICE 1"], ["heavy2", "HEAVIES · SACRIFICE 2"], ["heavy3", "HEAVIES · SACRIFICE 3"],
 	["continuous", "CONTINUOUS"], ["equip", "EQUIP"], ["token", "TOKENS (made by effects)"]]
 var _rarities := {}
-var _anim := ""                 # "yes": only the cards you own animated; "no": only the ones you don't; "": either
+var _look := ""                 # "": the cards; "anim": their animated versions; "cover": their variant covers (what _show counts)
 var _grid: GridContainer
 var _total: Label
 var _detail: VBoxContainer
@@ -95,7 +95,7 @@ func _ready() -> void:
 	dp.add_child(_detail)
 	_show_detail({})
 	if Game.offline:
-		_show_all = true
+		_show = "all"
 	else:
 		var spin := UI.spinner(self, Vector2(690, 580))
 		var r := await Api.request("GET", "/api/profile/inventory")
@@ -121,10 +121,11 @@ func _build_filters() -> void:
 	add_child(bar)
 	if not Game.offline:
 		bar.add_child(_chip("show", "owned", "OWNED"))
-		bar.add_child(_chip("show", "all", "ALL CARDS"))
+		bar.add_child(_chip("show", "missing", "NOT OWNED"))
+		bar.add_child(_chip("show", "all", "ALL"))
 		bar.add_child(_spacer())
-		bar.add_child(_chip("anim", "yes", "✦ ANIMATED"))   # (the animated versions you own, or not yet)
-		bar.add_child(_chip("anim", "no", "NOT ANIMATED"))
+		bar.add_child(_chip("look", "anim", "✦ ANIMATED"))   # (then the three before count animated versions, not cards)
+		bar.add_child(_chip("look", "cover", "COVERS"))
 		bar.add_child(_spacer())
 	var clans := CardDB.clans()
 	if clans.size() <= 3:
@@ -183,7 +184,7 @@ func _chip(group: String, value: String, text: String) -> Button:
 		Sfx.play("click")
 		match group:
 			"show":
-				_show_all = value == "all"
+				_show = value
 			"faction":
 				_faction = value
 			"kind":
@@ -193,8 +194,10 @@ func _chip(group: String, value: String, text: String) -> Button:
 					_rarities.erase(int(value))
 				else:
 					_rarities[int(value)] = true
-			"anim":   # (pressed again: off)
-				_anim = "" if _anim == value else value
+			"look":   # (pressed again: off)
+				_look = "" if _look == value else value
+				_show_anim = _look == "anim"   # (the big card moves while it's the animated versions you're looking through)
+				_detail_id = "-" if _detail_id != "" else ""   # (hovered again, a card is shown the new way)
 		_sync_chips()
 		_render())
 	_chips["%s:%s" % [group, value]] = b
@@ -207,15 +210,15 @@ func _sync_chips() -> void:
 		var on := false
 		match parts[0]:
 			"show":
-				on = _show_all == (parts[1] == "all")
+				on = _show == parts[1]
 			"faction":
 				on = _faction == parts[1]
 			"kind":
 				on = _kind == parts[1]
 			"rarity":
 				on = _rarities.has(int(parts[1]))
-			"anim":
-				on = _anim == parts[1]
+			"look":
+				on = _look == parts[1]
 		var b: Button = _chips[key]
 		b.set_pressed_no_signal(on)
 		# The chosen ones light up (a rarity in its own colour)
@@ -229,7 +232,7 @@ func _sync_chips() -> void:
 			b.add_theme_color_override(c, Color.WHITE if on else accent if parts[0] == "rarity" else UI.TEXT)
 
 
-## Every card to show: catalog cards merged with the player's inventory row when owned.
+## Every card there is (or every token, under TOKENS): catalog cards merged with the player's inventory row when owned.
 func _entries() -> Array:
 	var out: Array = []
 	var seen := {}
@@ -244,8 +247,7 @@ func _entries() -> Array:
 				if row.get(key) != null:
 					c[key] = row[key]
 			c.quantity = int(row.get("quantity", 0))
-		if _show_all or row != null or _sub == "token":
-			out.append(c)
+		out.append(c)
 	for id in _owned:   # owned cards the rules data doesn't know yet
 		if not seen.has(id):
 			var row: Dictionary = _owned[id]
@@ -257,6 +259,31 @@ func _entries() -> Array:
 ## Whether you own this card's animated version (Game.animated: crafted or bought). Tokens never have one.
 func _owns_animated(c: Dictionary) -> bool:
 	return Game.animated.has(str(c.get("art_url", c.get("id", "")))) and not c.get("token", false)
+
+
+## Whether a card counts among what's being looked through: every card, those with an animated version, or those that can wear a cover.
+func _looked_at(c: Dictionary) -> bool:
+	match _look:
+		"anim":
+			return CardDB.get_card(str(c.get("id", ""))).get("artFx") is Dictionary and not c.get("token", false)
+		"cover":
+			return not c.get("token", false)
+	return true
+
+
+## Whether you have it: the card, its animated version, or a cover for it. (Tokens are only ever made in matches: nobody's missing them.)
+func _got(c: Dictionary) -> bool:
+	match _look:
+		"anim":
+			return _owns_animated(c)
+		"cover":
+			return not _covers_of(str(c.get("id", ""))).is_empty()
+	return int(c.get("quantity", 0)) > 0 or c.get("token", false)
+
+
+## The covers you have for a card (styles).
+func _covers_of(id: String) -> Array:
+	return (Game.variants.get("owned", []) as Array).filter(func(o): return o is Dictionary and str(o.get("card", "")) == id).map(func(o): return str(o.get("style", "")))
 
 
 ## The zoom here shows a card still or animated, as the big card beside the grid does (yours or not: a preview).
@@ -283,6 +310,8 @@ func _render() -> void:
 		c.queue_free()
 	_tiles.clear()
 	var shown := 0
+	var got := 0
+	var out_of := 0
 	var entries := _entries()
 	entries.sort_custom(_rarest_first)
 	for c in entries:
@@ -296,13 +325,25 @@ func _render() -> void:
 			continue
 		if _query != "" and not CardDB.search_hit(c, _query):
 			continue
-		if _anim != "" and _owns_animated(c) != (_anim == "yes"):
+		if not _looked_at(c):
 			continue
+		var have := _got(c)
+		out_of += 1
+		got += int(have)
+		if _show != "all" and not c.get("token", false) and have != (_show == "owned"):
+			continue
+		var covers := _covers_of(str(c.get("id", ""))) if _look == "cover" else []
+		if not covers.is_empty() and Game.cover_of(c) == "":
+			c.cover = covers[0]   # (none put on: one you have, to see it)
 		var tile := CardTile.make(c, TILE)
 		tile.veteran = Game.veteran_tier(str(c.get("id", "")))
 		var qty := int(c.get("quantity", 0))
 		if qty > 1:
 			tile.count_badge = "×%d" % qty
+		if _look == "cover" and covers.size() > 1:
+			tile.badge = "%d" % covers.size()
+		elif _look == "anim" and _show == "all" and have:
+			tile.badge = "✦"
 		tile.dimmed = not Game.offline and qty == 0
 		tile.selected = not _pick.is_empty() and str(_pick.get("id", "")) == str(c.get("id", ""))
 		_tiles[str(c.get("id", ""))] = tile
@@ -315,11 +356,66 @@ func _render() -> void:
 		tile.zoomed.connect(func(t): _zoom(t.card))
 		_grid.add_child(tile)
 		shown += 1
-	_total.text = "%d card%s" % [shown, "" if shown == 1 else "s"]
+	var what: String = {"anim": "animated", "cover": "with covers"}.get(_look, "cards")
+	match _show:
+		"owned":
+			_total.text = "%d of %d %s" % [got, out_of, what]
+		"missing":
+			_total.text = "%d %s" % [shown, {"anim": "to animate", "cover": "without covers"}.get(_look, "to find")]
+		_:
+			_total.text = "%d %s" % [shown, what if _look == "anim" else ("card" if shown == 1 else "cards")]
 	if shown == 0:
-		var l := UI.label("No cards match \"%s\"" % _query.strip_edges() if _query.strip_edges() != "" else "No cards match these filters", 28, UI.MUTED, true)
-		_grid.add_child(l)
+		_grid.add_child(_nothing(got, out_of))
 	CardTile.cascade(_grid.get_children())
+
+
+## An empty grid: why, and the way on.
+func _nothing(got: int, out_of: int) -> Control:
+	var col := VBoxContainer.new()
+	col.custom_minimum_size = Vector2(1270, 0)
+	col.add_theme_constant_override("separation", 14)
+	var gap := Control.new()
+	gap.custom_minimum_size = Vector2(0, UI.low(150, 90))
+	col.add_child(gap)
+	var head := "NO CARDS MATCH THESE FILTERS"
+	var text := ""
+	var act := []   # [the button's words, what it shows]
+	if _query.strip_edges() != "" and out_of == 0:
+		head = "NO CARDS MATCH \"%s\"" % _query.strip_edges().to_upper()
+	elif out_of > 0 and _show == "missing":
+		head = {"anim": "YOU HAVE ALL OF THESE ANIMATED", "cover": "THESE ALL HAVE A COVER"}.get(_look, "YOU HAVE ALL OF THESE")
+	elif out_of > 0 and got == 0:
+		match _look:
+			"anim":
+				head = "NONE ANIMATED YET"
+				text = "Any card you own can be made to move, for good: pick it and craft its animated version for Dust, or look for it in the Shop's ANIMATED for Contraband."
+				act = ["SEE THE ANIMATED CARDS", "missing"]
+			"cover":
+				head = "NO COVERS YET"
+				text = "A cover is a card's picture printed another way: noir, pencils, newsprint and more. Pick a card you own, then press COVERS under it. Some achievements and clan mastery levels give one free."
+				act = ["PICK A CARD", "missing"]
+			_:
+				head = "NONE OF THESE YET"
+				text = "Hover a card to see how to get it."
+				act = ["SEE THEM", "missing"]
+	var h := UI.label(head, 36, UI.GOLD, true)
+	h.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	col.add_child(h)
+	if text != "":
+		var t := UI.label(text, 23, Color(0.86, 0.86, 0.95))
+		t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		t.custom_minimum_size = Vector2(860, 0)
+		t.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		col.add_child(t)
+	if not act.is_empty():
+		var b := UI.button(act[0], func():
+			_show = act[1]
+			_sync_chips()
+			_render(), Vector2(400, 62), UI.GOLD)
+		b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		col.add_child(b)
+	return col
 
 
 static func _rarest_first(a: Dictionary, b: Dictionary) -> bool:
@@ -349,7 +445,9 @@ func _covers(c: Dictionary) -> void:
 	var id := str(c.get("id", ""))
 	CoverPicker.open(self, c, _have(c)).changed.connect(func():
 		var tile = _tiles.get(id)
-		if is_instance_valid(tile):
+		if _look == "cover":
+			_render()   # (one more with a cover, or shown in another)
+		elif is_instance_valid(tile):
 			(tile as CardTile).recover()
 		_detail_id = "-"
 		_show_detail(c))
@@ -416,7 +514,7 @@ func _show_detail(c: Dictionary) -> void:
 		_anim_label(flip)
 		looks.add_child(flip)
 	if not Game.offline and not Game.variants.is_empty() and not CardDB.get_card(id).get("token", false):
-		var worn := Game.cover_of(c)
+		var worn := str(Game.covers.get(id, ""))
 		var free := CoverPicker.free_for(c).size()
 		var b := UI.button("COVERS  ·  %s" % UI.CoverLook.title(worn).to_upper() if worn != "" else ("COVERS  ·  %d FREE" % free if free > 0 and int(c.get("quantity", 0)) > 0 else "COVERS"),
 			_covers.bind(c), Vector2(222, 42), Color(str(UI.CoverLook.style(worn).get("color", "#ffd060"))) if worn != "" or free > 0 else UI.BLUE)

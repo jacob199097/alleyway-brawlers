@@ -37,7 +37,7 @@ const CLEARED = {
     player_daily_quests: 'daily quests', player_quest_claims: 'quest claims',
     player_counters: 'achievement counters', player_achievements: 'achievements',
     clan_mastery: 'clan mastery records', weekly_challenge_wins: 'weekly challenge wins',
-    card_veterans: 'veteran card records', animated_cards: 'animated cards', variant_cards: 'variant covers',
+    card_veterans: 'veteran card records', animated_cards: 'animated cards', variant_cards: 'variant covers', variant_tokens_used: null,
     crew_influence: 'crew scores', crew_claims: 'crew payouts',
     crew_battles: 'crew battles', crew_battle_attacks: 'crew battle attacks', crew_battle_claims: 'crew battle payouts', crew_battle_weeks: null,
     territory_influence: 'turf map scores', territory_claims: 'turf map payouts',

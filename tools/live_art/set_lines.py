@@ -3,6 +3,7 @@
   python tools/live_art/set_lines.py <file> ...     (the words are explained in the data file's _about)
 """
 import json, os, re, subprocess, sys
+import burn
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 DATA = os.path.join(ROOT, 'godot', 'data', 'live_art.json')
@@ -30,6 +31,13 @@ def problem(line):
                     pals.add(x)
                 elif x not in ('behind', 'front', 'tucked', 'out', 'flip') and not re.match(r'^(a-?\d+|x\d*\.?\d+|z\d*\.?\d+)$', x):
                     return f'{v}: {x}?'
+        elif v == 'burn':
+            n['z'] += any(re.match(r'^a-?\d+$', x) for x in words)
+            if len(nums) != 4:
+                return f'burn: {len(nums)} numbers'
+            for x in words:
+                if x not in burn.KINDS and x != 'far' and not re.match(r'^(a-?\d+|x\d*\.?\d+)$', x):
+                    return f'burn: {x}?'
         elif v in ZONES:
             n['z'] += 1
             if len(nums) not in ({'flow': (6,), 'scroll': (6,)}.get(v, (5,))):
