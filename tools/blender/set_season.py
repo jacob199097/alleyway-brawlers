@@ -679,6 +679,7 @@ def santa_hat(s, q, k=1.0):
 
 
 def alley_winter(s, e):
+    f.alive(e)
     for x, y, h in ((3.15, 9.3, 3.3), (-2.75, 6.3, 2.5), (2.9, 20.5, 4.2)):
         fir(h)(s, T(x, y, 0.02))
         e.take(Vector((x, y, 0.2)), h * 0.42)
@@ -687,7 +688,6 @@ def alley_winter(s, e):
         e.take(Vector((x, y, 0.2)), 0.6)
     nutcracker(s, T(-3.35, 5.35, 0.02) @ Matrix.Scale(1.25, 4))
     nutcracker(s, T(-3.35, 7.1, 0.02) @ Matrix.Scale(1.25, 4))
-    santa_hat(s, T(-2.92, -1.30, 0.78) @ RZ(0.42) @ Matrix.Scale(1.35, 4) @ T(0, -0.045, 0.395) @ RX(-0.12))    # (the cat's)
     for x, y, z, k in ((-2.62, -1.08, 0.78, 0.85), (-3.62, 1.95, 1.43, 1.2), (3.62, 3.6, 1.53, 1.2), (-1.75, -2.75, 0, 1.5), (-1.40, -2.35, 0, 1.1), (-2.05, -2.30, 0, 1.2), (1.95, -3.7, 0, 1.4), (1.75, -3.25, 0, 1.0)):
         present(k)(s, T(x, y, z) @ RZ(s.r.uniform(0, 3)))
         e.take(Vector((x, y, z + 0.1)), 0.2 * k)
@@ -713,6 +713,7 @@ def alley_winter(s, e):
 
 
 def alley_halloween(s, e):
+    f.alive(e)
     for x, y, k in ((1.62, 5.4, 1.5), (-2.55, 6.3, 1.4), (2.9, 9.4, 1.6), (-1.75, -2.6, 1.0), (2.0, 15.5, 1.5)):
         patch(s, T(x, y, 0.02) @ Matrix.Scale(k, 4))
         e.take(Vector((x, y, 0.2)), 0.5 * k)

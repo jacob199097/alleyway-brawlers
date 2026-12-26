@@ -23,6 +23,8 @@ const REELS := {"pic": ".webp", "back": "_b.webp", "lamps": "_l.webp", "marks": 
 const OVER := 1.10                   # how much more than the screen the picture shows (render_arena.py's)
 const SHAPE := 2.2                   # and how wide it is for its height
 const LEAN := Vector2(0.42, 0.24)    # how far the camera goes with the mouse, metres
+const PACED := 3                     # from this step on (_ease_off) it's drawn so many times a second, whatever the rest of the game does
+const PACE := [40.0, 30.0, 30.0, 20.0, 15.0]
 const LIGHTS := 8                    # how many can light it up at once (film3d.gdshader's burst): blows and touches, and what it does by itself
 
 signal shown
@@ -46,6 +48,12 @@ var _up := false
 var _film: Array = []                # its materials, when it's been filmed: [what stands, what moves, and the props']
 var _bursts: Array = []              # light thrown for a moment: [where, colour, how bright]
 var _was_lit := false                # there was some a moment ago
+var _best: Array = []                # as fine as it gets: [how fine, its edges, when it's drawn]
+var _least := 0                      # the step it began at, and never goes above
+var _due := 0.0                      # when it's drawn next, if it isn't every time
+var _spare := 0.0                    # for how long there's been time to spare
+var _rest := 20.0                    # how much of that it takes to go up a step again
+var _tried := false                  # it has just gone up one, to see
 var _puff_scale := 1.0               # how big what a click sets off is (a whole city's: turf_3d.gd)
 
 
@@ -105,10 +113,10 @@ func _build() -> void:
 	_grade = ShaderMaterial.new()
 	_grade.shader = preload("res://shaders/arena3d.gdshader")
 	material = _grade
+	_best = [_fine, _view.msaa_3d, _view.render_target_update_mode]
 	# (a graphics chip that's part of the processor starts with the lighter picture)
 	if RenderingServer.get_video_adapter_type() == RenderingDevice.DEVICE_TYPE_INTEGRATED_GPU:
-		for i in 3:
-			_softer()
+		_ease_to(3)
 
 
 func _dress(about: Dictionary) -> void:
@@ -355,38 +363,65 @@ func _process(delta: float) -> void:
 			m.set_shader_parameter("gust", _gust * Game.flash_level())
 
 
-## A computer that can't keep up: a softer picture, no shadows, and at last a still one.
+## A computer that can't keep up: a lighter picture, a step at a time, and one drawn less often (who's there was filmed twelve times a second as it
+## is). It never stops: nothing in it may freeze, whatever the computer. When there's time to spare again it goes back up a step to see; if that was
+## too much, it's longer before it tries the next time.
 func _ease_off(_delta: float) -> void:
 	var took := _took()
-	if _t < 3.0 or _eased >= 5 or Engine.max_fps in range(1, 40):
+	if _eased >= PACED:
+		_due -= took
+		if _due <= 0.0:
+			_due = maxf(0.0, _due + 1.0 / PACE[_eased - PACED])
+			_view.render_target_update_mode = SubViewport.UPDATE_ONCE
+	if _t < 3.0:
 		return
 	_slow = lerpf(_slow, took, 0.02)
 	_looked += 1
-	if _looked >= 120 and _slow > 1.0 / 50.0:
-		_softer()
+	if _looked < 120:
+		return
+	var enough := _enough()
+	if _slow > enough and _eased < PACED + PACE.size() - 1:
+		_rest = minf(_rest * 3.0, 600.0) if _tried else _rest       # (up here was too much, then)
+		_tried = false
+		_ease_to(_eased + 1)
+	elif _slow > enough * 0.92:
+		_spare = 0.0
+	else:
+		_spare += took
+		if _tried and _spare > 10.0:
+			_tried = false
+		if _spare > _rest and _eased > _least:
+			_tried = true
+			_ease_to(_eased - 1)
 
 
-func _softer() -> void:
-	_eased += 1
+## How long a picture may take: a fiftieth of a second, or what the screen, or the game's own limit, makes of it.
+func _enough() -> float:
+	var hz := DisplayServer.screen_get_refresh_rate()
+	var most := 1.0 / 50.0
+	if hz > 20.0:
+		most = maxf(most, 1.2 / hz)
+	return maxf(most, 1.2 / Engine.max_fps) if Engine.max_fps > 0 else most
+
+
+func _ease_to(level: int) -> void:
+	if _eased == 0:
+		_least = level if _t < 3.0 else 0          # (where it began: it needn't try for more)
+	_eased = level
 	_looked = 0
-	_slow = 1.0 / 60.0
-	match _eased:
-		1:
-			_fine = 1.0
-			_resized()
-		2:
-			_view.msaa_3d = Viewport.MSAA_2X
-			if _lens:
-				_lens.set_shader_parameter("taps", 8)
-				_lens.set_shader_parameter("shade", 0.0)
-		3:
-			_fine = 0.66
-			_resized()
-		4:
-			_key.shadow_enabled = false
-			_view.msaa_3d = Viewport.MSAA_DISABLED
-		5:
-			_view.render_target_update_mode = SubViewport.UPDATE_ONCE
+	_spare = 0.0
+	_slow = _enough() * 0.84
+	var fine := float(_best[0]) if level < 1 else 1.0 if level < 5 else 0.66 if level < 7 else 0.5
+	if fine != _fine:
+		_fine = fine
+		_resized()
+	_view.msaa_3d = _best[1] if level < 2 else Viewport.MSAA_2X if level < 4 else Viewport.MSAA_DISABLED
+	_key.shadow_enabled = level < 4
+	if _lens:
+		_lens.set_shader_parameter("taps", 8 if level >= 2 else 22)
+		_lens.set_shader_parameter("shade", 0.0 if level >= 2 else 1.0)
+	_view.render_target_update_mode = _best[2] if level < PACED else SubViewport.UPDATE_ONCE
+	_due = 0.0
 
 
 # ── The fight ────────────────────────────────────────────────────────────────

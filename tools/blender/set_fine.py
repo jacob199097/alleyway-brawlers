@@ -2330,6 +2330,7 @@ def room_pack(s, e):
 
 @own
 def room_alley(s, e):
+    # (its cat, pigeons and rat: alive(), below)
     e.lamps([(-5.0, 1.5, 3.4, "ff60a0", 60), (5.4, 1.0, 3.4, "60a0ff", 60)])
     e.runs(16, S("plates", "54545e"), 0.045, ("brick",), (1.2, 4.0), 0.55, S("plates", "2c2c34"), bends=2)
     e.runs(20, S("plaster", "1c1c22"), 0.014, ("brick",), (1.0, 3.4), 0.35, S("plates", "6c6c74"), bends=3)
@@ -2349,8 +2350,15 @@ def room_alley(s, e):
     e.put(30, 0.22, RUBBISH, where=aside(1.3))
     e.put(12, 0.24, bricks(), where=aside(1.7), nook=0.1)
     e.put(30, 0.13, weeds(), where=aside(1.6), nook=0.1)
-    e.put(4, 0.24, rat, where=aside(1.2))
-    e.put(9, 0.17, pigeon, "ledge", z=(0.6, 6.0))
+    e.put(3, 0.24, rat, where=aside(2.6))
+    alive(e)
+    e.put(6, 0.17, pigeon, "ledge", z=(0.6, 6.0))
+
+
+def alive(e):
+    """The places of the alley's own cat, pigeons and rat (clips.py STAY): nothing else goes there, or in front of them."""
+    for x, y, z, r in ((-2.90, -1.42, 0.90, 0.60), (2.45, -3.15, 0.75, 0.75), (1.4, -1.5, 0.1, 0.9), (1.35, -2.45, 0.1, 0.55), (1.25, -3.1, 0.1, 0.5)):
+        e.take(Vector((x, y, z)), r)
 
 
 @own

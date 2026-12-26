@@ -1,5 +1,15 @@
 [
     {
+        "version": "0.9.213",
+        "notes": [
+            "Fixed the arena freezing in the middle of a match. On a computer that couldn't keep up, everything behind the cards stopped for good: now it's drawn a little less often instead, and never stops.",
+            "Every arena has its own crowd in every season: twitching scientists in the lab, robed stargazers, prospectors, monks by the lava, card sharps and more.",
+            "All the menus' rooms are lived in: bidders and an auctioneer in the auction house, boxers in the locker room, a crowd at the leaderboard, a ring of people round the fight while you wait for a match.",
+            "The alley has its regulars: a ginger cat that washes behind its ears, pigeons at what's left of a pizza, and a rat with a crust. The cat has a hat on for winter.",
+            "There's a cat in the stockroom too. It watches your packs, and jumps when a good one goes off."
+        ]
+    },
+    {
         "version": "0.9.212",
         "notes": [
             "Animals have moved into the 3D arenas: rats along the alley's walls, gulls and crabs on the Docks, penguins and a fox on the Frozen Lake, salamanders by the lava, clockwork mice in the tower. Birds fly up when a big hit lands, and come back when it's quiet.",

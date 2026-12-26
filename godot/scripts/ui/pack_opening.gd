@@ -68,6 +68,10 @@ var _pack_whole: TextureRect
 var _pack_mat: ShaderMaterial
 var _pack_glow: TextureRect
 var _lean := Vector2.ZERO         # the room behind goes a little with the mouse
+var _cat := {}                    # its cat (data/clips.json, "bg_pack"): it watches the pack, and gets a fright when that goes off
+var _cat_f := 0.0                 # which of its frames
+var _cat_was := -1
+var _cat_sheet := ""              # (their picture, on its way)
 var _strip: TextureRect
 var _body: TextureRect
 var _seam: TextureRect
@@ -131,6 +135,7 @@ func _ready() -> void:
 	if room:
 		_stage_mat.set_shader_parameter("room", room)
 		_stage_mat.set_shader_parameter("furnished", 1.0)
+		_cat_in()
 	_bg.material = _stage_mat
 	_bg.modulate.a = 0.0
 	add_child(_bg)
@@ -168,7 +173,56 @@ func _ready() -> void:
 		create_tween().tween_method(func(v: float): AudioServer.set_bus_volume_db(bus, v), _music_db, _music_db - 10.0, 0.6)
 
 
+## The stockroom's cat takes its place (not on a phone, which doesn't have it, nor with the battery saver on).
+func _cat_in() -> void:
+	const SHEET := "res://assets/film/bg_pack_q.webp"
+	if Game.battery_saver() or not ResourceLoader.exists(SHEET):
+		return
+	var all = JSON.parse_string(FileAccess.get_file_as_string("res://data/clips.json"))
+	var known: Dictionary = all.get("bg_pack", {}) if all is Dictionary else {}
+	var who: Array = known.get("stay", {}).get("who", [])
+	if who.is_empty() or who[0].get("acts", []).size() < 2:
+		return
+	_cat = {"frames": who[0].frames, "calm": int(who[0].acts[0]), "of": known.of, "on": known.stay.sheet, "fps": float(known.stay.fps)}
+	_cat_sheet = SHEET
+	ResourceLoader.load_threaded_request(SHEET)
+
+
+## It goes on with what it does.
+func _cat_on_with(delta: float) -> void:
+	if _cat_sheet != "":
+		if ResourceLoader.load_threaded_get_status(_cat_sheet) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			return
+		var sheet = ResourceLoader.load_threaded_get(_cat_sheet)
+		_cat_sheet = ""
+		if not sheet is Texture2D:
+			_cat = {}
+			return
+		_stage_mat.set_shader_parameter("cat", sheet)
+	var before := _cat_f
+	_cat_f += delta * _cat.fps
+	if (before < _cat.calm and _cat_f >= _cat.calm) or _cat_f >= _cat.frames.size():
+		_cat_f = 0.0
+	var i := int(_cat_f)
+	if i == _cat_was:
+		return
+	_cat_was = i
+	var q: Array = _cat.frames[i]
+	var of := Vector4(_cat.of[0], _cat.of[1], _cat.of[0], _cat.of[1])
+	var on := Vector4(_cat.on[0], _cat.on[1], _cat.on[0], _cat.on[1])
+	_stage_mat.set_shader_parameter("cat_at", Vector4(q[0], q[1], q[2], q[3]) / of)
+	_stage_mat.set_shader_parameter("cat_from", Vector4(q[4], q[5], q[6], q[7]) / on)
+
+
+## A bang: off the ground it goes.
+func _cat_fright() -> void:
+	if not _cat.is_empty():
+		_cat_f = float(_cat.calm)
+
+
 func _exit_tree() -> void:
+	if _cat_sheet != "":   # (asked for, and not taken yet)
+		ResourceLoader.load_threaded_get(_cat_sheet)
 	if _music_bus >= 0:
 		AudioServer.set_bus_volume_db(_music_bus, _music_db)
 
@@ -358,6 +412,8 @@ func _process(delta: float) -> void:
 	var m := (Game.pad.pointer(self) / size - Vector2(0.5, 0.5)).clamp(Vector2(-0.5, -0.5), Vector2(0.5, 0.5))
 	_lean = _lean.lerp(m * 0.03, 1.0 - exp(-3.0 * delta))
 	_stage_mat.set_shader_parameter("lean", _lean)
+	if not _cat.is_empty():
+		_cat_on_with(delta)
 	for k in _fx:
 		_post_mat.set_shader_parameter(k, _fx[k])
 	_post.visible = _fx.values().any(func(x): return x > 0.002)
@@ -562,6 +618,7 @@ func _open_up() -> void:
 	_confetti(mouth, [_clan_col, _tease, UI.GOLD, Color.WHITE], 110)
 	_sparkle(mouth, _tease, 70)
 	_stage_to(0.6, 0.15, 0.8)
+	_cat_fright()
 	if _foil:
 		_foil.drop(_tear_dir)
 	if _best >= 5:
@@ -971,6 +1028,7 @@ func _big_reveal(k: Dictionary) -> void:
 	_shockwave(at, 1.3)
 	_pulse("aberration", 12.0, 0.6)
 	_shake = maxf(_shake, 24.0)
+	_cat_fright()
 	if totem:
 		totem.knock(0.5)
 	_stage_mat.set_shader_parameter("pulse", 0.0)

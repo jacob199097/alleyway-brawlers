@@ -143,7 +143,7 @@ Everything 3D is built by scripts in `tools/blender` (Blender 5.3; each file's t
 | `set_cards.py` | What's in the rooms that's to do with cards: the game's real ones, packs, card backs and emblems, printed on things (`film.py`'s `Pic|...`), and the furniture they lie in (cases, binders, long boxes, easels, frames, belts, sofas). |
 | `render_veterans.py` | Veteran cards' metalwork: seven styles (`godot/data/veterans.json` says which clan wears which), each in bronze, steel and gold (`-- <folder> full [style[:tier]]`, about 35 s each, into `assets/veteran`). `tag`: the plate their KOs are counted on (`tag.webp`, `scripts/ui/ko_tag.gd`). |
 | `sways.py` | What moves by itself in an arena or a room: people shift their weight, cloth fills, leaves stir, lamps swing. The makers of those things say so as they make them (`@goes`, `mark` / `done`); `render_arena.py` / `render_rooms.py` film it as a map (`sway`: seconds each), `assets/film/<place>_s.png`, and the game moves the picture by it (`shaders/sway.gdshaderinc`). |
-| `cast.py`, `clips.py` | People who really move, in the arenas and the menus' rooms: `cast.py` has the jointed figure, its clothes, what it holds, how it walks (each foot stays where it's put), watches (`STANCE`, `CHEER`) and works (`work`: cooks, sweeps, deals, boxes, wipes a glass...); `clips.py` who does what where, and films it there frame by frame: `ARENAS` ("The arenas' people", below), `CLIPS` (who goes through a room) and `STAY` (who's there all the time: "People in the rooms"). |
+| `cast.py`, `clips.py` | People who really move, in the arenas and the menus' rooms: `cast.py` has the jointed figure, its clothes, what it holds, how it walks (each foot stays where it's put), watches (`STANCE`, `CHEER`) and works (`work`: cooks, sweeps, deals, boxes, wipes a glass...); `cast_cat.py`, `cast_bird.py` and `cast_rat.py` the alley's animals (each run alone photographs its own poses); `clips.py` who does what where, and films it there frame by frame: `ARENAS` ("The arenas' people", below), `CLIPS` (who goes through a room) and `STAY` (who's there all the time: "People in the rooms"). |
 | `render_ranks.py` | The ranked ladder's emblems, `assets/ranks/<rank>.png` (`-- <folder> full [rank]`). |
 | `render_contraband.py` | The bundles on the Contraband screen, `assets/contraband/<how much>.png` (`-- <folder> full [bundle]`). No prices in them: the server's (`backend/routes/shop.js`) are written by the game. |
 | `render_icons.py` | The small pictures of things: coins, Dust, trophies, a padlock... (256 pixels), and the gloves of Scissors Paper Rock (`rock paper scissors`, 512) |
@@ -164,7 +164,8 @@ board can be picked up and thrown (`arena_loose.gd`, `data/loose.json`): both pl
 both screens, turned about the board's middle. What's clicked and thrown goes to the other player as `mp:arena` (`backend/socket/arenaPlay.js` says what may be
 passed on, `near_match.gd` for nearby matches; co-op shares the clicks only, `coop:arena`). It's only for show: no rule knows of it. The turf map
 flies over its city (`scripts/ui/turf_3d.gd`), which is filmed the same way: its camera stands still and only its lens narrows, so one
-picture (8K) does for every zoom. `tests/arena_preview.tscn` takes pictures of all of it.
+picture (8K) does for every zoom. `tests/arena_preview.tscn` takes pictures of all of it. On a computer that can't keep up the arena gets lighter a step at a time and is drawn
+less often (`_ease_off`), but never stops moving: `tests/arena_ease_test.tscn` (on a real screen) looks at every step.
 
 To film an arena again (after changing its set, or for a new one):
 1. `blender --background --factory-startup --python tools/blender/render_arena.py -- <folder> 0.45 look <id>`: one small picture
@@ -213,7 +214,8 @@ they show whatever cards and packs are in `assets` that day. `tools/live_art/mak
 (shared by several screens). `tests/room_preview.tscn` photographs them, leaning (`MAPS=<folder>`: with the depth maps there, to judge new ones by).
 
 **People in the rooms.** Somebody walks through a room now and then, two spar in the yard, and others are there all the time: they tend the bar, mend a bike, sort the letters, box, bid, warm their
-hands, cheer (`scripts/ui/living_bg.gd`, twelve pictures a second; how those who watch move is `scripts/ui/watchers.gd`, shared with the arenas). Each frame was
+hands, cheer (`scripts/ui/living_bg.gd`, twelve pictures a second; the alley's cat, pigeons and rat are lines of `STAY` like anybody, with `cat`, `bird` or `rat` for what they do, and `set_fine.alive` keeps their places clear in every season; the cat in the
+stockroom is drawn by `pack_opening.gd` itself, as it jumps when a pack goes off; how those who watch move is `scripts/ui/watchers.gd`, shared with the arenas). Each frame was
 filmed where it happens, in the room's own light, and only the person, their shadow and their reflection cut out of it, so tables, fences and crates stand before
 them as they should. Flames and steam are drawn by `room.gdshader` (a room's `s.fires`, and `STEAM` in clips.py): the filmed picture has none, only `look` does. After changing a room, its seasons,
 or what's in `CLIPS` or `STAY` (`tools/blender/clips.py`):

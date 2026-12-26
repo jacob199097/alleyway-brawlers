@@ -13,6 +13,9 @@ import numpy as np
 from mathutils import Matrix, Vector
 
 import cast
+import cast_bird
+import cast_cat
+import cast_rat
 import develop
 import render_arena as ra
 
@@ -484,6 +487,7 @@ def bold(x, y, face, what, seed, colours, **more):
     return who(x, y, face, what, seed, crew=colours, **more)
 
 
+PILE = [(0.02, 0.135, 0.030), (0.100, 0.110, 0.022), (0.145, 0.030, -0.010), (0.160, -0.020, -0.090), (0.172, -0.070, -0.175), (0.170, -0.130, -0.205), (0.120, -0.180, -0.210), (0.060, -0.200, -0.208)]      # (down off it, and along the counter)
 STAY = {
     "social": [
         who(-0.55, 5.72, 8, "wipe 36", 601, {"L": "cup"}, z=0.0, top="d8d0c4", legs="1c1a20", apron="2c1c1c", shirt="d8d0c4", hem=0.90, sex=1, cut="bun"),
@@ -542,7 +546,18 @@ STAY = {
     ],
     "alley": [
         who(-3.18, 14.85, 68, "warm 40", 821, z=0.0, top="8c6428", legs="24242c", hem=0.50, hat="hood"), who(-2.55, 15.55, 8, "warm 40", 822, late=16, z=0.0, top="a88434", legs="1c1c24", hem=0.60, hat="beanie", hat_tint="24242c"),
+        {"cat": [("sitting", {"look": 8})], "at": (-2.90, -1.42, 0.78), "face": 24, "big": 1.42},
+        # (what's left of the pizza, in the gap between the menu's signs; and one on the crate, above all that)
+        {"bird": [("pecking", {"n": 156, "way": ((0, 0, 0, 0), (62, 0, 0, 0), (84, -0.10, 0.03, 20), (128, -0.10, 0.03, 20), (150, 0, 0, 0)), "pecks": (10, 16, 22, 46, 52, 94, 100, 116), "looks": ((28, 0), (30, 38), (38, 38), (40, -30), (44, 0), (104, 0), (106, -44), (111, 0))})],
+         "at": (1.53, -1.29, 0.0), "face": -24, "big": 1.30},
+        {"bird": [("pecking", {"n": 132, "way": ((0, 0, 0, 0), (70, 0, 0, 0), (76, -0.13, -0.10, -26), (92, -0.13, -0.10, -26), (118, 0, 0, 0)), "pecks": (6, 24, 30, 36, 60, 122), "looks": ((10, 0), (12, -40), (18, 24), (22, 0), (42, 0), (44, 46), (54, 46), (57, 0), (78, 0), (80, 52), (90, 52), (93, 0)), "shoo": 69})],
+         "at": (1.10, -1.52, 0.0), "face": 84, "big": 1.25, "own": {"kind": "brown"}},
+        {"bird": [("perched", {"look": -14})], "at": (2.24, -2.92, 0.70), "face": -20, "big": 1.25},
+        {"rat": [("nibbling", {"way": ((0, 0, 0, 0), (98, 0, 0, 0), (107, 0.19, 0.17, 128), (138, 0.19, 0.17, 128), (142, 0.19, 0.17, 300), (151, 0, 0, 360), (167, 0, 0, 360))})], "at": (1.22, -2.52, 0.0), "face": -14, "big": 1.35},
         who(-1.95, 14.35, -76, "talk 48", 823, z=0.0, top="3c3448", legs="16161c", hem=0.84, hat="cap", hat_tint="a83038"), who(2.62, 9.8, -66, "phone hold", 824, {"R": "phone"}, z=0.0, top="2c5c5c", legs="1c1c28", sex=1, cut="bob", hem=0.56),
+    ],
+    "pack": [                                                                 # (on the takings: its eyes on the pack, till that goes off; pack_opening.gd)
+        {"cat": [("watching", {"look": -42, "up": 14}), ("fright", {"look": -42, "up": 14})], "at": (1.80, -2.985, 1.203), "face": -18, "big": 1.0, "own": {"tail": PILE, "coat": "cream", "collar": "2c5cb0", "eyes": "58b0d8"}},
     ],
     "rooftop": [
         who(1.25, 7.30, 188, "talk 48", 841, z=0.0, top="4c2c34", legs="1c1c28", hem=0.84), who(1.98, 7.34, 164, "nod 48", 842, z=0.0, top="8c4c28", legs="16161c", hem=0.56, sex=1, cut="bun"),
@@ -673,12 +688,38 @@ class Body:
         return [v[j].co for j in range(0, len(v), 7)]
 
 
+BEASTS = {"cat", "bird", "rat"}
+
+
+class Tom:
+    """A cat there (cast_cat.py), a bird (cast_bird.py) or a rat (cast_rat.py). cat, bird, rat: what it does (ACTS), one thing after the other; own: its coat, collar, tail, or what kind;
+    at, face: as the people's; big: how much of one."""
+    walks = False
+
+    def __init__(self, c, season):
+        if "bird" in c:
+            self.a = cast_bird.Bird(**{**c.get("own", {}), **({"kind": "crow"} if season == "halloween" else {})})
+        elif "rat" in c:
+            self.a = cast_rat.Rat(**{**c.get("own", {}), **({"kind": "black"} if season == "halloween" else {})})
+        else:
+            self.a = cast_cat.Cat(**{**c.get("own", {}), **({"scarf": "a83038", "hat": "b82430"} if season == "winter" else {"coat": "black", "collar": "e07820", "eyes": "ffb020"} if season == "halloween" else {})})
+        kind, by = next((k, m) for k, m in (("bird", cast_bird), ("rat", cast_rat), ("cat", cast_cat)) if k in c)
+        acts = [by.ACTS[act](**how) for act, how in c[kind]]
+        self.poses, self.acts = [p for act in acts for p in act], [len(act) for act in acts]
+        self.q = Matrix.Translation(c["at"]) @ Matrix.Rotation(math.radians(c["face"]), 4, "Z") @ Matrix.Scale(c.get("big", 1.0), 4)
+
+    show, index, corners = Body.show, Body.index, Body.corners
+
+    def stand(self, i):
+        self.a.stand(self.poses[i], self.q)
+
+
 class Folk:
     """Everybody in an arena."""
 
     def __init__(self, list_, season):
         self.list = list_
-        self.who = [Vehicle(VEHICLES[c["drive"]]) if "drive" in c else Body(c, season) for c in list_]
+        self.who = [Vehicle(VEHICLES[c["drive"]]) if "drive" in c else Tom(c, season) if BEASTS & c.keys() else Body(c, season) for c in list_]
         for i, w in enumerate(self.who):
             w.index(7 + i)
         self.stand_by(False)
@@ -983,8 +1024,8 @@ def arena(name, folk_, got, table, base, look, out, w, h, fine, quick=False, roo
             e.update(kind="drive", secs=c["secs"], wait=list(c["wait"]), ride=[round(t, 4) for t in d["ride"]], to=g_(d["to"]))
         elif "way" in c:
             e.update(kind="walk", wait=list(c["wait"]), fars=[round(v, 2) for v in d["fars"]])
-        elif "work" in c:
-            e.update(kind="round")
+        elif "work" in c or BEASTS & c.keys():
+            e.update(kind="round", **({"acts": d["w"].acts} if len(getattr(d["w"], "acts", ())) > 1 else {}))
         else:
             e.update(kind="reel", calm=cast.CALM)
         # (a frame nobody's to be seen in is the one before it)

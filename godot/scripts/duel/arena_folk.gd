@@ -174,7 +174,7 @@ func _show(w: Dictionary, f: int, on := Vector3.ZERO) -> void:
 # ── What they do ─────────────────────────────────────────────────────────────
 
 func _process(delta: float) -> void:
-	if _arena._eased >= 5 or not _arena._up:         # (a computer that can't keep up has a still picture)
+	if not _arena._up:
 		return
 	_t += delta
 	lights.clear()

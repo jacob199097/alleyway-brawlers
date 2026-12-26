@@ -357,7 +357,7 @@ func _stir(where: Vector3, reach: float, power: float) -> void:
 # ── What it looks like ───────────────────────────────────────────────────────
 
 func _puff(kind: String, where: Vector3, k := 1.0) -> void:
-	if _bursts >= MOST or _arena._eased >= 5 or Game.arena_level() < 0.3:
+	if _bursts >= MOST or _arena._eased >= 7 or Game.arena_level() < 0.3:
 		return
 	var f: Dictionary = PUFFS[kind]
 	var p := CPUParticles3D.new()

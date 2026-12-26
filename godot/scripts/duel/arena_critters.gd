@@ -344,7 +344,7 @@ func _landings(w: Dictionary) -> Array:
 # ── What they do ─────────────────────────────────────────────────────────────
 
 func _process(delta: float) -> void:
-	if _arena._eased >= 5 or not _arena._up or _them.is_empty():
+	if not _arena._up or _them.is_empty():
 		return
 	delta = minf(delta, 0.1)
 	_t += delta

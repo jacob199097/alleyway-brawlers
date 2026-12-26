@@ -15,6 +15,10 @@ uniform float aspect = 1.7777778;
 uniform sampler2D room : filter_linear_mipmap, repeat_disable;
 uniform float furnished = 0.0;   // 1: there is a room
 uniform vec2 lean = vec2(0.0);   // the mouse
+// The stockroom's cat (tools/blender/clips.py STAY "pack"), every frame of it cut out: where this one goes in the picture (x, y, wide, high, of 1), and where it is on the sheet
+uniform sampler2D cat : filter_linear, repeat_disable;
+uniform vec4 cat_at = vec4(0.0);
+uniform vec4 cat_from = vec4(0.0);
 
 float hash(vec2 p) {
 	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
@@ -36,7 +40,13 @@ void fragment() {
 	float haze = noise(p * 2.6 + vec2(TIME * 0.035, -TIME * 0.025)) * 0.6 + noise(p * 6.5 - vec2(TIME * 0.06, 0.0)) * 0.4;
 	col += glow_color.rgb * glow * (exp(-r * 2.3) * 0.5 + haze * 0.07 * exp(-r * 1.1));
 	if (furnished > 0.5) {
-		vec3 there = texture(room, (UV - 0.5) / 1.05 + 0.5 + lean).rgb;
+		vec2 at = (UV - 0.5) / 1.05 + 0.5 + lean;
+		vec3 there = texture(room, at).rgb;
+		vec2 q = (at - cat_at.xy) / max(cat_at.zw, vec2(1e-5));
+		if (cat_at.z > 0.0 && q.x > 0.0 && q.y > 0.0 && q.x < 1.0 && q.y < 1.0) {
+			vec4 k = textureLod(cat, cat_from.xy + q * cat_from.zw, 0.0);
+			there = mix(there, k.rgb, k.a);
+		}
 		vec3 light = mix(vec3(dot(glow_color.rgb, vec3(0.3, 0.6, 0.1))), glow_color.rgb, 0.8) * glow * 2.1 * exp(-r * 0.75)
 			+ ray_color.rgb * rays * 0.9 * exp(-r * 0.9) + vec3(0.13, 0.12, 0.19);
 		light *= 0.94 + 0.12 * noise(vec2(TIME * 1.7, 3.0));   // (it isn't quite steady)

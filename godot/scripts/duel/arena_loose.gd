@@ -216,9 +216,9 @@ func _room(tint: Color) -> Environment:
 	return env
 
 
-## What lies still has changed: its picture's drawn again (the 3D arena does so by itself, unless it's had to stop).
+## What lies still has changed: its picture's drawn again (the 3D arena does so by itself).
 func _draw_lying() -> void:
-	if _lying or _arena._eased >= 5:
+	if _lying:
 		_world.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 
