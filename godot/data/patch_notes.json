@@ -1,5 +1,15 @@
 [
     {
+        "version": "0.9.215",
+        "notes": [
+            "25 new Nebula cards. Caelix, the Starcaller, Skreel, the Riftblade and Mourn, the Soulkeeper each climb from level 1 to 3; Umbra, Grix, Thrax, Cragmaw and DS-606 join the brawl; and the Void Leviathan is a new Legendary that grows with everything it eats.",
+            "There are ten new Nebula Hustles and Ambushes among them, from Wormhole and Starstorm to Jaws of the Void. All 25 have an animated version.",
+            "Six new variant covers. Comic Book: heavy inks, flat colour and dots, in a panel of its own. Pop Art: loud flat inks and big dots. Street Mural: sprayed on the alley's own bricks. Stained Glass: tilt it, and the light behind it moves. Woodblock: a few old inks, with the block's grain in them. And Prismatic, cut foil that's never sold, only earned.",
+            "More ways to a free cover: Mastery 2 with a clan gives a Comic Book one and Mastery 9 a Street Mural, and more achievements come with one. What you'd already reached counts. There's a new achievement for owning 25 covers.",
+            "Pickpocket, the Pirates' card, is called Picaroon now. There was a Neutral card by the same name."
+        ]
+    },
+    {
         "version": "0.9.214",
         "notes": [
             "Fire on animated cards has been redone. The flames painted in the picture are what moves now: they flicker, lean and throw light, instead of others being drawn over them.",

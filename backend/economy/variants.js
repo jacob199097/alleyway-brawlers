@@ -2,7 +2,7 @@
 
 /**
  * VARIANT COVERS
- * A card's picture printed another way: noir, pencils, newsprint, blacklight, gold foil. The styles, their prices and which
+ * A card's picture printed another way: a comic book, noir, pencils, stained glass, gold foil... The styles, their prices and which
  * mastery levels give one are in godot/data/variants.json, which the game reads too; the printing itself is a shader, so
  * every card (new ones too) can have every cover. A player's copies of a card wear the cover they put on it, in their
  * collection and in their matches (both players see it: the match profiles' `covers`). Only a look.

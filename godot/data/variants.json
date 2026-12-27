@@ -1,14 +1,20 @@
 {
 	"_about": "Variant covers: a card's picture printed another way (scripts/ui/cover_look.gd, shaders/card_cover.gdshaderinc: `n` is the look there), read by the game and the server (backend/economy/variants.js). styles: buy: sold for Contraband (else only earned). price: by the card's rarity. A cover that's sold for Contraband can also go with its card in the auction house (backend/economy/auction.js); an earned-only one can't. featured: how many are in the shop a day, at how much off. mastery: what a clan's mastery level gives, for a card of that clan. Achievements give theirs as reward.cover (backend/economy/achievements.js).",
 	"styles": {
+		"comic": {"n": 6, "name": "Comic Book", "about": "Heavy inks, flat colour and dots, in a panel of its own.", "buy": true, "color": "#ffd23c"},
 		"noir": {"n": 1, "name": "Noir", "about": "Black and white, with the clan's colour left in.", "buy": true, "color": "#d8d8e0"},
 		"sketch": {"n": 2, "name": "Pencils", "about": "The artist's page, before the inks went on.", "buy": true, "color": "#e6dcc4"},
 		"newsprint": {"n": 3, "name": "Newsprint", "about": "Four inks on cheap paper, a little out of line.", "buy": true, "color": "#f0b85a"},
+		"pop": {"n": 7, "name": "Pop Art", "about": "Loud flat inks and big dots, straight off a gallery wall.", "buy": true, "color": "#ff4a94"},
+		"mural": {"n": 8, "name": "Street Mural", "about": "Sprayed on the alley's own bricks. Some of it ran.", "buy": true, "face": true, "color": "#e07a4a"},
+		"glass": {"n": 9, "name": "Stained Glass", "about": "Leaded glass: tilt it, and the light behind it moves.", "buy": true, "face": true, "color": "#6ac8ff"},
+		"woodblock": {"n": 10, "name": "Woodblock", "about": "A few old inks, with the block's grain in them.", "buy": true, "color": "#e0a878"},
 		"blacklight": {"n": 4, "name": "Blacklight", "about": "A poster that glows in the dark.", "buy": true, "color": "#c060ff"},
-		"foil": {"n": 5, "name": "Gold Foil", "about": "Stamped in gold. Never sold: only earned.", "buy": false, "color": "#ffd060"}
+		"foil": {"n": 5, "name": "Gold Foil", "about": "Stamped in gold. Never sold: only earned.", "buy": false, "color": "#ffd060"},
+		"prism": {"n": 11, "name": "Prismatic", "about": "Cut foil that breaks the light up. Never sold: only earned.", "buy": false, "color": "#9affe0"}
 	},
 	"price": {"1": 80, "2": 120, "3": 200, "4": 350, "5": 600},
 	"featured": 6,
 	"off": 0.25,
-	"mastery": {"4": "newsprint", "7": "noir", "10": "foil"}
+	"mastery": {"2": "comic", "4": "newsprint", "7": "noir", "9": "mural", "10": "foil"}
 }

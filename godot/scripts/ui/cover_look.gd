@@ -4,6 +4,7 @@
 extends RefCounted
 
 static var _data := {}
+static var _faces := {}
 
 
 static func data() -> Dictionary:
@@ -22,6 +23,18 @@ static func title(id: String) -> String:
 	return str(style(id).get("name", id.capitalize()))
 
 
+## Where the face is in this card's picture (data/comic.json: across, down, how tall), or nothing.
+static func face(card: Dictionary) -> Vector3:
+	if _faces.is_empty():
+		var d = JSON.parse_string(FileAccess.get_file_as_string("res://data/comic.json"))
+		_faces = d.get("faces", {}) if d is Dictionary else {"": []}
+	for k in ["art_url", "cardId", "id"]:
+		var f = _faces.get(str(card.get(k, "")), [])
+		if f is Array and f.size() == 3:
+			return Vector3(f[0], f[1], f[2])
+	return Vector3.ZERO
+
+
 ## Puts a cover on a card's material (UI.card_material); "" takes it off. card: the card, or any dict with its id.
 static func apply(m: ShaderMaterial, id: String, card: Dictionary) -> void:
 	if m == null:
@@ -36,3 +49,4 @@ static func apply(m: ShaderMaterial, id: String, card: Dictionary) -> void:
 			clan = str(CardDB.get_card(str(card[k])).get("clan", ""))
 	var c: Color = (CardDB.clan(clan).get("color", Color("#ff3a4c")) as Color)
 	m.set_shader_parameter("cover_tint", Color.from_hsv(c.h, clampf(c.s * 1.25, 0.72, 1.0), 1.0))      # (as strong as an ink)
+	m.set_shader_parameter("cover_face", face(card) if look.get("face", false) else Vector3.ZERO)

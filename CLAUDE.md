@@ -155,10 +155,10 @@
   (every number at its top: attacks, stars, pay), `screens/crew_battle.gd`, `ui/crew_clash.gd` (the two badges). An attack is a match against a rival
   member's own deck, played by the CPU (`onlineMatch.js`, mode `cpu_crew`); online wins over a rival's member take a star too. An attack is written down as it
   starts, so quitting loses it; one lost with the server is given back.
-- Variant covers (a card's picture printed another way: noir, pencils, newsprint...): styles, prices and which mastery level gives one in
+- Variant covers (a card's picture printed another way: a comic book, noir, stained glass...): styles, prices and which mastery level gives one in
   `godot/data/variants.json`, read by both sides; `backend/economy/variants.js` (bought for Contraband, or a free cover from a mastery level or an achievement's
   `reward.cover`), the printing `card_cover.gdshaderinc`, the look `ui/cover_look.gd`, choosing one `ui/cover_picker.gd` (the Card Library). A new style: its
-  line in the data and its look in the shader; every card has it at once. In a match both players see them (the profiles' `covers`).
+  line in the data and its look in the shader (`face`: true when it needs to know where the card's face is); every card has it at once; pictures: `tests/cover_preview.tscn`. In a match both players see them (the profiles' `covers`).
   A bought cover can be sold with a copy of its card in the auction house (`auctions.cover`): the buyer gets it, the seller hasn't it any more (they can
   get it again); one that's only earned (`buy`: false) can't.
 - Leaders show damage: when a leader itself is attacked (its Influence, or in a brawl once it's on the field; never for Morale lost) its card and the

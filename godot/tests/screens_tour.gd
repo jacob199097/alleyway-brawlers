@@ -1577,7 +1577,7 @@ func _covered() -> void:
 	scr._covers(c)
 	await _shot("covers_picker", 1.2)
 	var picker: Control = scr.get_child(scr.get_child_count() - 1)
-	for style in ["foil", "noir", ""]:
+	for style in ["comic", "glass", "prism", ""]:
 		picker._pick = style
 		picker._show()
 		await _shot("covers_pick_%s" % (style if style != "" else "original"), 0.9)

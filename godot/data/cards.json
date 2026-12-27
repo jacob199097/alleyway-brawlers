@@ -13151,7 +13151,7 @@
  },
  "card_pira_027": {
   "id": "card_pira_027",
-  "name": "Pickpocket",
+  "name": "Picaroon",
   "clan": "pirates",
   "cardType": "hustle",
   "authority": 2,
@@ -15968,5 +15968,1108 @@
    "partsAmt": 0.4,
    "partsColor": "#ffa040"
   }
+ },
+ "card_nebu_060": {
+  "id": "card_nebu_060",
+  "name": "Caelix, the Starcaller",
+  "clan": "nebula",
+  "cardType": "gang_member",
+  "authority": 2,
+  "tributeCost": 0,
+  "rarity": 3,
+  "clanTag": "nebula",
+  "effectKey": "",
+  "art_url": "card_nebu_060",
+  "code": "NEBU-060",
+  "flavourText": "Three eyes. One for what was, one for what is, and one for you.",
+  "effectText": "When you play a Hustle: PROMOTE this card.",
+  "effects": [
+   {
+    "when": "hustle_played",
+    "do": "promote"
+   }
+  ],
+  "clanName": "Nebula",
+  "clanColor": "#9b7bff",
+  "attack": 500,
+  "defense": 1100,
+  "level": 1,
+  "subtype": "striver",
+  "promotesTo": "card_nebu_061",
+  "artFx": {
+   "kind": "stars",
+   "amp": 1.3,
+   "speed": 0.8,
+   "tint": "#5fd8ff",
+   "parts": "motes",
+   "partsAmt": 0.5,
+   "partsColor": "#5fd8ff"
+  },
+  "forge": "forge2"
+ },
+ "card_nebu_061": {
+  "id": "card_nebu_061",
+  "name": "Caelix, the Starcaller",
+  "clan": "nebula",
+  "cardType": "gang_member",
+  "authority": 4,
+  "tributeCost": 0,
+  "rarity": 3,
+  "clanTag": "nebula",
+  "effectKey": "",
+  "art_url": "card_nebu_061",
+  "code": "NEBU-061",
+  "flavourText": "Every star up there owes me a favour. Tonight I collect.",
+  "effectText": "When deployed: Draw 1 card, then discard 1 card.\nWhen you play a Hustle: If this card has been on the field for 2 or more of your turns, PROMOTE this card.",
+  "effects": [
+   {
+    "when": "deploy",
+    "do": "loot",
+    "amount": 1,
+    "discard_n": 1
+   },
+   {
+    "when": "hustle_played",
+    "do": "promote",
+    "if": "field_turns_ge",
+    "n": 2
+   }
+  ],
+  "clanName": "Nebula",
+  "clanColor": "#9b7bff",
+  "attack": 1500,
+  "defense": 1700,
+  "level": 2,
+  "subtype": "striver",
+  "promotesTo": "card_nebu_062",
+  "artFx": {
+   "kind": "stars",
+   "amp": 1.5,
+   "speed": 1,
+   "tint": "#5fd8ff",
+   "parts": "motes",
+   "partsAmt": 0.6,
+   "partsColor": "#e2ccff"
+  },
+  "forge": "forge2"
+ },
+ "card_nebu_062": {
+  "id": "card_nebu_062",
+  "name": "Caelix, the Starcaller",
+  "clan": "nebula",
+  "cardType": "gang_member",
+  "authority": 7,
+  "tributeCost": 0,
+  "rarity": 3,
+  "clanTag": "nebula",
+  "effectKey": "",
+  "art_url": "card_nebu_062",
+  "code": "NEBU-062",
+  "flavourText": "I stopped reading the stars. Now they read me.",
+  "effectText": "When deployed: Search your deck for a NEBULA Hustle and add it to your hand.\nOnce per turn, when you play a Hustle: Put one enemy character in STASIS.",
+  "effects": [
+   {
+    "when": "deploy",
+    "do": "search",
+    "clan": "nebula",
+    "kind": "hustle",
+    "amount": 1,
+    "choose": true
+   },
+   {
+    "when": "hustle_played",
+    "do": "stasis",
+    "target": "enemy",
+    "once": true
+   }
+  ],
+  "clanName": "Nebula",
+  "clanColor": "#9b7bff",
+  "attack": 2600,
+  "defense": 2500,
+  "level": 3,
+  "subtype": "striver",
+  "promotesTo": null,
+  "artFx": {
+   "kind": "energy",
+   "amp": 1.3,
+   "speed": 0.9,
+   "mask": "colour",
+   "key": "#7a5cff",
+   "tol": 0.4,
+   "tint": "#e2ccff",
+   "parts": "motes",
+   "partsAmt": 0.7,
+   "partsColor": "#ffd98a"
+  },
+  "forge": "forge2"
+ },
+ "card_nebu_063": {
+  "id": "card_nebu_063",
+  "name": "Skreel, the Riftblade",
+  "clan": "nebula",
+  "cardType": "gang_member",
+  "authority": 1,
+  "tributeCost": 0,
+  "rarity": 2,
+  "clanTag": "nebula",
+  "effectKey": "",
+  "art_url": "card_nebu_063",
+  "code": "NEBU-063",
+  "flavourText": "You heard rain on the girders. It wasn't rain.",
+  "effectText": "When this card attacks a character in DEF position: This card gains +400 ATK for this Brawl.\nWhen this card Downs a character: PROMOTE this card.",
+  "effects": [
+   {
+    "when": "attack",
+    "do": "buff",
+    "target": "self",
+    "if": "vs_def",
+    "atk": 400
+   },
+   {
+    "when": "down",
+    "do": "promote"
+   }
+  ],
+  "clanName": "Nebula",
+  "clanColor": "#9b7bff",
+  "attack": 900,
+  "defense": 300,
+  "level": 1,
+  "subtype": "striver",
+  "promotesTo": "card_nebu_064",
+  "artFx": {
+   "kind": "neon",
+   "amp": 1.1,
+   "speed": 0.9,
+   "mask": "colour",
+   "key": "#38d6f0",
+   "tol": 0.35,
+   "tint": "#5fd8ff",
+   "parts": "rain",
+   "partsAmt": 0.8,
+   "partsColor": "#9fb4e8"
+  },
+  "forge": "forge2"
+ },
+ "card_nebu_064": {
+  "id": "card_nebu_064",
+  "name": "Skreel, the Riftblade",
+  "clan": "nebula",
+  "cardType": "gang_member",
+  "authority": 4,
+  "tributeCost": 0,
+  "rarity": 2,
+  "clanTag": "nebula",
+  "effectKey": "",
+  "art_url": "card_nebu_064",
+  "code": "NEBU-064",
+  "flavourText": "Doors are for people who want you to know they are coming.",
+  "effectText": "This card has PIERCE.\nWhen this card KOs a character: PROMOTE this card.",
+  "effects": [
+   {
+    "when": "passive",
+    "do": "pierce"
+   },
+   {
+    "when": "ko",
+    "do": "promote"
+   }
+  ],
+  "clanName": "Nebula",
+  "clanColor": "#9b7bff",
+  "attack": 1800,
+  "defense": 900,
+  "level": 2,
+  "subtype": "striver",
+  "promotesTo": "card_nebu_065",
+  "artFx": {
+   "kind": "energy",
+   "amp": 1.4,
+   "speed": 1.2,
+   "mask": "colour",
+   "key": "#b040f0",
+   "tol": 0.38,
+   "tint": "#b46bff",
+   "parts": "motes",
+   "partsAmt": 0.5,
+   "partsColor": "#b46bff"
+  },
+  "forge": "forge2"
+ },
+ "card_nebu_065": {
+  "id": "card_nebu_065",
+  "name": "Skreel, the Riftblade",
+  "clan": "nebula",
+  "cardType": "gang_member",
+  "authority": 7,
+  "tributeCost": 0,
+  "rarity": 2,
+  "clanTag": "nebula",
+  "effectKey": "",
+  "art_url": "card_nebu_065",
+  "code": "NEBU-065",
+  "flavourText": "Four blades. Three echoes. Nobody left to count them.",
+  "effectText": "This card has PIERCE.\nCOLLATERAL: Once per turn, when this card KOs a character, DOWN the characters next to the one it KO'd.",
+  "effects": [
+   {
+    "when": "passive",
+    "do": "pierce"
+   },
+   {
+    "when": "ko",
+    "do": "down",
+    "target": "collateral",
+    "once": true
+   }
+  ],
+  "clanName": "Nebula",
+  "clanColor": "#9b7bff",
+  "attack": 3000,
+  "defense": 1800,
+  "level": 3,
+  "subtype": "striver",
+  "promotesTo": null,
+  "artFx": {
+   "kind": "energy",
+   "amp": 1.6,
+   "speed": 1.3,
+   "mask": "colour",
+   "key": "#b040f0",
+   "tol": 0.4,
+   "tint": "#b46bff",
+   "parts": "motes",
+   "partsAmt": 0.7,
+   "partsColor": "#e2ccff"
+  },
+  "forge": "forge2"
+ },
+ "card_nebu_066": {
+  "id": "card_nebu_066",
+  "name": "Mourn, the Soulkeeper",
+  "clan": "nebula",
+  "cardType": "gang_member",
+  "authority": 2,
+  "tributeCost": 0,
+  "rarity": 4,
+  "clanTag": "nebula",
+  "effectKey": "",
+  "art_url": "card_nebu_066",
+  "code": "NEBU-066",
+  "flavourText": "Hush now. The lantern knows your name.",
+  "effectText": "When another of your characters is KO'd: PROMOTE this card.",
+  "effects": [
+   {
+    "when": "ally_ko",
+    "do": "promote"
+   }
+  ],
+  "clanName": "Nebula",
+  "clanColor": "#9b7bff",
+  "attack": 700,
+  "defense": 1300,
+  "level": 1,
+  "subtype": "striver",
+  "promotesTo": "card_nebu_067",
+  "artFx": {
+   "kind": "wisps",
+   "amp": 1.1,
+   "speed": 0.6,
+   "tint": "#b46bff",
+   "parts": "motes",
+   "partsAmt": 0.4,
+   "partsColor": "#e2ccff"
+  },
+  "forge": "forge2"
+ },
+ "card_nebu_067": {
+  "id": "card_nebu_067",
+  "name": "Mourn, the Soulkeeper",
+  "clan": "nebula",
+  "cardType": "gang_member",
+  "authority": 5,
+  "tributeCost": 0,
+  "rarity": 4,
+  "clanTag": "nebula",
+  "effectKey": "",
+  "art_url": "card_nebu_067",
+  "code": "NEBU-067",
+  "flavourText": "They follow me because nobody else came back for them.",
+  "effectText": "Once per turn, when an enemy character is KO'd: EXILE the newest card in your opponent's Gutter. If you do, HEAL 300.\nWhen this card KOs a character: PROMOTE this card.",
+  "effects": [
+   {
+    "when": "foe_ko",
+    "do": "exile_gutter",
+    "amount": 1,
+    "once": true
+   },
+   {
+    "when": "foe_ko",
+    "do": "heal",
+    "amount": 300,
+    "once": true,
+    "if_done": true
+   },
+   {
+    "when": "ko",
+    "do": "promote"
+   }
+  ],
+  "clanName": "Nebula",
+  "clanColor": "#9b7bff",
+  "attack": 1600,
+  "defense": 2100,
+  "level": 2,
+  "subtype": "striver",
+  "promotesTo": "card_nebu_068",
+  "artFx": {
+   "kind": "wisps",
+   "amp": 1.4,
+   "speed": 0.8,
+   "mask": "colour",
+   "key": "#a848f0",
+   "tol": 0.38,
+   "tint": "#b46bff",
+   "parts": "motes",
+   "partsAmt": 0.6,
+   "partsColor": "#e2ccff"
+  },
+  "forge": "forge2"
+ },
+ "card_nebu_068": {
+  "id": "card_nebu_068",
+  "name": "Mourn, the Soulkeeper",
+  "clan": "nebula",
+  "cardType": "gang_member",
+  "authority": 8,
+  "tributeCost": 0,
+  "rarity": 4,
+  "clanTag": "nebula",
+  "effectKey": "",
+  "art_url": "card_nebu_068",
+  "code": "NEBU-068",
+  "flavourText": "Six hands. One for every grave I still have to fill.",
+  "effectText": "Once per turn, when an enemy character is KO'd: EXILE the newest card in your opponent's Gutter. If you do, HEAL 500.\nACTIVATE (once per turn, EXILE 3 cards from your Gutter): Put a NEBULA character with 5 or less Authority of your choice from your Gutter onto the field in DEF position.",
+  "effects": [
+   {
+    "when": "foe_ko",
+    "do": "exile_gutter",
+    "amount": 1,
+    "once": true
+   },
+   {
+    "when": "foe_ko",
+    "do": "heal",
+    "amount": 500,
+    "once": true,
+    "if_done": true
+   },
+   {
+    "when": "activate",
+    "do": "revive",
+    "clan": "nebula",
+    "cost": "exile_gutter",
+    "position": "def",
+    "amount": 1,
+    "max_auth": 5,
+    "cost_n": 3,
+    "choose": true
+   }
+  ],
+  "clanName": "Nebula",
+  "clanColor": "#9b7bff",
+  "attack": 3000,
+  "defense": 3200,
+  "level": 3,
+  "subtype": "striver",
+  "promotesTo": null,
+  "artFx": {
+   "kind": "wisps",
+   "amp": 1.6,
+   "speed": 0.9,
+   "mask": "colour",
+   "key": "#a848f0",
+   "tol": 0.4,
+   "tint": "#b46bff",
+   "parts": "motes",
+   "partsAmt": 0.8,
+   "partsColor": "#e2ccff"
+  },
+  "forge": "forge2"
+ },
+ "card_nebu_069": {
+  "id": "card_nebu_069",
+  "name": "Umbra, the Eclipse",
+  "clan": "nebula",
+  "cardType": "gang_member",
+  "authority": 5,
+  "tributeCost": 0,
+  "rarity": 4,
+  "clanTag": "nebula",
+  "effectKey": "",
+  "art_url": "card_nebu_069",
+  "code": "NEBU-069",
+  "flavourText": "When I arrive, the light does not go out. It leaves.",
+  "effectText": "This card has SHROUD.\nWhen this card attacks: SILENCE one enemy character until the end of your opponent's next turn.",
+  "effects": [
+   {
+    "when": "passive",
+    "do": "shroud"
+   },
+   {
+    "when": "attack",
+    "do": "silence",
+    "target": "enemy",
+    "until": "next_turn"
+   }
+  ],
+  "clanName": "Nebula",
+  "clanColor": "#9b7bff",
+  "attack": 2100,
+  "defense": 1400,
+  "level": 1,
+  "subtype": "brawler",
+  "promotesTo": null,
+  "artFx": {
+   "kind": "stars",
+   "amp": 1.4,
+   "speed": 0.6,
+   "tint": "#e2ccff",
+   "parts": "ash",
+   "partsAmt": 0.5,
+   "partsColor": "#6a4a9a"
+  },
+  "forge": "forge2"
+ },
+ "card_nebu_070": {
+  "id": "card_nebu_070",
+  "name": "Grix, Relic Scavenger",
+  "clan": "nebula",
+  "cardType": "gang_member",
+  "authority": 2,
+  "tributeCost": 0,
+  "rarity": 1,
+  "clanTag": "nebula",
+  "effectKey": "",
+  "art_url": "card_nebu_070",
+  "code": "NEBU-070",
+  "flavourText": "Finders keepers. Losers? Also keepers, if they've got pockets.",
+  "effectText": "When deployed: Return a NEBULA Hustle of your choice from your Gutter to your hand.",
+  "effects": [
+   {
+    "when": "deploy",
+    "do": "recover",
+    "clan": "nebula",
+    "kind": "hustle",
+    "amount": 1,
+    "choose": true
+   }
+  ],
+  "clanName": "Nebula",
+  "clanColor": "#9b7bff",
+  "attack": 1000,
+  "defense": 900,
+  "level": 1,
+  "subtype": "brawler",
+  "promotesTo": null,
+  "artFx": {
+   "kind": "neon",
+   "amp": 1.2,
+   "speed": 0.8,
+   "mask": "colour",
+   "key": "#a050f0",
+   "tol": 0.36,
+   "tint": "#b46bff",
+   "parts": "motes",
+   "partsAmt": 0.5,
+   "partsColor": "#b46bff"
+  },
+  "forge": "forge2"
+ },
+ "card_nebu_071": {
+  "id": "card_nebu_071",
+  "name": "Thrax, the Void Warden",
+  "clan": "nebula",
+  "cardType": "gang_member",
+  "authority": 5,
+  "tributeCost": 0,
+  "rarity": 3,
+  "clanTag": "nebula",
+  "effectKey": "",
+  "art_url": "card_nebu_071",
+  "code": "NEBU-071",
+  "flavourText": "Your sentence is eternity. You may appeal at the end of it.",
+  "effectText": "At the start of your turn: Put one enemy character in DEF position in STASIS.\nThis card gains +400 ATK and +400 DEF for each enemy character in STASIS.",
+  "effects": [
+   {
+    "when": "turn_start",
+    "do": "stasis",
+    "target": "enemy",
+    "only": "def"
+   },
+   {
+    "when": "passive",
+    "do": "buff",
+    "target": "self",
+    "per": "st_stasis",
+    "atk": 400,
+    "def": 400
+   }
+  ],
+  "clanName": "Nebula",
+  "clanColor": "#9b7bff",
+  "attack": 1800,
+  "defense": 1700,
+  "level": 1,
+  "subtype": "brawler",
+  "promotesTo": null,
+  "artFx": {
+   "kind": "neon",
+   "amp": 1.2,
+   "speed": 0.7,
+   "mask": "colour",
+   "key": "#8a3cf0",
+   "tol": 0.36,
+   "tint": "#5fd8ff",
+   "parts": "motes",
+   "partsAmt": 0.35,
+   "partsColor": "#5fd8ff"
+  },
+  "forge": "forge2"
+ },
+ "card_nebu_072": {
+  "id": "card_nebu_072",
+  "name": "Cragmaw, the Moonbreaker",
+  "clan": "nebula",
+  "cardType": "gang_member",
+  "authority": 7,
+  "tributeCost": 1,
+  "rarity": 2,
+  "clanTag": "nebula",
+  "effectKey": "",
+  "art_url": "card_nebu_072",
+  "code": "NEBU-072",
+  "flavourText": "They drilled for ore. They struck a tooth.",
+  "effectText": "When deployed: SHOCK all enemy characters for 800.\nThis card has PIERCE.",
+  "effects": [
+   {
+    "when": "deploy",
+    "do": "shock",
+    "target": "enemies",
+    "amount": 800
+   },
+   {
+    "when": "passive",
+    "do": "pierce"
+   }
+  ],
+  "clanName": "Nebula",
+  "clanColor": "#9b7bff",
+  "attack": 3200,
+  "defense": 2400,
+  "level": 1,
+  "subtype": "heavy",
+  "promotesTo": null,
+  "artFx": {
+   "kind": "energy",
+   "amp": 1.3,
+   "speed": 1,
+   "mask": "colour",
+   "key": "#8a3cf0",
+   "tol": 0.36,
+   "tint": "#b46bff",
+   "parts": "embers",
+   "partsAmt": 0.6,
+   "partsColor": "#ffa648"
+  },
+  "forge": "forge2"
+ },
+ "card_nebu_073": {
+  "id": "card_nebu_073",
+  "name": "DS-606",
+  "clan": "nebula",
+  "cardType": "gang_member",
+  "authority": 9,
+  "tributeCost": 2,
+  "rarity": 4,
+  "clanTag": "nebula",
+  "effectKey": "",
+  "art_url": "card_nebu_073",
+  "code": "NEBU-073",
+  "flavourText": "SIX HOSTILES. SIX HANDS. CALCULATION COMPLETE.",
+  "effectText": "This card can attack twice each turn.\nThis card is immune to POISON, BURN, BLEED, STUN, SUPPRESS, SILENCE and CHARM.",
+  "effects": [
+   {
+    "when": "passive",
+    "do": "double_attack"
+   },
+   {
+    "when": "passive",
+    "do": "immune",
+    "statuses": [
+     "poison",
+     "burn",
+     "bleed",
+     "stun",
+     "suppress",
+     "silence",
+     "charm"
+    ]
+   }
+  ],
+  "clanName": "Nebula",
+  "clanColor": "#9b7bff",
+  "attack": 3400,
+  "defense": 3200,
+  "level": 1,
+  "subtype": "heavy",
+  "promotesTo": null,
+  "artFx": {
+   "kind": "neon",
+   "amp": 1.4,
+   "speed": 1.1,
+   "mask": "colour",
+   "key": "#a848f0",
+   "tol": 0.38,
+   "tint": "#b46bff",
+   "parts": "motes",
+   "partsAmt": 0.4,
+   "partsColor": "#e2ccff"
+  },
+  "forge": "forge2"
+ },
+ "card_nebu_074": {
+  "id": "card_nebu_074",
+  "name": "Void Leviathan",
+  "clan": "nebula",
+  "cardType": "gang_member",
+  "authority": 10,
+  "tributeCost": 3,
+  "rarity": 5,
+  "clanTag": "nebula",
+  "effectKey": "",
+  "art_url": "card_nebu_074",
+  "code": "NEBU-074",
+  "flavourText": "The charts mark where planets used to be. We call it the feeding ground.",
+  "effectText": "When deployed: EXILE one enemy character.\nThis card has LIFESTEAL.\nWhen this card KOs a character: This card gains +500 ATK and +500 DEF permanently.",
+  "effects": [
+   {
+    "when": "deploy",
+    "do": "exile",
+    "target": "enemy"
+   },
+   {
+    "when": "passive",
+    "do": "lifesteal"
+   },
+   {
+    "when": "ko",
+    "do": "buff",
+    "target": "self",
+    "until": "forever",
+    "atk": 500,
+    "def": 500
+   }
+  ],
+  "clanName": "Nebula",
+  "clanColor": "#9b7bff",
+  "attack": 4200,
+  "defense": 4000,
+  "level": 1,
+  "subtype": "heavy",
+  "promotesTo": null,
+  "artFx": {
+   "kind": "stars",
+   "amp": 1.5,
+   "speed": 0.7,
+   "tint": "#e2ccff",
+   "parts": "ash",
+   "partsAmt": 0.6,
+   "partsColor": "#c8a0ff"
+  },
+  "forge": "forge2"
+ },
+ "card_nebu_075": {
+  "id": "card_nebu_075",
+  "name": "Astral Echo",
+  "clan": "nebula",
+  "cardType": "hustle",
+  "authority": 3,
+  "tributeCost": 0,
+  "rarity": 3,
+  "clanTag": "nebula",
+  "effectKey": "",
+  "art_url": "card_nebu_075",
+  "code": "NEBU-075",
+  "flavourText": "Hit them once with your fist. Then once with your soul.",
+  "effectText": "The equipped character can attack twice each turn.\nThe equipped character gains +500 ATK.",
+  "effects": [
+   {
+    "when": "passive",
+    "do": "double_attack"
+   },
+   {
+    "when": "passive",
+    "do": "buff",
+    "target": "self",
+    "atk": 500
+   }
+  ],
+  "clanName": "Nebula",
+  "clanColor": "#9b7bff",
+  "subtype": "equip",
+  "artFx": {
+   "kind": "energy",
+   "amp": 1.5,
+   "speed": 1.1,
+   "tint": "#5fd8ff",
+   "parts": "motes",
+   "partsAmt": 0.6,
+   "partsColor": "#5fd8ff"
+  },
+  "forge": "forge2"
+ },
+ "card_nebu_076": {
+  "id": "card_nebu_076",
+  "name": "Wormhole",
+  "clan": "nebula",
+  "cardType": "hustle",
+  "authority": 5,
+  "tributeCost": 0,
+  "rarity": 4,
+  "clanTag": "nebula",
+  "effectKey": "",
+  "art_url": "card_nebu_076",
+  "code": "NEBU-076",
+  "flavourText": "Mind the step. It is about nine light years down.",
+  "effectText": "Return all enemy characters in DEF position to their owners' hands.",
+  "effects": [
+   {
+    "when": "deploy",
+    "do": "bounce",
+    "target": "enemies",
+    "only": "def"
+   }
+  ],
+  "clanName": "Nebula",
+  "clanColor": "#9b7bff",
+  "artFx": {
+   "kind": "energy",
+   "amp": 1.5,
+   "speed": 1.2,
+   "tint": "#5fd8ff",
+   "parts": "motes",
+   "partsAmt": 0.7,
+   "partsColor": "#5fd8ff"
+  },
+  "forge": "forge2"
+ },
+ "card_nebu_077": {
+  "id": "card_nebu_077",
+  "name": "Starstorm",
+  "clan": "nebula",
+  "cardType": "hustle",
+  "authority": 3,
+  "tributeCost": 0,
+  "rarity": 2,
+  "clanTag": "nebula",
+  "effectKey": "",
+  "art_url": "card_nebu_077",
+  "code": "NEBU-077",
+  "flavourText": "Forecast for tonight: stars, falling. Heavy at times.",
+  "effectText": "SHOCK all enemy characters for 1200.",
+  "effects": [
+   {
+    "when": "deploy",
+    "do": "shock",
+    "target": "enemies",
+    "amount": 1200
+   }
+  ],
+  "clanName": "Nebula",
+  "clanColor": "#9b7bff",
+  "artFx": {
+   "kind": "storm",
+   "amp": 1.6,
+   "speed": 1.2,
+   "tint": "#f07aff",
+   "parts": "embers",
+   "partsAmt": 0.7,
+   "partsColor": "#ffb0f0"
+  },
+  "forge": "forge2"
+ },
+ "card_nebu_078": {
+  "id": "card_nebu_078",
+  "name": "Parallel Selves",
+  "clan": "nebula",
+  "cardType": "hustle",
+  "authority": 4,
+  "tributeCost": 0,
+  "rarity": 2,
+  "clanTag": "nebula",
+  "effectKey": "",
+  "art_url": "card_nebu_078",
+  "code": "NEBU-078",
+  "flavourText": "In every other universe, I also said yes to this fight.",
+  "effectText": "Put up to 2 LV1 NEBULA Strivers of your choice from your deck onto the field in ATK position.",
+  "effects": [
+   {
+    "when": "deploy",
+    "do": "call",
+    "clan": "nebula",
+    "role": "striver",
+    "amount": 2,
+    "level": 1,
+    "choose": true
+   }
+  ],
+  "clanName": "Nebula",
+  "clanColor": "#9b7bff",
+  "artFx": {
+   "kind": "energy",
+   "amp": 1.4,
+   "speed": 0.9,
+   "mask": "colour",
+   "key": "#c050f0",
+   "tol": 0.38,
+   "tint": "#b46bff",
+   "parts": "motes",
+   "partsAmt": 0.5,
+   "partsColor": "#5fd8ff"
+  },
+  "forge": "forge2"
+ },
+ "card_nebu_079": {
+  "id": "card_nebu_079",
+  "name": "Meteor Fall",
+  "clan": "nebula",
+  "cardType": "hustle",
+  "authority": 5,
+  "tributeCost": 0,
+  "rarity": 3,
+  "clanTag": "nebula",
+  "effectKey": "",
+  "art_url": "card_nebu_079",
+  "code": "NEBU-079",
+  "flavourText": "Look up.",
+  "effectText": "KO one enemy character. If you do, DOWN the characters next to it (COLLATERAL).",
+  "effects": [
+   {
+    "when": "deploy",
+    "do": "ko",
+    "target": "enemy"
+   },
+   {
+    "when": "deploy",
+    "do": "down",
+    "target": "collateral",
+    "if_done": true
+   }
+  ],
+  "clanName": "Nebula",
+  "clanColor": "#9b7bff",
+  "artFx": {
+   "kind": "energy",
+   "amp": 1.6,
+   "speed": 1.3,
+   "mask": "colour",
+   "key": "#b040f0",
+   "tol": 0.4,
+   "tint": "#b46bff",
+   "parts": "ash",
+   "partsAmt": 0.8,
+   "partsColor": "#c890ff"
+  },
+  "forge": "forge2"
+ },
+ "card_nebu_080": {
+  "id": "card_nebu_080",
+  "name": "Stellar Ascension",
+  "clan": "nebula",
+  "cardType": "hustle",
+  "authority": 2,
+  "tributeCost": 0,
+  "rarity": 3,
+  "clanTag": "nebula",
+  "effectKey": "",
+  "art_url": "card_nebu_080",
+  "code": "NEBU-080",
+  "flavourText": "They put him in the ground. The stars sent him back.",
+  "effectText": "PROMOTE one of your NEBULA Strivers.",
+  "effects": [
+   {
+    "when": "deploy",
+    "do": "promote_ally",
+    "target": "ally",
+    "clan": "nebula"
+   }
+  ],
+  "clanName": "Nebula",
+  "clanColor": "#9b7bff",
+  "artFx": {
+   "kind": "energy",
+   "amp": 1.5,
+   "speed": 1,
+   "mask": "colour",
+   "key": "#48b8ff",
+   "tol": 0.4,
+   "tint": "#5fd8ff",
+   "parts": "motes",
+   "partsAmt": 0.8,
+   "partsColor": "#5fd8ff"
+  },
+  "forge": "forge2"
+ },
+ "card_nebu_081": {
+  "id": "card_nebu_081",
+  "name": "Cosmic Bargain",
+  "clan": "nebula",
+  "cardType": "hustle",
+  "authority": 1,
+  "tributeCost": 0,
+  "rarity": 1,
+  "clanTag": "nebula",
+  "effectKey": "",
+  "art_url": "card_nebu_081",
+  "code": "NEBU-081",
+  "flavourText": "Special price, just for you. Your friend over there is paying.",
+  "effectText": "Draw 2 cards, then discard 1 card.\nDEBT 1.",
+  "effects": [
+   {
+    "when": "deploy",
+    "do": "loot",
+    "amount": 2,
+    "discard_n": 1
+   },
+   {
+    "when": "deploy",
+    "do": "debt",
+    "amount": 1
+   }
+  ],
+  "clanName": "Nebula",
+  "clanColor": "#9b7bff",
+  "artFx": {
+   "kind": "stars",
+   "amp": 1.2,
+   "speed": 0.8,
+   "tint": "#b46bff",
+   "parts": "motes",
+   "partsAmt": 0.5,
+   "partsColor": "#b46bff"
+  },
+  "forge": "forge2"
+ },
+ "card_nebu_082": {
+  "id": "card_nebu_082",
+  "name": "Into the Rift",
+  "clan": "nebula",
+  "cardType": "ambush",
+  "authority": 1,
+  "tributeCost": 0,
+  "rarity": 1,
+  "clanTag": "nebula",
+  "effectKey": "",
+  "art_url": "card_nebu_082",
+  "code": "NEBU-082",
+  "flavourText": "You came in strong. Shame about which side of the rift you came out on.",
+  "effectText": "When an enemy attacks one of your NEBULA characters: Swap the ATK and DEF of the attacker until the end of this turn.",
+  "effects": [
+   {
+    "when": "defend",
+    "do": "swap",
+    "target": "attacker",
+    "until": "turn"
+   }
+  ],
+  "clanName": "Nebula",
+  "clanColor": "#9b7bff",
+  "ambushClan": "nebula",
+  "artFx": {
+   "kind": "fog",
+   "amp": 1.2,
+   "speed": 0.7,
+   "tint": "#b46bff",
+   "parts": "motes",
+   "partsAmt": 0.5,
+   "partsColor": "#b46bff"
+  },
+  "forge": "forge2"
+ },
+ "card_nebu_083": {
+  "id": "card_nebu_083",
+  "name": "Surrounded",
+  "clan": "nebula",
+  "cardType": "ambush",
+  "authority": 2,
+  "tributeCost": 0,
+  "rarity": 1,
+  "clanTag": "nebula",
+  "effectKey": "",
+  "art_url": "card_nebu_083",
+  "code": "NEBU-083",
+  "flavourText": "You counted one of us. Count again.",
+  "effectText": "When an enemy attacks one of your characters: The attacker loses 400 ATK for each character you control for this Brawl.",
+  "effects": [
+   {
+    "when": "defend",
+    "do": "buff",
+    "target": "attacker",
+    "per": "allies",
+    "atk": -400
+   }
+  ],
+  "clanName": "Nebula",
+  "clanColor": "#9b7bff",
+  "artFx": {
+   "kind": "fog",
+   "amp": 1.3,
+   "speed": 0.8,
+   "tint": "#ff4ad8",
+   "parts": "motes",
+   "partsAmt": 0.3,
+   "partsColor": "#ff8ae8"
+  },
+  "forge": "forge2"
+ },
+ "card_nebu_084": {
+  "id": "card_nebu_084",
+  "name": "Jaws of the Void",
+  "clan": "nebula",
+  "cardType": "ambush",
+  "authority": 4,
+  "tributeCost": 0,
+  "rarity": 4,
+  "clanTag": "nebula",
+  "effectKey": "",
+  "art_url": "card_nebu_084",
+  "code": "NEBU-084",
+  "flavourText": "It was never a cave.",
+  "effectText": "When an enemy attacks one of your NEBULA characters: EXILE the attacker and negate the attack.",
+  "effects": [
+   {
+    "when": "defend",
+    "do": "exile",
+    "target": "attacker",
+    "negate": true
+   }
+  ],
+  "clanName": "Nebula",
+  "clanColor": "#9b7bff",
+  "ambushClan": "nebula",
+  "artFx": {
+   "kind": "energy",
+   "amp": 1.4,
+   "speed": 1.1,
+   "mask": "colour",
+   "key": "#b030f0",
+   "tol": 0.38,
+   "tint": "#b46bff",
+   "parts": "motes",
+   "partsAmt": 0.6,
+   "partsColor": "#b46bff"
+  },
+  "forge": "forge2"
  }
 }

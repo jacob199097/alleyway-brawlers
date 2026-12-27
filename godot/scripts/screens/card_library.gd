@@ -392,7 +392,7 @@ func _nothing(got: int, out_of: int) -> Control:
 				act = ["SEE THE ANIMATED CARDS", "missing"]
 			"cover":
 				head = "NO COVERS YET"
-				text = "A cover is a card's picture printed another way: noir, pencils, newsprint and more. Pick a card you own, then press COVERS under it. Some achievements and clan mastery levels give one free."
+				text = "A cover is a card's picture printed another way: a comic book, noir, stained glass and more. Pick a card you own, then press COVERS under it. Some achievements and clan mastery levels give one free."
 				act = ["PICK A CARD", "missing"]
 			_:
 				head = "NONE OF THESE YET"
@@ -516,9 +516,9 @@ func _show_detail(c: Dictionary) -> void:
 	if not Game.offline and not Game.variants.is_empty() and not CardDB.get_card(id).get("token", false):
 		var worn := str(Game.covers.get(id, ""))
 		var free := CoverPicker.free_for(c).size()
-		var b := UI.button("COVERS  ·  %s" % UI.CoverLook.title(worn).to_upper() if worn != "" else ("COVERS  ·  %d FREE" % free if free > 0 and int(c.get("quantity", 0)) > 0 else "COVERS"),
+		var b := UI.button(("COVERS  ·  %s" if UI.CoverLook.title(worn).length() < 11 else "%s") % UI.CoverLook.title(worn).to_upper() if worn != "" else ("COVERS  ·  %d FREE" % free if free > 0 and int(c.get("quantity", 0)) > 0 else "COVERS"),
 			_covers.bind(c), Vector2(222, 42), Color(str(UI.CoverLook.style(worn).get("color", "#ffd060"))) if worn != "" or free > 0 else UI.BLUE)
-		b.tooltip_text = "Its picture printed another way: noir, pencils, newsprint, blacklight, gold foil."
+		b.tooltip_text = "Its picture printed another way: a comic book, noir, pencils, a street mural, stained glass and more."
 		looks.add_child(b)
 	var rarity := int(c.get("rarity", 1))
 	var kind := str(UI.TYPE_NAMES.get(c.get("cardType", ""), "CARD"))

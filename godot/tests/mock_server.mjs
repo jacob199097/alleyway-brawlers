@@ -154,7 +154,7 @@ function coverBox(p = player) {
 async function coverState() {
     return { ...coverBox(), featured: VARIANTS.featured(await VARIANTS.coverable()), resetsIn: 11 * 3600 + 420,
         ways: [{ style: 'foil', clan: null, name: 'The Whole Story', desc: '' }, { style: 'newsprint', clan: null, name: 'Street Fighter', desc: '' },
-            { style: 'blacklight', clan: null, name: 'The Main Event', desc: '' }, { style: 'sketch', clan: null, name: 'Archivist', desc: '' }] };
+            { style: 'blacklight', clan: null, name: 'The Main Event', desc: '' }, { style: 'sketch', clan: null, name: 'Archivist', desc: '' }, { style: 'comic', clan: null, name: 'Card Shark', desc: '' }, { style: 'prism', clan: null, name: 'The Long Box', desc: '' }] };
 }
 async function coverGot(card, style, spent) {
     for (const o of coverBox().owned) if (o.card === card) o.worn = false;

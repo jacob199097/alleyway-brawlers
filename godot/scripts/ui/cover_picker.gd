@@ -101,28 +101,30 @@ func _ready() -> void:
 	var who := UI.label(str(card.get("name", "?")).to_upper(), 30, UI.rarity_color(card.get("rarity")), true)
 	who.position = Vector2(x, UI.low(104, 86))
 	hold.add_child(who)
-	# Every printing, small, side by side
+	# Every printing, small, in two rows
 	var n: int = UI.CoverLook.data().get("styles", {}).size() + 1
-	var step: float = wide / n
-	var tw := minf(step - 14.0, UI.low(140, 128))
+	var across := ceili(n / 2.0)
+	var step: float = wide / across
+	var tw := minf(step - 14.0, UI.low(118, 96))
 	var th := roundf(tw * 482.0 / 340.0)
-	var ty := UI.low(164, 134)
+	var ty := UI.low(158, 132)
+	var down := th + 60.0
 	var i := 0
 	for style: String in [""] + UI.CoverLook.data().get("styles", {}).keys():
-		_tiles[style] = _tile(hold, style, Rect2(x + i * step + (step - 14.0 - tw) / 2.0, ty, tw, th))
+		_tiles[style] = _tile(hold, style, Rect2(x + (i % across) * step + (step - tw) / 2.0, ty + (i / across) * down, tw, th), step - 6.0)
 		i += 1
-	var y := ty + th + 76.0
+	var y := ty + 2.0 * down + 2.0
 	_name = UI.label("", 44, Color.WHITE, true)
 	_name.position = Vector2(x, y)
 	hold.add_child(_name)
 	_about = UI.label("", 22, Color(0.88, 0.88, 0.95))
 	_about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_about.position = Vector2(x, y + 58)
+	_about.position = Vector2(x, y + 56)
 	_about.size = Vector2(wide, 30)
 	hold.add_child(_about)
 	_how = UI.label("", 18, UI.MUTED)
 	_how.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_how.position = Vector2(x, y + 98)
+	_how.position = Vector2(x, y + 90)
 	_how.custom_minimum_size = Vector2(wide, 0)
 	_how.size = Vector2(wide, 120)
 	hold.add_child(_how)
@@ -135,8 +137,8 @@ func _ready() -> void:
 	Sfx.play("phase", 0.9, -8.0)
 
 
-## One printing in the row: the card in it, its name, and where the player stands with it.
-func _tile(hold: Control, style: String, at: Rect2) -> Dictionary:
+## One printing of them: the card in it, its name (in so much room), and where the player stands with it.
+func _tile(hold: Control, style: String, at: Rect2, room: float) -> Dictionary:
 	var edge := Panel.new()   # (lit when it's the one looked at)
 	edge.position = at.position - Vector2(6, 6)
 	edge.size = at.size + Vector2(12, 12)
@@ -160,10 +162,10 @@ func _tile(hold: Control, style: String, at: Rect2) -> Dictionary:
 	pic.mouse_exited.connect(func(): pic.create_tween().tween_property(pic, "scale", Vector2.ONE, 0.12))
 	hold.add_child(pic)
 	var words: Array = []
-	for w in [[UI.CoverLook.title(style).to_upper() if style != "" else "ORIGINAL", 18, Color.WHITE, 8.0], ["", 16, UI.MUTED, 32.0]]:
+	for w in [[UI.CoverLook.title(style).to_upper() if style != "" else "ORIGINAL", 18, Color.WHITE, 6.0], ["", 16, UI.MUTED, 28.0]]:
 		var l := UI.label(w[0], w[1], w[2], true)
-		l.position = Vector2(at.position.x - 12.0, at.end.y + w[3])
-		l.size = Vector2(at.size.x + 24.0, 24)
+		l.position = Vector2(at.get_center().x - room / 2.0, at.end.y + w[3])
+		l.size = Vector2(room, 24)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		hold.add_child(l)
 		words.append(l)

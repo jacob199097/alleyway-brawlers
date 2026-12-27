@@ -63,6 +63,11 @@ const forgeOf = (c) => String(c.forge || '');
 
 // ── 2. Clean up each card ────────────────────────────────────────────────────
 const TYPES = ['gang_member', 'leader', 'hustle', 'ambush'];
+// (up here, not with cleanArtFx: the cards are read before the end of this file runs)
+const ART_ANIM_KINDS = ['water', 'heat', 'sway', 'drift', 'fire', 'neon', 'energy', 'storm', 'fog', 'stars', 'wisps', 'glitch'];
+const ART_ANIM_PARTS = ['embers', 'ash', 'snow', 'rain', 'bubbles', 'motes'];
+const HEX = /^#[0-9a-f]{6}$/i;
+const num = (v, lo, hi, d) => { const n = Number(v); return Number.isFinite(n) ? Math.round(Math.min(hi, Math.max(lo, n)) * 100) / 100 : d; };
 const cards = {};
 const warnings = [];
 const skipped = [];
@@ -201,10 +206,6 @@ console.log(`\nNext: commit and push, then on the server:\n  git pull && node ba
 // ── helpers ──────────────────────────────────────────────────────────────────
 function int(v) { return Math.trunc(Number(v ?? 0)) || 0; }
 
-const ART_ANIM_KINDS = ['water', 'heat', 'sway', 'drift', 'fire', 'neon', 'energy', 'storm', 'fog', 'stars', 'wisps', 'glitch'];
-const ART_ANIM_PARTS = ['embers', 'ash', 'snow', 'rain', 'bubbles', 'motes'];
-const HEX = /^#[0-9a-f]{6}$/i;
-const num = (v, lo, hi, d) => { const n = Number(v); return Number.isFinite(n) ? Math.round(Math.min(hi, Math.max(lo, n)) * 100) / 100 : d; };
 function cleanArtFx(a) {
     const out = { kind: String(a.kind), amp: num(a.amp, 0.1, 3, 1), speed: num(a.speed, 0.1, 3, 1) };
     if (a.mask === 'glow') out.mask = 'glow';

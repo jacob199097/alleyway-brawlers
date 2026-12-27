@@ -178,7 +178,7 @@ const CURATED = {
             ['card_pira_044', 1], ['card_pira_045', 1], ['card_pira_035', 1],
             // Heavies: The Leviathan
             ['card_pira_026', 2],
-            // Hustles: Walk the Plank, Boarding Party, Pickpocket, Buried Treasure
+            // Hustles: Walk the Plank, Boarding Party, Picaroon, Buried Treasure
             ['card_pira_028', 2], ['card_pira_030', 1], ['card_pira_027', 1], ['card_pira_029', 1],
             // Ambushes: Cutpurse, Powder Keg Panic, Mimic Chest
             ['card_pira_032', 1], ['card_pira_048', 1], ['card_pira_046', 1],
