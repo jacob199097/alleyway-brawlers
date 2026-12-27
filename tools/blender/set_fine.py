@@ -15,7 +15,7 @@ from mathutils.bvhtree import BVHTree
 import set_cards as sc
 from make_sets import Glow, RX, RY, RZ, S, T, TAU, paint
 from set_dress import HALF, bottle, grid, slab, text
-from sways import goes
+from sways import airy, goes
 
 FINE = {}
 CARDS = (0.0, 1.0, 4.9, 4.3)                  # what the cards cover (render_arena.py TABLE)
@@ -1288,6 +1288,7 @@ def extinguisher(s, q):
     slab(s, S("plates", "6c6c70"), q, 0.16, 0.03, 0.02, (0, -0.02, 0.05))
 
 
+@airy
 def washing(s, a, b, sag=0.35, n=8, tints=("a84038", "d8d0c0", "3c6a90", "c8a040", "5c5470", "8ca090"), line="8c8478"):
     """A line of washing between two points, still wet."""
     a, b = Vector(a), Vector(b)
@@ -1325,6 +1326,7 @@ def bunting(s, a, b, sag=0.3, n=14, tints=("c03830", "d8b040", "3870a8", "d8d0c0
         m.faces.new([m.verts.new(c) for c in (p, q, (p + q) / 2 + Vector((0, s.r.uniform(-0.06, 0.06), -0.26)))])
 
 
+@airy
 @goes("hang", 0.03)
 def fairy_lights(s, a, b, sag=0.3, n=16, colours=("ffb860",), power=0):
     a, b = Vector(a), Vector(b)

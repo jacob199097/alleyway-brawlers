@@ -199,7 +199,9 @@ A set can also have things that move by themselves, as empties the game looks fo
 aren't in the game or in git, they're too big: the game fetches them from the server while they're on (`scripts/holiday.gd`), all of them on a PC with 3D
 arenas (about 150 MB), only the still pictures on a phone (about 20 MB). After changing an arena, or for a new one, film its seasons again too:
 1. `... render_arena.py -- builds/holiday_src 1.35 full <id>@winter <id>@halloween` (and `render_rooms.py -- builds/holiday_src 1 full alley@winter`),
-   then the same with `sway`.
+   then the same with `sway`; for the alley also `clips` and `stay`, and `1 bare` into a folder of its own, for
+   `python tools/live_art/make_under.py --bare <that folder> --in builds/holiday_src menu_background_winter`: so much hangs across it in winter that what's behind it is filmed, not guessed.
+   People again, or everything but them: `folk`, `place`. Then `node tools/make_clips.mjs <folder>`.
    An arena that isn't there simply stays as it always is.
 2. `node tools/make_holiday.mjs <godot> [winter|halloween]`: the packs, in `builds/holiday`. Each brings where its people are on their sheets
    (`assets/film/<film>_p.json`, from `data/clips.json`), as packs and the game's updates are fetched apart (`scripts/ui/clip_list.gd`).

@@ -468,6 +468,7 @@ class Set:
                 continue
             self.rock(m, x, y, -s * 0.15, s * 1.3, s, s * 0.8, self.r.random() * 99, 0.4, 2, self.r.random() * 6)
 
+    @sways.airy
     def cable(self, a, b, sag=0.6, r=0.012, m=None):
         a, b = Vector(a), Vector(b)
         self.tube(m or S("plates", "202024"), [a.lerp(b, i / 12) - Vector((0, 0, sag * 4 * (i / 12) * (1 - i / 12))) for i in range(13)], r, 4)

@@ -11,6 +11,7 @@ from mathutils import Matrix, Vector
 import set_fine as f
 from make_sets import Glow, RX, RY, RZ, T, TAU, paint
 from set_dress import HALF, cloth, grid, skull
+from sways import airy
 
 INDOORS = ("casino", "clocktower", "crypt", "lab", "pit", "observatory")
 NO_SNOW = INDOORS + ("caldera",)
@@ -66,6 +67,10 @@ def dress(s, name, season, ray, cards, keep):
         put = e.put
         e.put = lambda n, r, make, face="up", on=None, z=None, where=None, **k: put(n, r, make, face, on, z, where if face == "side" or getattr(make, "floats", False) else (
             lambda p: (abs(p.x) > 6.4 or p.y > 6.6 or p.z > 0.32) and (where is None or where(p))), **k)
+    if name == "observatory":                                                # (its floor's a sky: nothing stands out in it)
+        put_ = e.put
+        e.put = lambda n, r, make, face="up", on=None, z=None, where=None, **k: put_(n, r, make, face, on, z, where if face == "side" else (
+            lambda p: (math.hypot(p.x, p.y - 1.3) > 6.05 + r or p.z > 0.45) and (where is None or where(p))), **k)
     SEASONS[season](s, e, name)
     print("%s, %s: %d things put out" % (name, season, e.made), flush=True)
 
@@ -146,6 +151,7 @@ def bauble(s, q, at, r, tint):
     f.spun(s, S("brass", "e0c060"), q, [(r * 0.28, r * 0.92), (r * 0.28, r * 1.22), (0, r * 1.24)], at, None, 8)
 
 
+@airy
 def star(s, q, at, r, colour="ffe080"):
     m = s.mesh(Glow(colour, 5.0))
     p = [Vector((math.sin(TAU * i / 10) * r * (1.0 if i % 2 == 0 else 0.42), 0, math.cos(TAU * i / 10) * r * (1.0 if i % 2 == 0 else 0.42))) for i in range(10)]
@@ -156,6 +162,7 @@ def star(s, q, at, r, colour="ffe080"):
 
 def fir(h=2.4, snow=True, lamps=True, leaf=("2c5c3c", "34684a", "264c34")):
     """With its lights on, a star on top and something under it."""
+    @airy
     def make(s, q):
         q = facing(s, q)
         tall = h * s.r.uniform(0.9, 1.12)
@@ -251,6 +258,7 @@ def cane(k=1.0):
     return make
 
 
+@airy
 def garland(s, a, b, sag):
     at = lambda t: a.lerp(b, t) - Vector((0, 0, sag * 4 * t * (1 - t)))      # noqa: E731
     n = max(10, int((b - a).length / 0.10))
@@ -668,7 +676,7 @@ def halloween(s, e, name):
 # (render_rooms.py alley(): walls at x -4.4 and 4.4, the camera at y -8, the street at y 36; the menu's signs leave the floor
 # right of the middle, the cat on its crate and the street's end in sight)
 
-ACROSS = ((-0.6, 4.7), (3.0, 4.3), (7.0, 4.9), (11.5, 4.5), (17.0, 4.8), (23.0, 5.2))
+ACROSS = ((-0.6, 4.7), (3.0, 4.3), (7.0, 4.9), (11.5, 4.5), (17.0, 6.7), (23.0, 7.7))       # (the far two over the game's name, not across it)
 
 
 def santa_hat(s, q, k=1.0):

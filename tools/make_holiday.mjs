@@ -2,7 +2,8 @@
 // They're too big for the game's own updates, or for git, so they have a project and a folder of their own:
 //
 //   1. film them:  blender --background --factory-startup --python tools/blender/render_arena.py -- builds/holiday_src 1.35 full docks@winter ...
-//      (and the main menu's alley:  ... render_rooms.py -- builds/holiday_src 1 full alley@winter, then sway, then clips and tools/make_clips.mjs;
+//      (and the main menu's alley:  ... render_rooms.py -- builds/holiday_src 1 full alley@winter, then sway, clips, stay and tools/make_clips.mjs, and bare for
+//      tools/live_art/make_under.py --bare: "Seasonal arenas" in godot/README.md;
 //      a film that stays as it is but wants its shapes and what sways in it again:  render_arena.py ... again docks@winter)
 //   2. node tools/make_holiday.mjs <path to Godot console exe> [winter|halloween]
 //      imports them the way the game's own arenas are (in builds/holiday_project, with the same settings, at the paths the

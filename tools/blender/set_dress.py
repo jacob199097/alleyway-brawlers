@@ -10,7 +10,7 @@ from mathutils import Matrix, Vector, noise
 
 from make_sets import Glow, RX, RY, RZ, S, T, TAU, paint
 from make_totems import ROOT
-from sways import goes
+from sways import airy, goes
 
 FONTS = os.path.join(ROOT, "godot", "fonts")
 HALF = math.pi / 2
@@ -184,6 +184,7 @@ def tyres(s, x, y, n, k=1.0):
             slab(s, S("concrete", "202024"), p, 0.02, 0.05 * k, 0.15 * k, (0.372 * k, 0, 0))
 
 
+@airy
 def cable(s, pts, r=0.012, tint="202024", n=0):
     s.tube(S("plaster", tint), pts, r, 6, n or len(pts) * 4)
 

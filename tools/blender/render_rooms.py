@@ -3,7 +3,8 @@
 # the middle, so a room keeps that dark and calm and puts what there is to see at its sides, above and below.
 #   blender --background --factory-startup --python tools/blender/render_rooms.py -- <folder> <size: 1> <full|look|map> <screen>...
 # Files: bg_<screen>.jpg, and bg_<screen>_z.png (how far off everything is, what's wet, what burns: living_bg.gd moves the picture by it);
-# "look" makes one small picture to judge it by, "map" only the second file again.
+# "look" makes one small picture to judge it by, "map" only the second file again; "bare" the first two without what hangs in the open (strings of lights,
+# garlands, firs: sways.py airy), <picture>_bare.jpg and _bare_z.png, for tools/live_art/make_under.py: where there's a lot of that.
 # alley@winter, alley@halloween: the main menu's alley at that time of the year (set_season.py), menu_background_winter.jpg...
 import json
 import math
@@ -61,6 +62,7 @@ def pendant(s, x, y, z, colour="ffb060", power=90, up=4.6, shade="2c3038", k=1.0
         beam(s, x, y, z, 1.15 * k * min(2.0, z / 1.5), z * 0.96, colour, air, 0.34 * k)
 
 
+@sways.airy
 @sways.goes("hang", 0.03)
 def bulbs(s, a, b, sag=0.4, n=9, colour="ffb060", power=9):
     """A string of them."""
@@ -2813,6 +2815,9 @@ def shot(name, out, k, how):
     if season:
         look = set_season.room_look(name, season, look)
         set_season.dress_room(s, name, season, ra.rays(table, 1.0, W, H))
+    if how == "bare":                                                        # (what's behind what hangs in the open: tools/live_art/make_under.py)
+        sways.bared(s.bm.values())
+        name_ += "_bare"
     objs = []
     for key, bm in list(s.bm.items()) + [(key, bm) for how, _, where, bms, _ in s.movers for key, bm in bms.items() if not bmesh.ops.transform(bm, matrix=where, verts=bm.verts)]:
         me = bpy.data.meshes.new(key.split("|")[0])
@@ -2908,6 +2913,9 @@ def shot(name, out, k, how):
     else:
         develop.write(os.path.join(out, "%s.jpg" % name_), pic, 90)
         depth_map(a, name_, out)
+        if how == "bare":
+            print("%s: done in %.1f s" % (name, time.time() - t0), flush=True)
+            return
         turn = np.array(bpy.context.scene.camera.matrix_world.to_3x3(), np.float32)
         ao = a.get("Ambient Occlusion", a.get("AO"))                          # (which way it faces as the camera sees it, and how open it is)
         ra.faces(os.path.join(out, "%s_n.webp" % name_), a["Normal"] @ turn, None if ao is None else ao[..., 0] if ao.ndim == 3 else ao)

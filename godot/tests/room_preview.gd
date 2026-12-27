@@ -5,7 +5,7 @@ extends Control
 ## With --clips: the people who go about in them instead (tools/blender/clips.py), six pictures of each thing they do.
 ## With --alive: as it is in the game, going on by itself, six pictures two thirds of a second apart.
 ## With --time: how long the graphics card draws each of them for, leaned.
-## With MAPS=<folder> in the environment, their depth comes from the <picture>_z.png there, not the game's own: to judge new ones by.
+## With MAPS=<folder> in the environment, their depth comes from the <picture>_z.png (and _u.webp) there, not the game's own: to judge new ones by.
 
 const ALL := ["menu_background", "arena_lobby", "arena_rooftop", "bg_achievements", "bg_auction_house", "bg_card_library",
 	"bg_deck_builder", "bg_shop", "bg_contraband", "bg_profile", "bg_social", "bg_mailbox", "bg_leaderboard", "bg_crew", "bg_clan_select", "bg_pack"]
@@ -16,6 +16,10 @@ func _ready() -> void:
 	var out: String = args[0] if args.size() > 0 else "user://rooms"
 	DirAccess.make_dir_recursive_absolute(out)
 	var people := "--clips" in args
+	for a in args:                    # (--season=winter, for menu_background_winter: with the packs in builds/holiday)
+		if a.begins_with("--season="):
+			preload("res://scripts/holiday.gd").on = a.trim_prefix("--season=")
+			ProjectSettings.load_resource_pack(ProjectSettings.globalize_path("res://").path_join("../builds/holiday/%s_menu.pck" % a.trim_prefix("--season=")), false)
 	var list: Array = Array(args.slice(1)).filter(func(a): return not a.begins_with("--"))
 	if list.is_empty():
 		list = ALL
@@ -46,6 +50,10 @@ func _ready() -> void:
 		var map := "%s/%s_z.png" % [OS.get_environment("MAPS"), p]
 		if bg._room and FileAccess.file_exists(map):
 			bg._room.set_shader_parameter("map", ImageTexture.create_from_image(Image.load_from_file(map)))
+			var under := map.replace("_z.png", "_u.webp")
+			if FileAccess.file_exists(under):
+				bg._room.set_shader_parameter("under", ImageTexture.create_from_image(Image.load_from_file(under)))
+				bg._room.set_shader_parameter("has_under", true)
 		for side in [-1.0, 1.0]:
 			if bg._room:
 				bg._room.set_shader_parameter("lean", Vector2(side, side * 0.6) * bg.LEAN)

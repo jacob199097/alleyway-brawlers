@@ -639,6 +639,15 @@ def glow(m, colour, power, kind, look):
         ball = s.mul(ball, s.step(s.noise(s.join(s.mul(x, 2.0), s.mul(y, 2.0), s.mul(z, 0.25)), 1.0, 3), 0.48, 0.60))
         s.put(e.inputs[0], s.mix(s.math("MAXIMUM", s.step(h, 0.50, 0.80), ball), c, [min(1.0, v * 0.6 + 0.26) for v in c]))
         s.put(e.inputs[1], s.mul(s.add(s.add(0.10, s.mul(s.math("POWER", h, 3.0), 2.5)), s.mul(ball, 0.9)), p))
+    elif kind == "paper":                                      # (a paper lantern: the flame shows through where the paper's turned to us, the edges deep in colour, the sheet's fibres and the smoke of old candles in it)
+        geo = s.new("NewGeometry").outputs
+        face = s.math("ABSOLUTE", s.vec("DOT_PRODUCT", geo["Normal"], geo["Incoming"], 1))
+        x, y, z = s.split(at)[:3]
+        pulp, soot = s.noise(s.join(s.mul(x, 2.0), s.mul(y, 2.0), s.mul(z, 9.0)), 7.0, 6, 0.70), s.noise(at, 5.0, 5, 0.6, 0.8)
+        heart = s.math("POWER", s.step(face, 0.30, 1.0), 1.7)
+        deep, core = [v * k for v, k in zip(c, (0.55, 0.24, 0.20))], [min(1.0, v * 0.75 + k) for v, k in zip(c, (0.30, 0.24, 0.05))]
+        s.put(e.inputs[0], s.mix(s.sat(s.add(s.mul(heart, 0.9), s.mul(s.sub(pulp, 0.5), 0.5))), s.mix(s.step(face, 0.05, 0.5), deep, c), core))
+        s.put(e.inputs[1], s.mul(s.mul(s.add(0.10, s.mul(heart, 0.52)), s.add(0.55, s.mul(s.mul(pulp, soot), 1.8))), p))
     elif kind == "portal":
         h = s.noise(at, 0.9, 7, 0.62, 1.6)
         s.put(e.inputs[0], s.mix(s.step(h, 0.45, 0.75), c, [min(1.0, v * 0.4 + 0.55) for v in c]))

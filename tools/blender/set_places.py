@@ -764,8 +764,8 @@ def koi(s):
     s.prop("bonsai", 6.6, -0.6, 0.0, 1.2, 0)
     for x in range(-3, 4):                                                  # paper lanterns on a line
         z = 3.6 - 0.35 * (1 - (x / 3.2) ** 2)
-        s.turned(Glow("ff6a30", 1.35), x * 1.9, 5.0, z - 0.5, [(0.07 + 0.175 * math.sin(math.pi * k / 24) ** 0.7 * (1.0 if k % 3 else 0.965), 0.4 * k / 24) for k in range(25)], 32)
-        s.turned(S("planks", "3a2820"), x * 1.9, 5.0, z - 0.52, [(0, 0), (0.09, 0), (0.09, 0.03), (0, 0.03)], 10)
+        t = (x * 1.9 + 7.2) / 14.8
+        paper_lantern(s, x * 1.9, 5.0, 4.0 - 1.68 * t * (1 - t), 4.0 - 1.68 * t * (1 - t) - z + 0.10, 0.44 + 0.03 * (x % 2))
         s.lamp(x * 1.9, 4.9, z - 0.35, "ff8a50", 60, 0.2, 1.7 if x % 2 else 0, 6)
     s.cable((-7.2, 5, 4.0), (7.6, 5, 4.0), 0.42)
     s.lamp(-5.0, 2.0, 1.0, "ffd090", 70, 0.12, 1.8, 5)
@@ -774,6 +774,27 @@ def koi(s):
     s.lamp(5, 12, 9, "a0b8ff", 900, 2.0, 0)
     for i in range(14):
         s.turned(S("soil", "5a8a4c"), s.r.uniform(-6, 6), s.r.uniform(3, 7), -0.10, [(0, 0), (s.r.uniform(0.15, 0.32), 0.01)], 12)
+
+
+def paper_lantern(s, x, y, z, drop, h):
+    """One on the line over the pond, h high, on a cord as long as drop: paper stretched over hoops of cane, red at both ends, a wooden cap and a tassel. It swings."""
+    dk, cane, red, gold = S("planks", "4a3024"), S("planks", "6a3820"), S("canvas", "b02420"), S("brass", "d0a860")
+    wide = lambda t: h * (0.20 + 0.40 * math.sin(math.pi * t) ** 0.62)       # noqa: E731
+    with s.moving("swing", 0.7 + 0.09 * (int(abs(x) * 7) % 4), x, y, z):
+        s.tube(dk, [(0, 0, 0.01), (0, 0, -drop)], 0.006, 5)
+        s.ring(gold, 0, 0, -drop + 0.075, 0.022, 0.005, RX(math.pi / 2), 12)
+        n = 9
+        for lo, hi, m in ((0, 1, Glow("e02818", 0.9, "paper")), (1, n - 1, Glow("ff7a30", 1.25, "paper")), (n - 1, n, Glow("e02818", 0.9, "paper"))):
+            rows = [(i + j / 3) / n for i in range(lo, hi) for j in range(3)] + [hi / n]
+            s.turned(m, 0, 0, -drop - h, [(wide(t) * (1 + 0.030 * math.sin(math.pi * (t * n % 1))), h * t) for t in rows], 28)
+        for i in range(n + 1):                                               # (the hoops)
+            s.ring(cane, 0, 0, -drop - h + h * i / n, wide(i / n) + 0.001, 0.0045 if 0 < i < n else 0.009, None, 28)
+        for z0 in (-drop - 0.004, -drop - h - 0.032):
+            s.turned(dk, 0, 0, z0, [(0, 0), (wide(0) + 0.012, 0), (wide(0) + 0.016, 0.018), (wide(0) - 0.004, 0.036), (0.02, 0.040), (0.016, 0.060), (0, 0.062)], 20)
+        s.turned(gold, 0, 0, -drop - h - 0.075, [(0, 0), (0.020, 0.008), (0.024, 0.022), (0.014, 0.040), (0, 0.044)], 12)
+        for i in range(9):
+            a = TAU * i / 9
+            s.tube(red, [(0.010 * math.cos(a), 0.010 * math.sin(a), -drop - h - 0.07), (0.022 * math.cos(a), 0.022 * math.sin(a), -drop - h - 0.15), (0.026 * math.cos(a), 0.026 * math.sin(a), -drop - h - 0.25)], 0.007, 4)
 
 
 def house(s, x, y):

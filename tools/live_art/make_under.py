@@ -3,11 +3,13 @@ near things sliding past far ones, and what a wire hid in the picture is then lo
 
     python tools/live_art/make_under.py [picture]...         (menu_background bg_shop ...; all of them without. After render_rooms.py's pictures are in assets)
     python tools/live_art/make_under.py --in <folder> <picture>...        (a season's, where they are: builds/holiday_src menu_background_winter)
+    python tools/live_art/make_under.py --bare <folder> [--in ...] <picture>...        (<picture>_bare.jpg and _bare_z.png are there: below)
 
 Reads assets/<picture>.jpg and assets/film/<picture>_z.png. Writes assets/film/<picture>_u.webp (the picture without them, half as big) and how far off that is into
 the map's own fourth channel (a tenth to one: the import mends the colours of dots clearer than that). The map as it's filmed has a margin round everything, for
 its ink: round thin things it's made narrower, so a wire doesn't take a strip of the wall with it, and what's left of their ink on the wall is painted over (the
-picture's fourth channel says where: a half, no; one, yes). A map that has been through here isn't done twice: film it again, or fetch the filmed one.
+picture's fourth channel says where: a half, no; one, yes). Where a lot hangs in the open there's little left to guess from: film the room without it
+(render_rooms.py "bare": <picture>_bare.jpg, _bare_z.png) and that's what's behind it (the main menu's winter alley; elsewhere the guess is as good, and keeps the bulbs' glow). A map that has been through here isn't done twice: film it again, or fetch the filmed one.
 """
 import glob
 import os
@@ -24,7 +26,7 @@ FAR = 44           # how far to look for something to go on with
 SAME = 0.045       # as far off as each other
 
 
-def under(name, folder=None):
+def under(name, folder=None, bare=None):
     film = folder or os.path.join(ROOT, "film")
     picture = Image.open(os.path.join(folder or ROOT, name + ".jpg")).convert("RGB")
     at = os.path.join(film, name + "_z.png")
@@ -33,8 +35,12 @@ def under(name, folder=None):
         print("%-20s has been done" % name)
         return
     h, w = z.shape[:2]
+    whole = np.asarray(picture.resize((w, h), Image.LANCZOS)).astype(np.float32)
+    all_near = near = 1 - z[..., 0].astype(np.float32) / 255
+    if bare:                                        # (the same room without what hangs in it: only its railings and the like are guessed behind)
+        picture = Image.open(os.path.join(bare, name + "_bare.jpg")).convert("RGB")
+        near = np.minimum(1 - np.asarray(Image.open(os.path.join(bare, name + "_bare_z.png")))[..., 0].astype(np.float32) / 255, near)
     img = np.asarray(picture.resize((w, h), Image.LANCZOS)).astype(np.float32)
-    near = 1 - z[..., 0].astype(np.float32) / 255
     y, x = np.mgrid[-THIN:THIN + 1, -THIN:THIN + 1]
     disk = x * x + y * y <= (THIN + 0.3) ** 2
     behind = np.minimum(ndimage.grey_opening(near, footprint=disk, mode="nearest"), near)
@@ -95,13 +101,20 @@ def under(name, folder=None):
         out[hole] = calm[hole]
     # (only what's by itself, a wire or a line: railings and stairs are left as they are. And smooth, or its edge is steps)
     cross = ndimage.generate_binary_structure(2, 1)
-    alone_ = thin & (ndimage.uniform_filter(thin.astype(np.float32), 21) < 0.36)
+    crowd = 0.36
+    if bare:                                        # (both pictures of it: what hangs there is just where they differ, its ink too)
+        seen = ndimage.uniform_filter(np.abs(whole - img).max(-1), 3) > 13
+        hung = all_near - near > 0.012
+        seen = ndimage.binary_closing(seen & hung, iterations=1) | ndimage.binary_erosion(hung, iterations=5)
+        near = np.where(hung & ~seen, near, all_near)
+        thin = near - behind > 0.012
+    alone_ = thin & (ndimage.uniform_filter(thin.astype(np.float32), 21) < crowd)
     worn = ndimage.grey_erosion(near, footprint=cross)
     worn = np.where(near - ndimage.grey_dilation(worn, footprint=cross) > 0.02, near, worn)          # (it would be gone)
     for ax in (0, 1):
         worn = ndimage.correlate1d(worn, [1 / 6, 4 / 6, 1 / 6], axis=ax, mode="nearest")
-    slim = np.where(alone_, np.clip(worn, behind, near), near)
-    beside = ndimage.binary_dilation((near - behind > 0.004) & ~(slim - behind > 0.012) & (ndimage.uniform_filter(thin.astype(np.float32), 21) < 0.36), iterations=1) & hole
+    slim = np.where(alone_ & ~(hung if bare else False), np.clip(worn, behind, near), near)
+    beside = ndimage.binary_dilation((near - behind > 0.004) & ~(slim - behind > 0.012) & (ndimage.uniform_filter(thin.astype(np.float32), 21) < crowd), iterations=1) & hole
     beside = ndimage.uniform_filter((beside | (lamps & (slim - behind < 0.012))).astype(np.float32), 3)
     z = np.dstack([np.rint((1 - slim) * 255).clip(0, 255).astype(np.uint8), z[..., 1:]])
     out = np.dstack([out, 128 + 127 * beside])
@@ -112,10 +125,9 @@ def under(name, folder=None):
 
 
 if __name__ == "__main__":
-    if sys.argv[1:2] == ["--in"]:
-        for n in sys.argv[3:]:
-            under(n, sys.argv[2])
-        sys.exit()
+    args, at = sys.argv[1:], {}
+    while args[:1] and args[0] in ("--in", "--bare"):
+        at[args[0]], args = args[1], args[2:]
     all_ = sorted(os.path.basename(p)[:-6] for p in glob.glob(os.path.join(ROOT, "film", "*_z.png")))
-    for n in sys.argv[1:] or [n for n in all_ if (n.startswith("bg_") and not n.startswith("bg_pack")) or n in ("menu_background", "arena_lobby", "arena_rooftop")]:
-        under(n)
+    for n in args or [n for n in all_ if (n.startswith("bg_") and not n.startswith("bg_pack")) or n in ("menu_background", "arena_lobby", "arena_rooftop")]:
+        under(n, at.get("--in"), at.get("--bare"))

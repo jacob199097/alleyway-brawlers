@@ -55,6 +55,34 @@ def goes(kind, much, only=None):
     return of
 
 
+def airy(f):
+    """The maker of something hung in the open with more air in it than thing (its first argument the set): a string of lights, a garland, washing,
+    a fir. A room is filmed once more without them ("bare", render_rooms.py), for what's behind them."""
+    @functools.wraps(f)
+    def made(s, *a, **k):
+        was = mark(s)
+        out = f(s, *a, **k)
+        if s.bm is was[0]:
+            for key, b in s.bm.items():
+                n = was[1].get(key, 0)
+                if len(b.verts) > n:
+                    lay = b.verts.layers.int.get("airy") or b.verts.layers.int.new("airy")
+                    b.verts.ensure_lookup_table()
+                    for i in range(n, len(b.verts)):
+                        b.verts[i][lay] = 1
+        return out
+    return made
+
+
+def bared(bms):
+    """All of those taken away."""
+    import bmesh
+    for b in bms:
+        lay = b.verts.layers.int.get("airy")
+        if lay:
+            bmesh.ops.delete(b, geom=[v for v in b.verts if v[lay]], context="VERTS")
+
+
 def stain(m):
     """A set's material as the map has it: how far each corner goes, and nothing else."""
     m.use_nodes = True

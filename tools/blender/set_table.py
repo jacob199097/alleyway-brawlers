@@ -1723,6 +1723,28 @@ def pit(s):
     s.touch("coins", 5.4, 0.6, 0.6, 0.4)
 
 
+def water_lantern(s, turn, c):
+    """A candle in a box of paper on a little raft: four sheets between posts, a lattice over them, open at the top."""
+    q, wood, dark = RZ(turn), S("planks", "8a6448"), S("planks", "5c3c2c")
+    at = lambda x, y, z: q @ Vector((x, y, z))                               # noqa: E731
+    for j in range(5):                                                       # (the raft: five laths, two battens under them)
+        s.box(wood, *at(0, -0.15 + 0.075 * j, -0.03), 0.36, 0.066, 0.022, turn, 0.004)
+    for x in (-0.12, 0.12):
+        s.box(dark, *at(x, 0, -0.05), 0.03, 0.36, 0.022, turn, 0)
+    for k in range(4):
+        a = turn + math.pi / 2 * k
+        f = lambda x, y, z: RZ(a) @ Vector((x, y, z))                        # noqa: E731, B023
+        s.box(Glow(c, 1.5, "paper"), *f(0, 0.115, 0.0), 0.23, 0.006, 0.25, a, 0)
+        s.box(dark, *f(0.118, 0.118, -0.01), 0.018, 0.018, 0.30, a, 0.003)
+        for z, h in ((0.0, 0.014), (0.242, 0.016)):
+            s.box(dark, *f(0, 0.119, z), 0.23, 0.014, h, a, 0)
+        for x in (-0.04, 0.04):
+            s.box(dark, *f(x, 0.120, 0.0), 0.006, 0.006, 0.25, a, 0)
+        s.box(dark, *f(0, 0.120, 0.125), 0.23, 0.006, 0.006, a, 0)
+    s.turned(S("plaster", "e8dcc0"), 0, 0, -0.01, [(0, 0), (0.034, 0), (0.032, 0.09), (0, 0.092)], 12)
+    s.turned(Glow("ffe0a0", 4), 0, 0, 0.09, [(0, 0), (0.012, 0.014), (0, 0.055)], 8)
+
+
 @own
 def koi(s):
     f = Floor(s, S("cobble", "a09c94"))
@@ -1771,8 +1793,7 @@ def koi(s):
         s.tube(wd, [(7.0, 0.2 + sy * 1.05, 0), (7.0, 0.2 + sy, 1.95)], 0.08, 10)
     for i in range(8):                                                       # paper lanterns out over the water
         with s.moving("float", 0.6 + 0.07 * i, s.r.uniform(-6, 6), s.r.uniform(3.4, 8.2), -0.02):
-            s.box(Glow(["ffb060", "ff8060"][i % 2], 1.6), 0, 0, 0, 0.24, 0.24, 0.26, 0.4 * i, 0)
-            s.box(S("planks", "8a6448"), 0, 0, -0.04, 0.32, 0.32, 0.04, 0.4 * i, 0)
+            water_lantern(s, 0.4 * i, ["ff9a48", "ff7048"][i % 2])
     s.touch("petals", -7.2, -0.6, 2.4, 1.3)
     s.touch("petals", 7.6, -4.4, 2.2, 1.3)
     s.touch("splash", 0, 0.6, 0.0, 1.2)
