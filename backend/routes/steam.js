@@ -14,24 +14,18 @@
  */
 
 const router = require('express').Router();
-const jwt = require('jsonwebtoken');
 const { pool } = require('../db/pool');
 const { ipHash } = require('../utils/ipHash');
+const { sign } = require('../utils/sessions');
 const { requireAuth } = require('./middleware');
 const steam = require('../utils/steam');
 const { CONTRABAND_BUNDLES, grantContraband, salesOpen } = require('./shop');
 
-const JWT_SECRET = process.env.JWT_SECRET;
-const JWT_EXPIRES = process.env.JWT_EXPIRES || '7d';
 const PLAYER_FIELDS = `id, username, email, karat, contraband, level, xp, rank, avatar_url, wins, losses, chosen_clan`;
 
 let deps = { verifyTicket: steam.verifyTicket, personaName: steam.personaName, initTxn: steam.initTxn, finalizeTxn: steam.finalizeTxn };
 /** Tests: stand-ins for the Steam calls. */
 router.useSteam = (d) => { deps = { ...deps, ...d }; };
-
-function sign(player) {
-    return jwt.sign({ sub: player.id, username: player.username, avatarUrl: player.avatar_url || null }, JWT_SECRET, { expiresIn: JWT_EXPIRES });
-}
 
 function fail(res, err, what) {
     if (err instanceof steam.SteamError) return res.status(err.status).json({ error: err.message });

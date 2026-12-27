@@ -64,6 +64,10 @@ func _ready() -> void:
 	_error.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_error.custom_minimum_size = Vector2(640, 30)
 	col.add_child(_error)
+	if Game.login_note != "":
+		_error.text = Game.login_note
+		_error.label_settings.font_color = UI.GOLD
+		Game.login_note = ""
 	_submit = UI.button("LOGIN", _do_submit, Vector2(640, 66), UI.RED)
 	col.add_child(_submit)
 	_toggle = UI.button("No account?  REGISTER", _toggle_mode, Vector2(640, 52))
@@ -159,6 +163,7 @@ func _do_submit() -> void:
 		return
 	_busy = true
 	_error.text = ""
+	_error.label_settings.font_color = UI.RED
 	_submit.text = "…"
 	var body := {"email": email, "password": password}
 	if _register:

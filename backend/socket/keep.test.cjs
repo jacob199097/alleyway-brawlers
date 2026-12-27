@@ -48,7 +48,7 @@ const quiet = { log: () => {} };
         recordMatch: async (m) => { recorded.push(m); return []; },
         undoRaid: async (id) => undone.push(id),
         activeContract: async (id) => (id === 'cy' ? { id: 'c1', goal: 'ko_3', text: 'Knock out 3', payout: 50, matches_left: 2, price: 10 } : null),
-        completeContract: async (id, c) => contractsDone.push([id, c]), contractMatchPlayed: async () => ({ status: 'active', matches_left: 1 }),
+        completeContract: async (id, c) => { await wait(25); contractsDone.push([id, c]); }, contractMatchPlayed: async () => ({ status: 'active', matches_left: 1 }),
         ...more });
     const ffaService = (more = {}) => createFfaService(null, { ...base, lobbySecs: 60, resolveFfa: async (m) => { paid.push(m); return { karatEarned: 5 }; }, ...more });
     const coopService = (more = {}) => createCoopService(null, { ...base, loadClears: async () => ({}),
@@ -162,15 +162,21 @@ const quiet = { log: () => {} };
     await until(() => last(phone, 'mp:over'));
 
     // ── 3. A CPU match with a contract, and one the update changed ──
-    svc = online();
-    let c = join(svc, 'cy');
-    await c.handlers['mp:cpu']({ difficulty: 'normal' });
-    m = [...svc._matches.values()][0];
-    await play(m, { cy: c }, 'mp:action', 25);
+    let c;
+    for (let tries = 0; tries < 20; tries++) {   // (now and then one is over sooner than that)
+        svc = online();
+        c = join(svc, 'cy');
+        contractsDone.length = 0;
+        await c.handlers['mp:cpu']({ difficulty: 'normal' });
+        m = [...svc._matches.values()][0];
+        for (let n = 0; n < 25 && !m.seats.player.contract.done; n++) await play(m, { cy: c }, 'mp:action', 1);
+        if (!m.over) break;
+    }
     check(!m.over && m.seats.player.contract, 'a CPU match with a contract is on');
     {
-        const doneThen = contractsDone.length;
-        await keep.save(db, { online: svc });
+        await keep.save(db, { online: svc });   // (the contract done on the move just before, most times)
+        const doneThen = m.seats.player.contract.done ? 1 : 0;
+        check(contractsDone.length === doneThen, 'a contract done just then is paid before the server stops');
         const row = structuredClone(db.rows()[0]);
         svc = online();
         await keep.restore(db, { online: svc }, quiet);
@@ -231,22 +237,24 @@ const quiet = { log: () => {} };
     for (const id of four) socks[id].handlers['ffa:ready']({ ready: true });
     await until(() => ffa._matches.size);
     m = [...ffa._matches.values()][0];
-    await play(m, socks, 'ffa:action', 60, inTheirNames);
     paid.length = 0;
+    await play(m, socks, 'ffa:action', 40, inTheirNames);
     socks.dan.handlers['ffa:concede']({ matchId: m.id });
     await until(() => last(socks.dan, 'ffa:out'));
     await keep.save(db, { ffa });
     ffa = ffaService();
     check((await keep.restore(db, { ffa }, quiet)).back === 1, 'a free-for-all comes back');
     m2 = [...ffa._matches.values()][0];
-    check(m2.state.turn === m.state.turn && !ffa.isBusy('dan') && ffa.isBusy('ann'), 'with the one who was out still out');
+    check(m2.state.turn === m.state.turn && !ffa.isBusy('dan'), 'with the one who was out still out');
+    const still = four.filter(id => id !== 'dan' && !paid.some(p => p.playerId === id));   // (somebody may have been knocked out by then)
     socks = Object.fromEntries(four.map(id => [id, join(ffa, id)]));
-    for (const id of four.slice(0, 3)) await socks[id].handlers['ffa:resync']({ matchId: m.id });
-    check(four.slice(0, 3).every(id => last(socks[id], 'ffa:start')?.resync), 'the others see their boards');
+    for (const id of still) await socks[id].handlers['ffa:resync']({ matchId: m.id });
+    check(still.length >= 2 && still.every(id => last(socks[id], 'ffa:start')?.resync), 'the others see their boards');
     await play(m2, socks, 'ffa:action', 30, inTheirNames);
-    for (const id of ['ann', 'ben', 'cat']) if (!m2.over) socks[id].handlers['ffa:concede']({ matchId: m.id });
-    await until(() => m2.over && four.slice(0, 3).filter(id => last(socks[id], 'ffa:over')).length === 3);
-    check(paid.filter(p => p.playerId === 'dan').length === 1 && paid.length === 4, 'everyone is paid once');
+    for (const id of still) if (!m2.over) socks[id].handlers['ffa:concede']({ matchId: m.id });
+    await until(() => m2.over && paid.length >= 4);
+    await wait(30);
+    check(paid.map(p => p.playerId).sort().join() === 'ann,ben,cat,dan', 'everyone is paid once');
 
     // ── 6. Turf Defense ──
     let coop = coopService();

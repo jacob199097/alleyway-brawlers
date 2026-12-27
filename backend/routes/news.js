@@ -13,7 +13,7 @@
  */
 
 const express = require('express');
-const jwt = require('jsonwebtoken');
+const { playerOf: signedIn } = require('../utils/sessions');
 const news = require('../utils/news');
 const { page } = require('./legal');
 
@@ -45,16 +45,6 @@ pages.post('/unsubscribe', express.urlencoded({ extended: false }), async (req, 
     res.send(page('Unsubscribed', `<h1>You're unsubscribed</h1>
 <p>No more news emails. Changed your mind? Turn them back on in the game: Settings, Account.</p>`));
 });
-
-function signedIn(req) {
-    const header = req.headers.authorization;
-    if (!header?.startsWith('Bearer ')) return null;
-    try {
-        return jwt.verify(header.slice(7), process.env.JWT_SECRET).sub;
-    } catch {
-        return null;
-    }
-}
 
 api.get('/', async (req, res) => {
     const id = signedIn(req);

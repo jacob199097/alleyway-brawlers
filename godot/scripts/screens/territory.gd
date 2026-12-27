@@ -85,7 +85,7 @@ func _load() -> void:
 	if not is_inside_tree():
 		return
 	if not r.ok or not (r.data is Dictionary):
-		UI.toast(self, r.error if r.error != "" else "Couldn't load the turf map.", UI.RED)
+		couldnt_load(r)
 		return
 	_data = r.data
 	_clan = {}

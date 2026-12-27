@@ -106,11 +106,11 @@ func _ready() -> void:
 		await Game.load_veterans()   # (each card's veteran marks)
 		await Game.load_looks()   # (which cards move, and the covers they wear)
 		spin.queue_free()
-		if r.ok:
-			for row in r.data:
-				_owned[str(row.get("art_url", ""))] = row
-		else:
-			UI.toast(self, r.error, UI.RED)
+		if not r.ok or not (r.data is Array):   # (not "none of these yet": they may have them all)
+			couldnt_load(r)
+			return
+		for row in r.data:
+			_owned[str(row.get("art_url", ""))] = row
 		_build_craft_bar()
 		_detail_id = "-"   # (the collection, now that it is known)
 		_show_detail({})

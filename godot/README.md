@@ -273,6 +273,7 @@ godot --headless --path godot res://tests/holiday_test.tscn              # the s
 godot --headless --fixed-fps 60 --path godot res://tests/looks_test.tscn # a card's veteran border, cover and animated version: on the table, its preview, the big card
 godot --headless --fixed-fps 60 --path godot res://tests/hover_test.tscn # the Card Library's big card, as a mouse crosses other cards on its way to it
 godot --headless --fixed-fps 60 --path godot res://tests/toast_test.tscn # the pop-ups in the corner: clicked, flicked away, waiting under the mouse
+godot --headless --path godot res://tests/login_test.tscn                # the saved login: made new, kept when the server can't be reached, asked for again once it has run out
 godot --headless --path godot res://tests/play_test.tscn                 # both players' games pick the same Play of the Match
 godot --path godot res://tests/calm_test.tscn                            # how much each animated card flashes in photosensitive mode (needs a screen)
 godot --headless --path godot --script res://tests/forecast_test.gd      # the attack forecast against what the attacks really do

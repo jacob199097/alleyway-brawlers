@@ -169,6 +169,7 @@ func _handle(msg: String) -> void:
 				push_warning("Realtime login refused: " + msg.substr(2))
 				_want = false
 				_ws.close()
+				Game.login_ended()
 			elif kind == "2":
 				var start := msg.find("[")
 				var arr = JSON.parse_string(msg.substr(start)) if start >= 0 else null

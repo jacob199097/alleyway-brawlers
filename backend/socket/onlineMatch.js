@@ -274,6 +274,7 @@ function createOnlineService(io, deps) {
     const missed = keep.missedResults();
     const calledOff = new Map();     // playerId → the id of a match of theirs a restart ended
     const ending = new Set();        // matches being paid out: { ids, done }
+    const paying = new Set();        // contracts done in the middle of a match, being paid
     let frozen = false;              // the server is stopping: nothing moves any more
     const busyHere = (id) => byPlayer.has(id) || rpsByPlayer.has(id);
     const busy = (id) => busyHere(id) || !!deps.isBusyElsewhere?.(id);
@@ -590,7 +591,8 @@ function createOnlineService(io, deps) {
             if (!t || !contracts.doneNow(t)) continue;
             t.done = true;
             doneNow[seat] = t;
-            Promise.resolve(deps.completeContract?.(s.playerId, t.id)).catch(err => console.error('[Online] Contract payout failed:', err.message));
+            const pay = Promise.resolve(deps.completeContract?.(s.playerId, t.id)).catch(err => console.error('[Online] Contract payout failed:', err.message)).finally(() => paying.delete(pay));
+            paying.add(pay);
         }
         match.lastEvents = events.length;
         const clock = match.state.winner ? 0 : armTimer(match);
@@ -945,7 +947,7 @@ function createOnlineService(io, deps) {
                 series: match.series || null, story: match.story || null, record: match.record, print: keep.fingerprint(match.state, viewFor),
                 seats: Object.fromEntries(Object.entries(match.seats).map(([k, s]) => [k, keep.seatToKeep(s, sockets.get(s.playerId))])) });
         }
-        return { matches: out, ending: [...ending].map(e => e.done) };
+        return { matches: out, ending: [...[...ending].map(e => e.done), ...paying] };
     }
 
     /** ...and it's back: the matches played back in, asleep until one of their players is here again. */
@@ -961,7 +963,10 @@ function createOnlineService(io, deps) {
             }
             matches.set(match.id, match);
             try {
-                keep.playBack(match, DuelState, count);
+                keep.playBack(match, DuelState, (m, events) => {
+                    count(m, events);
+                    for (const [k, s] of Object.entries(m.seats)) if (s.contract && seats[k].contractDone && contracts.doneNow(s.contract)) s.contract.done = true;   // (counted no further, as it was)
+                });
                 if (keep.fingerprint(match.state, viewFor) !== print) throw new Error("it doesn't come out the same");
             } catch (err) {
                 console.log(`[Online] Match ${match.id} (${match.mode}, from ${match.record.version || '?'}) can't go on: ${err.message}`);

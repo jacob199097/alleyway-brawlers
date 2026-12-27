@@ -71,7 +71,7 @@ func _load() -> void:
 	var r := await Api.request("GET", "/api/achievements")
 	spin.queue_free()
 	if not r.ok or not (r.data is Dictionary):
-		UI.toast(self, r.error if r.error != "" else "Achievements aren't available right now.", UI.RED)
+		couldnt_load(r, _load)
 		return
 	_data = r.data
 	_render_list()

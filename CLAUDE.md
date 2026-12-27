@@ -210,6 +210,11 @@
   `backend/utils/push.js` (`FCM_SERVICE_ACCOUNT` in .env), game `godot/scripts/push.gd`, the APK's plugin `android/alleyway_push`
   (built in by build_android.mjs when its `google-services.json` is there); see "Phone notifications" in docs/ANDROID.md.
   A phone with the game minimized is away, not gone, in a match (`backend/socket/away.js`).
+- Logins: `backend/utils/sessions.js` (every token is made and checked there, nowhere else). One lasts `JWT_EXPIRES` (7 days) and the game asks for a
+  fresh one each time it starts (`/api/auth/renew`); a new password ends the ones from before it (`players.sessions_from`). In the game, only a refusal
+  with the code `signed_out` signs a player out (`Game.login_ended`, `check_login`): a server that can't be reached never does (`boot.gd _cant_reach`,
+  `main_menu.gd _until_back`), and a GET that failed is asked once more (`api.gd`). A screen that couldn't get what it
+  needs says so with TRY AGAIN: `Screen.couldnt_load(answer)`, never only a toast over an empty room. Test: `tests/login_test.tscn`.
 - Matches go on through a restart of the server (every update is one): `backend/socket/keep.js`, for all three kinds of match (`freeze` / `thaw` in
   `onlineMatch.js`, `ffaMatch.js`, `coopMatch.js`; table `live_matches`). They're written down on SIGTERM as their decks, seed, rules and moves, and played back
   before anyone can connect; one that comes out different (the update changed a card or rule in it) or that nobody comes back to is called off, for nobody's loss.

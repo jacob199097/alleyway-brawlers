@@ -16,8 +16,8 @@
 
 const router = require('express').Router();
 const bcrypt = require('bcrypt');
-const jwt    = require('jsonwebtoken');
 const { pool } = require('../db/pool');
+const { playerOf: signedIn } = require('../utils/sessions');
 
 const WINDOW_MS = 15 * 60 * 1000;
 const TRIES_PER_WINDOW = 10;        // per IP address: password guesses
@@ -36,17 +36,6 @@ function tooMany(ip) {
     }
     r.count += 1;
     return r.count > TRIES_PER_WINDOW;
-}
-
-/** The signed-in player's id from the Authorization header, or null. */
-function signedIn(req) {
-    const header = req.headers.authorization;
-    if (!header?.startsWith('Bearer ')) return null;
-    try {
-        return jwt.verify(header.slice(7), process.env.JWT_SECRET).sub;
-    } catch {
-        return null;
-    }
 }
 
 /** Deletes a player and everything that is theirs, in one transaction. */

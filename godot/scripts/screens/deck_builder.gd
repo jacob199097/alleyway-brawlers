@@ -66,7 +66,7 @@ func _ready() -> void:
 	await Game.load_looks()   # (which cards move, and the covers they wear)
 	spin.queue_free()
 	if not inv.ok or not decks.ok:
-		UI.toast(self, inv.error if not inv.ok else decks.error, UI.RED)
+		couldnt_load(inv if not inv.ok else decks, Callable(), func(): Game.go("main_menu"))
 		return
 	_inventory = inv.data
 	var fresh := _inventory.filter(func(i): return Game.is_fresh(i))   # (what you've just got comes first: NEW! on it until you've looked)

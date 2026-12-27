@@ -242,6 +242,7 @@ const routes = {
         const p = loginAs(String(b.email).toLowerCase());
         return [200, { token: p.token, player: p }];
     },
+    'POST /api/auth/renew': () => [200, { token: player.token }],
     'POST /api/auth/register': () => [201, { pending: true, message: 'Account created.' }],
     // Steam (backend/routes/steam.js): any real-looking ticket is "Steam account 1" (the real server asks Valve).
     // STEAM_NEW=1: that Steam account has no player until "create"
@@ -603,7 +604,8 @@ const server = http.createServer((req, res) => {
         const me = players.get(String(req.headers.authorization || '').replace(/^Bearer /, ''));
         if (me) player = me;
         const authed = path.startsWith('/api/auth') || path === '/api/steam/login' || path === '/api/steam/status' || path === '/health' || !!me;
-        const [code, data] = !handler ? [404, { error: 'Not found.' }] : !authed ? [401, { error: 'Unauthorized.' }] : await handler(body, new URL(req.url, 'http://x').searchParams);
+        const broken = process.env.MOCK_BROKEN && !/^\/(api\/(auth|steam|profile\/me$)|health|mock)/.test(path);   // (everything but signing in fails: screens_tour.gd --broken)
+        const [code, data] = broken ? [500, { error: 'Something went wrong on the server.' }] : !handler ? [404, { error: 'Not found.' }] : !authed ? [401, { error: 'Your login has run out. Log in again.', code: 'signed_out' }] : await handler(body, new URL(req.url, 'http://x').searchParams);
         res.writeHead(code, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify(data));
         console.log(req.method, path, code);

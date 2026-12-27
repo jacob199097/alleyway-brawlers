@@ -16,6 +16,8 @@ const Holiday := preload("res://scripts/holiday.gd")
 ## --hitches: no pictures: CPU against CPU, and every slow frame with what was being shown (a cold start: with its own APPDATA).
 ## --forecast: the attack forecast's tags, in a few turns of real matches.
 ## --ghosts: nobody in the queue: the ghosts offered, one picked and its match; the menu's news of your own; the decks' records.
+## --broken: every menu screen when everything it asks for fails (the mock server with MOCK_BROKEN=1): one that goes on waiting is printed.
+## --logins: no server as the game starts, the offline menu, and the login screen once a login has run out.
 ## --puzzle: the Daily Puzzle: the menus' ways in, a try that fails, the hint, and it solved (the mock server's PUZZLE_DAY, PUZZLE_STREAK).
 ## --coach: a first match with the coach's tips on, and the crowd's Karat after it.
 ## --season=winter (with any of them): as it is then, with the packs in builds/holiday (tools/make_holiday.mjs).
@@ -2952,6 +2954,49 @@ func _run() -> void:
 		Game.go("rps")
 		await _shot("a1_spinning", 1.2)
 		await _shot("a2_landed", 3.6)
+		get_tree().quit()
+		return
+	if "--broken" in OS.get_cmdline_user_args():   # (every menu screen when what it asks for fails: the mock server with MOCK_BROKEN=1)
+		Game.settings.tutorial_offered = true
+		Game.settings.last_seen_version = str(ProjectSettings.get_setting("application/config/version", ""))
+		for s in Game.SCREENS:
+			if s in ["boot", "login", "duel", "rps", "matchmaking", "post_match"]:
+				continue
+			Game.go(s)
+			await _shot("b_" + s, 5.0)
+			if UI.dialog_open(_screen()) == null and not s in ["main_menu", "fight_mode", "contraband", "ffa_lobby", "nearby", "profile"]:
+				print("SAYS NOTHING ", s)
+			for l in _screen().find_children("*", "Label", true, false):
+				if l.is_visible_in_tree() and ("LOADING" in l.text.to_upper() or l.text.strip_edges() == "…"):
+					print("WAITING ", s, ": ", l.text)
+		get_tree().quit()
+		return
+	if "--logins" in OS.get_cmdline_user_args():   # (no server as the game starts, playing offline meanwhile, and a login that has run out)
+		var there: String = Game.settings.server_url
+		Game.settings.server_url = "http://127.0.0.1:9"
+		Game.settings.tutorial_offered = true
+		Game.settings.last_seen_version = str(ProjectSettings.get_setting("application/config/version", ""))
+		Api.token = "mock-token:test@example.com"
+		Game.go("boot")
+		await _until(func(): return UI.dialog_open(_screen()) != null)
+		await _shot("l1_no_server", 0.8)
+		Game.play_offline()
+		Game.go("main_menu")
+		await _shot("l2_offline_menu", 3.0)
+		var set_ := SettingsPanel.open(_screen())
+		await _shot("l3_offline_settings", 0.8)
+		set_.queue_free()
+		Game.settings.server_url = there
+		Game.go_online()
+		await _until(func(): return _screen().scene_file_path.ends_with("main_menu.tscn") and not Game.offline)
+		await _shot("l4_online_again", 3.0)
+		Game.settings.server_url = "http://127.0.0.1:9"
+		Game.go("main_menu")
+		await _shot("l5_menu_no_server", 2.2)
+		await _shot("l5b_menu_no_server", 5.0)
+		Api.token = "x"
+		Game.login_ended()
+		await _shot("l6_run_out", 2.0)
 		get_tree().quit()
 		return
 	if "--offline-only" in OS.get_cmdline_user_args():   # (no server: a CPU match with a deck picked from those on this device)

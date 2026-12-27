@@ -195,6 +195,13 @@ jobs:
           DB_PORT: 5432
           DB_USER: postgres
           DB_PASS: postgres
+      - name: Logins (made new while they're good, ended by a new password)
+        run: node backend/utils/sessions.test.cjs
+        env:
+          DB_HOST: localhost
+          DB_PORT: 5432
+          DB_USER: postgres
+          DB_PASS: postgres
       - name: Steam sign-in, linking and purchases
         run: node backend/routes/steam.test.cjs
         env:
@@ -352,6 +359,8 @@ jobs:
         run: timeout 120 ~/godot/godot --headless --fixed-fps 60 --path godot res://tests/hover_test.tscn
       - name: The pop-ups in the corner (clicked, flicked away, waiting under the mouse)
         run: timeout 120 ~/godot/godot --headless --fixed-fps 60 --path godot res://tests/toast_test.tscn
+      - name: The saved login (kept when the server can't be reached, asked for again once it has run out)
+        run: timeout 400 ~/godot/godot --headless --path godot res://tests/login_test.tscn
       - name: Touch controls (Android)
         run: timeout 300 ~/godot/godot --headless --path godot res://tests/touch_smoke.tscn -- --touch
       - name: Touch controls on a 20:9 phone screen (no black bars)

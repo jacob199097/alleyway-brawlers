@@ -53,7 +53,9 @@ func _ready() -> void:
 	var r := await Api.request("GET", "/api/profile/player/" + id)
 	spin.queue_free()
 	if not r.ok or not (r.data is Dictionary):
-		UI.toast(self, str(r.get("error", "")) if str(r.get("error", "")) != "" else "That profile couldn't be loaded.", UI.RED)
+		couldnt_load(r, func():
+			Game.view_player_id = id
+			Game.go("profile"))
 		return
 	_render(r.data)
 
@@ -447,7 +449,7 @@ func _decks(view: Control) -> void:
 		return
 	wait.queue_free()
 	if not r.ok or not (r.data is Array) or r.data.is_empty():
-		col.add_child(UI.label("No decks yet: build one in the Deck Builder.", 22, UI.MUTED))
+		col.add_child(UI.label("No decks yet: build one in the Deck Builder." if r.ok else "Your decks couldn't be loaded. %s" % r.error, 22, UI.MUTED))
 		return
 	var rows: Array = []
 	for d in r.data:

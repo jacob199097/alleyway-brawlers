@@ -59,7 +59,8 @@ Questions: ${contactLink()}.</p>
 <ul>
  <li><b>Your account:</b> your email address, the username you choose, and your password. We never store the
   password itself, only a one-way scrambled version (a bcrypt hash) that can check it but not reveal it. We also keep
-  whether your email is confirmed and, for a short time, the links in activation and password-reset emails.</li>
+  whether your email is confirmed, when you last chose a new password (so logins from before it stop working) and,
+  for a short time, the links in activation and password-reset emails.</li>
  <li><b>Steam:</b> if you play the Steam version and sign in with Steam (or link Steam to your account), we keep
   your Steam ID, the number that identifies your Steam account, so we can sign you in. Steam confirms the sign-in to
   us; we never get your Steam password. The first time you sign in with Steam, we read your Steam display name once

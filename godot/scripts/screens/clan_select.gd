@@ -27,8 +27,11 @@ func _ready() -> void:
 	add_child(sub)
 	var r := await Api.request("GET", "/api/onboarding/clans")
 	var clans: Array = r.data if r.ok and r.data is Array else []
+	if not r.ok:
+		couldnt_load(r)
+		return
 	if clans.is_empty():
-		var msg := UI.label(r.error if not r.ok else "No clans are ready yet. Try again later.", 26, UI.RED, true)
+		var msg := UI.label("No clans are ready yet. Try again later.", 26, UI.RED, true)
 		msg.size = Vector2(1920, 40)
 		msg.position = Vector2(0, UI.low(480, 380))
 		msg.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

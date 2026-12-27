@@ -183,6 +183,10 @@ func _puzzle_plate() -> void:
 	var s: Dictionary = await Puzzle.fetch()
 	if not is_inside_tree():
 		return
+	if s.has("error"):
+		line.text = "It couldn't be loaded."
+		more.text = "Open this page again in a moment."
+		return
 	if s.is_empty():
 		line.text = "None today. Come back tomorrow."
 		return

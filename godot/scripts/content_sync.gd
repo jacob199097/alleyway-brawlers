@@ -79,8 +79,9 @@ static func install_patch(version: String, base: String, bytes: PackedByteArray)
 
 
 func run(download := true) -> Dictionary:
-	var out := {"reachable": false, "version": {}, "downloaded": 0, "failed": 0}
+	var out := {"reachable": false, "status": 0, "version": {}, "downloaded": 0, "failed": 0}   # (status: what the server answered, 0 when nothing did)
 	var r: Dictionary = await Api.request("GET", "/api/content/manifest?platform=" + platform())
+	out.status = r.status
 	if not r.ok or not (r.data is Dictionary):
 		return out
 	out.reachable = true

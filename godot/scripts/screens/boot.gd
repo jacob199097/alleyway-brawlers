@@ -22,6 +22,9 @@ const TIPS := [
 	["LEADERBOARD", "Ranked wins earn Rank Points. See where you stand on the Leaderboard, from Select Battle Mode."],
 ]
 
+const LOOK_AGAIN_SECS := 4.0   # no server: how often it's looked for
+
+var _answered := false         # the server said something when it was asked for the version
 var _status: Label
 var _panel: PanelContainer
 var _bar_fill: ColorRect
@@ -72,11 +75,48 @@ func _ready() -> void:
 	if Api.token == "":
 		Game.go("login")
 		return
-	if await Game.refresh_player():
-		Game.sync_steam_achievements()
-		Game.go("main_menu" if Game.player.get("chosen_clan") else "clan_select")
-	else:
-		Game.go("login")
+	match await Game.check_login() if _answered else "away":
+		"ok":
+			Game.sync_steam_achievements()
+			Game.go("main_menu" if Game.player.get("chosen_clan") else "clan_select")
+		"ended":
+			Game.sign_out()
+			Game.login_note = Game.LOGIN_ENDED
+			Game.go("login")
+		_:
+			_cant_reach()
+
+
+## No server, but a login is saved: it's kept, not asked for again. The server is looked for every few seconds, and once it's
+## there the game starts over from here (updates and new cards first).
+func _cant_reach() -> void:
+	_status.visible = false
+	var choice := [""]
+	UI.dialog(self, "CAN'T REACH THE SERVER", "Check your internet connection. Your login is saved, and the game goes on by itself as soon as the server answers.\n\nMeanwhile you can play offline: against the CPU, or with friends nearby.",
+		[["TRY AGAIN", func(): choice[0] = "again", UI.GREEN], ["PLAY OFFLINE", func(): choice[0] = "offline", UI.PURPLE], ["LOGIN SCREEN", func(): choice[0] = "login"]], UI.GOLD)
+	_look_again(choice)
+	while choice[0] == "":
+		await get_tree().process_frame
+		if not is_inside_tree():
+			return
+	match choice[0]:
+		"again":
+			Game.go("boot")
+		"offline":
+			Game.play_offline()
+			Game.go("main_menu")
+		"login":
+			Game.go("login")
+
+
+func _look_again(choice: Array) -> void:
+	while choice[0] == "":
+		await get_tree().create_timer(LOOK_AGAIN_SECS).timeout
+		if not is_inside_tree() or choice[0] != "":
+			return
+		var now: String = await Game.check_login()
+		if now != "away" and choice[0] == "":
+			choice[0] = "again"
 
 
 ## Version check, then new cards. Returns false when the player chose to quit or update.
@@ -84,6 +124,7 @@ func _check_content() -> bool:
 	_status.text = "CHECKING FOR UPDATES…"
 	var sync := ContentSync.new()
 	var probe: Dictionary = await sync.run(false)
+	_answered = probe.status != 0
 	if probe.reachable:
 		var v: Dictionary = probe.version
 		var mine := ContentSync.game_version()

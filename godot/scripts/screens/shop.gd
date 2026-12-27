@@ -66,6 +66,11 @@ func _ready() -> void:
 	add_child(ah)
 	var packs: Array = PACKS.duplicate()
 	var r := await Api.request("GET", "/api/shop/packs")
+	if not is_inside_tree():
+		return
+	if not r.ok:
+		couldnt_load(r)
+		return
 	if r.ok and r.data is Dictionary and r.data.get("contrabandOpen", true) == false:   # (not on sale before the game is released)
 		UI.strike(cb, "Contraband goes on sale when the game is released")
 		var soon := UI.label("ON SALE AT RELEASE", 16, UI.MUTED, true)
@@ -102,6 +107,13 @@ func _ready() -> void:
 	Sfx.warm(PACK_SOUNDS)
 
 
+## A tab whose shelf couldn't be had: asked for again, or back to the packs.
+func _no_shelf(r: Dictionary, tab: String) -> void:
+	if _tab == tab:
+		UI.dialog(self, "COULDN'T LOAD THIS", r.error if r.error != "" else "The server's answer made no sense. The game may need updating.",
+			[["TRY AGAIN", _show.bind(tab), UI.GREEN], ["CARD PACKS", _show.bind("packs")]], UI.RED)
+
+
 ## The shelf for a tab: card packs, or every clan's starter deck (its deck box)
 func _show(tab: String) -> void:
 	if not (_opening or _busy):
@@ -115,7 +127,7 @@ func _show(tab: String) -> void:
 		if not is_inside_tree():
 			return
 		if not r.ok or not r.data is Dictionary:
-			UI.toast(self, r.error if not r.ok else "Could not load the starter decks.", UI.RED)
+			_no_shelf(r, tab)
 			return
 		_starter_cost = r.data.get("cost", {})
 		_starter_list = r.data.get("starters", [])
@@ -126,7 +138,7 @@ func _show(tab: String) -> void:
 		if not is_inside_tree():
 			return
 		if not r.ok or not r.data is Dictionary:
-			UI.toast(self, r.error if not r.ok else "Could not load the contracts.", UI.RED)
+			_no_shelf(r, tab)
 			return
 		_contracts = r.data
 		Game.player.karat = int(r.data.get("karat", Game.player.get("karat", 0)))

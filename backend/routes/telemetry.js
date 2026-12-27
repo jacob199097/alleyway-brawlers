@@ -13,7 +13,7 @@
  */
 
 const express = require('express');
-const jwt     = require('jsonwebtoken');
+const { playerOf } = require('../utils/sessions');
 const { pool } = require('../db/pool');
 
 const router = express.Router();
@@ -54,11 +54,7 @@ router.post('/errors', async (req, res) => {
 
     const errors = Array.isArray(req.body?.errors) ? req.body.errors.slice(0, MAX_PER_POST) : [];
     if (!errors.length) return res.json({ stored: 0 });
-    let playerId = null;
-    const header = req.headers.authorization;
-    if (header?.startsWith('Bearer ')) {
-        try { playerId = jwt.verify(header.slice(7), process.env.JWT_SECRET).sub; } catch { /* report anyway */ }
-    }
+    const playerId = playerOf(req);   // (nobody signed in: reported anyway)
     try {
         await ensureTable();
         for (const e of errors) {

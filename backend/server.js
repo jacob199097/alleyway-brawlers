@@ -23,7 +23,6 @@ const http         = require('http');
 const { Server }   = require('socket.io');
 const cors         = require('cors');
 const { allowedOrigins, originAllowed, refuseOtherSites } = require('./utils/origins');
-const jwt          = require('jsonwebtoken');
 
 const { pool }                  = require('./db/pool');
 const { createOnlineService, loadSetupFromDb, loadProfileFromDb, replaySteps } = require('./socket/onlineMatch');
@@ -38,6 +37,7 @@ const territory = require('./economy/territory');
 const ghosts = require('./economy/ghosts');
 const deckRecords = require('./economy/deckRecords');
 const { migrateWhenUp } = require('./db/migrate');
+const sessions = require('./utils/sessions');
 const keep = require('./socket/keep');   // (matches through a restart)
 
 // ── REST routes ───────────────────────────────────────────────────────────────
@@ -72,7 +72,6 @@ const io     = new Server(server, {
 });
 
 const PORT = process.env.PORT || 3000;
-const JWT_SECRET = process.env.JWT_SECRET;
 
 // ── Middleware ────────────────────────────────────────────────────────────────
 app.use(refuseOtherSites(ORIGINS));
@@ -126,7 +125,7 @@ io.use((socket, next) => {
     if (!token) return next(new Error('Authentication token required.'));
 
     try {
-        const decoded = jwt.verify(token, JWT_SECRET);
+        const decoded = sessions.check(token);
         socket.playerData = {
             playerId:  decoded.sub,
             username:  decoded.username,
@@ -137,6 +136,11 @@ io.use((socket, next) => {
     } catch {
         next(new Error('Invalid or expired token.'));
     }
+});
+
+// A new password ends the account's other logins (utils/sessions.js): anybody on it now is cut off, and the game asks them to log in
+sessions.onEnd((playerId) => {
+    for (const s of io.of('/').sockets.values()) if (String(s.playerData?.playerId) === playerId) s.disconnect(true);
 });
 
 // ── Online matches (server-authoritative rules, socket/onlineMatch.js) ───────
@@ -326,6 +330,7 @@ const upToDate = migrateWhenUp(pool).catch(err => console.error('[Server] Databa
 // Then, before anybody can connect: nobody is online yet, whatever was true as the server stopped, and the matches it was in the
 // middle of come back (socket/keep.js)
 const ready = upToDate
+    .then(() => sessions.load(pool).catch(err => console.error('[Server] Ended logins not read:', err.message)))
     .then(() => pool.query('UPDATE players SET is_online = FALSE, socket_id = NULL WHERE is_online OR socket_id IS NOT NULL'))
     .then(() => keep.restore(pool, { online, ffa, coop }))
     .catch(err => console.error('[Server] Matches from before the restart are lost:', err.message));

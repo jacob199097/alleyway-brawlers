@@ -90,7 +90,9 @@ func _ready() -> void:
 	bottom.add_theme_constant_override("separation", 30)
 	col.add_child(bottom)
 	bottom.add_child(UI.button("CLOSE", close, Vector2(260, 60)))
-	if allow_logout and not Game.player.is_empty():
+	if allow_logout and Game.offline:   # (not LOG OUT: a login may still be saved, for when they're online again)
+		bottom.add_child(UI.button("GO ONLINE", Game.go_online, Vector2(260, 60), UI.GREEN))
+	elif allow_logout and not Game.player.is_empty():
 		bottom.add_child(UI.button("LOG OUT", func():
 			Game.sign_out()
 			Game.go("login"), Vector2(260, 60), UI.RED))

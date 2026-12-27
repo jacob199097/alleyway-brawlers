@@ -18,12 +18,14 @@ var _told: Label          # the hint, once they've asked for it
 var _first := true
 
 
-## Today's puzzle as it stands for this player; {} when there's none (or no server).
+## Today's puzzle as it stands for this player; {} when there's none, {"error": why} when the server couldn't say.
 static func fetch() -> Dictionary:
 	if Game.offline:
 		return {}
 	var r := await Api.request("GET", "/api/puzzle")
-	return r.data if r.ok and r.data is Dictionary and r.data.get("puzzle") is Dictionary else {}
+	if not r.ok:
+		return {"error": r.error}
+	return r.data if r.data is Dictionary and r.data.get("puzzle") is Dictionary else {}
 
 
 ## To the table with it. Each day has its own arena.

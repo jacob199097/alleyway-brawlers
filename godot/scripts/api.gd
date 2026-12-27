@@ -12,6 +12,11 @@ const METHODS := {
 	"PATCH": HTTPClient.METHOD_PATCH, "DELETE": HTTPClient.METHOD_DELETE,
 }
 
+## A question (GET) the server couldn't take at once is asked again this much later: it's back within a second or two of
+## starting again, which every update makes it do. Only one that failed quickly: a line that's down is not waited on twice.
+const AGAIN_SECS := 1.6
+const QUICKLY_MS := 3000
+
 var token := ""
 
 
@@ -23,6 +28,17 @@ func base_url() -> String:
 
 ## Returns {ok: bool, status: int, data: Variant, error: String}. status 0 = server unreachable.
 func request(method: String, path: String, body = null) -> Dictionary:
+	var asked := Time.get_ticks_msec()
+	var r := await _ask(method, path, body)
+	if method == "GET" and r.status in [0, 502, 503] and Time.get_ticks_msec() - asked < QUICKLY_MS:
+		await get_tree().create_timer(AGAIN_SECS, true, false, true).timeout
+		r = await _ask(method, path, body)
+	if r.status == 401 and r.data is Dictionary and r.data.get("code", "") == "signed_out":
+		Game.login_ended()
+	return r
+
+
+func _ask(method: String, path: String, body) -> Dictionary:
 	var http := HTTPRequest.new()
 	http.timeout = TIMEOUT
 	add_child(http)

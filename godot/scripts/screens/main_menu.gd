@@ -30,10 +30,20 @@ func _ready() -> void:
 	UI.prefetch("arena_rooftop.jpg")   # (PLAY's screen, fight_mode.gd: its backdrop loads in the background)
 	Game.load_looks()   # (which of the player's cards move, and the covers they wear: packs, the library, the deck builder)
 	Game.play_menu_music()
-	if not Game.offline and not await Game.refresh_player():
-		Game.sign_out()
-		Game.go("login")
-		return
+	var asking := Control.new()   # (an answer that takes its time: the empty alley says what it's waiting for)
+	add_child(asking)
+	UI.later(asking, 0.8, func(): UI.spinner(asking, Vector2(960, UI.low(760, 640)), "CONNECTING…"))
+	var login: String = await Game.check_login()
+	asking.queue_free()
+	match login:
+		"ended":
+			Game.login_ended()
+			return
+		"away":   # (the menu as it was known last; the player is still signed in)
+			if Game.player.is_empty():
+				Game.go("boot")
+				return
+			_until_back()
 	_build_bar(Game.player)
 	_version_label()
 	_build_center()
@@ -56,12 +66,24 @@ func _ready() -> void:
 		_ghost_news()
 	if not _patch_notes(returning) and returning:   # (one big page a visit)
 		_event_news()
-	if Game.offline:
-		var l := UI.label("OFFLINE  ·  vs CPU, or friends nearby (PLAY, then NEARBY)  ·  nothing is saved", 22, UI.PURPLE, true)
-		l.size = Vector2(1920, 30)
-		l.position = Vector2(0, UI.frame().y - 40)
-		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		add_child(l)
+
+
+## The server couldn't be reached as this menu opened: it's looked for every few seconds, and then the menu opens again, up to date.
+func _until_back() -> void:
+	UI.toast(self, "Can't reach the server right now. Trying again…", UI.GOLD)
+	while true:
+		await get_tree().create_timer(4.0).timeout
+		if not is_inside_tree():
+			return
+		var now: String = await Game.check_login()
+		if not is_inside_tree():
+			return
+		if now == "ended":
+			Game.login_ended()
+			return
+		if now == "ok" and UI.dialog_open(self) == null and not get_children().any(func(c): return c is SettingsPanel):
+			Game.go("main_menu")
+			return
 
 
 ## What your ghost got up to while you were away (backend/economy/ghosts.js): said once, in the corner.
@@ -599,7 +621,7 @@ func _puzzle_tag(sign: Control) -> void:
 	if Game.offline or int(Game.player.get("level", 1)) < 2:   # (a brand-new player has enough to look at)
 		return
 	var s: Dictionary = await Puzzle.fetch()
-	if s.is_empty() or s.get("solved", false) or not is_inside_tree():
+	if s.is_empty() or s.has("error") or s.get("solved", false) or not is_inside_tree():
 		return
 	var tag := PanelContainer.new()
 	var plain := UI.box(Color(0.30, 0.16, 0.55), Color.WHITE, 2, 14)
@@ -691,8 +713,38 @@ func _build_quests() -> void:
 	_quest_box.scale = frame.scale
 	add_child(_quest_box)
 	if Game.offline:
+		_offline_board()
 		return
 	_load_quests()
+
+
+## Playing offline: the board says what that means, and is the way back.
+func _offline_board() -> void:
+	_board_words("YOU'RE OFFLINE", "Fight the CPU, or friends nearby: FIGHT, then NEARBY. Nothing you win is saved.", 168, UI.PURPLE)
+	_board_words("", "Your quests, cards and rewards are there when you're online.", 406, UI.GOLD)
+	var b := UI.button("GO ONLINE", Game.go_online, Vector2(280, 60), UI.GREEN)
+	b.position = Vector2(QUEST_X + (QUEST_W - 280) / 2.0, 508)
+	_quest_box.add_child(b)
+
+
+func _board_words(heading: String, text: String, y: float, color: Color) -> void:
+	var p := PanelContainer.new()   # (dark behind the words: the alley's own signs are there)
+	p.add_theme_stylebox_override("panel", UI.box(Color(0.02, 0.02, 0.07, 0.72), Color(color, 0.35), 1, 8))
+	p.position = Vector2(QUEST_X, y)
+	p.custom_minimum_size = Vector2(QUEST_W, 0)
+	_quest_box.add_child(p)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 10)
+	p.add_child(col)
+	if heading != "":
+		var h := UI.label(heading, 32, color, true)
+		h.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		col.add_child(h)
+	var t := UI.label(text, 22, Color(0.9, 0.9, 1.0))
+	t.autowrap_mode = TextServer.AUTOWRAP_WORD
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	t.custom_minimum_size = Vector2(QUEST_W - 40, 0)
+	col.add_child(t)
 
 
 ## The board: a new player's first steps (backend/economy/first_steps.js) on top until they're all claimed, then
@@ -700,7 +752,16 @@ func _build_quests() -> void:
 func _load_quests() -> void:
 	var r := await Api.request("GET", "/api/quests")
 	_first_known = true
-	if not r.ok or not is_inside_tree():
+	if not is_inside_tree():
+		return
+	if not r.ok:
+		if _quests_shown.is_empty():   # (else what's on the board stays there)
+			for c in _quest_box.get_children():
+				c.queue_free()
+			_board_words("", "Your quests couldn't be loaded.", 200, UI.RED)
+			var b := UI.button("TRY AGAIN", _load_quests, Vector2(240, 52), UI.GREEN)
+			b.position = Vector2(QUEST_X + (QUEST_W - 240) / 2.0, 270)
+			_quest_box.add_child(b)
 		return
 	Game.first_steps = r.data.get("first", []) if r.data.get("first") is Array else []
 	for c in _quest_box.get_children():

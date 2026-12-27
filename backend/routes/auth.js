@@ -2,14 +2,13 @@
 
 const router   = require('express').Router();
 const bcrypt   = require('bcrypt');
-const jwt      = require('jsonwebtoken');
 const { v4: uuidv4 } = require('uuid');
 const { pool } = require('../db/pool');
 const { sendVerificationEmail, sendPasswordResetEmail } = require('../utils/mailer');
 const { ipHash } = require('../utils/ipHash');
+const sessions = require('../utils/sessions');
+const { requireAuth } = require('./middleware');
 
-const JWT_SECRET  = process.env.JWT_SECRET;
-const JWT_EXPIRES = process.env.JWT_EXPIRES || '7d';
 const SALT_ROUNDS = 12;
 
 // ── POST /api/auth/register ───────────────────────────────────────────────────
@@ -144,11 +143,25 @@ router.post('/login', async (req, res) => {
 
         delete player.password_hash;
         delete player.email_verified;
-        const token = _sign(player);
+        const token = sessions.sign(player);
         res.json({ token, player });
     } catch (err) {
         console.error('[Auth] Login:', err.message);
         res.status(500).json({ error: 'Login failed.' });
+    }
+});
+
+// ── POST /api/auth/renew ──────────────────────────────────────────────────────
+// A fresh login for one that's still good: the game asks each time it starts, so only somebody who
+// hasn't played for JWT_EXPIRES has to type their password again (utils/sessions.js)
+router.post('/renew', requireAuth, async (req, res) => {
+    try {
+        const { rows: [player] } = await pool.query('SELECT id, username, avatar_url FROM players WHERE id = $1', [req.playerId]);
+        if (!player) return res.status(401).json({ error: 'That account is gone.', code: 'signed_out' });
+        res.json({ token: sessions.sign(player) });
+    } catch (err) {
+        console.error('[Auth] Renew:', err.message);
+        res.status(500).json({ error: 'Could not renew the login.' });
     }
 });
 
@@ -232,12 +245,14 @@ router.post('/reset-password', async (req, res) => {
         }
 
         const hash = await bcrypt.hash(password, SALT_ROUNDS);
+        const from = sessions.now();
         await pool.query(
             `UPDATE players
-             SET password_hash = $1, reset_token = NULL, reset_token_expires = NULL
+             SET password_hash = $1, reset_token = NULL, reset_token_expires = NULL, sessions_from = to_timestamp($3)
              WHERE id = $2`,
-            [hash, rows[0].id]
+            [hash, rows[0].id, from]
         );
+        sessions.end(rows[0].id, from);   // (whoever is on the account now has to log in again)
 
         res.json({ message: 'Password updated. You can now log in.' });
     } catch (err) {
@@ -303,14 +318,6 @@ f.addEventListener('submit', async (e) => {
   } catch { b.disabled = false; say("Can't reach the server. Try again."); }
 });
 </script></div></body></html>`;
-}
-
-function _sign(player) {
-    return jwt.sign(
-        { sub: player.id, username: player.username, avatarUrl: player.avatar_url || null },
-        JWT_SECRET,
-        { expiresIn: JWT_EXPIRES }
-    );
 }
 
 module.exports = router;

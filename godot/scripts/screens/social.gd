@@ -72,9 +72,9 @@ func _load() -> void:
 	var r := await Api.request("GET", "/api/social/friends")
 	if not is_instance_valid(_list):
 		return
-	if not r.ok:
-		_list.add_child(UI.label(r.error, 24, UI.RED))
+	if not r.ok or not (r.data is Array):
 		_fit_panel()
+		couldnt_load(r, _load)
 		return
 	if r.data.is_empty():
 		var none := UI.label("No friends yet. Add one by their username above.", 26, UI.MUTED, true)

@@ -93,8 +93,8 @@ func _ready() -> void:
 	_side.add_theme_constant_override("separation", int(UI.low(10, 5)))
 	_side_panel.add_child(_side)
 	var r := await Api.request("GET", "/api/auction")
-	if not r.ok:
-		UI.toast(self, r.error, UI.RED)
+	if not r.ok or not (r.data is Dictionary):
+		couldnt_load(r)
 		return
 	_info = r.data
 	_set_karat(int(_info.get("karat", 0)), false)
@@ -363,22 +363,27 @@ func _load(quiet := false) -> void:
 	if not quiet:
 		_clear(_grid_box)
 		spin = UI.spinner(self, Vector2(650, UI.low(600, 470)), "OPENING THE BOOKS…")
+	var failed := {}   # (the answer that wasn't one)
 	match _tab:
 		"browse":
 			var r := await Api.request("GET", "/api/auction/browse" + _query())
 			_auctions = r.data.get("auctions", []) if r.ok and r.data is Dictionary else []
 			if not r.ok:
-				UI.toast(self, r.error, UI.RED)
+				failed = r
 			_fill_ticker(_auctions)
 		"sell":
 			var r := await Api.request("GET", "/api/profile/inventory")
 			_owned = r.data if r.ok and r.data is Array else []
+			if not r.ok:
+				failed = r
 			_owned.sort_custom(func(a, b): return _sort_rarest(a, b))
 			await Game.load_covers()   # (one sold or come back since)
 		"mine":
 			var r := await Api.request("GET", "/api/auction/mine")
 			_auctions = []
-			if r.ok:
+			if not r.ok:
+				failed = r
+			else:
 				for a in r.data.get("selling", []):
 					a["_side"] = "selling"
 					_auctions.append(a)
@@ -388,6 +393,9 @@ func _load(quiet := false) -> void:
 	if spin:
 		spin.queue_free()
 	_busy = false
+	if not failed.is_empty():
+		couldnt_load(failed, _load)
+		return
 	_render()
 
 
@@ -408,20 +416,19 @@ func _query() -> String:
 func _refresh_live() -> void:
 	_busy = true
 	var fresh: Array = []
-	if _tab == "browse":
-		var r := await Api.request("GET", "/api/auction/browse" + _query())
-		if r.ok and r.data is Dictionary:
-			fresh = r.data.get("auctions", [])
-	else:
-		var r := await Api.request("GET", "/api/auction/mine")
-		if r.ok:
-			for a in r.data.get("selling", []):
-				a["_side"] = "selling"
-				fresh.append(a)
-			for a in r.data.get("bidding", []):
-				a["_side"] = "bidding"
-				fresh.append(a)
+	var r := await Api.request("GET", "/api/auction/browse" + _query() if _tab == "browse" else "/api/auction/mine")
 	_busy = false
+	if not r.ok or not (r.data is Dictionary):
+		return   # (what's up stays up: the next one may come)
+	if _tab == "browse":
+		fresh = r.data.get("auctions", [])
+	else:
+		for a in r.data.get("selling", []):
+			a["_side"] = "selling"
+			fresh.append(a)
+		for a in r.data.get("bidding", []):
+			a["_side"] = "bidding"
+			fresh.append(a)
 	if fresh.is_empty() and _auctions.is_empty():
 		return
 	var same := fresh.size() == _auctions.size()

@@ -52,8 +52,10 @@ func _ready() -> void:
 
 func _load() -> void:
 	var r := await Api.request("GET", "/api/mail")
-	if not r.ok:
-		_empty(r.error)
+	if not is_inside_tree():
+		return
+	if not r.ok or not (r.data is Dictionary):
+		couldnt_load(r, _load)
 		return
 	_messages = r.data.get("messages", [])
 	_render_list()

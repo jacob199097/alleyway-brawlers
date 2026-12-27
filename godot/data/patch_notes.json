@@ -1,5 +1,17 @@
 [
     {
+        "version": "0.9.222",
+        "notes": [
+            "You stay logged in for as long as you keep playing. Before, everybody had to type their password again every seven days.",
+            "Losing your connection for a moment on the way back to the main menu no longer signs you out.",
+            "Starting the game with no internet keeps your login: it says so, offers offline play, and goes on by itself once the server answers.",
+            "Playing offline, the quest board says what that means and has a GO ONLINE button, with no need to log in again. Settings has one too.",
+            "A screen that couldn't load says why and lets you try again. Before, a hiccup left the shop, the crews, the leaderboard and others empty, and the Card Library said you had no cards.",
+            "The Auction House keeps its lots on show when one of its refreshes fails.",
+            "Choosing a new password signs out everybody who was on the account before."
+        ]
+    },
+    {
         "version": "0.9.221",
         "notes": [
             "Your match goes on through a server update now. The game says what's happening, reconnects by itself within seconds, and everything on the board is where you left it.",

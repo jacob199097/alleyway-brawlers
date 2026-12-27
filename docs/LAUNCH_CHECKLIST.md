@@ -29,6 +29,12 @@ Tick items off as you go. The steps that need a decision are marked **Decide**.
   which makes throwaway accounts for moving cards expensive.
 - [ ] **Server:** set `NODE_ENV=production` in `backend/.env`. Today it isn't set, which only matters for
   the developer free-purchase switch (`DEV_FREE_PURCHASES`), but production should say so.
+- [ ] **Apache and restarts:** as it's set up, one request that arrives in the second the game server is starting again makes
+  Apache answer every other one with an error for a minute (its `retry` is 60 seconds unless told otherwise). With players on all
+  the time, that would be every update. On the server, once (it asks for your password):
+
+      sudo sed -i 's#\(ProxyPass  *\/ http://127.0.0.1:3000/\)$#\1 retry=0#' /etc/apache2/sites-available/alleyway-game.conf /etc/apache2/sites-available/alleyway-game-le-ssl.conf && sudo apachectl configtest && sudo systemctl reload apache2
+
 - [ ] **Uptime:** the server is a home PC. A UPS (battery backup) and an uptime monitor (e.g. UptimeRobot,
   free) at least; a rented server before a big push.
 

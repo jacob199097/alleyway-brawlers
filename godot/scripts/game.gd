@@ -329,8 +329,14 @@ func alert(sound := true) -> void:
 
 # ── Session ──────────────────────────────────────────────────────────────────
 
+const LOGIN_ENDED := "You've been signed out: it's been a while, or your password was changed. Log in to carry on."
+const RENEW_SECS := 86400.0
+var login_note := ""        # why the login screen is up, when the player didn't ask for it (it shows it once)
+var _renewed_msec := -1     # when this login was last made new
+
 func sign_in(token: String, profile: Dictionary, email: String) -> void:
 	Api.token = token
+	_renewed_msec = Time.get_ticks_msec()
 	player = profile
 	offline = false
 	last_email = email
@@ -374,6 +380,26 @@ func sync_steam_achievements() -> void:
 		for a in r.data.get("achievements", []):
 			if a is Dictionary and a.get("unlocked", false):
 				steam.unlock(str(a.get("id", "")))
+
+
+## The server doesn't take this login any more (api.gd, net.gd): to the login screen, which says why. Not in the middle of a
+## match that's still connected: that goes on, and the next screen finds out.
+func login_ended() -> void:
+	while _going:
+		await get_tree().process_frame
+	var scene := get_tree().current_scene
+	if offline or Api.token == "" or (scene and scene.scene_file_path in [SCREENS["boot"], SCREENS["login"]]) or (_in_match() and Net.is_open):
+		return
+	sign_out()
+	login_note = LOGIN_ENDED
+	go("login")
+
+
+## From playing offline: back through the start-up screen (updates, new cards), with the login that's saved, if there is one.
+func go_online() -> void:
+	offline = false
+	player = {}
+	go("boot")
 
 
 func sign_out() -> void:
@@ -420,18 +446,48 @@ func play_offline() -> void:
 		"rank": "rookie", "rank_points": 0, "wins": 0, "losses": 0, "avatar_url": ""}
 
 
-## Refresh the player from the server. Returns false if the session is no longer valid.
+## Refresh the player from the server. → false if that couldn't be done
 func refresh_player() -> bool:
+	return await check_login() == "ok"
+
+
+## Is the login still good? "ok" (and the player refreshed), "ended" (they have to log in again), or "away": the server can't
+## be reached, or is only just starting. That says nothing about the login, so it's kept.
+func check_login() -> String:
 	if offline:
-		return true
+		return "ok"
+	var was: String = Api.token
 	var r := await Api.request("GET", "/api/profile/me")
-	if r.ok:
+	if offline or Api.token != was:
+		return "ok"   # (gone offline, signed out or in as somebody else meanwhile: this answer is no news about that)
+	if r.ok and r.data is Dictionary:
 		player = r.data
 		Net.connect_to_server()
-	return r.ok
+		_renew_login()
+		return "ok"
+	return "ended" if r.status == 401 or (r.status == 404 and r.data is Dictionary) else "away"   # (404: an account that's gone)
+
+
+## A fresh login for the one that's saved, once a day at most: it runs out so long after the player last played, not after they
+## last typed their password (backend/utils/sessions.js).
+func _renew_login() -> void:
+	if _renewed_msec >= 0 and Time.get_ticks_msec() - _renewed_msec < RENEW_SECS * 1000.0:
+		return
+	_renewed_msec = Time.get_ticks_msec()
+	var was: String = Api.token
+	var r := await Api.request("POST", "/api/auth/renew")
+	if Api.token != was:   # (signed out, or in as somebody else, meanwhile)
+		return
+	if r.ok and r.data is Dictionary and str(r.data.get("token", "")) != "":
+		Api.token = str(r.data.token)
+		_save_session()
+	else:
+		_renewed_msec = -1
 
 
 func _save_session() -> void:
+	if settings_held:
+		return   # (a test: the player's own login stays saved)
 	var cfg := ConfigFile.new()
 	cfg.set_value("auth", "token", Api.token)
 	cfg.set_value("auth", "email", last_email)

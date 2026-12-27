@@ -28,7 +28,7 @@ func _ready() -> void:
 	var r := await Api.request("GET", "/api/profile/leaderboard")
 	spin.queue_free()
 	if not r.ok or not (r.data is Dictionary):
-		UI.toast(self, r.error if not r.ok else "The leaderboard couldn't be loaded.", UI.RED)
+		couldnt_load(r)
 		return
 	var top: Array = r.data.get("top", [])
 	var me = r.data.get("me")

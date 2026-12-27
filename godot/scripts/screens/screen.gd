@@ -52,6 +52,19 @@ func _unhandled_input(e: InputEvent) -> void:
 		Game.go(back_to)
 
 
+## What this screen needs from the server didn't come: says so, with TRY AGAIN (`again`: what asks for it; the screen opened anew,
+## unless it's given) and the way back. An empty room, or "no cards yet", would be the wrong thing to show.
+func couldnt_load(r: Dictionary, again := Callable(), back := Callable()) -> void:
+	if not is_inside_tree() or Api.token == "":   # (gone already, or their login has run out: the login screen is on its way)
+		return
+	var retry := again if again.is_valid() else func(): Game.go(Game.SCREENS.find_key(scene_file_path))
+	var why := str(r.get("error", ""))
+	var buttons: Array = [["TRY AGAIN", retry, UI.GREEN]]
+	if back.is_valid() or back_to != "":
+		buttons.append(["BACK", back if back.is_valid() else func(): Game.go(back_to)])
+	UI.dialog(self, "COULDN'T LOAD THIS", why if why != "" else "The server's answer made no sense. The game may need updating.", buttons, UI.RED)
+
+
 ## Requires a signed-in player: in offline mode, shows a notice and returns false.
 func needs_server(what: String) -> bool:
 	if not Game.offline:
