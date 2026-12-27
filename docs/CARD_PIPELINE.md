@@ -31,6 +31,21 @@ changes to try. Undo and Redo (Ctrl+Z, Ctrl+Y) go back over the open card's chan
 **Start one** and **Draft one with Claude**), its keywords, its strongest, weakest and stuck cards, and everything Check would say
 about them; "Every clan side by side" compares what each has and who beats whom.
 
+### New cards, step by step
+From a picture to the game, everything there is to do (the sections below say more about each):
+1. **Smooth the picture**: `tools/live_art/smooth.py` takes the generator's speckle out and keeps its lines. Always first: a picture swapped later
+   means its layers made again.
+2. **Make the card** in the Forge: its picture in the frame, stats, text, effects, and an `artFx` (without one it has no animated version to own).
+   A Striver is three cards, each with its own picture of the same character.
+3. **Export** (section 1) and **import** (section 2). The import also writes the CPU opponents' decks again (`tools/make_cpu_decks.mjs` →
+   `godot/data/cpu_decks.json`): between them a clan's decks hold every one of its cards. Booster packs, crafting and covers need nothing.
+4. **Living art**: `set_lines.py`, `find_faces.py`, `make_layers.py` ("Living art" below).
+5. **Campaign and boss decks**: put the new cards in some foes' decks (`godot/data/story.json` `decks`, `bosses.json` `levels`) where they suit them. A card
+   a foe has a line about stays in their deck (`node shared/story.test.mjs` says which). Then `node tools/foe_odds.mjs 160 all` and, for those marked
+   EASY or HARD, `node tools/foe_odds.mjs 240 solo nebula:4 --tune` gives numbers that put them right.
+6. **Check**: `make_puzzles.mjs --check`, both engines' golden test, `tests/live_test.tscn`, and look at them (`tests/live_preview.tscn`, `tests/cover_preview.tscn`).
+7. **Release** with `node tools/deploy.mjs --patch --sync-cards`, and update both Forges' pages (below).
+
 ### The Forge's pages
 The page itself is made here: `tools/forge/index.html` (the Forge), `tools/forge/forge_tools.js` (Check, Overview, undo) and
 the rules bundle. `node tools/build_forge.mjs <folder>` plays 48,000 CPU games (about a minute) and writes both Forges' files to
@@ -80,7 +95,8 @@ falls back on (a new card, until the steps below have been done for it):
   its `_about` explains.
 
 The game side is `godot/scripts/ui/live_art.gd` + `shaders/card_live.gdshader` (both shaders share `card_core.gdshaderinc`; ordinary
-cards don't pay for it). It stays still with Animated Card Art off and in Photosensitive mode.
+cards don't pay for it). It stays still with Animated Card Art off. In Photosensitive mode it moves slower, with nothing that flashes
+(`calm`): after new cards or effects, `tests/calm_test.tscn` counts the flashes on every card and names the ones over the limit.
 
 For new or repainted animated cards, after step 2 below:
 ```

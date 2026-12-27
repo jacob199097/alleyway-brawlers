@@ -219,7 +219,7 @@ async function overview(playerId) {
     const [defs, st, { rows }, { rows: [p] }] = await Promise.all([
         definitions(), stats(pool, playerId),
         pool.query('SELECT achievement_id, unlocked_at FROM player_achievements WHERE player_id = $1', [playerId]),
-        pool.query('SELECT avatar_url, title, card_back, border FROM players WHERE id = $1', [playerId]),
+        pool.query('SELECT avatar_url, title, card_back, border, banner FROM players WHERE id = $1', [playerId]),
     ]);
     const at = new Map(rows.map(r => [r.achievement_id, r.unlocked_at]));
     return {
@@ -230,7 +230,7 @@ async function overview(playerId) {
         })),
         cosmetics: await cosmetics(playerId, defs, new Set(at.keys())),
         mastery: await mastery.overview(playerId),
-        equipped: { avatar: p?.avatar_url || '', title: p?.title || null, back: p?.card_back || null, border: p?.border || null },
+        equipped: { avatar: p?.avatar_url || '', title: p?.title || null, back: p?.card_back || null, border: p?.border || null, banner: p?.banner || null },
     };
 }
 
@@ -270,11 +270,22 @@ async function titleText(achievementId, playerId = null) {
     return a?.reward.title || null;
 }
 
+/** Whether a player may use a background (players.banner): none at all, an arena, any picture they may wear, or a card they own. */
+async function mayUseBanner(playerId, key, avatars) {
+    if (typeof key !== 'string' || key.length > 80) return false;
+    if (key === 'none' || avatars.includes(key)) return true;
+    if (key.startsWith('arena:')) return require('../utils/arenas').ARENAS.includes(key.slice(6));
+    if (!key.startsWith('card:')) return false;
+    const { rowCount } = await pool.query(
+        'SELECT 1 FROM player_inventory pi JOIN cards c ON c.id = pi.card_id WHERE pi.player_id = $1 AND c.art_url = $2', [playerId, key.slice(5)]);
+    return rowCount > 0;
+}
+
 /**
- * Change what the player wears. Each field is optional; null resets title/back/border to the default.
+ * Change what the player wears. Each field is optional; null resets title/back/border/banner to the default.
  * → { ok: true } or { error }
  */
-async function equip(playerId, { avatar, title, back, border } = {}) {
+async function equip(playerId, { avatar, title, back, border, banner } = {}) {
     const mine = await cosmetics(playerId);
     const sets = [], params = [];
     if (avatar !== undefined) {
@@ -293,6 +304,10 @@ async function equip(playerId, { avatar, title, back, border } = {}) {
     if (border !== undefined) {
         if (border !== null && !mine.borders.some(b => b.id === border)) return { error: "You haven't earned that border." };
         params.push(border); sets.push(`border = $${params.length}`);
+    }
+    if (banner !== undefined) {
+        if (banner !== null && !(await mayUseBanner(playerId, banner, mine.avatars))) return { error: "That background isn't yours to use: pick a card you own, or an arena." };
+        params.push(banner); sets.push(`banner = $${params.length}`);
     }
     if (!sets.length) return { error: 'Nothing to change.' };
     params.push(playerId);

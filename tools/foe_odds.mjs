@@ -3,6 +3,7 @@
 // cards, rules, a foe's deck or its numbers.
 //   node tools/foe_odds.mjs                          all of them, 60 games each
 //   node tools/foe_odds.mjs 200 solo pirates,nebula  more games, only these (solo | coop | turf | all; campaigns, or boss ids for turf)
+//   node tools/foe_odds.mjs 200 solo nebula:4,nebula:8  only these missions (or a boss's levels)
 //   node tools/foe_odds.mjs 120 all --tune           also works out the numbers that would hit WANT (AI, Authority, cards and Morale; it
 //                                                    writes nothing: put them in godot/data/story.json / bosses.json yourself)
 //   node tools/foe_odds.mjs 60 solo --rungs          how often they'd win on every rung of the ladder below, at the middle Morale
@@ -72,11 +73,12 @@ if (!isMainThread) {
         process.exit(0);
     }
     const games = Number(args.find(a => /^\d+$/.test(a))) || 60, mode = words[0] || 'all', only = words[1]?.split(',');
+    const wanted = (id, n) => !only || only.includes(id) || only.includes(`${id}:${n}`);
     const fights = [];
-    for (const m of ['solo', 'coop']) if ([m, 'all'].includes(mode)) for (const c of CAMPAIGNS) if (!only || only.includes(c.clan))
-        c.chapters.forEach((ch, i) => fights.push({ mode: m, id: c.clan, n: i + 1, step: ch.step, lv: chapterFight(c.clan, i + 1, m).lv, name: `${ch.foe.who}: ${ch.title}` }));
-    if (['turf', 'all'].includes(mode)) for (const b of BOSSES) if (!only || only.includes(b.id))
-        for (const lv of b.levels) fights.push({ mode: 'turf', id: b.id, n: lv.level, step: lv.level, lv, name: lv.name });
+    for (const m of ['solo', 'coop']) if ([m, 'all'].includes(mode)) for (const c of CAMPAIGNS)
+        c.chapters.forEach((ch, i) => wanted(c.clan, i + 1) && fights.push({ mode: m, id: c.clan, n: i + 1, step: ch.step, lv: chapterFight(c.clan, i + 1, m).lv, name: `${ch.foe.who}: ${ch.title}` }));
+    if (['turf', 'all'].includes(mode)) for (const b of BOSSES)
+        for (const lv of b.levels) if (wanted(b.id, lv.level)) fights.push({ mode: 'turf', id: b.id, n: lv.level, step: lv.level, lv, name: lv.name });
 
     const pool = Array.from({ length: Math.max(1, Math.min(os.cpus().length - 2, 16)) }, () => new Worker(new URL(import.meta.url)));
     const queue = [];

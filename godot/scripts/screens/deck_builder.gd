@@ -13,7 +13,7 @@ const COLS := 7
 const Keywords := preload("res://scripts/keywords.gd")
 const DeckRecord := preload("res://scripts/ui/deck_record.gd")
 const CODE_PREFIX := "AWB1:"
-const KINDS := [["all", "ANY TYPE"], ["gang_member", "ALL UNITS"], ["striver", "STRIVERS"], ["brawler", "BRAWLERS"],
+const KINDS := [["all", "ANY TYPE"], ["new", "NEW CARDS"], ["gang_member", "ALL UNITS"], ["striver", "STRIVERS"], ["brawler", "BRAWLERS"],
 	["heavy", "HEAVIES"], ["effect", "ALL EFFECTS"], ["hustle", "HUSTLES"], ["ambush", "AMBUSHES"]]
 const COSTS := [["all", "ANY AUTHORITY"], ["1-2", "AUTHORITY 1–2"], ["3-4", "AUTHORITY 3–4"], ["5-6", "AUTHORITY 5–6"], ["7-99", "AUTHORITY 7+"]]
 
@@ -69,6 +69,10 @@ func _ready() -> void:
 		UI.toast(self, inv.error if not inv.ok else decks.error, UI.RED)
 		return
 	_inventory = inv.data
+	var fresh := _inventory.filter(func(i): return Game.is_fresh(i))   # (what you've just got comes first: NEW! on it until you've looked)
+	for i in fresh:
+		i["just_got"] = true
+	_inventory = fresh + _inventory.filter(func(i): return not i.has("just_got"))
 	_decks = decks.data if decks.data is Array else []
 	if _decks.is_empty():
 		_render_all()
@@ -851,6 +855,9 @@ func _matches(item: Dictionary) -> bool:
 	if _faction != "all" and item.get("clan") != _faction:
 		return false
 	match _kind:
+		"new":
+			if not item.has("just_got"):
+				return false
 		"gang_member":
 			if item.get("card_type") != "gang_member":
 				return false
@@ -896,6 +903,7 @@ func _render_collection() -> void:
 		var used := _copies(item.id)
 		var tile := CardTile.make(item, TILE)
 		tile.veteran = Game.veteran_tier(str(item.get("art_url", "")))
+		tile.fresh = Game.is_fresh(item)
 		tile.rest_rotation = (absi(hash(str(item.id))) % 1000) / 1000.0 * 3.6 - 1.8   # (laid by hand on the bench)
 		tile.badge = "%d/%d" % [used, mini(3, int(item.get("quantity", 0)))]
 		tile.count_badge = "×%d" % int(item.get("quantity", 0))
@@ -1104,6 +1112,7 @@ func _pick_leader() -> void:
 	col.move_child(row, 1)
 	for l in leaders:
 		var tile := CardTile.make(l, TILE)
+		tile.fresh = Game.is_fresh(l)
 		tile.pressed.connect(func(_t):
 			dlg.queue_free()
 			var to := _clan_of(l)

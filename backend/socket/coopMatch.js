@@ -141,7 +141,7 @@ function createCoopService(io, deps) {
 
     function profileOf(e) {
         const p = e.profile || {};
-        return { username: p.username, level: p.level, avatar_url: p.avatar_url, title: p.title || null,
+        return { username: p.username, level: p.level, avatar_url: p.avatar_url, banner: p.banner || null, chosen_clan: p.chosen_clan || null, title: p.title || null,
             card_back: p.card_back || null, cpu: !!e.bot, boss: !!e.bot, vets: e.vets || {}, vet_xp: e.vetXp || {}, vet_kos: veterans.kosNow(e.vetKos, e.vet), anim: e.anim || [], covers: e.covers || {}, border_tier: p.border_tier || null };
     }
 
@@ -295,12 +295,12 @@ function createCoopService(io, deps) {
     // ── Match ──
     async function startMatch(boss, lv, players) {
         const { DuelState } = await engine;
-        const { bossSetup, turfRules, bossInfo } = await turf;
+        const { bossSetup, bossAnimated, turfRules, bossInfo } = await turf;
         const b = bossSetup(boss, lv);
         const humans = Math.random() < 0.5 ? players : [players[1], players[0]];
         const entries = {
             p1: humans[0], p2: humans[1],
-            boss: { playerId: `cpu:${randomUUID()}`, bot: true, level: lv.ai || 'normal', setup: b,
+            boss: { playerId: `cpu:${randomUUID()}`, bot: true, level: lv.ai || 'normal', setup: b, anim: bossAnimated(boss, b),   // (its main cards move)
                 profile: { username: boss.name, level: lv.level, avatar_url: 'cpu' } },
         };
         for (const e of humans) {

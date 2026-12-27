@@ -16,6 +16,8 @@ const PLATE_H := 96.0                   # the price plate under it
 const COLS := 5
 const REFRESH := 15.0                   # seconds between checks for new bids
 const HOT := Color("ffcf4a")            # the gold of prices and the market's neon
+const DEALER := Color("e8a860")         # the street's dealers (made-up sellers: backend/economy/dealers.js)
+const ANIMATED := Color("7ef0ff")
 const PANEL_BG := Color(0.035, 0.03, 0.07, 0.62)
 
 var _tab := "browse"
@@ -30,7 +32,7 @@ var _sell_tiles := {}            # card id -> CardTile (sell)
 var _rarity := 0                 # filter: 0 = any
 var _clan := ""
 var _search := ""
-var _covers := false             # filter: only lots with a variant cover
+var _covers := false             # filter: only lots with a variant cover, or animated
 var _sell_cover := ""            # the cover that goes with the card being sold ("": none, its own picture)
 var _sort := "ending"            # ending | low | high | bids
 var _busy := false
@@ -571,6 +573,7 @@ func _lot_grid(list: Array, heading: String) -> Array:
 func _lot_card(a: Dictionary) -> Dictionary:
 	var card := CardDB.get_card(str(a.get("card", ""))).duplicate()
 	card["cover"] = _cover_in(a)
+	card["anim"] = _anim_in(a)
 	return card
 
 
@@ -578,9 +581,16 @@ func _cover_in(a: Dictionary) -> String:
 	return str(a.get("cover")) if a.get("cover") is String else ""
 
 
-## "Mary", or "Mary (Noir cover)".
+## A dealer's lot that comes with the card's animated version.
+func _anim_in(a: Dictionary) -> bool:
+	return a.get("anim", false) == true
+
+
+## "Mary", "Mary (Noir cover)" or "Mary (animated)".
 func _lot_name(a: Dictionary) -> String:
 	var cover := _cover_in(a)
+	if _anim_in(a):
+		return "%s (animated)" % str(a.get("name", ""))
 	return str(a.get("name", "")) + (" (%s cover)" % UI.CoverLook.title(cover) if cover != "" else "")
 
 
@@ -620,8 +630,8 @@ func _lot(a: Dictionary) -> Control:
 	var sub := UI.label("", 15, UI.MUTED)
 	sub.position = Vector2(14, 44)
 	plate.add_child(sub)
-	if _cover_in(a) != "":   # (what it comes with, in that cover's own colour)
-		var cov := UI.label(UI.CoverLook.title(_cover_in(a)).to_upper(), 15, _cover_color(_cover_in(a)), true)
+	if _cover_in(a) != "" or _anim_in(a):   # (what it comes with: a cover, in its own colour, or its picture moving)
+		var cov := UI.label("ANIMATED" if _anim_in(a) else UI.CoverLook.title(_cover_in(a)).to_upper(), 15, ANIMATED if _anim_in(a) else _cover_color(_cover_in(a)), true)
 		cov.position = Vector2(LOT.x - 122, 44)
 		cov.size = Vector2(112, 20)
 		cov.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -640,6 +650,12 @@ func _lot(a: Dictionary) -> Control:
 	var tag := UI.label("", 15, UI.GREEN, true)
 	tag.position = Vector2(14, 68)
 	plate.add_child(tag)
+	if a.get("dealer", false):
+		var who := UI.label("DEALER", 15, DEALER, true)
+		who.position = Vector2(LOT.x - 122, 68)
+		who.size = Vector2(112, 20)
+		who.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		plate.add_child(who)
 	_lots[a.get("id")] = {"root": root, "tile": tile, "plate": plate, "price": price, "sub": sub, "chip": chip,
 		"timer": timer, "tag": tag}
 	_update_lot(a, false)
@@ -804,8 +820,12 @@ func _render_side() -> void:
 		_sell_with(stage, card)
 	elif _cover_in(_picked) != "":
 		var cover := _cover_in(_picked)
-		_beside(stage, true, "%s COVER" % UI.CoverLook.title(cover).to_upper(), _cover_color(cover), "Comes with the card." if not CoverPicker.owns(str(card.get("id", "")), cover) or _picked.get("mine", false)
-			else "Comes with the card. You have this one.")
+		_beside(stage, true, "%s COVER" % UI.CoverLook.title(cover).to_upper(), _cover_color(cover), ("Comes with the card." if CoverPicker.line_of(card).size() == 1 else "Comes with the card, for every level of its line.")
+			+ ("" if not CoverPicker.owns(str(card.get("id", "")), cover) or _picked.get("mine", false) else " You have this one."))
+	elif _anim_in(_picked):
+		_beside(stage, true, "ANIMATED", ANIMATED, "Its picture moves, on every copy you have.")
+	if _tab != "sell" and _picked.get("dealer", false):
+		_beside(stage, false, "DEALER", DEALER, "One of the street's own, not a player. Dealers bring new cards every day.")
 	if _tab != "sell" and str(_picked.get("status", "active")) != "active":
 		_stamp_on(stage, _result(_picked), _result_color(_picked), false, Vector2(280, 190 * k))
 	var name_l := UI.label(str(card.get("name", "?")), 34, Color.WHITE, true)
@@ -878,7 +898,8 @@ func _sell_with(stage: Control, card: Dictionary) -> void:
 	stage.add_child(col)
 	if _sell_cover != "":
 		_beside(stage, true, "%s COVER" % UI.CoverLook.title(_sell_cover).to_upper(), _cover_color(_sell_cover),
-			"Goes with the card. Sold, it's the buyer's: you'd have to get it again. Not sold, it comes back.")
+			"Goes with the card. Sold, it's the buyer's: you'd have to get it again. Not sold, it comes back." if CoverPicker.line_of(card).size() == 1 \
+			else "Goes with the card, off every level of the line. Sold, it's the buyer's. Not sold, it comes back.")
 	else:
 		_beside(stage, true, "NO COVER", Color(0.75, 0.8, 0.95), "Sold as printed. Your covers for it stay with you.")
 
@@ -890,6 +911,10 @@ func _side_intro() -> void:
 		"browse":
 			head = "PICK A LOT"
 			text = "Bid on it, or buy it outright at its Buy Now price before anyone bids. Once someone bids, Buy Now is gone and it's a bidding war: the top bid when time runs out wins, and the winner gets a mail.\n\nYour bid's Karat is held until someone outbids you: then it comes back and your mailbox says so. A bid in the last %d minutes keeps the auction open %d minutes more." % [_snipe_min(), _snipe_min()]
+			var street: Dictionary = _info.get("dealers", {}) if _info.get("dealers") is Dictionary else {}
+			if int(street.get("lots", 0)) > 0:
+				var left := int(street.get("nextIn", 0))
+				text += "\n\nThe street's dealers bring %d lots of their own every day, some of them animated or in a cover. Next ones in %dh %02dm." % [int(street.lots), left / 3600, (left % 3600) / 60]
 		"sell":
 			var lim: Dictionary = _info.get("limits", {})
 			head = "PICK A CARD TO SELL"
@@ -996,6 +1021,9 @@ func _auction_panel(a: Dictionary) -> void:
 		return
 	if _cover_in(a) != "" and CoverPicker.owns(str(a.get("card", "")), _cover_in(a)):
 		_side.add_child(_small("You already have the %s cover for this card, so this lot's for someone else." % UI.CoverLook.title(_cover_in(a)), true))
+		return
+	if _anim_in(a) and Game.animated.has(str(a.get("card", ""))):
+		_side.add_child(_small("You already have this card's animated version, so this lot's for someone else.", true))
 		return
 	if a.get("minBid") == null:
 		_side.add_child(_small("It has reached its highest price.", true))
@@ -1219,6 +1247,8 @@ func _buy_now(a: Dictionary) -> void:
 			UI.toast(self, "%s is yours. It's in your collection." % _lot_name(a), UI.GREEN)
 			if _cover_in(a) != "":
 				Game.load_covers()
+			if _anim_in(a):
+				Game.load_animated()
 			await get_tree().create_timer(1.6).timeout
 			_picked = {}
 			_load(), UI.GREEN], ["CANCEL", func(): pass]])
@@ -1244,7 +1274,7 @@ func _list_card(card: Dictionary, price: int, buy_now: int) -> void:
 	var cover := _sell_cover
 	if cover != "":
 		text += "\n\nIts %s cover goes with it: if it sells you'd have to get the cover again.%s" % [UI.CoverLook.title(cover),
-			" Your other copies go back to the card's own picture." if _copies(str(card.get("id", ""))) > 1 and str(Game.covers.get(str(card.get("id", "")), "")) == cover else ""]
+			" It comes off every level of the line." if CoverPicker.line_of(card).size() > 1 else " Your other copies go back to the card's own picture." if _copies(str(card.get("id", ""))) > 1 and str(Game.covers.get(str(card.get("id", "")), "")) == cover else ""]
 	UI.dialog(self, "LIST %s?" % str(card.get("name", "")).to_upper(), text,
 		[["LIST IT", func(): _do_list(card, price, buy_now, cover), UI.GOLD], ["CANCEL", func(): pass]])
 
@@ -1474,8 +1504,8 @@ func _build_filters() -> void:
 		_filters.add_child(b)
 	if _tab == "browse":
 		var cb := Button.new()
-		cb.text = "COVERS"
-		cb.tooltip_text = "Only lots that come with a variant cover"
+		cb.text = "SPECIAL"
+		cb.tooltip_text = "Only lots that come with a variant cover, or animated"
 		cb.custom_minimum_size = Vector2(0, 44)
 		cb.add_theme_font_size_override("font_size", 16)
 		var cc := Color("ff7ad9")

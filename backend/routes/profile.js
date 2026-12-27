@@ -20,7 +20,7 @@ router.get('/me', requireAuth, async (req, res) => {
             `SELECT p.id, p.username, p.email, p.karat, p.contraband, p.level, p.xp,
                     p.rank, p.rank_points, p.wins, p.losses, p.draws,
                     p.avatar_url, p.profile_bio, p.chosen_clan, p.created_at, p.last_played_at,
-                    p.dust, p.title AS title_id, p.card_back, p.border, p.free_packs, p.first_win_date,
+                    p.dust, p.title AS title_id, p.card_back, p.border, p.banner, p.free_packs, p.first_win_date,
                     p.steam_id IS NOT NULL AS steam_linked, p.password_hash IS NOT NULL AS has_password,
                     -- Collection completion %
                     (
@@ -41,7 +41,8 @@ router.get('/me', requireAuth, async (req, res) => {
             border_tier: await seasons.borderTier(req.playerId, me.border).catch(() => null),
             crew: await crews.badge(req.playerId).catch(() => null),
             ghost: await ghosts.mine(req.playerId).catch(() => null),
-            most_played: await mastery.mostPlayed(req.playerId).catch(() => null), showcase: await showcase.get(req.playerId).catch(() => []) });
+            most_played: await mastery.mostPlayed(req.playerId).catch(() => null), showcase: await showcase.get(req.playerId).catch(() => []),
+            showcase_looks: await showcase.looks(req.playerId).catch(() => ({})) });
     } catch (err) {
         res.status(500).json({ error: err.message });
     }
@@ -71,7 +72,7 @@ router.get('/player/:id', requireAuth, async (req, res) => {
         const { rows } = await pool.query(
             `SELECT p.id, p.username, p.level, p.xp, p.rank, p.rank_points, p.wins, p.losses, p.draws,
                     p.avatar_url, p.profile_bio, p.chosen_clan, p.created_at, p.title AS title_id, p.border,
-                    p.card_back, p.is_online, p.last_played_at,
+                    p.card_back, p.banner, p.is_online, p.last_played_at,
                     (SELECT COUNT(*)::int FROM player_achievements pa WHERE pa.player_id = p.id) AS achievements,
                     (
                         SELECT COUNT(DISTINCT pi.card_id)::float /
@@ -90,7 +91,7 @@ router.get('/player/:id', requireAuth, async (req, res) => {
             .map(([cardId, v]) => ({ id: cardId, plays: v.plays, wins: v.wins, tier: v.tier }));
         res.json({ ...rows[0], title: await achievements.titleText(rows[0].title_id, id), border_tier: await seasons.borderTier(id, rows[0].border).catch(() => null),
             rank_next: require('../economy/postMatch').rankNext(rows[0].rank_points), mastery: ms, best_cards: best, crew: await crews.badge(id).catch(() => null),
-            most_played: await mastery.mostPlayed(id).catch(() => null), showcase: await showcase.get(id).catch(() => []),
+            most_played: await mastery.mostPlayed(id).catch(() => null), showcase: await showcase.get(id).catch(() => []), showcase_looks: await showcase.looks(id).catch(() => ({})),
             covers: await variants.worn(id).catch(() => ({})) });
     } catch (err) {
         res.status(500).json({ error: err.message });
@@ -133,10 +134,13 @@ router.patch('/me', requireAuth, async (req, res) => {
 });
 
 // ── PUT /api/profile/showcase — the cards shown off on your profile and in the match intro ─────────────
-//   { cards: [gameId, ...] } (up to 3, cards you own) → { showcase: [gameId, ...] }
+//   { cards: [gameId, ...], looks: {gameId: {anim, cover}} } (up to 3, cards you own; looks: animated or still, which of your covers)
+//   → { showcase: [gameId, ...], showcase_looks: {gameId: {anim, cover}} }
 router.put('/showcase', requireAuth, async (req, res) => {
     try {
-        res.json({ showcase: await showcase.set(req.playerId, (req.body || {}).cards) });
+        const { cards, looks } = req.body || {};
+        const saved = await showcase.set(req.playerId, cards, looks);
+        res.json({ showcase: saved, showcase_looks: await showcase.looks(req.playerId, saved) });
     } catch (err) {
         if (err instanceof showcase.ShowcaseError) return res.status(400).json({ error: err.message });
         res.status(500).json({ error: 'Something went wrong. Try again.' });
@@ -169,7 +173,7 @@ router.get('/inventory', requireAuth, async (req, res) => {
             `SELECT c.id, c.name, c.clan, c.clan_tag, c.card_type, c.subtype, c.level,
                     c.authority, c.attack, c.defense, c.rarity, c.art_url,
                     c.effect_text, c.flavour_text,
-                    pi.quantity
+                    pi.quantity, NOT pi.seen AS fresh
              FROM   player_inventory pi
              JOIN   cards c ON c.id = pi.card_id
              WHERE  pi.player_id = $1
@@ -182,4 +186,24 @@ router.get('/inventory', requireAuth, async (req, res) => {
     }
 });
 
+/** The player has looked at these cards (game IDs): no longer NEW! → how many that changed */
+async function markSeen(playerId, cards) {
+    const ids = [...new Set((Array.isArray(cards) ? cards : []).filter(c => typeof c === 'string' && c.length <= 64))].slice(0, 1000);
+    if (!ids.length) return 0;
+    const { rowCount } = await pool.query(
+        `UPDATE player_inventory pi SET seen = TRUE FROM cards c
+         WHERE c.id = pi.card_id AND pi.player_id = $1 AND NOT pi.seen AND c.art_url = ANY($2::text[])`, [playerId, ids]);
+    return rowCount;
+}
+
+// ── POST /api/profile/inventory/seen {cards: [gameId]} — the NEW! ones the player has now looked at ───────────
+router.post('/inventory/seen', requireAuth, async (req, res) => {
+    try {
+        res.json({ seen: await markSeen(req.playerId, (req.body || {}).cards) });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
 module.exports = router;
+module.exports.markSeen = markSeen;

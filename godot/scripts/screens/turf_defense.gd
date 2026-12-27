@@ -349,6 +349,7 @@ func _build_detail(animate: bool) -> void:
 	root.add_child(glow)
 	var art_card: Dictionary = CardDB.get_card(str(b.get("portrait", ""))).duplicate()
 	art_card.id = str(b.get("portrait", ""))
+	art_card.anim = true   # (a boss's own card moves, here and in the match: shared/turf.js bossAnimated)
 	var art := CardTile.make(art_card, ART)
 	var hang := UI.low(60, 42)
 	art.position = Vector2(40, hang)
@@ -521,6 +522,7 @@ func _pay_box(lv: Dictionary, col: Color) -> Control:
 		row.add_child(stage)
 		var c: Dictionary = CardDB.get_card(prize_id).duplicate()
 		c.id = prize_id
+		c.anim = true
 		var tile := CardTile.make(c, Vector2(110, 156))
 		tile.zoomed.connect(func(t): UI.card_zoom(self, t.card))
 		tile.pressed.connect(func(t): UI.card_zoom(self, t.card))

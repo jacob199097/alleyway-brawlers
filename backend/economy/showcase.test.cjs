@@ -2,7 +2,7 @@
 
 /**
  * The profile showcase against a real Postgres (economy/showcase.js): up to three different cards the player
- * owns, kept in order, and a card no longer owned dropping out when it's read. Builds a scratch database like
+ * owns, kept in order, a card no longer owned dropping out when it's read, and shown animated or in a cover only if they own that. Builds a scratch database like
  * animated.test.cjs:
  *
  *   DB_HOST=localhost DB_PORT=5432 DB_USER=postgres DB_PASS=... node backend/economy/showcase.test.cjs
@@ -59,6 +59,26 @@ const conn = (database) => new Client({
     await showcase.set(p, [ids[0], ids[1], ids[2]]);
     await q('DELETE FROM player_inventory WHERE player_id = $1 AND card_id = $2', [p, uuid[ids[1]]]);   // (sold or scrapped)
     assert.deepEqual(await showcase.get(p), [ids[0], ids[2]], 'a card no longer owned drops out');
+
+    // How they're shown: as the copy looks until something else is picked, and never what isn't owned
+    const [a, b] = [ids[0], ids[2]];
+    assert.deepEqual(await showcase.looks(p), { [a]: { anim: false, cover: '' }, [b]: { anim: false, cover: '' } });
+    await assert.rejects(showcase.set(p, [a], { [a]: { cover: 'noir' } }), /don't have that cover/, 'a cover they do not have');
+    await showcase.set(p, [a, b], { [a]: { anim: true } });
+    assert.deepEqual((await showcase.looks(p))[a], { anim: false, cover: '' }, 'an animated version they do not own is not shown');
+    await q(`INSERT INTO animated_cards (player_id, card_id, source) VALUES ($1, $2, 'craft')`, [p, a]);
+    const styles = Object.keys(require('./variants').STYLES);
+    await q(`INSERT INTO variant_cards (player_id, card_id, style, source, worn) VALUES ($1, $2, $3, 'shop', true), ($1, $2, $4, 'shop', false)`, [p, a, styles[0], styles[1]]);
+    assert.deepEqual((await showcase.looks(p))[a], { anim: true, cover: styles[0] }, 'as the copy looks');
+    await showcase.set(p, [a, b], { [a]: { anim: false, cover: styles[1] }, [ids[3]]: { cover: 'x' }, constructor: { cover: 'x' } });
+    assert.deepEqual(await showcase.looks(p), { [a]: { anim: false, cover: styles[1] }, [b]: { anim: false, cover: '' } }, 'still, and in another cover');
+    await showcase.set(p, [a, b], { [a]: { cover: '' } });
+    assert.deepEqual((await showcase.looks(p))[a], { anim: true, cover: '' }, 'its own picture, whatever the copy wears');
+    await showcase.set(p, [b, a]);
+    assert.deepEqual((await showcase.looks(p))[a], { anim: true, cover: '' }, 'an older game, which says nothing of looks, leaves them as they were');
+    await showcase.set(p, [a], { [a]: { cover: styles[1] } });
+    await q('DELETE FROM variant_cards WHERE player_id = $1 AND style = $2', [p, styles[1]]);   // (sold)
+    assert.deepEqual((await showcase.looks(p))[a], { anim: true, cover: styles[0] }, 'a cover sold since is not shown');
 
     await pool.end();
     console.log('Showcase: OK');

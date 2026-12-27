@@ -10,6 +10,7 @@ import bpy
 import numpy as np
 from mathutils import Matrix, Vector, noise
 
+import cast_look as look
 import film
 from body import BASE
 
@@ -47,7 +48,7 @@ def line(t, pts, round_=1.0):
 
 def cloth(name, tint, rough=0.86, sheen=0.2, weave=60.0, folds=0.0, pattern=None, second="d8c8b0", metal=0.0):
     """What they wear: its pattern goes with them (the sets' own materials stay where they are in the world). folds: how creased it is; pattern: "plaid",
-    "tweed", "ribs" or "hair", in the second colour."""
+    "tweed", "ribs", "denim" or "hair", in the second colour."""
     m = bpy.data.materials.new(name)
     m.use_nodes = True
     s = film.Nodes(m.node_tree)
@@ -61,13 +62,18 @@ def cloth(name, tint, rough=0.86, sheen=0.2, weave=60.0, folds=0.0, pattern=None
     if folds:                                                                  # (creases run across a sleeve and a trouser leg, more of them where it bends)
         crease = s.noise(s.vec("MULTIPLY", at, (5.0, 5.0, 19.0)), 1.0, 3, 0.55, 0.6)
         height = s.add(height, s.mul(crease, 2.4 * folds))
-        shade = s.mul(shade, s.step(crease, 0.30, 0.56, 1 - 0.45 * folds, 1.06))
+        shade = s.mul(shade, s.step(crease, 0.30, 0.56, 1 - 0.30 * folds, 1.06))
+        point = s.new("NewGeometry").outputs["Pointiness"]                      # (dark down in a fold, worn light along the top of it)
+        shade = s.mul(shade, s.mul(s.step(point, 0.40, 0.495, 0.42, 1.0), s.step(point, 0.505, 0.60, 1.0, 1.35)))
     if pattern == "plaid":
         for v, n in ((s.add(x, s.mul(y, 0.7)), 0.078), (z, 0.088)):
             w = s.math("PINGPONG", v, n / 2)
             col = s.mix(s.add(s.step(w, n * 0.27, n * 0.31, 0.0, 0.45), s.step(w, n * 0.055, n * 0.03, 0.0, 0.5)), col, film.lin(second))
     elif pattern == "tweed":
         col = s.mix(s.step(s.noise(at, 130.0, 2), 0.50, 0.62), col, film.lin(second))
+    elif pattern == "denim":
+        col = s.mix(s.mul(s.step(s.noise(at, 5.0, 4), 0.40, 0.72), 0.30), col, film.lin(second))
+        height = s.add(height, s.mul(s.math("PINGPONG", s.add(x, z), 0.004), 14.0))
     elif pattern == "ribs":
         height = s.add(height, s.mul(s.math("PINGPONG", s.math("ARCTAN2", y, x), 0.05), 40.0))
     elif pattern == "hair":
@@ -85,18 +91,15 @@ def cloth(name, tint, rough=0.86, sheen=0.2, weave=60.0, folds=0.0, pattern=None
     return m
 
 
-def bare_body(sex, faces=9000):
-    """The crowd's body (set_dress.py folk), thinned less: 0 a man's, 1 a woman's."""
+def bare_body(sex):
+    """The body everybody's made on: 0 a man's, 1 a woman's."""
     with bpy.data.libraries.load(BASE, link=False) as (src, dst):
         dst.objects = [("male", "female")[sex]]
     o = dst.objects[0]
     bpy.context.collection.objects.link(o)
     for m in list(o.modifiers):
         o.modifiers.remove(m)
-    m = o.modifiers.new("d", "DECIMATE")
-    m.ratio = min(1.0, faces / sum(len(f.vertices) - 2 for f in o.data.polygons))
-    bpy.context.view_layer.update()
-    me = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+    me = o.data.copy()
     bpy.data.objects.remove(o)
     return me
 
@@ -106,17 +109,23 @@ class Actor:
     and buttons, else a jacket with a zip), shirt (its colour, where the coat's open), pattern (cloth's) and its second colour, hat ("hood", "cap", "beanie",
     "brim", "pumpkin", "witch", "helmet", "turban", None), cut (their hair: "bob", "bun", None: short), scarf, apron (colours), carry ("umbrella", "box",
     "gloves", "tray", None) and its colour (tint), hold: what's in their hands ({"R": "phone", "L": ...}: HELD, below), sex, tall, bare (a boxer: shorts and
-    gloves)."""
+    gloves). And (cast_look.py; what isn't said is picked by their number): cut also any of CUTS, beard (BEARDS, None), kicks ("trainers", "boots", "shoes"),
+    glasses ("clear", "dark"), eyes; sleeve: their colour, if it isn't the jacket's; quilted: a padded jacket; phones (over the ears), pack (a rucksack),
+    mitts (gloves): colours; hooded: a hood lying on the shoulders; jeans."""
 
     def __init__(self, seed=1, **wear):
         r = self.r = random.Random(seed)
         self.wear = w = {"top": "2c2a32", "legs": "1a1c28", "skin": r.choice(SKIN), "hair": r.choice(HAIR), "shoes": "0c0c10", "hem": 0.84, "hat": None, "carry": None, "tint": "a02830",
                          "sex": 0, "tall": 1.0, "bare": False, "shirt": "c8bca8", "pattern": None, "second": "d8c8b0", "cut": None, "scarf": None, "apron": None, "hold": {}, **wear}
-        self.co, self.we, self.fa, self.ma, self.sm = [], [], [], [], []
+        if w["bare"]:                                                          # (the boxers are men)
+            w["sex"] = 0
+        look.choose(w, seed, wear)
+        self.co, self.we, self.fa, self.ma, self.sm, self.pa = [], [], [], [], [], []
         self.n = 0
         self.mats, self.soles = [], []
         self.j = JOINTS[w["sex"]]
-        self._body(bare_body(w["sex"], 15000 if w["bare"] else 9000), w)
+        self.seed = seed
+        self._body(bare_body(w["sex"]), w)
         self._wear(w)
         me = bpy.data.meshes.new("Actor")
         co = np.concatenate(self.co)
@@ -127,6 +136,7 @@ class Actor:
             me.materials.append(m)
         rest = me.attributes.new("rest", "FLOAT_VECTOR", "POINT")
         rest.data.foreach_set("vector", co.astype(np.float32).ravel())
+        me.attributes.new("paint", "FLOAT_COLOR", "POINT").data.foreach_set("color", np.concatenate(self.pa).ravel())
         me.update()
         self.o = bpy.data.objects.new("Actor", me)
         bpy.context.collection.objects.link(self.o)
@@ -141,8 +151,8 @@ class Actor:
         self.mats.append(m)
         return len(self.mats) - 1
 
-    def _add(self, co, weights, faces, mat, smooth=True):
-        """weights: a bone's name, or a row for each corner."""
+    def _add(self, co, weights, faces, mat, smooth=True, paint=None):
+        """weights: a bone's name, or a row for each corner. paint: what's painted on each (cast_look.py face_paint)."""
         co = np.asarray(co, np.float64)
         if isinstance(weights, str):
             w = np.zeros((len(co), len(BONES)))
@@ -151,6 +161,7 @@ class Actor:
             w = weights
         self.co.append(co)
         self.we.append(w)
+        self.pa.append(np.zeros((len(co), 4), np.float32) if paint is None else paint)
         self.fa += [tuple(i + self.n for i in f) for f in faces]
         self.ma += [mat] * len(faces) if isinstance(mat, int) else mat
         self.sm += [smooth] * len(faces)
@@ -166,6 +177,8 @@ class Actor:
         x, y, z = c.T
         side = np.where(x > 0, 1.0, -1.0)
         crown = self.crown = z.max()
+        bare = c.copy()
+        polys = [tuple(v.index for v in f.verts) for f in b.faces]
         lies, under, slope = RIBS[w["sex"]]
         thr = lies + np.maximum(0.0, under - z) * slope
         soft = 0.012 + 0.035 * ease(z, under, under + 0.12)                    # (clean under the arm, or it'd pull a wing up with it; soft over the shoulder)
@@ -181,9 +194,14 @@ class Actor:
         past = np.where(arm > 0.5, (q - kn) @ d, -1.0)
         palm = np.array((-1.0, 0.15, 0.0)) - d * np.dot((-1.0, 0.15, 0.0), d)
         palm /= np.linalg.norm(palm)
-        a = np.clip(past / 0.052, 0, 2.3)
+        a = np.clip(past / 0.055, 0, 1.45)                                      # (bent round, as thick as they were; straight on from where the bend ends)
         on = past > 0
-        q[on] += (d[None] * (0.052 * np.sin(a) - past)[:, None] + palm[None] * (0.052 * (1 - np.cos(a)))[:, None])[on]
+        rel = q - kn - past[:, None] * d
+        deep = rel @ palm
+        rest = np.maximum(0.0, past - 0.055 * 1.45)
+        ca, sa = np.cos(a), np.sin(a)
+        ways, in_ = d[None] * ca[:, None] + palm[None] * sa[:, None], palm[None] * ca[:, None] - d[None] * sa[:, None]
+        q[on] = (kn + d[None] * (0.055 * sa)[:, None] + palm[None] * (0.055 * (1 - ca))[:, None] + ways * rest[:, None] + (rel - deep[:, None] * palm) + in_ * deep[:, None])[on]
         c = q * flip
         W_ = np.zeros((len(c), len(BONES)))
         for k, e in (("L", 1), ("R", -1)):
@@ -206,62 +224,67 @@ class Actor:
         W_[:, B["hips"]] = rest_ * (1 - leg) * (1 - head - chest)
         # What each part of them is of, and how thick the cloth is there
         is_arm = arm > 0.5
-        hair = ((z > 1.605) & (y > -0.115)) | ((z > 1.53) & (y > 0.005) & ~is_arm)
+        hair = look.on_head(bare, w["sex"]) & ~is_arm & (w["cut"] != "bald")
         long_ = 0.72 if w["bare"] else 0.09
+        quilted = w.get("quilted", False)
         belt = 1.00 if w["bare"] else 0.90
-        part = np.where(((z > 1.44) & ~is_arm) | (is_arm & hand), 0, np.where((z > belt) | is_arm, 1, np.where(z < 0.09, 3, np.where(z < long_, 0, 2))))
+        part = np.where(((z > (1.408 if w["sex"] else 1.44)) & ~is_arm) | (is_arm & hand), 0, np.where((z > belt) | is_arm, 1, np.where(z < 0.09, 3, np.where(z < long_, 0, 2))))
         part = np.where(hair, 4, part)
         if w["bare"]:
             part = np.where(part == 1, 0, part)
         sd = self.r.random() * 60
         puff = np.zeros(len(c))
-        for i, p in enumerate(part):
-            v = Vector(c[i])
-            if p == 1:
-                puff[i] = 0.024 * (1 + 0.8 * noise.noise(v * 7 + Vector((sd, 0, 0)))) + (0.026 * max(0.0, 1 - (z[i] - 0.9) / 0.12) if not is_arm[i] and z[i] < 1.02 else 0.0)
-            elif p == 2:
-                puff[i] = (0.030 if w["bare"] else 0.018) * (1 + 0.8 * noise.noise(v * 8 + Vector((0, sd, 0))))
-            elif p == 3:
-                puff[i] = 0.013
-            elif p == 4:
-                puff[i] = 0.016 * (1 + 0.9 * noise.noise(v * 24 + Vector((0, sd, 0))))
+        falls = np.zeros(len(c)) if w["bare"] else look.limb_folds(bare, self.j, is_arm, side, sd % 7, quilted)
+        on = part == 1
+        puff[on] = (0.024 * (1 + 0.6 * look.lumps(c * 7, sd)) + np.where(~is_arm & (z < 1.02), 0.026 * np.maximum(0.0, 1 - (z - 0.9) / 0.12), 0.0) + falls)[on]
+        on = part == 2
+        puff[on] = ((0.030 if w["bare"] else 0.018) * (1 + 0.6 * look.lumps(c * 8, sd + 2)) + falls)[on]
+        on = part == 4
+        puff[on] = (0.050 + 0.012 * look.lumps(c * 20, sd) * 0.6 + 0.007 * look.lumps(c * 62, sd + 1) if w["cut"] == "afro" and not w["hat"] else 0.003 + 0.0012 * look.lumps(c * 90, sd))[on]
+        if w["cut"] == "afro" and not w["hat"]:                                  # (rounder than the skull, and less of it low down)
+            puff *= np.where(on, look.ease(z + look.DROP[w["sex"]], 1.53, 1.62) * 0.8 + 0.2, 1.0)
+        if w.get("mitts"):
+            puff[(part == 0) & is_arm] = 0.004
         c = c + nr * puff[:, None]
         gone = (z < 0.10) if not w["bare"] else (z < 0.16)                      # (a shoe goes there)
+        if w["hem"] is not None and not w["bare"]:                              # (nobody sees what's under the jacket, and it'd come through)
+            gone = gone | ((arm < 0.35) & (z > w["hem"] + 0.12) & (z < 1.31)) | ((arm < 0.2) & (part == 1) & (z > 1.28) & (y < -0.01) & (np.abs(x) < 0.115))
+            c = c - np.stack([side, np.zeros_like(x), np.zeros_like(x)], 1) * (0.030 * (1 - arm) * (arm > 0.02) * ease(z, 1.40, 1.33))[:, None]      # (a sleeve goes into it cleanly)
         if w["carry"] == "gloves":
             gone = gone | (is_arm & hand)
-        m = [self._mat(cloth("skin", w["skin"], 0.55, 0.0, 90)), self._mat(cloth("top", w["top"], folds=1.0, pattern=w["pattern"], second=w["second"])),
-             self._mat(cloth("legs", w["legs"], *((0.42, 0.5) if w["bare"] else ()), folds=0.6 if w["bare"] else 1.0)), self._mat(cloth("shoes", w["shoes"], 0.45, 0.0)),
-             self._mat(cloth("hair", w["hair"], 0.6, 0.0, pattern="hair"))]
+        m = [self._mat(look.skin("skin", w["skin"], w["hair"], "a02838" if w["sex"] and self.seed % 3 == 0 else "8c3c3c")), self._mat(cloth("top", w["top"], folds=1.0, pattern=w["pattern"], second=w["second"])),
+             self._mat(cloth("legs", w["legs"], *((0.42, 0.5) if w["bare"] else ()), folds=0.6 if w["bare"] else 1.0, **({"pattern": "denim", "second": w.get("faded", "8498b0")} if w.get("jeans") else {}))),
+             self._mat(cloth("shoes", w["shoes"], 0.45, 0.0)), self._mat(cloth("hair", w["hair"], 0.6, 0.0, pattern="hair"))]
         self.m = dict(zip(("skin", "top", "legs", "shoes", "hair"), m))
         if w["hem"] is not None and w["hem"] < 0.75 and not w["bare"]:          # (nor are the legs under a coat: they'd come through it as they step)
             gone = gone | ((z > w["hem"] + 0.15) & (z < 0.92) & ~is_arm)
         skull = c[z > crown - 0.09]
         self.skull = ((skull[:, 1].min() + skull[:, 1].max()) / 2, (skull[:, 0].max() - skull[:, 0].min()) / 2, (skull[:, 1].max() - skull[:, 1].min()) / 2)
         stay = [f for f in b.faces if not all(gone[v.index] for v in f.verts)]
-        self._add(c, W_, [[v.index for v in f.verts] for f in stay], [m[max(int(part[v.index]) for v in f.verts)] for f in stay])
-        for k, e in (("L", 1), ("R", -1)):                                      # their shoes: the foot, wrapped tight
-            on = (z < (0.17 if w["bare"] else 0.105)) & (side == e)
-            h = bmesh.new()
-            for v in c[on]:
-                h.verts.new((v[0], v[1] - 0.012 * (v[1] < 0), max(v[2], 0.0) if v[2] > 0.02 else -0.012))
-            got = bmesh.ops.convex_hull(h, input=h.verts)
-            bmesh.ops.delete(h, geom=[v for v in h.verts if not v.link_faces], context="VERTS")
-            bmesh.ops.subdivide_edges(h, edges=h.edges, cuts=1, smooth=0.6)
-            h.verts.index_update()
-            co = np.array([v.co for v in h.verts])
-            sole = co[:, 2] < 0.012
-            co[sole, 2] = 0.0
-            self.soles += [self.n + int(i) for i in np.nonzero(co[:, 2] < 0.02)[0]]
-            self._add(co, "foot" + k, [[v.index for v in f.verts] for f in h.faces], m[3])
-            h.free()
+        parts = {**dict(enumerate(m)), 5: self._mat(cloth("sleeve", w["sleeve"], folds=1.0)) if w.get("sleeve") else m[1], 6: self._mat(cloth("mitts", w["mitts"], 0.7, 0.1)) if w.get("mitts") else m[0]}
+        part = np.where((part == 1) & is_arm, 5, np.where((part == 0) & is_arm, 6, part))
+        rank = {0: 0, 6: 0, 1: 1, 5: 1, 2: 2, 3: 3, 4: 4}
+        self._add(c, W_, [[v.index for v in f.verts] for f in stay], [parts[max((int(part[v.index]) for v in f.verts), key=rank.get)] for f in stay],
+                  paint=look.face_paint(bare, w["sex"], w["beard"], bool(w["sex"]) and self.seed % 3 == 0))
+        look.eyes(self, self.r)
+        kicks = "boots" if w["bare"] else w["kicks"]                            # their shoes (cast_look.py shoe)
+        pale = lambda h: sum(film.lin(h)) > 0.9                                 # noqa: E731
+        under_ = {"trainers": "e8e4dc", "boots": "1c1814", "shoes": "14100e"}[kicks]
+        shoes = {"upper": m[3], "sole": self._mat(cloth("sole", under_, 0.6, 0.0)), "tread": self._mat(cloth("tread", "14141a", 0.9, 0.0)),
+                 "cap": self._mat(cloth("cap", "e0dcd4" if kicks == "trainers" and not pale(w["shoes"]) else w["shoes"], 0.35, 0.0)), "laces": self._mat(cloth("laces", "d8d0c4" if not pale(w["shoes"]) else "2c2c34", 0.8, 0.0))}
+        for k, e in (("L", 1), ("R", -1)):
+            look.shoe(self, bare[(z < 0.095) & (side == e)], k, kicks, self.r, shoes)
         trim = self._mat(cloth("trim", "d8d0c4", 0.55, 0.2)) if w["bare"] else None
         for k, e in (("L", 1), ("R", -1)):
             on = (side == e) & ~is_arm
             if not w["bare"]:                                                   # (the trousers' turn-ups, and the cuffs)
-                self._band(c[on], 0.085, 0.140, 0.010, m[2], "shin" + k)
+                boot = kicks == "boots"
+                look.tube(self, c[on], [(0.215, -0.004, 0.0), (0.190, 0.006, 0.0), (0.160, 0.003, 0.0), (0.135, 0.011, 0.002), (0.112, 0.008, 0.005), (0.090, 0.013, 0.010), (0.062 if boot else 0.050, 0.016, 0.014), (0.058 if boot else 0.046, 0.010, 0.014)],
+                          m[2], "shin" + k, ruffle=0.05, seed=sd, lowest=0.125)
                 self._cuff(c[(arm > 0.5) & (side == e)], k, e, m[1])
                 continue
-            self._band(c[on], 0.150, 0.195, 0.008, trim, "shin" + k)            # (a boot's top; then the shorts' legs, a stripe down the side of each)
+            look.tube(self, bare[on], [(0.045, 0.004, 0.012), (0.085, 0.008, 0.004), (0.120, 0.009, 0.0), (0.180, 0.009, 0.0)], m[3], "shin" + k, lowest=0.105)      # (a boot's shaft)
+            self._band(c[on], 0.180, 0.215, 0.010, trim, "shin" + k)            # (its top; then the shorts' legs, a stripe down the side of each)
             leg_ = lambda a, z, out=0.0, e=e: ((0.104 * e + (0.112 + 0.026 * ease(z, 0.92, 0.60) + out) * (1 + 0.05 * float(ease(z, 0.92, 0.585)) * math.sin(a * 6)) * math.cos(a) * 0.94,    # noqa: E731
                                                 -0.012 + (0.112 + 0.026 * ease(z, 0.92, 0.60) + out) * (1 + 0.05 * float(ease(z, 0.92, 0.585)) * math.sin(a * 6)) * math.sin(a), z))
             self._sheet(leg_, 0, TAU, 0.585, 0.92, 0.0, m[2], "thigh" + k, 30, 9, None)
@@ -271,6 +294,10 @@ class Actor:
         if w["bare"]:
             self._band(c[~is_arm], 0.955, 1.016, 0.004, trim, "hips", 40, 0.050)
         b.free()
+        self.trunk = look.around(bare[~is_arm & (arm < 0.3) & (z > 0.68)])
+        near = bare[:, 2] > 1.36
+        at = np.cumsum(near) - 1
+        self.head = (bare[near], [tuple(int(at[i]) for i in f) for f in polys if all(near[i] for i in f)])
 
     def _band(self, pts, z0, z1, out, mat, bone, n=26, in_=0.012):
         """A band round a part of them, as tight as it goes."""
@@ -311,6 +338,8 @@ class Actor:
         """A piece of cloth laid on a shape, at(angle, height, how far out), sewn round its edge; a0, a1: how far round it goes, or that at each height."""
         a0, a1 = (v if callable(v) else (lambda z, v=v: v) for v in (a0, a1))
         co, fa, ma = [], [], []
+        nz = max(nz, math.ceil(abs(z1 - z0) / 0.016))                             # (fine enough to go with the folds of what it's sewn on)
+        na = max(na, math.ceil(max(abs(a1(z) - a0(z)) for z in (z0, (z0 + z1) / 2, z1)) / 0.085))
         zs = [z0 + (z1 - z0) * j / nz for j in range(nz + 1)]
         rows = [(zs[0] - 0.007, True)] + [(z, False) for z in zs] + [(zs[-1] + 0.007, True)] if seam else [(z, False) for z in zs]
         for z, rim in rows:
@@ -351,6 +380,7 @@ class Actor:
         if w["hem"] is not None and not w["bare"]:
             hem = w["hem"]
             coat = hem < 0.75
+            quilted = w.get("quilted", False)
             belted = coat and hem > 0.4
 
             def on(a, z, out=0.0):
@@ -360,7 +390,20 @@ class Actor:
                 if belted:                                                      # (drawn in at the waist)
                     rad -= (0.030 if w["sex"] else 0.016) * math.exp(-((z - 1.02) / 0.07) ** 2)
                 rad *= 0.94 if w["sex"] else 1.0
-                rad *= 1 + 0.085 * v * math.sin(a * 7 + 2.4 * noise.noise(Vector((math.cos(a) * 2, math.sin(a) * 2 + v * 2, sd)))) + 0.10 * noise.noise(Vector((math.cos(a) * 1.6, math.sin(a) * 1.6 + v * 2.2, sd)))
+                rad = max(rad, self.trunk(a, z) * (1 - float(ease(z, 1.33, 1.42))) + 0.012)      # (the body that's in it)
+                ca, sa = math.cos(a), math.sin(a)
+                n1 = noise.noise(Vector((ca * 2, sa * 2 + v * 2, sd)))
+                n2 = noise.noise(Vector((ca * 3.4, sa * 3.4, z * 9 + sd)))
+                rad *= 1 + 0.085 * v * math.sin(a * 7 + 2.4 * n1) * (0.4 if quilted else 1.0) + 0.10 * noise.noise(Vector((ca * 1.6, sa * 1.6 + v * 2.2, sd)))
+                off = abs((a - look.FRONT + math.pi) % TAU - math.pi)            # (how far round from the front: it lies flat where it's done up)
+                flat = 1 - 0.85 * math.exp(-(off / 0.30) ** 2)
+                bunch = math.exp(-((z - (1.03 if coat else hem + 0.115)) / 0.075) ** 2)
+                crease = lambda p: abs(math.sin(math.pi * p)) - 0.64               # noqa: E731
+                f = 0.0135 * bunch * crease(z / 0.040 + 0.45 * math.sin(a * 2 + sd) + 1.0 * n2)
+                f += 0.0105 * math.exp(-((z - 1.23) / 0.10) ** 2) * (0.25 + 0.75 * ca * ca) * crease((z + 0.075 * off) / 0.058 + 0.8 * n1 + 0.5 * n2)
+                if quilted:
+                    f = 0.35 * f + 0.022 * (abs(math.sin(math.pi * (z - hem) / 0.080)) ** 0.5 - 0.55) * float(ease(z, 1.44, 1.38))
+                rad += f * flat
                 return ((rad + out) * math.cos(a), -0.006 + (rad + out) * 0.86 * math.sin(a), z)
 
             def hangs(c):
@@ -374,14 +417,30 @@ class Actor:
                 W_[:, B["thighL"]] = (1 - up) * low * left
                 W_[:, B["thighR"]] = (1 - up) * low * (1 - left)
                 return W_
-            self._sheet(on, 0, TAU, hem, 1.44, 0.0, self.m["top"], hangs, 48, 26, None)
+            self._sheet(on, 0, TAU, hem, 1.44, 0.0, self.m["top"], hangs, 110, 26, None)
             self._sheet(on, 0, TAU, hem - 0.002, hem + 0.012, 0.004, self.m["top"], hangs, 48, 1, None)
             self._sewn(w, on, hangs, coat, belted, hem)
-        self._hair(w, sd)
+            look.extras(self, w, on, hangs, self.r)
+        else:
+            look.extras(self, w, None, None, self.r)
+        look.hair(self, w, *self.head, self.m["hair"], self.seed)
         hat = w["hat"]
         hatm = lambda c: self._mat(cloth("hat", c, 0.9))                      # noqa: E731
         if hat == "hood":
-            self._spun([(0.158, 1.39), (0.136, 1.46), (0.124, crown - 0.24), (0.122, crown - 0.14), (0.102, crown - 0.05), (0.055, crown + 0.007), (0.001, crown + 0.024)], 20, "head", self.m["top"], (0, 0.045, 0), (0.88, 1.04))
+            top = crown + 0.026
+            F_ = -math.pi / 2
+
+            def shell(a, z, out=0.0):                                         # (round the head, wider on the shoulders, loose at the back)
+                v = max(0.0, top - z)
+                rad = 0.131 * min(1.0, math.sin(min(1.0, v / 0.135) * math.pi / 2)) ** 0.62 + 0.030 * float(ease(z, 1.49, 1.40))
+                rad *= 1 + 0.030 * noise.noise(Vector((math.cos(a) * 2, math.sin(a) * 2, z * 14 + sd))) + 0.016 * math.sin(z * 90 + math.sin(a) * 2)
+                back = 0.014 * max(0.0, math.sin(a))
+                return ((rad + out) * 0.90 * math.cos(a), 0.014 + (rad + out + back) * 1.05 * math.sin(a), z)
+            gape = lambda z: 0.10 + 0.86 * float(ease(z, crown + 0.012, crown - 0.045)) * float(ease(z, 1.40, 1.46))     # noqa: E731
+            self._sheet(shell, lambda z: F_ + gape(z), lambda z: F_ + TAU - gape(z), 1.39, top - 0.0005, 0.0, self.m["top"], lambda c: np.stack([np.where(np.arange(len(BONES))[None] == B["head"], ease(c[:, 2], 1.40, 1.48)[:, None], 0) + np.where(np.arange(len(BONES))[None] == B["chest"], 1 - ease(c[:, 2], 1.40, 1.48)[:, None], 0)], 0)[0], 40, 24, None)
+            zs = [1.44 + (crown + 0.010 - 1.44) * i / 16 for i in range(17)]
+            rim = [shell(F_ + gape(z), z, 0.002) for z in zs] + [shell(F_ - gape(z), z, 0.002) for z in reversed(zs)]
+            look.wire(self, rim, 0.0085, self.m["top"], "head", False, 8)
         elif hat == "pumpkin":                                                  # (over their whole head, somebody's grin cut in it)
             m, lit = hatm(w.get("hat_tint", "c8641c")), self._mat(glowing("grin", "ffb030", 5.0))
             z0, mid = crown - 0.155, self.skull[0]
@@ -514,7 +573,7 @@ class Actor:
             self._sheet(on, F - 0.02, F + 0.20, hem + 0.012, open_, 0.008, self.m["top"], hangs, 4, 20)
         elif not w["apron"]:                                                    # a zip, a chest pocket
             self._sheet(on, F - 0.030, F + 0.030, hem + 0.01, open_, 0.006, metal, hangs, 2, 14)
-            self._sheet(on, F + 0.36, F + 0.86, 1.215, 1.245, 0.007, dark, hangs, 5, 2)
+            self._sheet(on, F + 0.34, F + 0.70, 1.215, 1.245, 0.007, dark, hangs, 5, 2)
         for i in range(4 if coat else 0):
             z = open_ - 0.045 - i * 0.115
             for e in (1, -1):
@@ -522,7 +581,7 @@ class Actor:
         for e in (1, -1):                                                       # pockets, the shoulders' seam at the back
             c = F + e * 0.86
             self._sheet(on, c - 0.30, c + 0.30, 0.895 if coat else hem + 0.075, 0.945 if coat else hem + 0.105, 0.010, dark, hangs, 6, 3)
-        self._sheet(on, math.pi / 2 - 1.05, math.pi / 2 + 1.05, 1.285, 1.291, 0.003, self._seam(), hangs, 14, 1, None)
+        self._sheet(on, math.pi / 2 - 0.82, math.pi / 2 + 0.82, 1.285, 1.291, 0.003, self._seam(), hangs, 14, 1, None)
         if coat:                                                                # (and the vent)
             self._sheet(on, math.pi / 2 - 0.018, math.pi / 2 + 0.018, hem, 0.93, 0.004, self._seam(), hangs, 1, 10, None)
         if belted:
@@ -565,23 +624,6 @@ class Actor:
     def _blob(self, at, rad, mat, bone):
         co = [(at[0] + rad * math.cos(TAU * i / 8) * s, at[1] - 0.004 * (s < 1), at[2] + rad * math.sin(TAU * i / 8) * s) for s in (1.0, 0.7) for i in range(8)]
         self._add(co, bone(np.array(co)), [(i, (i + 1) % 8, 8 + (i + 1) % 8, 8 + i) for i in range(8)] + [tuple(range(8, 16))], mat)
-
-    def _hair(self, w, sd):
-        """Longer than the short cut the body comes with."""
-        if not w["cut"]:
-            return
-        c = self.crown
-        low = c - (0.285 if w["cut"] == "bob" else 0.165)
-
-        def head(a, z, out=0.0):
-            v = (c + 0.014 - z) / 0.30
-            rad = 0.122 * math.sin(min(1.0, v / 0.46) * math.pi / 2) ** 0.62 - 0.012 * max(0.0, v - 0.6)
-            rad *= 1 + 0.05 * noise.noise(Vector((a * 4, z * 6, sd))) + 0.018 * math.sin(a * 23 + z * 20)
-            return ((rad + out) * 0.93 * math.cos(a), 0.016 + (rad + out) * 1.08 * math.sin(a), z)
-        F, gap = -math.pi / 2, lambda z: 1.05 * float(ease(z, c - 0.045, c - 0.10))      # noqa: E731
-        self._sheet(head, lambda z: F + gap(z), lambda z: F + TAU - gap(z), low, c + 0.0135, 0.0, self.m["hair"], "head", 40, 18, None)
-        if w["cut"] == "bun":
-            self._spun([(0.001, 0.055), (0.034, 0.044), (0.054, 0.012), (0.050, -0.022), (0.026, -0.046), (0.001, -0.052)], 14, "head", self.m["hair"], (0, 0.150, c - 0.075), (1, 0.9))
 
     # ── How they stand ───────────────────────────────────────────────────────
 
@@ -1134,8 +1176,23 @@ def crew_of(seed, colours, season="", old=False):
         w.update(top=c, pattern="tweed" if r.random() < 0.3 else None, second=dark())
     if not w.get("hat") and r.random() < 0.55:
         w.update(hat=r.choice(("beanie", "cap", "cap", "brim")), hat_tint=c if r.random() < 0.5 else dark())
-    if w["sex"] and not w.get("hat"):
-        w["cut"] = r.choice(("bob", "bun", "bob"))
+    q = random.Random(seed * 53 + 11)                                          # (and what sets them apart: a padded jacket, sleeves of another colour, jeans, a rucksack...)
+    if w.get("hat") == "brim" and sort != "coat" and q.random() < 0.6:
+        w["hat"] = q.choice(("beanie", "cap", None))
+    if sort in ("jacket", "bomber") and q.random() < 0.42:
+        w["quilted"] = True
+    elif sort in ("jacket", "bomber", "hood") and q.random() < 0.38:
+        w["sleeve"] = q.choice(("d8d0c4", "2c2a32", c if w["top"] != c else "d8d0c4"))
+    if q.random() < 0.45:
+        w.update(jeans=True, legs=q.choice(("2c4468", "24365c", "3c5478", "1c2840")))
+    if sort in ("hood", "plaid") and not w.get("hat"):
+        w["hooded"] = sort == "hood" or q.random() < 0.4
+    if q.random() < 0.13:
+        w["pack"] = q.choice((c, "3c4430", "24242c", "6c4c2c"))
+    if not w.get("hat") and q.random() < 0.16:
+        w["phones"] = q.choice((c, "d8d4cc", "1c1c24"))
+    if season == "winter":
+        w["mitts"] = q.choice((c, "24242c", "4c3424", "8c8478"))
     if season == "winter":
         w.update(hem=min(w.get("hem", 0.84), 0.60), scarf=w.get("scarf") or r.choice(("a83038", "d8c8a0", "3c6a90", c)))
         if w.get("hat") not in ("hood", "beanie"):

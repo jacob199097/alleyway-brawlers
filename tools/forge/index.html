@@ -3065,7 +3065,7 @@ const FX_PER_NOUN = { '': 'card', gang_member: 'character', hustle: 'Hustle', am
 const orFits = (when, kind) => kind !== 'ambush' && kind !== 'leader' && !['passive', 'dormant', 'activate', 'gutter', 'attack', 'defend'].includes(when);
 /** The Token cards in the library: { game id: name } */
 function tokenCards() {
-  const out = {};
+  const out = tools && tools.gameTokens ? tools.gameTokens() : {};   // (the game's, so a card can make a token kept in the other Forge)
   for (const c of state.cards.values()) if (c && c.token && c.gameId) out[c.gameId] = c.name || c.gameId;
   return out;
 }
@@ -3173,6 +3173,7 @@ function whoKeys(e, kind = '') {
   if (['ko', 'down'].includes(e.when) && !CARD_FX.includes(kind) && !LASTING_KINDS.includes(kind) && who.some(k => k === 'enemy' || k === 'enemies')) keys.push('collateral');
   // ... and after "If you do" (any card: a Hustle, an Ambush...): the characters next to the one the effect above hit
   if (e.if_done && who.some(k => k === 'enemy' || k === 'enemies') && !keys.includes('collateral')) keys.push('collateral');
+  if (e.if_done && e.do === 'ko') keys.push('ally');   // ("KO one enemy character. If you do, KO one of your characters.")
   return keys;
 }
 

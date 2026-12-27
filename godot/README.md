@@ -102,7 +102,8 @@ Right-click any card to zoom it.
 | `scripts/duel/card_bits.gd` | A card's picture cut into pieces that fly, fall or sink. |
 | `scripts/duel/ko_fx.gd` | How each clan's KO looks, and the mark it leaves. |
 | `scripts/duel/clan_entrance.gd` | A Legendary's entrance: a comic panel that bursts open, by its clan (`data/entrances.json`). |
-| `scripts/ui/play_of_match.gd` | Your biggest turn as a comic page, before the results, and SAVE PICTURE. |
+| `scripts/ui/play_of_match.gd` | The match's biggest turn, whoever's, as a comic page before the results, and SAVE PICTURE. Every player sees the same one (`tests/play_test.tscn`). |
+| `scripts/ui/player_banner.gd`, `plate_picker.gd` | A player's background, on their profile and their panel in a match, and choosing it and the picture (the profile's CUSTOMIZE). |
 | `scripts/ui/stage_3d.gd` | A 3D place, its light, weather and what moves in it: the base of the arenas and the turf map. |
 | `scripts/ui/city_view.gd` | Story Mode's city, filmed: its map's backdrop and the fight screen's strip. Each district's lights come on by themselves; its big wheel and roulette turn, trees, flags and people stir. |
 | `scripts/ui/city_life.gd` | Everything that goes about in that city: cars, the train, boats, people out for a walk, a helicopter, an airship, gulls, searchlights, sparks, what the volcano throws up; its smoke and the chimneys' flames are `city_smoke.gdshader`. |
@@ -193,7 +194,8 @@ arenas (about 150 MB), only the still pictures on a phone (about 20 MB). After c
 1. `... render_arena.py -- builds/holiday_src 1.35 full <id>@winter <id>@halloween` (and `render_rooms.py -- builds/holiday_src 1 full alley@winter`),
    then the same with `sway`.
    An arena that isn't there simply stays as it always is.
-2. `node tools/make_holiday.mjs <godot> [winter|halloween]`: the packs, in `builds/holiday`.
+2. `node tools/make_holiday.mjs <godot> [winter|halloween]`: the packs, in `builds/holiday`. Each brings where its people are on their sheets
+   (`assets/film/<film>_p.json`, from `data/clips.json`), as packs and the game's updates are fetched apart (`scripts/ui/clip_list.gd`).
 3. To look at them: `tests/arena_preview.tscn -- <folder> match docks --season=winter --no-intro --autoplay` (`--flat`: as on a phone), and the
    menus, `tests/screens_tour.tscn -- <folder> <server> --backdrops --season=winter`.
 4. `node tools/deploy.mjs --holiday`: to the server, which hands out the ones whose time it is (`HOLIDAY=halloween` in its .env: at any time, `HOLIDAY=off`: none).
@@ -257,6 +259,10 @@ godot --headless --fixed-fps 60 --path godot res://tests/tutorial_smoke.tscn  # 
 godot --headless --path godot res://tests/coach_test.tscn                     # the coach's tips in the first matches
 godot --headless --path godot res://tests/foe_talk_test.tscn                  # what Story Mode's foes and the bosses say: every line fits, and comes when it should
 godot --headless --path godot res://tests/holiday_test.tscn              # the seasonal arenas: everyday until their pack is here, dressed once it is
+godot --headless --fixed-fps 60 --path godot res://tests/looks_test.tscn # a card's veteran border, cover and animated version: on the table, its preview, the big card
+godot --headless --fixed-fps 60 --path godot res://tests/hover_test.tscn # the Card Library's big card, as a mouse crosses other cards on its way to it
+godot --headless --path godot res://tests/play_test.tscn                 # both players' games pick the same Play of the Match
+godot --path godot res://tests/calm_test.tscn                            # how much each animated card flashes in photosensitive mode (needs a screen)
 godot --headless --path godot --script res://tests/forecast_test.gd      # the attack forecast against what the attacks really do
 godot --headless --path godot res://tests/puzzle_test.tscn               # every Daily Puzzle's answer wins on the game's rules
 ```

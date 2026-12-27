@@ -1,5 +1,5 @@
 extends Control
-## PLAY OF THE MATCH: your biggest turn, as a page of a comic. Before the results (screens/post_match.gd), its biggest
+## PLAY OF THE MATCH: its biggest turn, whoever's it was (every player sees the same one), as a page of a comic. Before the results (screens/post_match.gd), its biggest
 ## blow lands again in slow motion; SAVE PICTURE keeps the page. duel.gd picks the turn as the match goes (note).
 ## (No class_name: a patch can't add one. Use preload.)
 
@@ -31,41 +31,79 @@ var _hold := false
 
 # ── Which turn (duel.gd _track) ──────────────────────────────────────────────
 
-## Adds an event to the turn so far. log: {turn, hits, damage, kos, best}, kept by the duel. seen: what the duel knows
-## that the event doesn't say: {from, target (cards), played (the card last played, by you), leader (a side's)}.
-static func note(log: Dictionary, ev: Dictionary, turn: int, seen: Dictionary) -> void:
-	if int(log.get("turn", -1)) != turn:
-		log.merge({"turn": turn, "hits": [], "damage": 0, "kos": 0}, true)
-	var mine: bool = ev.get("side") == "player"
+## Adds an event to the turn so far. log: {turn, active, now, sides {side: {hits, damage, kos}}, best {side: its best turn}},
+## kept by the duel. seen: what the duel knows that the event doesn't say: {foe, from, target (cards), played ({card, side}:
+## the card last played)}. Only what every player's game sees counts, in the order it's seen: they all pick the same turn.
+static func note(log: Dictionary, ev: Dictionary, seen: Dictionary) -> void:
+	var side := str(ev.get("side", ""))
 	match str(ev.get("type", "")):
-		"attack", "turn":
+		"turn":
+			log.merge({"turn": int(ev.get("turn", 0)), "active": side, "now": {}, "sides": {}}, true)
+		"attack":
 			log.now = {}
 		"clash":
 			log.now = {}
-			if mine and str(ev.get("foe", "")) != "player" and not seen.get("from", {}).is_empty():
-				log.now = {"card": seen.from, "target": seen.get("target", {}), "leader": seen.get("leader", {}), "damage": 0, "ko": false}
-				log.hits.append(log.now)
+			if str(seen.get("foe", side)) != side and not seen.get("from", {}).is_empty():
+				log.now = {"card": seen.from, "target": seen.get("target", {}), "foe": seen.foe, "damage": 0, "ko": false}
+				log.by = side
+				_of(log, side).hits.append(log.now)
 		"damage", "ko":
-			if mine or ev.get("side") == "ally" or ev.get("card", {}).get("token", false):
+			if ev.get("card", {}).get("token", false):
 				return
 			var ko: bool = ev.type == "ko"
 			var hit: Dictionary = log.get("now", {})
-			if hit.is_empty():   # (no blow of yours behind it: what you last played did it, if it was your doing)
-				if seen.get("played", {}).is_empty():
+			var by := str(log.get("by", ""))
+			if hit.is_empty():   # (no blow behind it: what the player whose turn it is last played did it)
+				var last: Dictionary = seen.get("played", {})
+				by = str(last.get("side", ""))
+				if by == "" or by != str(log.get("active", "")) or _team(by, side):
 					return
-				hit = {"card": seen.played, "target": ev.get("card", {}), "leader": seen.get("leader", {}), "damage": 0, "ko": false, "effect": true}
-				log.hits.append(hit)
+				hit = {"card": last.get("card", {}), "target": ev.get("card", {}), "foe": side, "damage": 0, "ko": false, "effect": true}
+				_of(log, by).hits.append(hit)
+			elif _team(by, side):
+				return
+			var sum: Dictionary = _of(log, by)
 			if ko:
 				hit.ko = true
 				hit.target = ev.card
-				log.kos += 1
+				sum.kos += 1
 			else:
 				hit.damage += int(ev.amount)
-				log.damage += int(ev.amount)
+				sum.damage += int(ev.amount)
+				hit.left = int(ev.get("morale", 0))
 				hit.last = int(ev.get("morale", 1)) <= 0
-			var worth := int(log.damage) + KO_WORTH * int(log.kos) + (1500 if hit.get("last", false) else 0)
-			if worth >= LEAST and worth > int(log.get("best", {}).get("worth", 0)):
-				log.best = {"turn": turn, "worth": worth, "damage": log.damage, "kos": log.kos, "hits": log.hits.duplicate(true), "last": hit.get("last", false)}
+			var worth := int(sum.damage) + KO_WORTH * int(sum.kos) + (1500 if hit.get("last", false) else 0)
+			if worth >= LEAST and worth > int(log.get("best", {}).get(by, {}).get("worth", 0)):
+				if not log.has("best"):
+					log.best = {}
+				log.best[by] = {"side": by, "turn": int(log.get("turn", 0)), "worth": worth, "damage": sum.damage, "kos": sum.kos, "hits": sum.hits.duplicate(true), "last": hit.get("last", false)}
+
+
+static func _of(log: Dictionary, side: String) -> Dictionary:
+	if not log.has("sides"):
+		log.sides = {}
+	if not log.sides.has(side):
+		log.sides[side] = {"hits": [], "damage": 0, "kos": 0}
+	return log.sides[side]
+
+
+static func _team(a: String, b: String) -> bool:
+	return a == b or (a in ["player", "ally"] and b in ["player", "ally"])
+
+
+## The match's best turn: the one worth most; as much, the one that ended it, then the later one. only: whose may be
+## picked ([]: anyone's).
+static func best(log: Dictionary, only: Array = []) -> Dictionary:
+	var out := {}
+	for side in log.get("best", {}):
+		var p: Dictionary = log.best[side]
+		if (only.is_empty() or side in only) and (out.is_empty() or _rank(p) > _rank(out)):
+			out = p
+	return out
+
+
+static func _rank(p: Dictionary) -> int:
+	return int(p.worth) * 1000 + (500 if p.last else 0) + mini(int(p.turn), 499)
 
 
 ## The blow a play is about: the hardest.
@@ -134,6 +172,10 @@ func _run() -> void:
 		var who: Node2D = Panels.make(side, pic, 0.5, 0.35)
 		sheet.add_child(who)
 		who.enter()
+	var by := _who(str(_play.get("side", "")))
+	if str(by.get("name", "")) != "":   # (whose turn it was)
+		var whose := Word.caption(sheet, "BY " + str(by.name), Vector2(190, 634), 20, by.color, INK if (by.color as Color).get_luminance() > 0.35 else Color.WHITE)
+		whose.scale = Vector2.ONE * minf(1.0, 440.0 / whose.size.x)
 	var tag := Word.caption(sheet, str(c.get("name", "?")).to_upper(), Vector2(190, 676), 26, Color("ffd84a"))
 	if tag.size.x > 440.0:
 		tag.scale = Vector2.ONE * 440.0 / tag.size.x
@@ -279,12 +321,13 @@ func _blow(h: Dictionary, last: bool, col: Color, n: int) -> void:
 	a.rotation = -0.2 * ltr
 	a.z_index = 3
 	var goal: Dictionary = h.get("target", {})
-	if goal.is_empty():
-		goal = h.get("leader", {})
-	var b: Node2D = _card(goal, "opponent") if not goal.is_empty() else _plate()
+	var b: Node2D = _card(goal, "opponent") if not goal.is_empty() else _plate(h, ltr)   # (a direct attack: the player themselves)
+	var there := spot if b is CardView else spot + Vector2(130 * ltr, 22)
 	if b is CardView:
 		b.scale = Vector2.ONE * 2.3
-	b.position = spot + Vector2(500 * ltr, 0)
+	else:
+		b.z_index = 2   # (in front of the burst: whose Morale it was, and how much is left, stays in sight)
+	b.position = there + Vector2(560 * ltr, 0)
 	b.rotation = 0.07 * ltr
 	_scene.add_child(b)
 	_scene.add_child(a)
@@ -293,7 +336,7 @@ func _blow(h: Dictionary, last: bool, col: Color, n: int) -> void:
 	var quick := 1.0 if last else 0.6
 	var t := create_tween().set_parallel().set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
 	t.tween_property(a, "position", ready, 0.3 * quick)
-	t.tween_property(b, "position", spot, 0.3 * quick)
+	t.tween_property(b, "position", there, 0.3 * quick)
 	await _wait(0.34 * quick)
 	# Back, then in
 	Sfx.play("riser", 1.0 if last else 1.4, -6.0)
@@ -323,7 +366,7 @@ func _blow(h: Dictionary, last: bool, col: Color, n: int) -> void:
 	Sfx.play("boom", 0.75 if last else 1.2, 0.0 if last else -6.0)
 	Game.buzz(90 if last else 30, 1.0 if last else 0.5)
 	_flash(0.55 if last else 0.25)
-	_star(spot, col, last)
+	_star(spot if b is CardView else spot + Vector2(40 * ltr, 0), col, last)
 	var words: String = "KO!" if h.get("ko", false) else ["KRAKOOM!", "WHAM!", "THOOM!"][int(h.get("damage", 0)) % 3]
 	if h.get("last", false):
 		words = "KRAKOOM!"
@@ -347,8 +390,10 @@ func _blow(h: Dictionary, last: bool, col: Color, n: int) -> void:
 			if last:
 				var air: Tween = bits.create_tween()
 				air.tween_property(bits, "pace", 0.035, 1.6)   # (slower and slower: a picture by the end)
-		else:
+		elif b is CardView:
 			b.visible = false
+		else:
+			_smash(b, ltr, last, h.get("last", false))
 	else:
 		var push := create_tween().set_parallel().set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
 		push.tween_property(b, "position", spot + Vector2(70 * ltr, -26), 0.7)
@@ -366,12 +411,145 @@ func _blow(h: Dictionary, last: bool, col: Color, n: int) -> void:
 			x.queue_free()
 
 
-## What a direct attack hits when their leader isn't known: their Morale.
-func _plate() -> Node2D:
+## Who's on a side: {name, pic, color, full (their Morale, whole)}.
+func _who(side: String) -> Dictionary:
+	var w = _play.get("who", {}).get(side)
+	return w if w is Dictionary else {"name": "", "pic": null, "color": UI.RED, "full": 6000.0}
+
+
+const PLATE := Vector2(560, 290)
+
+## What a direct attack hits: the player, as on their plate: their picture, their name and the Morale it takes.
+## It's drawn to a picture of its own, in splinters that lie together until it's hit (_smash).
+func _plate(h: Dictionary, ltr := 1.0) -> Node2D:
+	var who := _who(str(h.get("foe", "")))
+	var after := int(h.get("left", 0))
+	var before := after + int(h.get("damage", 0))
+	var view := SubViewport.new()
+	view.size = Vector2i(PLATE)
+	view.transparent_bg = true
+	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	var back := Panel.new()
+	back.size = PLATE
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color("17131f")
+	sb.border_color = INK
+	sb.set_border_width_all(10)
+	back.add_theme_stylebox_override("panel", sb)
+	view.add_child(back)
+	var rim := Panel.new()
+	rim.position = Vector2(10, 10)
+	rim.size = PLATE - Vector2(20, 20)
+	var rb := StyleBoxFlat.new()
+	rb.draw_center = false
+	rb.border_color = who.color
+	rb.set_border_width_all(6)
+	rim.add_theme_stylebox_override("panel", rb)
+	view.add_child(rim)
+	var x := 34.0
+	if who.get("pic") is Texture2D:
+		var frame := ColorRect.new()
+		frame.color = who.color
+		frame.position = Vector2(30, 32)
+		frame.size = Vector2(136, 136)
+		view.add_child(frame)
+		var pic := UI.texture_rect(who.pic, Vector2(128, 128), true)
+		pic.position = Vector2(34, 36)
+		view.add_child(pic)
+		x = 188.0
+	var room := PLATE.x - x - 34.0
+	var name_l := UI.label(str(who.name) if str(who.name) != "" else "RIVAL", 50, Color.WHITE, true)
+	name_l.position = Vector2(x, 26)
+	view.add_child(name_l)
+	name_l.scale = Vector2.ONE * minf(1.0, room / maxf(1.0, name_l.get_minimum_size().x))
+	var cap := UI.label("MORALE", 26, Color(0.68, 0.7, 0.84), true)
+	cap.position = Vector2(x, 84)
+	view.add_child(cap)
+	var num := Label.new()
+	num.text = str(before)
+	num.add_theme_font_override("font", Word.LOUD)
+	num.add_theme_font_size_override("font_size", 104)
+	num.add_theme_color_override("font_color", Color.WHITE)
+	num.add_theme_color_override("font_outline_color", INK)
+	num.add_theme_constant_override("outline_size", 22)
+	num.position = Vector2(x, 96)
+	num.size = Vector2(room, 120)
+	num.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	view.add_child(num)
+	var track := ColorRect.new()
+	track.color = Color(1, 1, 1, 0.12)
+	track.position = Vector2(34, 226)
+	track.size = Vector2(PLATE.x - 68, 28)
+	view.add_child(track)
+	var full := maxf(maxf(1.0, before), float(who.get("full", 6000.0)))
+	var bar := ColorRect.new()
+	bar.color = who.color
+	bar.position = track.position
+	bar.size = Vector2(track.size.x * before / full, track.size.y)
+	view.add_child(bar)
 	var n := Node2D.new()
-	var l := Word.slap(n, "MORALE", Vector2.ZERO, 360.0, Color("ff5a5a"), INK, 130, 0.05)
-	l.modulate.a = 1.0
+	n.add_child(view)
+	n.set_meta("fall", func(k: float):
+		num.text = str(roundi(lerpf(before, after, k)))
+		num.add_theme_color_override("font_color", Color("ff5a4a").lerp(Color.WHITE, 0.0 if after <= 0 else k * k * k))
+		bar.size.x = track.size.x * lerpf(before, after, k) / full)
+	# The splinters: rays from where it'll be hit out to its edges, each in two
+	var hit := Vector2(PLATE.x * (0.5 - 0.22 * ltr), PLATE.y * 0.56)
+	var rand := RandomNumberGenerator.new()
+	rand.seed = 11
+	var edge: Array[Vector2] = []
+	for side in [[Vector2.ZERO, Vector2(PLATE.x, 0), 4], [Vector2(PLATE.x, 0), PLATE, 2], [PLATE, Vector2(0, PLATE.y), 4], [Vector2(0, PLATE.y), Vector2.ZERO, 2]]:
+		for i in side[2]:
+			edge.append((side[0] as Vector2).lerp(side[1], (i + (rand.randf_range(-0.22, 0.22) if i > 0 else 0.0)) / float(side[2])))
+	var mids: Array[Vector2] = []
+	for p in edge:
+		mids.append(hit.lerp(p, rand.randf_range(0.38, 0.62)))
+	var shards: Array[Polygon2D] = []
+	for i in edge.size():
+		var j := (i + 1) % edge.size()
+		for shape in [[hit, mids[i], mids[j]], [mids[i], edge[i], edge[j], mids[j]]]:
+			var s := Polygon2D.new()
+			var mid := Vector2.ZERO
+			for p in shape:
+				mid += p / shape.size()
+			var pts := PackedVector2Array()
+			for p in shape:
+				pts.append(p - mid)
+			s.polygon = pts
+			s.uv = PackedVector2Array(shape)
+			s.texture = view.get_texture()
+			s.position = mid - PLATE / 2.0
+			s.set_meta("out", (mid - hit) / PLATE.x)
+			n.add_child(s)
+			shards.append(s)
+	n.set_meta("shards", shards)
 	return n
+
+
+## The plate is hit: the Morale runs down, and it cracks; the blow that ends it all breaks it to pieces.
+func _smash(b: Node2D, ltr: float, slow: bool, ends: bool) -> void:
+	var fall: Callable = b.get_meta("fall")
+	var t := b.create_tween()
+	t.tween_method(fall, 0.0, 1.0, 0.55 if slow else 0.3).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	var shards: Array = b.get_meta("shards")
+	for s: Polygon2D in shards:
+		var out: Vector2 = s.get_meta("out")
+		var line := Line2D.new()   # (the crack round it)
+		line.points = s.polygon
+		line.closed = true
+		line.width = 5.0 if ends else 3.5
+		line.default_color = INK
+		line.antialiased = true
+		s.add_child(line)
+		var move := s.create_tween().set_parallel().set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
+		var far := (900.0 if ends else 15.0) * randf_range(0.7, 1.2)
+		var secs := (2.6 if slow else 0.9) if ends else 0.5
+		move.tween_property(s, "position", s.position + out * far + Vector2(ltr * far * (0.35 if ends else 0.0), 0.0), secs)
+		move.tween_property(s, "rotation", randf_range(-1.0, 1.0) * (1.3 if ends else 0.025), secs)
+	if not ends:
+		var push := b.create_tween().set_parallel().set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
+		push.tween_property(b, "position", b.position + Vector2(24 * ltr, -14), 0.7)
+		push.tween_property(b, "rotation", b.rotation + 0.10 * ltr, 0.7)
 
 
 func _flash(a: float) -> void:

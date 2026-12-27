@@ -580,6 +580,31 @@ def scales(path, radii, back, belly, matrix, across=15):
         mt.add(bm, m, "Body", 0.0, False, matrix)
 
 
+def viper_head(hide, skin, glow, tooth, place):
+    """A snake's head: broad at the jaw, mouth open, looking along -Y."""
+    done = put_parts()
+    b = lambda r, x, y, z, s: ball(r, hide, MOVE((x, y, z)), scale=s)
+    head = [b(0.30, 0, 0.0, 0.02, (1.12, 1.15, 0.62)), b(0.23, 0, -0.34, 0.03, (0.95, 1.25, 0.58)), b(0.13, 0, -0.62, 0.02, (1.05, 0.9, 0.70))]
+    head += sculpt.both(lambda m: [ball(0.18, hide, m @ MOVE((0.24, 0.05, -0.02)), scale=(1.0, 1.2, 0.72)), tube([(0.10, -0.58, 0.10), (0.20, -0.36, 0.17), (0.25, -0.08, 0.15)], [0.035, 0.06, 0.05], hide, 10, matrix=m)])
+    sculpt.fuse(head, 0.018, 5, faces=30000)
+    jaw = [ball(0.21, hide, MOVE((0, -0.02, -0.17)) @ spin(0.55, "X"), scale=(1.18, 1.2, 0.42)), ball(0.15, hide, MOVE((0, -0.30, -0.36)) @ spin(0.55, "X"), scale=(1.02, 1.5, 0.42))]
+    sculpt.fuse(jaw, 0.018, 5, faces=16000)
+    ball(0.17, mat("Mouth", (0.50, 0.03, 0.10), 0.0, 0.3, kind="flesh"), MOVE((0, -0.18, -0.12)), scale=(1.05, 1.5, 0.75))
+    for s in (-1, 1):
+        ball(0.062, glow, MOVE((0.205 * s, -0.36, 0.105)), scale=(0.7, 1.1, 0.9))
+        tube([(0.115 * s, -0.56, -0.04), (0.112 * s, -0.60, -0.17), (0.10 * s, -0.55, -0.31)], [0.036, 0.026, 0.002], tooth, 10)
+        ball(0.018, skin, MOVE((0.055 * s, -0.735, 0.05)))
+    tube([(0, -0.40, -0.26), (0, -0.68, -0.36), (0.02, -0.86, -0.32)], [0.026, 0.020, 0.014], glow, 8)
+    for s in (-1, 1):
+        tube([(0.02, -0.86, -0.32), (0.02 + 0.07 * s, -1.02, -0.30)], [0.013, 0.002], glow, 6, False)
+    rng = random.Random(4)
+    for i in range(46):     # (the scales on its brow)
+        x, y = rng.uniform(-0.27, 0.27), rng.uniform(-0.50, 0.20)
+        zt = 0.02 + 0.186 * math.sqrt(max(0.05, 1 - (x / 0.34) ** 2 - max(0.0, (y + 0.1) / 0.4) ** 2 * 0.4)) - max(0, -y - 0.25) * 0.14
+        gem([(0, 0.065), (0.042, 0), (0, -0.065), (-0.042, 0)], 0.045, hide, matrix=MOVE((x, y, zt)) @ spin(-TAU / 4, "X"))
+    done(place)
+
+
 @rank("a855ff")
 def underboss():
     st = steel("DaggerSteel", (0.66, 0.69, 0.78), 0.13)
@@ -637,28 +662,7 @@ def underboss():
         seg = line[k:k + 31]
         tube([tuple(p) for p in seg], [r * 0.93 for r in rad[k:k + 31]], skin, 18)
     scales(line, rad, hide, belly, Matrix.Identity(4))
-    # its head: broad at the jaw, mouth open
-    done = put_parts()
-    b = lambda r, x, y, z, s: ball(r, hide, MOVE((x, y, z)), scale=s)
-    head = [b(0.30, 0, 0.0, 0.02, (1.12, 1.15, 0.62)), b(0.23, 0, -0.34, 0.03, (0.95, 1.25, 0.58)), b(0.13, 0, -0.62, 0.02, (1.05, 0.9, 0.70))]
-    head += sculpt.both(lambda m: [ball(0.18, hide, m @ MOVE((0.24, 0.05, -0.02)), scale=(1.0, 1.2, 0.72)), tube([(0.10, -0.58, 0.10), (0.20, -0.36, 0.17), (0.25, -0.08, 0.15)], [0.035, 0.06, 0.05], hide, 10, matrix=m)])
-    sculpt.fuse(head, 0.018, 5, faces=30000)
-    jaw = [ball(0.21, hide, MOVE((0, -0.02, -0.17)) @ spin(0.55, "X"), scale=(1.18, 1.2, 0.42)), ball(0.15, hide, MOVE((0, -0.30, -0.36)) @ spin(0.55, "X"), scale=(1.02, 1.5, 0.42))]
-    sculpt.fuse(jaw, 0.018, 5, faces=16000)
-    ball(0.17, mat("Mouth", (0.50, 0.03, 0.10), 0.0, 0.3, kind="flesh"), MOVE((0, -0.18, -0.12)), scale=(1.05, 1.5, 0.75))
-    for s in (-1, 1):
-        ball(0.062, glow, MOVE((0.205 * s, -0.36, 0.105)), scale=(0.7, 1.1, 0.9))
-        tube([(0.115 * s, -0.56, -0.04), (0.112 * s, -0.60, -0.17), (0.10 * s, -0.55, -0.31)], [0.036, 0.026, 0.002], tooth, 10)
-        ball(0.018, skin, MOVE((0.055 * s, -0.735, 0.05)))
-    tube([(0, -0.40, -0.26), (0, -0.68, -0.36), (0.02, -0.86, -0.32)], [0.026, 0.020, 0.014], glow, 8)
-    for s in (-1, 1):
-        tube([(0.02, -0.86, -0.32), (0.02 + 0.07 * s, -1.02, -0.30)], [0.013, 0.002], glow, 6, False)
-    rng = random.Random(4)
-    for i in range(46):     # (the scales on its brow)
-        x, y = rng.uniform(-0.27, 0.27), rng.uniform(-0.50, 0.20)
-        zt = 0.02 + 0.186 * math.sqrt(max(0.05, 1 - (x / 0.34) ** 2 - max(0.0, (y + 0.1) / 0.4) ** 2 * 0.4)) - max(0, -y - 0.25) * 0.14
-        gem([(0, 0.065), (0.042, 0), (0, -0.065), (-0.042, 0)], 0.045, hide, matrix=MOVE((x, y, zt)) @ spin(-TAU / 4, "X"))
-    done(MOVE((0.62, -1.42, 1.66)) @ spin(-0.62, "Z") @ spin(0.30, "X") @ Matrix.Scale(1.42, 4))
+    viper_head(hide, skin, glow, tooth, MOVE((0.62, -1.42, 1.66)) @ spin(-0.62, "Z") @ spin(0.30, "X") @ Matrix.Scale(1.42, 4))
     pips(4, -0.75, -1.86, dk, g, glow, 0.36)
 
 
@@ -813,8 +817,8 @@ def window(glow):
         o.visible_camera = False
 
 
-def shoot(name, out, quick, made=RANKS, turn_=0.0, up=0.09):
-    """turn_, up: where it's looked at from, round to the side and from above."""
+def shoot(name, out, quick, made=RANKS, turn_=0.0, up=0.09, frame=None):
+    """turn_, up: where it's looked at from, round to the side and from above. frame: (x0, x1, z0, z1), what it shows (else: all of it, as big as it goes)."""
     t0 = time.time()
     bpy.ops.wm.read_factory_settings(use_empty=True)
     fn, glow = made[name]
@@ -847,7 +851,9 @@ def shoot(name, out, quick, made=RANKS, turn_=0.0, up=0.09):
                 p = m @ q.co
                 x, z = p.x / -p.z * FAR, p.y / -p.z * FAR
                 x0, x1, z0, z1 = min(x0, x), max(x1, x), min(z0, z), max(z1, z)
-    wide = max(x1 - x0, z1 - z0) / FIT
+    if frame:
+        x0, x1, z0, z1 = frame
+    wide = max(x1 - x0, z1 - z0) / (1.0 if frame else FIT)
     cam.sensor_width, cam.lens = 36.0, 36.0 * FAR / wide
     cam.shift_x, cam.shift_y = (x0 + x1) / 2 / wide, (z0 + z1) / 2 / wide
     c.matrix_world = Matrix.Translation(eye) @ turn

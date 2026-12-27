@@ -8,6 +8,7 @@ extends Control
 ## watch (film/<picture>_q.webp; the same file's `stay`, which knows where its fires and its steam are too: those are drawn by room.gdshader, on phones as well).
 
 const Watchers := preload("res://scripts/ui/watchers.gd")
+const ClipList := preload("res://scripts/ui/clip_list.gd")
 const Holiday := preload("res://scripts/holiday.gd")
 const PARALLAX := 22.0   # px the art shifts toward the mouse at the screen edge
 const OVERSCAN := 1.07   # art is drawn slightly larger so the drift never shows an edge
@@ -52,7 +53,7 @@ func setup(texture: Texture2D, dim: float, rain := true) -> Control:
 	add_child(_art)
 	var picture := texture.resource_path.get_file().get_basename() if texture else ""
 	var film := "film/" + picture if picture != "" and not Game.battery_saver() else ""
-	var stays: Dictionary = _known(picture).get("stay", {})
+	var stays: Dictionary = ClipList.of(picture).get("stay", {})
 	var map: Texture2D = UI.tex(film + "_z.png") if film != "" else null
 	var stirs: Texture2D = UI.tex(film + "_s.png") if film != "" else null   # what sways in it (tools/blender/sways.py): phones have this one only
 	if map or stirs or stays.has("fires"):
@@ -104,16 +105,6 @@ func fill_frame(m: Vector2) -> void:
 
 # ── People going about in it ─────────────────────────────────────────────────
 
-static var _all := {}   # data/clips.json
-
-
-static func _known(picture: String) -> Dictionary:
-	if _all.is_empty():
-		var got = JSON.parse_string(FileAccess.get_file_as_string("res://data/clips.json")) if FileAccess.file_exists("res://data/clips.json") else null
-		_all = got if got is Dictionary else {"": {}}
-	return _all.get(picture, {})
-
-
 ## How far off something is, as the picture's map has it (render_rooms.py depth_map).
 static func _mapped(far: float) -> float:
 	return clampf(log(clampf(far, 1.5, 45.0) / 1.5) / log(30.0), 0.0, 1.0)
@@ -142,7 +133,7 @@ func _burn(stays: Dictionary) -> void:
 
 
 func _people(picture: String) -> void:
-	_about = _known(picture)
+	_about = ClipList.of(picture)
 	var path := "res://assets/film/%s_p.webp" % picture
 	if not _about.get("clips", []).is_empty() and ResourceLoader.exists(path):
 		_clips = _about.clips
@@ -166,7 +157,7 @@ func _exit_tree() -> void:
 func _settle() -> void:
 	var sheet = ResourceLoader.load_threaded_get(_stay_sheet)
 	_stay_sheet = ""
-	if not sheet is Texture2D:
+	if not ClipList.fits(sheet, _about.stay.get("sheet")):
 		return
 	_r.randomize()
 	var stays: Dictionary = _about.stay
@@ -231,7 +222,7 @@ func _go_about(delta: float) -> void:
 			return
 		var sheet = ResourceLoader.load_threaded_get(_sheet)
 		_sheet = ""
-		if not sheet is Texture2D:
+		if not ClipList.fits(sheet, _about.get("sheet")):
 			_clips = []
 			return
 		_room.set_shader_parameter("clip", sheet)

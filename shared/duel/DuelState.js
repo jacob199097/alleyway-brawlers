@@ -3822,6 +3822,9 @@ export class DuelState {
             case 'shock':
                 if (!c.downed && Math.max(1, toInt(e.amount ?? 1)) >= toInt(c.defense ?? 0)) return 100000 + value;
                 break;
+            case 'ko':
+                if (x.side === side) return (c.token ? 50000 : 0) - value;   // (one of its own: what it misses least)
+                break;
             case 'stasis':
                 if (x.side === side) return (c.downed ? 100000 : 0) + value;
                 return (standingAtk ? 100000 : 0) + value;

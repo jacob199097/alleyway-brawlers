@@ -27,10 +27,12 @@
   `card_core.gdshaderinc` with `card.gdshader`): its picture as a relief, with Blender-made effects placed by its own line in
   `godot/data/live_art.json`. New or repainted cards: `tools/live_art/set_lines.py` + `make_layers.py` ("Living art" in `docs/CARD_PIPELINE.md`).
   The painted fire itself burns (`flame`, `burn` in a card's line, found by `tools/live_art/burn.py`): never flames drawn over painted ones.
-  Every card needs an `artFx`, or it has no animated version to own (the import warns). Only owned animated versions move (`backend/economy/animated.js`: crafted for Dust, bought for Contraband; `Game.anim_card`,
+  Every card needs an `artFx`, or it has no animated version to own (the import warns). Photosensitive mode lets them move too, their flashes held back (`card_core.gdshaderinc` `calm`;
+  `tests/calm_test.tscn` measures every card's flashing, on a screen). Only owned animated versions move (`backend/economy/animated.js`: crafted for Dust, bought for Contraband; `Game.anim_card`,
   the match profiles' `anim`); the Card Library's big card shows it still, with a SHOW ANIMATED switch.
 - New cards come from the Card Forge (or Card Forge 2, more art storage): `node tools/import_forge.mjs <zip>`, then on the server
-  `node backend/scripts/sync_cards.mjs` (see `docs/CARD_PIPELINE.md`). Clans come from the card data
+  `node backend/scripts/sync_cards.mjs` (see `docs/CARD_PIPELINE.md`; everything to do for them, from smoothing the picture to foes' decks: "New cards, step by step" there).
+  CPU opponents' decks (`godot/data/cpu_decks.json`, `shared/cpuDecks.js`; offline `near_decks.gd rivals`) are written by the import and hold every card. Clans come from the card data
   (`shared/clans.js`): no code names a clan, except Neutral (`NEUTRAL`: cards for any deck, no clan of their own;
   a deck holds its leader's clan and Neutral cards only). `node tools/balance.mjs` reports how each card does.
   The Forge's own page is made here (`tools/forge`; built with fresh CPU numbers by `node tools/build_forge.mjs <folder>`, published over both artifacts:
@@ -42,6 +44,7 @@
 - Game updates: small code updates ship as patches (`tools/make_patch.mjs`, `godot/scripts/patcher.gd`,
   which must stay the first autoload); see "Game versions and updates" in `docs/CARD_PIPELINE.md`.
   The Mac build (`tools/build_mac.mjs`) gets its own patch each update too: `make_patch.mjs <godot> --macos`.
+- Bosses' and Story foes' main cards are animated for everyone in the match (`shared/turf.js bossAnimated`).
 - Turf Defense (2 players vs a clan boss): bosses, levels, lines and rewards in `godot/data/bosses.json`
   (the server reads it via `shared/turf.js`); matches `backend/socket/coopMatch.js`, rewards `backend/economy/turf.js`. Every level has its own deck.
 - Story Mode (six campaigns, alone or co-op): the whole story, its fights, decks, scenes, choices and rewards are data in
@@ -127,7 +130,11 @@
   `await tween.finished` (it froze matches: a tween that's over already, or cut short, never says so); text sizes snap to `UI.TYPE_SCALE` (two faces:
   Barlow Condensed display, Barlow body, `UI.font_of`); phone haptics via `Game.buzz` (Android, vibrate permission since 0.9.172).
 - Profile showcase (3 cards a player picks, on their profile and under their leader in the VS screen): `backend/economy/showcase.js`
-  (`players.showcase`, owned cards only), `PUT /api/profile/showcase`, match profiles' `showcase`.
+  (`players.showcase`, owned cards only), `PUT /api/profile/showcase`, match profiles' `showcase`. Each can be shown animated or in a cover its owner has.
+- A player's picture and background (behind their name on the profile and on their panel in a match): `players.avatar`, `players.banner` (an owned card's art,
+  an arena, a clan's picture, none; NULL: their picture's own), chosen in `ui/plate_picker.gd` (the profile's CUSTOMIZE), drawn by `ui/player_banner.gd`, checked by
+  `achievements.js mayUseBanner`; near matches pass them on too (`near_decks.gd clean_profile`).
+- NEW! on cards a player hasn't looked at yet (deck builder, Card Library): `player_inventory.seen`, `Game.is_fresh` / `Game.looked_at` (`POST /api/profile/inventory/seen`), drawn by `ui/card_tile.gd`.
 - Audio: adaptive music `Game.sound.layer` (duel.gd `_heat_music`, loops `music_layer_*`; never muffled: removed, it sounded broken); big hits layer
   `thump` + `debris` (duel.gd `_hit_layers`). No voices or announcer (tried in 0.9.173, removed on request: don't add them back unasked).
 - The turf map (weekly clan control of districts = the arenas) is `backend/economy/territory.js` + `screens/territory.gd`;
@@ -159,6 +166,7 @@
   `godot/data/variants.json`, read by both sides; `backend/economy/variants.js` (bought for Contraband, or a free cover from a mastery level or an achievement's
   `reward.cover`), the printing `card_cover.gdshaderinc`, the look `ui/cover_look.gd`, choosing one `ui/cover_picker.gd` (the Card Library). A new style: its
   line in the data and its look in the shader (`face`: true when it needs to know where the card's face is); every card has it at once; pictures: `tests/cover_preview.tscn`. In a match both players see them (the profiles' `covers`).
+  A Striver's cover is its whole line's: got, worn, sold and priced (by the rarest level) as one (`variants.js coverable`'s `line`, `cover_picker.gd line_of`).
   A bought cover can be sold with a copy of its card in the auction house (`auctions.cover`): the buyer gets it, the seller hasn't it any more (they can
   get it again); one that's only earned (`buy`: false) can't.
 - Leaders show damage: when a leader itself is attacked (its Influence, or in a brawl once it's on the field; never for Morale lost) its card and the
@@ -166,14 +174,18 @@
 - Seasonal arenas (winter, Halloween: `godot/data/holidays.json` says when, and what falls): every arena, and the main menu's alley, filmed again with
   `tools/blender/set_season.py` (`docks@winter`), and fetched by the game as packs while it's on, from the menus (`scripts/holiday.gd`;
   `backend/utils/holiday.js`: `HOLIDAY=winter|off` in .env forces it). Ask `Holiday` for an arena's film, picture or line, never the everyday file by hand.
+  Who's where on a sheet of people comes with the pack (`<film>_p.json`; else `data/clips.json`: ask `ui/clip_list.gd`), and a sheet of another size than its list says shows nobody.
   Making and sending the packs: `tools/make_holiday.mjs`, `node tools/deploy.mjs --holiday` ("Seasonal arenas" in `godot/README.md`).
 - Game feel in a match: cards by their weight (`duel/weight_fx.gd`; what a landing throws up is an arena's `ground`, how its sounds ring
   its `echo`, both in `arenas.json`), each clan's knockout (`duel/ko_fx.gd`) and its Legendaries' comic entrance (`duel/clan_entrance.gd`,
-  `data/entrances.json`), Play of the Match before the results (`ui/play_of_match.gd`; the turn is picked in `duel.gd _note_play`).
+  `data/entrances.json`), Play of the Match before the results (`ui/play_of_match.gd`; the turn is picked in `duel.gd _note_play`,
+  from what both players' games see only, so they pick the same one: `tests/play_test.tscn` checks).
   `tests/juice_preview.tscn` photographs them.
 - The auction house (players sell cards for Karat): `backend/economy/auction.js` + `screens/auction_house.gd`, every number
   (price floors and ceilings, fees, level / account-age limits) in `backend/economy/auction_settings.js`. Sales that look like one
   person trading with their own accounts get flagged: `node backend/scripts/auction_report.mjs` on the server.
+  Its dealers (made-up sellers, tagged DEALER: new random lots each day at midnight UTC, some animated or in a cover; what they sell for leaves the
+  game): `backend/economy/dealers.js`, numbers in `DEALERS` in the settings. `auctions.anim`: a lot that comes with its animated version (dealers' only).
 - Rank emblems (`assets/ranks`) and the Contraband screen's bundles (`assets/contraband/<how much>.png`) are Blender's: `tools/blender/render_ranks.py`,
   `render_contraband.py`. What a bundle holds and costs comes from the server (`bundles`, `backend/routes/shop.js`); the screen works out "more for the money" itself.
 - Steam (`docs/STEAM.md`): GodotSteam in `godot/addons/godotsteam`, `godot/scripts/steam.gd` (on only in the "Windows Steam"

@@ -161,6 +161,16 @@ async function rejects(promise, pattern) {
     assert.equal(coll.unlocked, (await q('SELECT COUNT(*)::int AS n FROM cards')).rows[0].n >= 25);
     assert.ok((await achievements.equip(id, { avatar: portrait })).error, 'owned cards are not pictures');
 
+    // The background of their profile and match panel: any card they own, an arena, a picture they may wear, none, or the picture's own
+    assert.equal((await achievements.overview(id)).equipped.banner, null);
+    for (const banner of [portrait, 'arena:alley', free[0], 'none', null]) {
+        assert.deepEqual(await achievements.equip(id, { banner }), { ok: true }, String(banner));
+        assert.equal((await achievements.overview(id)).equipped.banner, banner);
+    }
+    for (const banner of ['arena:nowhere', 'card:nobody', 'https://example.com/x.png', '', 7, 'card:' + 'x'.repeat(90)]) assert.ok((await achievements.equip(id, { banner })).error, String(banner));
+    assert.deepEqual(await achievements.equip(id, { banner: 'arena:alley' }), { ok: true });
+    assert.equal((await require('../socket/onlineMatch').loadProfileFromDb(pool, id)).banner, 'arena:alley', 'and it goes to their matches');
+
     // Clan mastery: the 10 Nebula wins above are 1000 XP, level 3 (Karat at 2, a picture at 3)
     const mastery = require('./mastery');
     const { rows: [ms] } = await q(`SELECT xp, wins, games FROM clan_mastery WHERE player_id = $1 AND clan = 'nebula'`, [id]);
@@ -201,6 +211,19 @@ async function rejects(promise, pattern) {
     const { openPack } = require('./packOpener');
     const { rows: [opener] } = await q(`INSERT INTO players (username, email, password_hash, karat) VALUES ('opener', 'o@x', 'x', 400) RETURNING id`);
     const pack = await openPack(opener.id, 'militia');
+    {   // What they didn't have is NEW! until they've looked at it; another copy later doesn't make it new again
+        const { markSeen } = require('../routes/profile');
+        const fresh = async () => (await q('SELECT c.art_url FROM player_inventory pi JOIN cards c ON c.id = pi.card_id WHERE pi.player_id = $1 AND NOT pi.seen ORDER BY 1', [opener.id])).rows.map(r => r.art_url);
+        const got = await fresh();
+        assert.ok(got.length > 0, 'a pack brings new cards');
+        assert.equal(await markSeen(opener.id, [got[0], 'nothing', 7]), 1);
+        assert.deepEqual(await fresh(), got.slice(1));
+        assert.equal(await markSeen(opener.id, null), 0);
+        await q(`INSERT INTO player_inventory (player_id, card_id, quantity) SELECT $1, id, 1 FROM cards WHERE art_url = $2
+                 ON CONFLICT (player_id, card_id) DO UPDATE SET quantity = player_inventory.quantity + 1`, [opener.id, got[0]]);
+        assert.deepEqual(await fresh(), got.slice(1), 'another copy of a card they know');
+        await q('UPDATE player_inventory pi SET quantity = quantity - 1 FROM cards c WHERE c.id = pi.card_id AND pi.player_id = $1 AND c.art_url = $2', [opener.id, got[0]]);
+    }
     assert.equal(pack.cardsReceived.length, 3);
     assert.ok(pack.cardsReceived.every(c => c.clan === 'militia' || c.clan === 'neutral'), 'a Militia pack has only Militia (and Neutral) cards');
     const kinds = new Set(pack.cardsReceived.map(c => c.id)).size;   // (a pack can hold the same card twice)

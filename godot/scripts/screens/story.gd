@@ -479,6 +479,7 @@ func _build(fresh: bool) -> void:
 	var foe_col := Cutscene.color_of(str(info.get("clan", foe.get("clan", ""))))
 	var c2: Dictionary = info.duplicate()
 	c2.id = card
+	c2.anim = true   # (the foe's own card moves, here and in the match: shared/turf.js bossAnimated)
 	var art := CardTile.make(c2, (Vector2(262, 370) * UI.low(1.0, 0.87)).round())
 	art.position = Vector2(34, UI.low(260, 224))
 	art.pressed.connect(func(t): UI.card_zoom(self, t.card))

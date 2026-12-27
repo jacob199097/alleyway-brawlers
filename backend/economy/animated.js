@@ -95,6 +95,9 @@ async function acquire(playerId, gameId, currency) {
         if (!card) throw new AnimatedError("That card isn't in the game yet.");
         const { rows: [has] } = await client.query('SELECT 1 FROM animated_cards WHERE player_id = $1 AND card_id = $2 FOR UPDATE', [playerId, gameId]);
         if (has) throw new AnimatedError(`You already have the animated ${card.name}.`);
+        const { rows: [bid] } = await client.query(
+            `SELECT 1 FROM auctions WHERE status = 'active' AND high_bidder = $1 AND card_id = $2 AND anim`, [playerId, card.id]);
+        if (bid) throw new AnimatedError(`You're the top bidder for an animated ${card.name} in the auction house: see if you win it first.`);
         if (currency === 'contraband' && !inShop) {
             throw new AnimatedError(`The animated ${card.name} isn't in the shop today: craft it in the Card Library, or look for it in a later day's shop.`);
         }

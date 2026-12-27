@@ -1,11 +1,12 @@
 extends Screen
 
 ## Card library: your collection (or every card in the game), with filters and a detail panel
-## that follows the mouse. Right-click a card to zoom it; click it to pick it for crafting
+## that follows the mouse (ui/hover_aim.gd: not over every card it passes on its way to the panel). Right-click a card to zoom it; click it to pick it for crafting
 ## (the bar along the bottom): scrap it into Dust, or craft it from Dust (backend/routes/craft.js).
 
 const Keywords := preload("res://scripts/keywords.gd")
 const CoverPicker := preload("res://scripts/ui/cover_picker.gd")   # (variant covers: its picture printed another way)
+const HoverAim := preload("res://scripts/ui/hover_aim.gd")
 
 const TILE := Vector2(150, 212)
 
@@ -35,6 +36,7 @@ var _hero_tilt := Vector2.ZERO
 var _detail_id := "-"           # the card the side panel shows ("" = the collection)
 var _show_anim := false         # the big card (and its zoom) shows a card's animated version: off at first, kept while browsing
 var _detail_panel: Control
+var _aim: HoverAim
 var _query := ""                # the search box's words (CardDB.search_hit)
 var _search_timer: SceneTreeTimer
 
@@ -90,6 +92,8 @@ func _ready() -> void:
 	dp.size = Vector2(520, _tall())
 	add_child(dp)
 	_detail_panel = dp
+	_aim = HoverAim.new(dp, func(t): _show_detail(t.card))
+	add_child(_aim)
 	_detail = VBoxContainer.new()
 	_detail.add_theme_constant_override("separation", 10)
 	dp.add_child(_detail)
@@ -337,6 +341,7 @@ func _render() -> void:
 			c.cover = covers[0]   # (none put on: one you have, to see it)
 		var tile := CardTile.make(c, TILE)
 		tile.veteran = Game.veteran_tier(str(c.get("id", "")))
+		tile.fresh = Game.is_fresh(_owned.get(str(c.get("id", "")), {}))
 		var qty := int(c.get("quantity", 0))
 		if qty > 1:
 			tile.count_badge = "×%d" % qty
@@ -347,7 +352,7 @@ func _render() -> void:
 		tile.dimmed = not Game.offline and qty == 0
 		tile.selected = not _pick.is_empty() and str(_pick.get("id", "")) == str(c.get("id", ""))
 		_tiles[str(c.get("id", ""))] = tile
-		tile.hovered.connect(func(t): _show_detail(t.card))
+		tile.hovered.connect(_aim.over)
 		tile.pressed.connect(func(t):
 			if Game.offline:
 				_zoom(t.card)
@@ -442,13 +447,13 @@ func _try_on(tier: int, c: Dictionary) -> void:
 
 ## Its variant covers (ui/cover_picker.gd): what's put on shows on its tile and the big card.
 func _covers(c: Dictionary) -> void:
-	var id := str(c.get("id", ""))
-	CoverPicker.open(self, c, _have(c)).changed.connect(func():
-		var tile = _tiles.get(id)
+	CoverPicker.open(self, c, _have_line(c)).changed.connect(func():
 		if _look == "cover":
 			_render()   # (one more with a cover, or shown in another)
-		elif is_instance_valid(tile):
-			(tile as CardTile).recover()
+		else:
+			for id in CoverPicker.line_of(c):   # (a Striver's: on every level)
+				if is_instance_valid(_tiles.get(id)):
+					(_tiles[id] as CardTile).recover()
 		_detail_id = "-"
 		_show_detail(c))
 
@@ -516,7 +521,7 @@ func _show_detail(c: Dictionary) -> void:
 	if not Game.offline and not Game.variants.is_empty() and not CardDB.get_card(id).get("token", false):
 		var worn := str(Game.covers.get(id, ""))
 		var free := CoverPicker.free_for(c).size()
-		var b := UI.button(("COVERS  ·  %s" if UI.CoverLook.title(worn).length() < 11 else "%s") % UI.CoverLook.title(worn).to_upper() if worn != "" else ("COVERS  ·  %d FREE" % free if free > 0 and int(c.get("quantity", 0)) > 0 else "COVERS"),
+		var b := UI.button(("COVERS  ·  %s" if UI.CoverLook.title(worn).length() < 11 else "%s") % UI.CoverLook.title(worn).to_upper() if worn != "" else ("COVERS  ·  %d FREE" % free if free > 0 and _have_line(c) > 0 else "COVERS"),
 			_covers.bind(c), Vector2(222, 42), Color(str(UI.CoverLook.style(worn).get("color", "#ffd060"))) if worn != "" or free > 0 else UI.BLUE)
 		b.tooltip_text = "Its picture printed another way: a comic book, noir, pencils, a street mural, stained glass and more."
 		looks.add_child(b)
@@ -845,6 +850,11 @@ func _select(c: Dictionary) -> void:
 func _have(c: Dictionary) -> int:
 	var row = _owned.get(str(c.get("id", "")))
 	return int(row.get("quantity", 0)) if row is Dictionary else 0
+
+
+## The same of a Striver's whole line, whichever level they have most of (a cover is for all of it).
+func _have_line(c: Dictionary) -> int:
+	return CoverPicker.have_of(c, func(id): return _have({"id": id}))
 
 
 static func _cap(c: Dictionary) -> int:

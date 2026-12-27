@@ -17,6 +17,9 @@
  *   Covers:       a card can be sold with one of the seller's variant covers for it (economy/variants.js; not the earned-only
  *                 ones). The cover leaves the seller with the card, whatever other copies they have: sold, it's the buyer's and
  *                 the seller would have to get it again; not sold, it comes back. Nobody can bid on a cover they have already.
+ *                 A Striver's cover is its whole line's (variants.js): sold with any level, it goes from (and to) them all.
+ *   Dealers:      made-up sellers (economy/dealers.js) put up a batch of random lots every day, some of them animated or in a
+ *                 cover. A lot of theirs has no seller, only the dealer's name; what it sells for leaves the game.
  *
  * Against one person moving cards or Karat between their own accounts: price floors and ceilings by
  * rarity, public auctions of a fixed length, fees, account requirements and limits. Sales between accounts
@@ -27,26 +30,28 @@
 const { pool } = require('../db/pool');
 const S = require('./auction_settings');
 const { copiesInDecks } = require('./crafting');
-const { STYLES } = require('./variants');
+const { STYLES, lineOf } = require('./variants');
+const { bump } = require('./counters');
 
 class AuctionError extends Error {}
 
 const DAY_MS = 24 * 3600 * 1000;
 
-/** The lowest price and the highest for a card of this rarity, with a cover or without. */
-function priceRange(rarity, cover = null) {
+/** The lowest price and the highest for a card of this rarity: with a cover, animated (a dealer's), or neither. */
+function priceRange(rarity, cover = null, anim = false) {
     const { min, max } = S.PRICES[rarity] || S.PRICES[1];
+    if (anim) return { min: min * S.ANIMATED_PRICE.min, max: max * S.ANIMATED_PRICE.max };
     return cover ? { min: min * S.COVER_PRICE.min, max: max * S.COVER_PRICE.max } : { min, max };
 }
 const canSellCover = (style) => typeof style === 'string' && Object.hasOwn(STYLES, style) && !!STYLES[style].buy;
-/** A lot in words: "Mary", or "Mary (Noir cover)". */
-const lotName = (a) => (a.cover ? `${a.card_name} (${STYLES[a.cover]?.name || a.cover} cover)` : a.card_name);
+/** A lot in words: "Mary", "Mary (Noir cover)" or "Mary (animated)". */
+const lotName = (a) => (a.anim ? `${a.card_name} (animated)` : a.cover ? `${a.card_name} (${STYLES[a.cover]?.name || a.cover} cover)` : a.card_name);
 const listingFee = (start) => Math.max(S.LISTING_FEE_MIN, Math.ceil(start * S.LISTING_FEE_PCT / 100));
 const saleFee = (price) => Math.ceil(price * S.SALE_FEE_PCT / 100);
 
 /** The lowest bid that beats `a` now (null: it's at its highest price already). */
 function minBid(a) {
-    const { max } = priceRange(a.rarity, a.cover);
+    const { max } = priceRange(a.rarity, a.cover, a.anim);
     if (a.high_bid == null) return a.start_price;
     if (a.high_bid >= max) return null;
     return Math.min(max, a.high_bid + Math.max(S.MIN_RAISE, Math.ceil(a.high_bid * S.MIN_RAISE_PCT / 100)));
@@ -82,11 +87,11 @@ const SELECT = `SELECT a.*, c.art_url AS game_id, c.name AS card_name, s.usernam
 /** An auction as the game shows it to `playerId` (the top bidder's name isn't shown). */
 function view(a, playerId) {
     return {
-        id: Number(a.id), card: a.game_id, name: a.card_name, rarity: a.rarity, cover: a.cover || null,
-        seller: a.seller_name || null, mine: a.seller_id === playerId,
+        id: Number(a.id), card: a.game_id, name: a.card_name, rarity: a.rarity, cover: a.cover || null, anim: !!a.anim,
+        seller: a.dealer || a.seller_name || null, dealer: !!a.dealer, mine: a.seller_id === playerId,
         startPrice: a.start_price, highBid: a.high_bid, bids: a.bids, minBid: a.status === 'active' ? minBid(a) : null,
         buyNow: a.buy_now, canBuyNow: a.status === 'active' && a.buy_now != null && a.high_bidder == null && a.bids === 0,
-        maxPrice: priceRange(a.rarity, a.cover).max, leading: a.high_bidder != null && a.high_bidder === playerId,
+        maxPrice: priceRange(a.rarity, a.cover, a.anim).max, leading: a.high_bidder != null && a.high_bidder === playerId,
         status: a.status, endsAt: a.ends_at, settledAt: a.settled_at, saleFee: a.sale_fee,
     };
 }
@@ -107,11 +112,12 @@ async function overview(playerId) {
             snipeSeconds: S.SNIPE_SECONDS, prices: S.PRICES, coverPrice: S.COVER_PRICE, listingFeePct: S.LISTING_FEE_PCT,
             listingFeeMin: S.LISTING_FEE_MIN, saleFeePct: S.SALE_FEE_PCT,
         },
+        dealers: { lots: S.DEALERS.LOTS, nextIn: require('./dealers').nextIn() },   // (their next lots, in seconds)
         prizes: [...(await import('../../shared/turf.js')).prizeCardIds()],   // (never sold: the Sell tab leaves them out)
     };
 }
 
-/** Running auctions, soonest to end first. filter: { rarity, clan, search, covers (only those with one) } */
+/** Running auctions, soonest to end first. filter: { rarity, clan, search, covers (only those with one, or animated) } */
 async function browse(playerId, filter = {}) {
     await settleDue();
     const where = [`a.status = 'active'`];
@@ -119,7 +125,7 @@ async function browse(playerId, filter = {}) {
     if (filter.rarity) { params.push(Number(filter.rarity)); where.push(`a.rarity = $${params.length}`); }
     if (filter.clan) { params.push(String(filter.clan)); where.push(`c.clan::text = $${params.length}`); }
     if (filter.search) { params.push('%' + String(filter.search).slice(0, 40) + '%'); where.push(`c.name ILIKE $${params.length}`); }
-    if (filter.covers) where.push('a.cover IS NOT NULL');
+    if (filter.covers) where.push('(a.cover IS NOT NULL OR a.anim)');
     const { rows } = await pool.query(`${SELECT} WHERE ${where.join(' AND ')} ORDER BY a.ends_at LIMIT 200`, params);
     return rows.map(a => view(a, playerId));
 }
@@ -189,7 +195,7 @@ async function list(playerId, gameId, startPrice, ip = null, buyNow = null, cove
         let coverSource = null;
         if (cover) {   // (it leaves the seller now, as the card does: their other copies show the card's own picture again)
             const { rows: [had] } = await client.query(
-                'DELETE FROM variant_cards WHERE player_id = $1 AND card_id = $2 AND style = $3 RETURNING source', [playerId, gameId, cover]);
+                'DELETE FROM variant_cards WHERE player_id = $1 AND card_id = ANY($2::text[]) AND style = $3 RETURNING source', [playerId, await lineOf(gameId), cover]);
             if (!had) throw new AuctionError(`You don't have the ${STYLES[cover].name} ${row.name}.`);
             coverSource = had.source;
         }
@@ -224,7 +230,7 @@ async function bid(playerId, auctionId, amount, ip = null) {
         const least = minBid(a);
         if (least == null) throw new AuctionError(`${a.card_name} has reached its highest price.`);
         if (amount < least) throw new AuctionError(`Bid at least ${least} Karat.`);
-        const { max } = priceRange(a.rarity, a.cover);
+        const { max } = priceRange(a.rarity, a.cover, a.anim);
         if (amount > max) throw new AuctionError(`${a.card_name} sells for at most ${max} Karat.`);
         const { rows: [lead] } = await client.query(
             `SELECT COUNT(*)::int AS n FROM auctions WHERE status = 'active' AND high_bidder = $1`, [playerId]);
@@ -284,15 +290,27 @@ async function buyNow(playerId, auctionId, ip = null) {
     }
 }
 
-/** One of a card's covers is enough: no bidding on one you have, are selling, or are the top bidder for in another auction. */
+/** One of a card's covers is enough, and one animated version: no bidding on one you have, are selling, or are the top bidder for in
+ *  another auction. */
 async function requireNoSuchCover(client, playerId, a) {
-    if (!a.cover) return;
+    if (!a.cover && !a.anim) return;
     await client.query('SELECT 1 FROM players WHERE id = $1 FOR UPDATE', [playerId]);   // (as variants.js acquire: one at a time)
+    if (a.anim) {
+        const { rows: [n] } = await client.query(
+            `SELECT EXISTS (SELECT 1 FROM animated_cards WHERE player_id = $1 AND card_id = $2) AS has,
+                    EXISTS (SELECT 1 FROM auctions WHERE status = 'active' AND high_bidder = $1 AND card_id = $3 AND anim AND id <> $4) AS leading`,
+            [playerId, a.game_id, a.card_id, a.id]);
+        if (n.has) throw new AuctionError(`You already have the animated ${a.card_name}.`);
+        if (n.leading) throw new AuctionError(`You're already the top bidder for an animated ${a.card_name}.`);
+        return;
+    }
     const { rows: [n] } = await client.query(
-        `SELECT EXISTS (SELECT 1 FROM variant_cards WHERE player_id = $1 AND card_id = $2 AND style = $3) AS has,
-                EXISTS (SELECT 1 FROM auctions WHERE status = 'active' AND seller_id = $1 AND card_id = $4 AND cover = $3) AS selling,
-                EXISTS (SELECT 1 FROM auctions WHERE status = 'active' AND high_bidder = $1 AND card_id = $4 AND cover = $3 AND id <> $5) AS leading`,
-        [playerId, a.game_id, a.cover, a.card_id, a.id]);
+        `SELECT EXISTS (SELECT 1 FROM variant_cards WHERE player_id = $1 AND card_id = ANY($2::text[]) AND style = $3) AS has,
+                EXISTS (SELECT 1 FROM auctions x JOIN cards c ON c.id = x.card_id
+                        WHERE x.status = 'active' AND x.seller_id = $1 AND c.art_url = ANY($2::text[]) AND x.cover = $3) AS selling,
+                EXISTS (SELECT 1 FROM auctions x JOIN cards c ON c.id = x.card_id
+                        WHERE x.status = 'active' AND x.high_bidder = $1 AND c.art_url = ANY($2::text[]) AND x.cover = $3 AND x.id <> $4) AS leading`,
+        [playerId, await lineOf(a.game_id), a.cover, a.id]);
     if (n.has) throw new AuctionError(`You already have the ${STYLES[a.cover]?.name || a.cover} ${a.card_name}.`);
     if (n.selling) throw new AuctionError(`You're selling a ${STYLES[a.cover]?.name || a.cover} ${a.card_name} yourself: it comes back to you if nobody buys it.`);
     if (n.leading) throw new AuctionError(`You're already the top bidder for a ${STYLES[a.cover]?.name || a.cover} ${a.card_name}.`);
@@ -305,12 +323,18 @@ async function completeSale(client, a, mail, bought = false) {
     const flags = a.seller_id ? await flagsFor(client, a) : [];
     await giveCard(client, a.high_bidder, a.card_id);
     await giveCover(client, a.high_bidder, a, `auction:${a.id}`);
+    if (a.anim) {
+        const { rowCount } = await client.query(`INSERT INTO animated_cards (player_id, card_id, source) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING`,
+            [a.high_bidder, a.game_id, `auction:${a.id}`]);
+        if (rowCount) await bump(client, a.high_bidder, 'animated', 1);
+    }
     if (a.seller_id) await client.query('UPDATE players SET karat = karat + $1 WHERE id = $2', [a.high_bid - fee, a.seller_id]);
     await client.query(
         `UPDATE auctions SET status = 'sold', high_bid = $1, high_bidder = $2, sale_fee = $3, flags = $4, settled_at = NOW() WHERE id = $5`,
         [a.high_bid, a.high_bidder, fee, flags, a.id]);
     const lot = lotName(a);
-    const its = a.cover ? "it's in your collection, and so is its cover (the Card Library's big card puts covers on and off)." : "it's in your collection.";
+    const its = a.cover ? "it's in your collection, and so is its cover (the Card Library's big card puts covers on and off)."
+        : a.anim ? "it's in your collection, and its picture moves." : "it's in your collection.";
     mail.push([a.high_bidder, `You won ${lot}`, bought
         ? `You bought ${lot} with Buy Now for ${a.high_bid} Karat: ${its}`
         : `You won the auction for ${lot} with your bid of ${a.high_bid} Karat: ${its}`]);
@@ -354,8 +378,9 @@ async function giveCover(client, playerId, a, source) {
     await client.query('SELECT 1 FROM players WHERE id = $1 FOR UPDATE', [playerId]);
     await client.query(
         `INSERT INTO variant_cards (player_id, card_id, style, source, worn)
-         VALUES ($1, $2, $3, $4, NOT EXISTS (SELECT 1 FROM variant_cards WHERE player_id = $1 AND card_id = $2 AND worn))
-         ON CONFLICT (player_id, card_id, style) DO NOTHING`, [playerId, a.game_id, a.cover, source || `auction:${a.id}`]);
+         SELECT $1::uuid, $2::text, $3::text, $4::text, NOT EXISTS (SELECT 1 FROM variant_cards WHERE player_id = $1 AND card_id = ANY($5::text[]) AND worn)
+         WHERE NOT EXISTS (SELECT 1 FROM variant_cards WHERE player_id = $1 AND card_id = ANY($5::text[]) AND style = $3)`,
+        [playerId, a.game_id, a.cover, source || `auction:${a.id}`, await lineOf(a.game_id)]);
 }
 
 async function sendAll(mail) {

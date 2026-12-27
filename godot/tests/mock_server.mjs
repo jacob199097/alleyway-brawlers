@@ -71,6 +71,7 @@ const cards = Object.values(CARD_CATALOG).map(c => ({
 }));
 const byId = new Map(cards.map(c => [c.id, c]));
 const inventory = new Map(cards.map(c => [c.id, 3]));
+const freshCards = new Set(process.env.MOCK_NEW ? cards.filter((c, i) => i % 13 === 4).map(c => c.art_url) : []);   // (NEW! ones: MOCK_NEW=1)
 // For packs: the cards this player had before (every fifth one is missing, so packs can show NEW)
 const collected = new Set(cards.filter((c, i) => i % 5 !== 0).map(c => c.id));
 let packsOpened = 0;
@@ -207,7 +208,13 @@ const lots = [...cards].sort((a, b) => b.rarity - a.rarity).filter((c, i) => i %
         minBid: high ? Math.min(max, high + AUCTION.MIN_RAISE) : min, buyNow: i % 3 === 1 ? max - 10 : null, canBuyNow: i % 3 === 1 && !bids, maxPrice: max, leading: i === 2,
         status: 'active', endsAt: new Date(Date.now() + [4, 38, 95, 170, 240, 300, 420, 560, 700, 860, 1100, 1380][i] * 60e3).toISOString(), settledAt: null, saleFee: null };
 });
-const auctionInfo = () => ({ eligible: true, reasons: [], karat: player.karat, limits: { ...AUCTION.LIMITS.regular, activeUsed: 1, todayUsed: 1, leadingBids: AUCTION.MAX_LEADING_BIDS },
+// (and three of the dealers', backend/economy/dealers.js: one of them animated, one in a cover)
+for (const [i, [id, dealer, anim, cover]] of [['card_unde_034', 'Slick Marge', true, null], ['card_mili_044', 'Otis the Fence', false, 'glass'], ['card_arso_012', 'Lucky Pearl', false, null]].entries()) {
+    const c = cards.find(c => c.art_url === id), min = AUCTION.DEALERS.RESERVE[c.rarity][0] * (anim ? 2.5 : cover ? 2 : 1);
+    lots.push({ ...lots[4], id: 100 + i, card: id, name: c.name, rarity: c.rarity, cover, anim, seller: dealer, dealer: true, startPrice: min, highBid: null, bids: 0, minBid: min, leading: false, mine: false,
+        buyNow: i === 1 ? min * 2 : null, canBuyNow: i === 1, endsAt: new Date(Date.now() + [22, 23, 21][i] * 3600e3).toISOString() });
+}
+const auctionInfo = () => ({ dealers: { lots: AUCTION.DEALERS.LOTS, nextIn: 19000 }, eligible: true, reasons: [], karat: player.karat, limits: { ...AUCTION.LIMITS.regular, activeUsed: 1, todayUsed: 1, leadingBids: AUCTION.MAX_LEADING_BIDS },
     rules: { minLevel: AUCTION.MIN_LEVEL, minAccountDays: AUCTION.MIN_ACCOUNT_DAYS, durationHours: AUCTION.DURATION_HOURS, snipeSeconds: AUCTION.SNIPE_SECONDS, prices: AUCTION.PRICES, coverPrice: AUCTION.COVER_PRICE,
         listingFeePct: AUCTION.LISTING_FEE_PCT, listingFeeMin: AUCTION.LISTING_FEE_MIN, saleFeePct: AUCTION.SALE_FEE_PCT }, prizes: [] });
 
@@ -270,7 +277,7 @@ const routes = {
             target: a.target, progress: unlocked.has(a.id) ? a.target : Math.floor(a.target * 0.6),
             unlocked: unlocked.has(a.id), unlockedAt: unlocked.get(a.id) || null })),
         cosmetics: looks(),
-        equipped: { avatar: player.avatar_url, title: player.title_id, back: player.card_back },
+        equipped: { avatar: player.avatar_url, title: player.title_id, back: player.card_back, banner: player.banner ?? null },
         // Clan mastery (backend/economy/mastery.js shape)
         mastery: [
             { clan: 'militia', name: 'Militia', color: '#9be655', level: 2, max: 10, xp: 420, floor: 300, next: 700, games: 6, wins: 3,
@@ -306,6 +313,7 @@ const routes = {
         if (b.avatar !== undefined) player.avatar_url = b.avatar;
         if (b.title !== undefined) { player.title_id = b.title; player.title = looks().titles.find(t => t.id === b.title)?.text ?? null; }
         if (b.back !== undefined) player.card_back = b.back;
+        if (b.banner !== undefined) player.banner = b.banner;
         return [200, { ok: true }];
     },
     // The daily reward (backend/economy/daily.js shape): taken already, so the tour isn't held up
@@ -419,10 +427,11 @@ const routes = {
         rows.forEach((r, i) => { r.place = i + 1; });
         return [200, { top: rows, me: rows.find(r => r.id === player.id), total: rows.length }];
     },
-    'GET /api/profile/player/:id': (_b, id) => [200, { id, username: 'AlleyCat', level: 9, xp: 400, rank: 'enforcer', rank_points: 820, rank_next: { tier: 'underboss', min: 1000, from: 500 }, showcase: cards.filter(c => c.rarity >= 5).slice(3, 6).map(c => c.art_url), most_played: { clan: pickableClans()[1]?.id, name: pickableClans()[1]?.name, level: 7 }, last_played_at: new Date(Date.now() - 2 * 86400e3).toISOString(),
+    'GET /api/profile/player/:id': (_b, id) => [200, { id, username: 'AlleyCat', level: 9, xp: 400, rank: 'enforcer', rank_points: 820, rank_next: { tier: 'underboss', min: 1000, from: 500 }, showcase: cards.filter(c => c.rarity >= 5).slice(3, 6).map(c => c.art_url), showcase_looks: Object.fromEntries(cards.filter(c => c.rarity >= 5).slice(3, 6).map((c, i) => [c.art_url, { anim: i !== 1, cover: ['', 'noir', 'glass'][i] }])), most_played: { clan: pickableClans()[1]?.id, name: pickableClans()[1]?.name, level: 7 }, last_played_at: new Date(Date.now() - 2 * 86400e3).toISOString(),
         wins: 41, losses: 22, draws: 2, avatar_url: 'level:5', profile_bio: 'Never lost on my home turf.', chosen_clan: pickableClans()[0]?.id ?? null,
         created_at: '2026-09-02T10:00:00Z', title: 'Collector', achievements: 7, collection_pct: 38.5, is_online: true }],
-    'GET /api/profile/inventory': () => [200, cards.map(c => ({ ...c, quantity: inventory.get(c.id) })).filter(c => c.quantity > 0)
+    'POST /api/profile/inventory/seen': (b) => { for (const id of b.cards || []) freshCards.delete(id); return [200, { seen: (b.cards || []).length }]; },
+    'GET /api/profile/inventory': () => [200, cards.map(c => ({ ...c, quantity: inventory.get(c.id), fresh: freshCards.has(c.art_url) })).filter(c => c.quantity > 0)
         .sort((a, b) => b.rarity - a.rarity || a.name.localeCompare(b.name))],
     'GET /api/deck': () => [200, decks.map(deckSummary)],
     'POST /api/deck': (b) => {
@@ -430,7 +439,7 @@ const routes = {
         decks.push(d);
         return [201, { id: d.id, name: d.name, is_active: false }];
     },
-    'PUT /api/profile/showcase': (b) => { player.showcase = b.cards; return [200, { showcase: b.cards }]; },
+    'PUT /api/profile/showcase': (b) => { player.showcase = b.cards; player.showcase_looks = b.looks || {}; return [200, { showcase: b.cards, showcase_looks: player.showcase_looks }]; },
     'PUT /api/profile/ghost': (b) => { player.ghost = { ...player.ghost, on: b.on === true }; return [200, { ghost: player.ghost }]; },
     'POST /api/profile/ghost/told': () => { player.ghost.news = { wins: 0, losses: 0 }; return [200, { success: true }]; },
     'POST /api/deck/:id/record/reset': (_b, id) => { decks.find(x => x.id === id).reset = true; return [200, { success: true }]; },
@@ -503,7 +512,7 @@ const routes = {
     },
     // The auction house (backend/economy/auction.js shapes): something to look at, and bids that count here only
     'GET /api/auction': () => [200, auctionInfo()],
-    'GET /api/auction/browse': (b, q) => [200, { auctions: lots.filter(l => !l.mine && (!q?.get?.('covers') || l.cover)) }],
+    'GET /api/auction/browse': (b, q) => [200, { auctions: lots.filter(l => !l.mine && (!q?.get?.('covers') || l.cover || l.anim)) }],
     'GET /api/auction/mine': () => [200, { selling: lots.filter(l => l.mine), bidding: lots.filter(l => l.leading) }],
     'GET /api/mail': () => [200, { messages: mail, unread: mail.filter(m => !m.read_at).length }],
     'POST /api/mail/read-all': () => { mail.forEach(m => m.read_at ??= new Date().toISOString()); return [200, { success: true }]; },

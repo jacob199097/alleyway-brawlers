@@ -72,12 +72,16 @@ func _on_and_off(id: String) -> void:
 	_check(m.shader == Live.LIVE and m.get_shader_parameter("live_depth") is Texture2D, "an animated card comes alive")
 	UI.rarity_fx(m, 3)
 	_check(m.shader == Live.FLAT, "a card whose animated version isn't owned is still")
-	for off in [["card_motion", false], ["photosensitive", true]]:
-		Game.settings[off[0]] = off[1]
-		UI.rarity_fx(m, 3, 0.0, c)
-		await get_tree().process_frame
-		_check(m.shader == Live.FLAT and float(m.get_shader_parameter("art_anim")) == 0.0, "%s: %s keeps it still" % off)
-		Game.settings[off[0]] = not off[1]
+	Game.settings.photosensitive = true
+	UI.rarity_fx(m, 3, 0.0, c)
+	await get_tree().process_frame
+	_check(m.shader == Live.LIVE and float(m.get_shader_parameter("calm")) == 1.0, "Photosensitive mode: it moves, gently")
+	Game.settings.photosensitive = false
+	Game.settings.card_motion = false
+	UI.rarity_fx(m, 3, 0.0, c)
+	await get_tree().process_frame
+	_check(m.shader == Live.FLAT and float(m.get_shader_parameter("art_anim")) == 0.0, "Animated Card Art off keeps it still")
+	Game.settings.card_motion = true
 	UI.rarity_fx(m, 3, 0.0, c)   # (asked for, and let go before it arrives)
 	UI.rarity_fx(m, 3)
 	for i in 5:

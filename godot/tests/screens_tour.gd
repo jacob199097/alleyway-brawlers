@@ -737,6 +737,13 @@ func _craft_shots() -> void:
 
 
 ## A phone's lower frame (widescreen.gd): every menu screen's pages, tabs and pop-ups, in four parts.
+func _tab_named(from: Node, text: String) -> Button:
+	for b in from.find_children("*", "Button", true, false):
+		if b.text == text:
+			return b
+	return null
+
+
 func _phone_shots() -> void:
 	var part := 0
 	for a in OS.get_cmdline_user_args():
@@ -797,6 +804,13 @@ func _phone_shots() -> void:
 				_screen()._pick(a)
 				await _shot("pa_auction_cover", 1.2)
 				break
+		for a in _screen()._auctions:   # (a dealer's animated one)
+			if a.get("dealer", false) and a.get("anim", false):
+				_screen()._pick(a)
+				await _shot("pa_auction_dealer", 1.2)
+				_screen()._scroll.scroll_vertical = 9999
+				await _shot("pa_auction_lots", 0.8)
+				break
 		_screen()._show("sell")
 		await get_tree().create_timer(2.0).timeout
 		if not _screen()._owned.is_empty():
@@ -816,6 +830,15 @@ func _phone_shots() -> void:
 		_screen()._tab("stats")
 		_screen()._pick_showcase(null)
 		await _shot("pa_profile_showcase", 2.0)
+		var worn: Array = Game.variants.get("owned", []).filter(func(o): return not CardDB.get_card(str(o.get("card", ""))).is_empty()).map(func(o): return str(o.card))
+		var show: Array = (worn.slice(0, 1) + Game.animated.keys().filter(func(id): return not worn.has(id)).slice(0, 1) + CardDB.all().keys().slice(0, 1))   # (one with a cover, one animated, one plain)
+		await Api.request("PUT", "/api/profile/showcase", {"cards": show, "looks": {}})
+		Game.player.showcase = show
+		Game.player.showcase_looks = {}
+		Game.go("profile")
+		await get_tree().create_timer(2.0).timeout
+		_screen()._pick_showcase(_screen().find_child("Showcase", true, false))
+		await _shot("pa_profile_showcase_looks", 3.0)
 		Game.go("main_menu")
 		await get_tree().create_timer(1.5).timeout
 		_screen()._daily_popup({"day": 3, "rewards": [{"karat": 100}, {"dust": 50}, {"karat": 150}, {"dust": 100}, {"karat": 200}, {"dust": 150}, {"karat": 300, "free_packs": 1}]})
@@ -2295,6 +2318,62 @@ func _run() -> void:
 		for s in ["achievements", "mailbox", "social", "deck_builder"]:
 			Game.go(s)
 			await _shot("lk_" + s, 2.6)
+		get_tree().quit()
+		return
+	if "--new-cards" in OS.get_cmdline_user_args():   # (NEW! on cards not looked at yet, MOCK_NEW=1: the deck builder, one hovered, the library)
+		Game.go("deck_builder")
+		await _shot("nw_builder", 3.5)
+		var tiles: Array = _screen()._grid.get_children().filter(func(t): return t.fresh)
+		print("NEW ", tiles.size())
+		tiles[0].mouse_entered.emit()
+		await get_tree().create_timer(0.5).timeout
+		tiles[1]._looked_at()
+		await _shot("nw_builder_looked", 1.0)
+		_screen()._kind = "new"
+		_screen()._render_collection()
+		await _shot("nw_builder_new", 1.5)
+		await get_tree().create_timer(1.5).timeout
+		Game.go("card_library")
+		await _shot("nw_library", 3.5)
+		get_tree().quit()
+		return
+	if "--plates" in OS.get_cmdline_user_args():   # (a player's background: choosing it, the profile, and on both sides' panels in a match)
+		var Picker := load("res://scripts/ui/plate_picker.gd")
+		var worn := ["", "none", "arena:docks", "card:card_pira_014", "card:card_nebu_074", "card:card_mili_044", "card:card_unde_034", "card:card_wild_020"]
+		Game.go("profile")
+		await get_tree().create_timer(2.0).timeout
+		Picker.open(_screen(), func(): pass)
+		await _shot("pl_pick", 3.0)
+		_tab_named(_screen(), "ICON").pressed.emit()
+		await _shot("pl_pick_icon", 1.2)
+		for i in worn.size():
+			await Api.request("POST", "/api/achievements/equip", {"banner": worn[i] if worn[i] != "" else null})
+			Game.player.banner = worn[i] if worn[i] != "" else null
+			if i in [1, 2, 3]:
+				Game.go("profile")
+				await _shot("pl_profile%d" % i, 2.6)
+			Game.duel_setup = await Game.load_duel_deck()
+			Game.duel_setup.first = "player"
+			Game.duel_setup.arena = "alley"
+			Game.go("duel")
+			await get_tree().create_timer(2.5).timeout
+			var pd = _screen()
+			if pd._menu:   # (the opening hand: keep it)
+				for b in pd._menu.find_children("*", "Button", true, false):
+					if b.text == "KEEP THIS HAND":
+						b.pressed.emit()
+			await get_tree().create_timer(3.5).timeout
+			for x in pd.get_node("HUD/UI/OppPanel").get_children():
+				x.free()
+			pd._build_panel("opponent", pd.get_node("HUD/UI/OppPanel"), "ALLEYCATS_99", "level:%d" % (5 + 5 * (i % 4)), "LV 24  ·  SHOT CALLER", 24, 0,
+				{"avatar_url": "level:%d" % (5 + 5 * (i % 4)), "banner": worn[(i + 3) % worn.size()] if worn[(i + 3) % worn.size()] != "" else null, "chosen_clan": CardDB.clans()[i % CardDB.clans().size()].id})
+			var small := Panel.new()
+			small.position = Vector2(900, 400)
+			small.size = Vector2(300, 118)
+			small.z_index = 900
+			pd.cards_layer.add_child(small)
+			pd._build_plate("test", small, {"username": "BRICKHOUSE", "level": 12, "avatar_url": "level:5", "banner": worn[i] if worn[i] != "" else null, "chosen_clan": Game.player.get("chosen_clan")}, UI.PURPLE)
+			await _shot("pl_match%d" % i, 0.6)
 		get_tree().quit()
 		return
 	if "--menus" in OS.get_cmdline_user_args():   # (the menu screens only: profile, leaderboard, mailbox, social club, card library)

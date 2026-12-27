@@ -880,8 +880,10 @@ function init() {
 }
 /** Claude is there to ask (the page may not be allowed to, or it's a view without it). */
 function withClaude() { $('#btnReview').hidden = false; $('#ckReviewSec').hidden = false; }
+/** The game's tokens (a Skeleton...): id → name */
+const gameTokens = () => Object.fromEntries([...GAME.cards.values()].filter((c) => c.token).map((c) => [c.id, c.name]));
 /** The clan's cards as the assistant lists them: every one in the game, from both Forges */
 const clanCards = (key) => [...world().values()].filter((c) => c.clan === gameClan(key)).map((c) => ({ ...c, tributeCost: c.tributes }));
 
-return { init, renderCheck, opened, changed, behind, asInGame, sizes, showing, exportList, highest, takenBy, withClaude, clanCards, setPane, openOverview, _: { world, checks, changes, lite, peers, gaps, simOf, GAME } };
+return { init, renderCheck, opened, changed, behind, asInGame, sizes, showing, exportList, highest, takenBy, withClaude, clanCards, gameTokens, setPane, openOverview, _: { world, checks, changes, lite, peers, gaps, simOf, GAME } };
 })();

@@ -17071,5 +17071,658 @@
    "partsColor": "#b46bff"
   },
   "forge": "forge2"
+ },
+ "card_unde_055": {
+  "id": "card_unde_055",
+  "name": "Pallbearer Pete",
+  "clan": "underworld",
+  "cardType": "gang_member",
+  "authority": 2,
+  "tributeCost": 0,
+  "rarity": 1,
+  "clanTag": "underworld",
+  "effectKey": "",
+  "art_url": "card_unde_055",
+  "code": "UNDE-055",
+  "flavourText": "I've carried heavier. I've carried you.",
+  "effectText": "This card has TAUNT.",
+  "effects": [
+   {
+    "when": "passive",
+    "do": "taunt"
+   }
+  ],
+  "clanName": "Underworld",
+  "clanColor": "#4f1c5e",
+  "attack": 700,
+  "defense": 1600,
+  "level": 1,
+  "subtype": "brawler",
+  "promotesTo": null,
+  "artFx": {
+   "kind": "fog",
+   "amp": 1.2,
+   "speed": 0.9,
+   "tint": "#d4a8ff",
+   "parts": "rain",
+   "partsAmt": 0.7,
+   "partsColor": "#c8b8f0"
+  },
+  "forge": "forge2"
+ },
+ "card_unde_056": {
+  "id": "card_unde_056",
+  "name": "Ratcatcher Nell",
+  "clan": "underworld",
+  "cardType": "gang_member",
+  "authority": 2,
+  "tributeCost": 0,
+  "rarity": 1,
+  "clanTag": "underworld",
+  "effectKey": "",
+  "art_url": "card_unde_056",
+  "code": "UNDE-056",
+  "flavourText": "They don't bite the dead. Professional courtesy.",
+  "effectText": "When deployed: Send the top 2 cards of your deck to your Gutter.",
+  "effects": [
+   {
+    "when": "deploy",
+    "do": "mill_self",
+    "amount": 2
+   }
+  ],
+  "clanName": "Underworld",
+  "clanColor": "#4f1c5e",
+  "attack": 800,
+  "defense": 700,
+  "level": 1,
+  "subtype": "brawler",
+  "promotesTo": null,
+  "artFx": {
+   "kind": "fire",
+   "amp": 1.25,
+   "speed": 1,
+   "mask": "colour",
+   "key": "#d83cf0",
+   "tol": 0.33,
+   "tint": "#ff7ae8",
+   "parts": "motes",
+   "partsAmt": 0.4,
+   "partsColor": "#ff7ae8"
+  },
+  "forge": "forge2"
+ },
+ "card_unde_057": {
+  "id": "card_unde_057",
+  "name": "The Embalmer",
+  "clan": "underworld",
+  "cardType": "gang_member",
+  "authority": 2,
+  "tributeCost": 0,
+  "rarity": 2,
+  "clanTag": "underworld",
+  "effectKey": "",
+  "art_url": "card_unde_057",
+  "code": "UNDE-057",
+  "flavourText": "Hold still. That part should be easy for you.",
+  "effectText": "ACTIVATE (once per turn, sacrifice another of your characters): Draw 1 card.",
+  "effects": [
+   {
+    "when": "activate",
+    "do": "draw",
+    "cost": "sacrifice",
+    "amount": 1
+   }
+  ],
+  "clanName": "Underworld",
+  "clanColor": "#4f1c5e",
+  "attack": 900,
+  "defense": 1100,
+  "level": 1,
+  "subtype": "brawler",
+  "promotesTo": null,
+  "artFx": {
+   "kind": "neon",
+   "amp": 1.1,
+   "speed": 0.8,
+   "mask": "colour",
+   "key": "#c040f0",
+   "tol": 0.34,
+   "tint": "#d4a8ff",
+   "parts": "motes",
+   "partsAmt": 0.35,
+   "partsColor": "#d4a8ff"
+  },
+  "forge": "forge2"
+ },
+ "card_unde_058": {
+  "id": "card_unde_058",
+  "name": "The Ferryman",
+  "clan": "underworld",
+  "cardType": "gang_member",
+  "authority": 2,
+  "tributeCost": 0,
+  "rarity": 3,
+  "clanTag": "underworld",
+  "effectKey": "",
+  "art_url": "card_unde_058",
+  "code": "UNDE-058",
+  "flavourText": "Exact change only.",
+  "effectText": "Once per turn, when another of your characters is KO'd: DRAIN 300.",
+  "effects": [
+   {
+    "when": "ally_ko",
+    "do": "drain",
+    "amount": 300,
+    "once": true
+   }
+  ],
+  "clanName": "Underworld",
+  "clanColor": "#4f1c5e",
+  "attack": 500,
+  "defense": 1200,
+  "level": 1,
+  "subtype": "brawler",
+  "promotesTo": null,
+  "artFx": {
+   "kind": "fog",
+   "amp": 1.4,
+   "speed": 0.8,
+   "tint": "#d4a8ff",
+   "parts": "motes",
+   "partsAmt": 0.5,
+   "partsColor": "#ece0ff"
+  },
+  "forge": "forge2"
+ },
+ "card_unde_059": {
+  "id": "card_unde_059",
+  "name": "Madame Séance",
+  "clan": "underworld",
+  "cardType": "gang_member",
+  "authority": 4,
+  "tributeCost": 0,
+  "rarity": 3,
+  "clanTag": "underworld",
+  "effectKey": "",
+  "art_url": "card_unde_059",
+  "code": "UNDE-059",
+  "flavourText": "Your grandmother says hello. She also says duck.",
+  "effectText": "When deployed: Put an UNDERWORLD character with 3 or less Authority of your choice from your Gutter onto the field in ATK position.",
+  "effects": [
+   {
+    "when": "deploy",
+    "do": "revive",
+    "clan": "underworld",
+    "amount": 1,
+    "max_auth": 3,
+    "choose": true
+   }
+  ],
+  "clanName": "Underworld",
+  "clanColor": "#4f1c5e",
+  "attack": 1300,
+  "defense": 1500,
+  "level": 1,
+  "subtype": "brawler",
+  "promotesTo": null,
+  "artFx": {
+   "kind": "wisps",
+   "amp": 1.45,
+   "speed": 1,
+   "mask": "colour",
+   "key": "#c050ff",
+   "tol": 0.38,
+   "tint": "#ff7ae8",
+   "parts": "motes",
+   "partsAmt": 0.6,
+   "partsColor": "#d4a8ff"
+  },
+  "forge": "forge2"
+ },
+ "card_unde_060": {
+  "id": "card_unde_060",
+  "name": "Grin, the Gargoyle",
+  "clan": "underworld",
+  "cardType": "gang_member",
+  "authority": 5,
+  "tributeCost": 0,
+  "rarity": 2,
+  "clanTag": "underworld",
+  "effectKey": "",
+  "art_url": "card_unde_060",
+  "code": "UNDE-060",
+  "flavourText": "Two hundred years on that ledge. Do you know what pigeons do?",
+  "effectText": "When this card is KO'd: Deploy 2 Skeleton tokens in ATK position.",
+  "effects": [
+   {
+    "when": "self_ko",
+    "do": "token",
+    "token": "card_unde_002",
+    "amount": 2
+   }
+  ],
+  "clanName": "Underworld",
+  "clanColor": "#4f1c5e",
+  "attack": 2000,
+  "defense": 2300,
+  "level": 1,
+  "subtype": "brawler",
+  "promotesTo": null,
+  "artFx": {
+   "kind": "storm",
+   "amp": 1.2,
+   "speed": 0.9,
+   "tint": "#d4a8ff",
+   "parts": "rain",
+   "partsAmt": 0.6,
+   "partsColor": "#c8b8f0"
+  },
+  "forge": "forge2"
+ },
+ "card_unde_061": {
+  "id": "card_unde_061",
+  "name": "Corvin, the Crow Keeper",
+  "clan": "underworld",
+  "cardType": "gang_member",
+  "authority": 2,
+  "tributeCost": 0,
+  "rarity": 3,
+  "clanTag": "underworld",
+  "effectKey": "",
+  "art_url": "card_unde_061",
+  "code": "UNDE-061",
+  "flavourText": "They tell me things. Mostly about you.",
+  "effectText": "When this card KOs a character: PROMOTE this card.",
+  "effects": [
+   {
+    "when": "ko",
+    "do": "promote"
+   }
+  ],
+  "clanName": "Underworld",
+  "clanColor": "#4f1c5e",
+  "attack": 700,
+  "defense": 400,
+  "level": 1,
+  "subtype": "striver",
+  "promotesTo": "card_unde_062",
+  "artFx": {
+   "kind": "fog",
+   "amp": 1.1,
+   "speed": 0.8,
+   "tint": "#d4a8ff",
+   "parts": "motes",
+   "partsAmt": 0.35,
+   "partsColor": "#d4a8ff"
+  },
+  "forge": "forge2"
+ },
+ "card_unde_062": {
+  "id": "card_unde_062",
+  "name": "Corvin, the Crow Keeper",
+  "clan": "underworld",
+  "cardType": "gang_member",
+  "authority": 5,
+  "tributeCost": 0,
+  "rarity": 3,
+  "clanTag": "underworld",
+  "effectKey": "",
+  "art_url": "card_unde_062",
+  "code": "UNDE-062",
+  "flavourText": "You can outrun me. You can't outrun a hundred of them.",
+  "effectText": "When deployed: Send the top 2 cards of your deck to your Gutter.\nWhen this card hits your opponent directly: PROMOTE this card.",
+  "effects": [
+   {
+    "when": "deploy",
+    "do": "mill_self",
+    "amount": 2
+   },
+   {
+    "when": "direct",
+    "do": "promote"
+   }
+  ],
+  "clanName": "Underworld",
+  "clanColor": "#4f1c5e",
+  "attack": 1800,
+  "defense": 900,
+  "level": 2,
+  "subtype": "striver",
+  "promotesTo": "card_unde_063",
+  "artFx": {
+   "kind": "storm",
+   "amp": 1.25,
+   "speed": 1,
+   "tint": "#d4a8ff",
+   "parts": "ash",
+   "partsAmt": 0.5,
+   "partsColor": "#4a3a6a"
+  },
+  "forge": "forge2"
+ },
+ "card_unde_063": {
+  "id": "card_unde_063",
+  "name": "Corvin, the Crow Keeper",
+  "clan": "underworld",
+  "cardType": "gang_member",
+  "authority": 8,
+  "tributeCost": 0,
+  "rarity": 3,
+  "clanTag": "underworld",
+  "effectKey": "",
+  "art_url": "card_unde_063",
+  "code": "UNDE-063",
+  "flavourText": "I fed them scraps. They made me a king.",
+  "effectText": "This card has FLYING.\nWhen this card KOs a character: Return an UNDERWORLD card of your choice from your Gutter to your hand.",
+  "effects": [
+   {
+    "when": "passive",
+    "do": "flying"
+   },
+   {
+    "when": "ko",
+    "do": "recover",
+    "clan": "underworld",
+    "amount": 1,
+    "choose": true
+   }
+  ],
+  "clanName": "Underworld",
+  "clanColor": "#4f1c5e",
+  "attack": 3000,
+  "defense": 1800,
+  "level": 3,
+  "subtype": "striver",
+  "promotesTo": null,
+  "artFx": {
+   "kind": "storm",
+   "amp": 1.5,
+   "speed": 1.1,
+   "tint": "#ece0ff",
+   "parts": "ash",
+   "partsAmt": 0.7,
+   "partsColor": "#5a4a7a"
+  },
+  "forge": "forge2"
+ },
+ "card_unde_064": {
+  "id": "card_unde_064",
+  "name": "The Butcher of Hollow Street",
+  "clan": "underworld",
+  "cardType": "gang_member",
+  "authority": 8,
+  "tributeCost": 2,
+  "rarity": 4,
+  "clanTag": "underworld",
+  "effectKey": "",
+  "art_url": "card_unde_064",
+  "code": "UNDE-064",
+  "flavourText": "Next!",
+  "effectText": "When deployed: Give all enemy characters BLEED 300.\nThis card has LIFESTEAL.",
+  "effects": [
+   {
+    "when": "deploy",
+    "do": "bleed",
+    "target": "enemies",
+    "amount": 300
+   },
+   {
+    "when": "passive",
+    "do": "lifesteal"
+   }
+  ],
+  "clanName": "Underworld",
+  "clanColor": "#4f1c5e",
+  "attack": 3300,
+  "defense": 1800,
+  "level": 1,
+  "subtype": "heavy",
+  "promotesTo": null,
+  "artFx": {
+   "kind": "neon",
+   "amp": 1.2,
+   "speed": 0.8,
+   "mask": "colour",
+   "key": "#ff3a30",
+   "tol": 0.34,
+   "tint": "#ff6a5a",
+   "parts": "embers",
+   "partsAmt": 0.3,
+   "partsColor": "#ff6a5a"
+  },
+  "forge": "forge2"
+ },
+ "card_unde_065": {
+  "id": "card_unde_065",
+  "name": "Grave Robbing",
+  "clan": "underworld",
+  "cardType": "hustle",
+  "authority": 1,
+  "tributeCost": 0,
+  "rarity": 1,
+  "clanTag": "underworld",
+  "effectKey": "",
+  "art_url": "card_unde_065",
+  "code": "UNDE-065",
+  "flavourText": "He couldn't take it with him. We can.",
+  "effectText": "Send the top 2 cards of your deck to your Gutter.\nDraw 1 card.",
+  "effects": [
+   {
+    "when": "deploy",
+    "do": "mill_self",
+    "amount": 2
+   },
+   {
+    "when": "deploy",
+    "do": "draw",
+    "amount": 1
+   }
+  ],
+  "clanName": "Underworld",
+  "clanColor": "#4f1c5e",
+  "artFx": {
+   "kind": "fog",
+   "amp": 1.3,
+   "speed": 0.9,
+   "tint": "#d4a8ff",
+   "parts": "embers",
+   "partsAmt": 0.6,
+   "partsColor": "#ff6a5a"
+  },
+  "forge": "forge2"
+ },
+ "card_unde_066": {
+  "id": "card_unde_066",
+  "name": "An Eye for an Eye",
+  "clan": "underworld",
+  "cardType": "hustle",
+  "authority": 2,
+  "tributeCost": 0,
+  "rarity": 3,
+  "clanTag": "underworld",
+  "effectKey": "",
+  "art_url": "card_unde_066",
+  "code": "UNDE-066",
+  "flavourText": "Fair's fair.",
+  "effectText": "KO one enemy character. If you do, KO one of your characters.",
+  "effects": [
+   {
+    "when": "deploy",
+    "do": "ko",
+    "target": "enemy"
+   },
+   {
+    "when": "deploy",
+    "do": "ko",
+    "target": "ally",
+    "if_done": true
+   }
+  ],
+  "clanName": "Underworld",
+  "clanColor": "#4f1c5e",
+  "artFx": {
+   "kind": "fire",
+   "amp": 1.4,
+   "speed": 1,
+   "mask": "colour",
+   "key": "#c050ff",
+   "tol": 0.4,
+   "tint": "#ff7ae8",
+   "parts": "motes",
+   "partsAmt": 0.5,
+   "partsColor": "#d4a8ff"
+  },
+  "forge": "forge2"
+ },
+ "card_unde_067": {
+  "id": "card_unde_067",
+  "name": "Midnight Express",
+  "clan": "underworld",
+  "cardType": "hustle",
+  "authority": 4,
+  "tributeCost": 0,
+  "rarity": 4,
+  "clanTag": "underworld",
+  "effectKey": "",
+  "art_url": "card_unde_067",
+  "code": "UNDE-067",
+  "flavourText": "This train terminates here. So did you.",
+  "effectText": "Put up to 2 UNDERWORLD characters with 4 or less Authority of your choice from your Gutter onto the field in ATK position.",
+  "effects": [
+   {
+    "when": "deploy",
+    "do": "revive",
+    "clan": "underworld",
+    "amount": 2,
+    "max_auth": 4,
+    "choose": true
+   }
+  ],
+  "clanName": "Underworld",
+  "clanColor": "#4f1c5e",
+  "artFx": {
+   "kind": "energy",
+   "amp": 1.4,
+   "speed": 1.1,
+   "mask": "colour",
+   "key": "#b040f0",
+   "tol": 0.38,
+   "tint": "#d4a8ff",
+   "parts": "embers",
+   "partsAmt": 0.6,
+   "partsColor": "#ff8a6a"
+  },
+  "forge": "forge2"
+ },
+ "card_unde_068": {
+  "id": "card_unde_068",
+  "name": "Cold Breath",
+  "clan": "underworld",
+  "cardType": "ambush",
+  "authority": 1,
+  "tributeCost": 0,
+  "rarity": 1,
+  "clanTag": "underworld",
+  "effectKey": "",
+  "art_url": "card_unde_068",
+  "code": "UNDE-068",
+  "flavourText": "Somebody's standing right behind you.",
+  "effectText": "When an enemy attacks one of your characters: The attacker loses 600 ATK for this Brawl.",
+  "effects": [
+   {
+    "when": "defend",
+    "do": "buff",
+    "target": "attacker",
+    "atk": -600
+   }
+  ],
+  "clanName": "Underworld",
+  "clanColor": "#4f1c5e",
+  "artFx": {
+   "kind": "fog",
+   "amp": 1.45,
+   "speed": 0.8,
+   "tint": "#ece0ff",
+   "parts": "snow",
+   "partsAmt": 0.5,
+   "partsColor": "#ece0ff"
+  },
+  "forge": "forge2"
+ },
+ "card_unde_069": {
+  "id": "card_unde_069",
+  "name": "Bone Wall",
+  "clan": "underworld",
+  "cardType": "ambush",
+  "authority": 2,
+  "tributeCost": 0,
+  "rarity": 2,
+  "clanTag": "underworld",
+  "effectKey": "",
+  "art_url": "card_unde_069",
+  "code": "UNDE-069",
+  "flavourText": "Dead end.",
+  "effectText": "When an enemy attacks one of your characters: Deploy a Skeleton token in ATK position and negate the attack.",
+  "effects": [
+   {
+    "when": "defend",
+    "do": "token",
+    "token": "card_unde_002",
+    "amount": 1,
+    "negate": true
+   }
+  ],
+  "clanName": "Underworld",
+  "clanColor": "#4f1c5e",
+  "artFx": {
+   "kind": "fog",
+   "amp": 1.3,
+   "speed": 0.9,
+   "tint": "#d4a8ff",
+   "parts": "ash",
+   "partsAmt": 0.5,
+   "partsColor": "#c8c0b8"
+  },
+  "forge": "forge2"
+ },
+ "card_unde_070": {
+  "id": "card_unde_070",
+  "name": "Not Dead Yet",
+  "clan": "underworld",
+  "cardType": "ambush",
+  "authority": 2,
+  "tributeCost": 0,
+  "rarity": 3,
+  "clanTag": "underworld",
+  "effectKey": "",
+  "art_url": "card_unde_070",
+  "code": "UNDE-070",
+  "flavourText": "Doctor! Doctor! ...Put the sheet back.",
+  "effectText": "When an enemy attacks one of your UNDERWORLD characters: Put the most recent UNDERWORLD character from your Gutter onto the field in ATK position.",
+  "effects": [
+   {
+    "when": "defend",
+    "do": "revive",
+    "clan": "underworld",
+    "amount": 1
+   }
+  ],
+  "clanName": "Underworld",
+  "clanColor": "#4f1c5e",
+  "ambushClan": "underworld",
+  "artFx": {
+   "kind": "fire",
+   "amp": 1.35,
+   "speed": 0.9,
+   "mask": "colour",
+   "key": "#b040f0",
+   "tol": 0.38,
+   "tint": "#d4a8ff",
+   "parts": "motes",
+   "partsAmt": 0.5,
+   "partsColor": "#d4a8ff"
+  },
+  "forge": "forge2"
  }
 }

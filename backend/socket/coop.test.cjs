@@ -63,6 +63,7 @@ const last = (s, ev) => [...s.got].reverse().find(([e]) => e === ev)?.[1];
     const street = require(path.join(__dirname, '../../godot/data/bosses.json')).bosses.find(b => b.id === 'archon').levels[0].morale;
     check(st.mode === 'coop' && st.boss.id === 'archon' && st.boss.morale === street && st.boss.lines?.intro?.length, 'the boss info (Morale, lines) comes with it');
     check(Object.keys(st.players).sort().join() === 'ally,boss,player', 'players: you, your ally, the boss');
+    check(st.players.boss.anim?.length > 1, "the boss's main cards move, for both");
     check(st.players.boss.boss && st.players.ally.username === 'ben', 'ben is ann\'s ally');
     check(!/"p[12]"/.test(JSON.stringify([st.view, st.players])), 'no server seat names reach the client');
     check(Object.keys(st.view.sides).sort().join() === 'ally,boss,player' && st.view.seats.length === 3, 'every board and the turn order');

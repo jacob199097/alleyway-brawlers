@@ -6,6 +6,7 @@ extends Node
 const Holiday := preload("res://scripts/holiday.gd")
 const Stage := preload("res://scripts/ui/stage_3d.gd")
 const Turf := preload("res://scripts/ui/turf_3d.gd")
+const ClipList := preload("res://scripts/ui/clip_list.gd")
 const PACK := "user://holiday_test.pck"
 var _bad := 0
 
@@ -39,7 +40,25 @@ func _turf_map(when: String) -> void:
 	t.free()
 
 
+## The people of a place are cut out of their sheet by a list (scripts/ui/clip_list.gd): every sheet here is the size its list says, and
+## one that isn't (a season's pack, older or newer than the game) shows nobody (0.9.212's winter alley cut them into slices).
+func _people() -> void:
+	var clips: Dictionary = _json("clips.json")
+	for k in clips:
+		var v: Dictionary = clips[k]
+		for part in [["p", v.get("sheet")], ["q", v.get("sheet2", v.get("stay", {}).get("sheet"))]]:
+			var f := "res://assets/film/%s_%s.webp" % [k, part[0]]
+			if part[1] is Array and part[1] != [1.0, 1.0] and ResourceLoader.exists(f):
+				_ok("%s is the size its list says" % f, ClipList.fits(load(f), part[1]))
+	var t := ImageTexture.create_from_image(Image.create_empty(64, 32, false, Image.FORMAT_L8))
+	_ok("a sheet of its list's size", ClipList.fits(t, [64.0, 32.0]))
+	_ok("another size: not its sheet", not ClipList.fits(t, [64.0, 48.0]) and not ClipList.fits(t, null) and not ClipList.fits(null, [64.0, 32.0]))
+	_ok("the everyday list", ClipList.of("docks") == clips.docks)
+	_ok("nobody known there", ClipList.of("nowhere").is_empty())
+
+
 func _ready() -> void:
+	_people()
 	var arenas: Array = _json("arenas.json")
 	var ids: Array = arenas.map(func(a): return str(a.id))
 	var loose: String = FileAccess.get_file_as_string("res://data/loose.json")
@@ -71,9 +90,15 @@ func _ready() -> void:
 	_as(p, "res://assets/film/docks_winter.webp", "res://assets/film/docks.webp")
 	_as(p, "res://assets/models/set_docks_winter.glb", "res://assets/models/set_docks.glb")
 	_as(p, "res://assets/" + still, "res://assets/" + docks.image)
+	var own := {"fps": 12.0, "sheet": [64.0, 32.0], "sheet2": [64.0, 32.0], "clips": []}   # (the list its people come with)
+	var w := FileAccess.open("user://docks_winter_p.json", FileAccess.WRITE)
+	w.store_string(JSON.stringify(own))
+	w.close()
+	p.add_file("res://assets/film/docks_winter_p.json", "user://docks_winter_p.json")
 	p.flush()
 	_ok("the pack mounts", ProjectSettings.load_resource_pack(PACK, false))
 	_ok("dressed: its film", Holiday.film("docks") == "docks_winter")
+	_ok("dressed: its people by the pack's own list", ClipList.of("docks_winter") == own)
 	_ok("snow in its picture, and only there", Holiday.falling("res://assets/" + still) == "snow" and Holiday.falling("res://assets/" + str(docks.image)) == "")
 	_ok("the others stay as they are", Holiday.film("alley") == "alley")
 	_ok("dressed: its picture", Holiday.picture(docks.image) == still)

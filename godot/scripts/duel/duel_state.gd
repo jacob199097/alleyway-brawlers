@@ -4413,6 +4413,9 @@ func _target_value(side: String, e: Dictionary, x: Dictionary) -> int:
 		"shock":
 			if not c.downed and maxi(1, int(e.get("amount", 1))) >= int(c.get("defense", 0)):
 				return 100000 + value   # one it knocks Down
+		"ko":
+			if x.side == side:
+				return (50000 if c.get("token", false) else 0) - value   # (one of its own: what it misses least)
 		"stasis":
 			if x.side == side:
 				return (100000 if c.downed else 0) + value   # shelter a Downed ally from the KO

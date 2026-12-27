@@ -90,6 +90,8 @@ const Puzzle := preload("res://scripts/duel/puzzle.gd")
 const Keywords := preload("res://scripts/keywords.gd")
 const Holiday := preload("res://scripts/holiday.gd")   # (the arenas at a time of the year)
 const GhostLook := preload("res://scripts/ui/ghost_look.gd")   # (another player's deck, played by the CPU)
+const PlayerBanner := preload("res://scripts/ui/player_banner.gd")   # (the background each player chose)
+const PlatePicker := preload("res://scripts/ui/plate_picker.gd")
 const Weight := preload("res://scripts/duel/weight_fx.gd")   # (how hard a card lands, and on what)
 const ArenaRoulette := preload("res://scripts/ui/arena_roulette.gd")
 const Plate := preload("res://scripts/ui/plate.gd")
@@ -100,6 +102,8 @@ const ONLINE_TURN_SECS := 90.0   # matches TURN_SECS in backend/socket/onlineMat
 const EMOTES := [["hello", "Hey!"], ["nice", "Nice move!"], ["wp", "Well played"], ["thinking", "Hmm…"],
 	["oops", "Oops!"], ["hurry", "Your move…"], ["gotcha", "Gotcha!"], ["gg", "GG"]]
 const EMOTE_GAP_MS := 2600
+const LOUD_EMOTES := ["hello", "gotcha", "oops", "boss", "help", "go"]   # (said in a spiky balloon)
+const EmoteBalloon := preload("res://scripts/ui/comic_balloon.gd")
 ## Turf Defense: quick messages to your partner (keys match EMOTES in backend/socket/coopMatch.js)
 const COOP_EMOTES := [["boss", "Hit the boss!"], ["help", "Help me!"], ["nice", "Nice!"], ["tank", "I'll hold them"],
 	["wait", "Hold on…"], ["thanks", "Thanks!"], ["go", "Go for it!"], ["gg", "GG"]]
@@ -250,6 +254,7 @@ const SCAR_TURNS := 4      # how many turns a mark takes to fade away
 const SCAR_MAX := 24
 var _weather_planned := false
 var _dealt := {}           # side -> cards dealt into its opening hand so far (_ev_draw: each a step higher)
+var _pride_looks := {}     # side -> how each of them is shown ({id: {anim, cover}})
 var _pride := {}           # side -> its player's showcase (game card ids: backend/economy/showcase.js), for the opening
 var _story := {}          # Story Mode: {clan, chapter} (data/story.json)
 var _scene := {}          # Story Mode together: the opening comic (ally: what your partner says of it; go: it's over; skipped)
@@ -316,6 +321,7 @@ var _turf: TurfShow = null # its cutscenes, plate and intel (scripts/duel/turf_s
 func _ready() -> void:
 	randomize()
 	CardView.cover_uids.clear()
+	CardView.vet_uids.clear()
 	CardView.anim_uids.clear()   # (a new table: whose cards move is this match's)
 	CardView.scene_light = Color(0, 0, 0, 0)   # (and its light is this arena's, below)
 	CardView.depth_at = _depth   # (and its table perspective: the far rows smaller)
@@ -420,7 +426,7 @@ func _ready() -> void:
 			_chosen_back[pair[0]] = str(b) if b is String else ""
 	# Veteran cards (backend/economy/veterans.js): both players see each other's marks
 	var profs = online_start.get("players") if online_start.get("players") is Dictionary else \
-		({} if online_start.is_empty() else {"player": online_start.get("you", {}), "opponent": online_start.get("opponent", {})})
+		(_own_looks() if online_start.is_empty() else {"player": online_start.get("you", {}), "opponent": online_start.get("opponent", {})})
 	for side in profs:
 		var pv = profs[side].get("vets") if profs[side] is Dictionary else null
 		if pv is Dictionary:
@@ -433,11 +439,12 @@ func _ready() -> void:
 		var pc = profs[side].get("covers") if profs[side] is Dictionary else null
 		if pc is Dictionary:
 			_covers[side] = pc
-		if profs[side] is Dictionary:
+		if profs[side] is Dictionary and not online_start.is_empty():
 			_profiles[side] = profs[side]
 		var sc = profs[side].get("showcase") if profs[side] is Dictionary else null
 		if sc is Array:
 			_pride[side] = sc
+			_pride_looks[side] = profs[side].get("showcase_looks") if profs[side].get("showcase_looks") is Dictionary else {}
 		var px = profs[side].get("vet_xp") if profs[side] is Dictionary else null
 		if px is Dictionary:
 			_vet_xp[side] = px
@@ -448,7 +455,7 @@ func _ready() -> void:
 	if not watched:   # (watching or a replay: the watched player's plate, below)
 		_build_panel("player", $HUD/UI/PlayerPanel, str(me.get("username", "YOU")).to_upper().left(14),
 			str(me.get("avatar_url", "")),
-			"LV %d  ·  %s" % [int(me.get("level", 1)), UI.shown_title(me).to_upper()], int(me.get("level", 1)))
+			"LV %d  ·  %s" % [int(me.get("level", 1)), UI.shown_title(me).to_upper()], int(me.get("level", 1)), 0, me)
 	if online_start.is_empty():
 		var tut: bool = Game.duel_setup.get("mode") == "tutorial"
 		var solving: bool = Game.duel_setup.get("mode") == "puzzle"
@@ -463,7 +470,7 @@ func _ready() -> void:
 			var you: Dictionary = online_start.get("you", {})
 			_build_panel("player", $HUD/UI/PlayerPanel, str(you.get("username", "PLAYER")).to_upper().left(14),
 				str(you.get("avatar_url")) if you.get("avatar_url") else "",
-				"LV %d  ·  %s" % [int(you.get("level", 1)), "REPLAY" if online_start.get("replay", false) else "WATCHING"], int(you.get("level", 1)))
+				"LV %d  ·  %s" % [int(you.get("level", 1)), "REPLAY" if online_start.get("replay", false) else "WATCHING"], int(you.get("level", 1)), 0, you)
 		var opp: Dictionary = online_start.get("opponent", {})
 		var opp_title = opp.get("title")
 		if opp.get("bot", false) or str(opp.get("avatar_url", "")) == "cpu":   # (a CPU: who it is, no level or "ONLINE")
@@ -471,13 +478,13 @@ func _ready() -> void:
 			if called.length() > 16 and online_start.get("story") is Dictionary:   # (Story Mode's foes: "Ashen", not all of "Ashen, Lord of Cinder")
 				called = str((online_start.story.get("foe", {}) as Dictionary).get("short", called))
 			_build_panel("opponent", $HUD/UI/OppPanel, called.to_upper().left(18),
-				str(opp.get("avatar_url")) if opp.get("avatar_url") else "cpu", "PLAYED BY THE CPU" if GhostLook.is_ghost(opp) else str(opp.get("subtitle", "CPU OPPONENT")).to_upper(), 0, int(opp.get("stars", 0)))
+				str(opp.get("avatar_url")) if opp.get("avatar_url") else "cpu", "PLAYED BY THE CPU" if GhostLook.is_ghost(opp) else str(opp.get("subtitle", "CPU OPPONENT")).to_upper(), 0, int(opp.get("stars", 0)), opp)
 			if GhostLook.is_ghost(opp):   # (another player's deck, played by the CPU: backend/economy/ghosts.js)
 				GhostLook.on(_panels.opponent.pic)
 		else:
 			_build_panel("opponent", $HUD/UI/OppPanel, str(opp.get("username", "RIVAL")).to_upper().left(12),
 				str(opp.get("avatar_url")) if opp.get("avatar_url") else "",
-				"LV %d  ·  %s" % [int(opp.get("level", 1)), str(opp_title).to_upper() if opp_title is String and opp_title != "" else ("NEARBY" if online_start.get("near", false) else "ONLINE")], int(opp.get("level", 1)))
+				"LV %d  ·  %s" % [int(opp.get("level", 1)), str(opp_title).to_upper() if opp_title is String and opp_title != "" else ("NEARBY" if online_start.get("near", false) else "ONLINE")], int(opp.get("level", 1)), 0, opp)
 	# Each player's mastery with their deck's clan, under their level and title (the server sends it)
 	if not online_start.is_empty() and not _coop and not _ffa:
 		_clan_line($HUD/UI/PlayerPanel, online_start.get("you", {}))
@@ -710,6 +717,7 @@ func _match_intro(effect_title := "") -> void:
 		layer.add_child(plate)
 		words.append(plate)
 		# Their showcase: the cards they picked to show off (offline: your own)
+		var dressed: Dictionary = _pride_looks.get(side, Game.player.get("showcase_looks", {}) if side == "player" and Game.player.get("showcase_looks") is Dictionary else {})
 		var shown: Array = _pride.get(side, Game.player.get("showcase", []) if side == "player" and Game.player.get("showcase") is Array else [])
 		if shown.is_empty() and side != "player":   # (a CPU shows off the rarest cards in its deck, when the deck is known)
 			shown = _deck_pride(side)
@@ -721,7 +729,9 @@ func _match_intro(effect_title := "") -> void:
 			var sc := CardDB.get_card(str(id))
 			if sc.is_empty():
 				continue
-			var tile := CardTile.make(sc.merged({"cover": str(_covers.get(side, {}).get(str(id), ""))}), Vector2(64, 90))
+			sc = sc.merged({"cover": str(_covers.get(side, {}).get(str(id), "")), "anim": _anims.get(side, {}).has(str(id))}, true)
+			UI.show_as(sc, dressed.get(str(id)))
+			var tile := CardTile.make(sc, Vector2(92, 130))
 			tile.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			tiles.add_child(tile)
 		if tiles.get_child_count() > 0:
@@ -1568,8 +1578,9 @@ func _toggle_emote_menu() -> void:
 		if _loose and _emotes_muted:
 			_loose.dropped()
 		_toggle_emote_menu(), Vector2(190, 50), RED))
-	for b in buttons:   # (the plain, readable emote font, not the chunky headline one)
-		b.add_theme_font_override("font", _emote_font())
+	for b in buttons:   # (lettered like what they say)
+		b.text = b.text.to_upper()
+		b.add_theme_font_override("font", EmoteBalloon.LETTERS)
 		b.add_theme_font_size_override("font_size", 21)
 		grid.add_child(b)
 	ui.add_child(box)
@@ -1617,54 +1628,28 @@ func _show_emote(side: String, key: String) -> void:
 	var old: String = "emote_" + side
 	if _ui.has(old) and is_instance_valid(_ui[old]):
 		_ui[old].queue_free()
-	var accent := BLUE if side == "player" else TEAL if side == "ally" else RED
-	# A speech bubble: dark, plain text on white (no outline), a soft shadow, and a tail pointing at the
+	# A comic balloon, lettered like Story Mode's (ui/comic_balloon.gd): spiky for a shout, its tail to the picture on the
 	# speaker's plate (down to yours or your ally's, up to the rival's)
-	var root := Control.new()
-	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var bubble := PanelContainer.new()
-	bubble.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var sb := _box(Color(0.98, 0.98, 1.0), accent, 3, 18)
-	sb.content_margin_left = 24
-	sb.content_margin_right = 24
-	sb.content_margin_top = 10
-	sb.content_margin_bottom = 12
-	sb.shadow_color = Color(0, 0, 0, 0.5)
-	sb.shadow_size = 12
-	sb.shadow_offset = Vector2(0, 5)
-	bubble.add_theme_stylebox_override("panel", sb)
-	var l := Label.new()
-	l.text = text
-	l.add_theme_font_override("font", _emote_font())
-	l.add_theme_font_size_override("font_size", 30)
-	l.add_theme_color_override("font_color", Color("17172c"))
-	bubble.add_child(l)
-	root.add_child(bubble)
-	ui.add_child(root)
-	bubble.reset_size()   # (measured once it's in the tree, with its font)
+	var shape := "shout" if key in LOUD_EMOTES else "say"
+	var letters := 34 if Game.mobile() else 30
+	var sz := EmoteBalloon.measure(text, 420.0, shape, letters)
 	var down := side != "opponent"
-	var sz := bubble.get_combined_minimum_size()
-	var tx := 40.0 if side == "player" else sz.x - 40.0
-	var tip := Vector2(tx - 6.0 if side == "player" else tx + 6.0, sz.y + 20.0) if down else Vector2(tx + 6.0, -20.0)
-	var edge := sz.y - 2.0 if down else 2.0
-	var rim := Polygon2D.new()   # (the tail's outline, under the bubble; its white fill goes over the border)
-	rim.color = accent
-	rim.polygon = PackedVector2Array([Vector2(tx - 16, edge), Vector2(tx + 16, edge), tip + Vector2(0, 4 if down else -4)])
-	root.add_child(rim)
-	root.move_child(rim, 0)
-	var fill := Polygon2D.new()
-	fill.color = Color(0.98, 0.98, 1.0)
-	fill.polygon = PackedVector2Array([Vector2(tx - 12, edge - (2 if down else -2)), Vector2(tx + 12, edge - (2 if down else -2)), tip])
-	root.add_child(fill)
-	root.size = sz
-	root.position = Vector2(40, 740 - sz.y) if side == "player" else Vector2(1896 + _right - sz.x, 262)
+	var at := Vector2(40, 744 - sz.y) if side == "player" else Vector2(1896 + _right - sz.x, 258)
+	var mouth := at + Vector2(46, sz.y + 90) if side == "player" else at + Vector2(sz.x - 60, -90)
 	if side == "ally" and _panels.has("ally"):   # (over your ally's plate)
 		var plate: Control = _panels.ally.root
-		root.position = Vector2(plate.position.x + plate.size.x - sz.x, plate.position.y - sz.y - 24)
+		at = Vector2(plate.position.x + plate.size.x - sz.x, plate.position.y - sz.y - 20)
+		mouth = at + Vector2(sz.x - 50, sz.y + 90)
+	var pic = _panels.get(side, {}).get("pic")
+	if side != "ally" and pic is Control:
+		mouth = pic.get_global_rect().get_center() + Vector2(0, 34 if down else -34) * -1.0
+	var root: Control = EmoteBalloon.make(text, shape, "", BLUE, Rect2(at, sz), mouth, letters)
+	root.letter(99.0)   # (all there at once)
+	ui.add_child(root)
 	_ui[old] = root
 	Sfx.play("click", 1.25 if side == "player" else 0.9)
 	# It pops out of the speaker with a little wobble, holds, then drifts away as it fades
-	root.pivot_offset = tip
+	root.pivot_offset = mouth - at
 	root.scale = Vector2.ONE * 0.2
 	root.modulate.a = 0.0
 	var wob := 3.0 if side == "player" else -3.0
@@ -1678,11 +1663,6 @@ func _show_emote(side: String, key: String) -> void:
 	t.tween_property(root, "position:y", root.position.y + (-16.0 if down else 16.0), 0.45).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
 	t.parallel().tween_property(root, "modulate:a", 0.0, 0.45)
 	t.tween_callback(root.queue_free)
-
-
-## The emotes' font: a clean, semi-bold sans-serif that reads at a glance (the headline font is too heavy).
-static func _emote_font() -> Font:
-	return UI.font_of("strong")
 
 
 ## Rejoining a match (reconnect or correction): lay the board out straight from the view.
@@ -2895,7 +2875,8 @@ func _start_match_session(ranked: bool) -> void:
 		_match_id = str(r.data.get("matchId", ""))
 
 
-## The turn's blows, for the Play of the Match (play_of_match.gd note).
+## The turn's blows, everyone's, for the Play of the Match (play_of_match.gd note): by the match's events alone, so every
+## player's game picks the same one.
 var _play_log := {}
 
 
@@ -2905,16 +2886,29 @@ func _note_play(ev: Dictionary) -> void:
 		"clash":
 			var foe := str(ev.get("foe", DuelState.other(ev.side)))
 			var a: CardView = field[ev.side].get(ev.from)
-			var b: CardView = field[foe].get(ev.target) if field.has(foe) else null
-			seen = {"from": a.card if a else {}, "target": b.card if b else {}, "leader": _leader_seen.get(foe, {})}
+			var b: CardView = leaders.get(foe) if ev.target == DuelState.LEADER else field[foe].get(ev.target) if field.has(foe) else null
+			seen = {"foe": foe, "from": a.card if a else {}, "target": b.card if b else {}}
 		"damage", "ko":
-			if duel.active == "player" and _last_played.get("side") == "player":   # (no blow behind it: your last card's doing)
-				seen = {"played": _last_played.get("card", {}), "leader": _leader_seen.get(ev.side, {})}
+			seen = {"played": _last_played}   # (no blow behind it: the doing of the last card played)
 		"attack", "turn":
 			pass
 		_:
 			return
-	PlayOfMatch.note(_play_log, ev, duel.turn, seen)
+	PlayOfMatch.note(_play_log, ev, seen)
+
+
+## The Play of the Match, with who's in it: each player's name, picture and colour, as on their plates.
+func _best_play() -> Dictionary:
+	var play := PlayOfMatch.best(_play_log, ["player", "ally"] if _coop else [])   # (Turf Defense: the team's, not the boss's)
+	if play.is_empty():
+		return {}
+	play.who = {}
+	for side in _panels:
+		var p: Dictionary = _panels[side]
+		var pic = p.get("pic")
+		play.who[side] = {"name": str(p.get("name", "")), "pic": pic.texture if pic is TextureRect and is_instance_valid(pic) else null,
+			"color": p.get("accent", BLUE if side == "player" else RED), "full": float(p.get("full", DuelState.START_MORALE))}
+	return play
 
 
 ## A veteran's KOs (ui/ko_tag.gd), counted on through the match by the server's rule (backend/economy/veterans.js, track): a KO
@@ -7829,7 +7823,7 @@ func _finish_match(won: bool) -> void:
 		"turns": duel.turn, "cards_played": _cards_played, "mvp": mvp,
 		"match_id": _match_id, "snapshot": snap, "tutorial": _tutorial != null, "reason": _end_reason,
 		"hype": _hype.best_rank() if _hype else {},
-		"play": _play_log.get("best", {}), "arena": str(_arena_info.get("id", "")),
+		"play": _best_play(), "arena": str(_arena_info.get("id", "")),
 	}
 	if not _replay.is_empty():
 		await _wait(1.2)
@@ -9497,6 +9491,7 @@ func _show_detail(c: Dictionary, live_stats := [], live_status := []) -> void:
 			_ui.detail_art.material.set_shader_parameter(style, 1.0 if style == _detail_spin else 0.0)
 		UI.rarity_fx(_ui.detail_art.material, 1)
 		UI.cover_fx(_ui.detail_art.material, "", {})
+		UI.veteran_fx(_ui.detail_art.material, 0, {})
 		_ui.detail_art.texture = _back_for("player") if mine else null
 		_ui.detail_title.text = ""
 		_ui.detail_kind.text = ""
@@ -9511,6 +9506,7 @@ func _show_detail(c: Dictionary, live_stats := [], live_status := []) -> void:
 	var dm: ShaderMaterial = _ui.detail_art.material
 	UI.rarity_fx(dm, int(c.get("rarity", 1)) if tex else 1, 0.37, c if tex and CardView.anim_uids.get(int(c.get("uid", -1)), false) else {})
 	UI.cover_fx(dm, str(CardView.cover_uids.get(int(c.get("uid", -1)), "")) if tex else "", c)
+	UI.veteran_fx(dm, int(CardView.vet_uids.get(int(c.get("uid", -1)), 0)) if tex else 0, c)   # (its metal, as on the field)
 	# A clan back moves here too, like on the field (the Nebula galaxy turns, the Militia radar sweeps)
 	_detail_spin = CardDB.back_style(_back_clan(str(c.back_side))) if not tex and c.has("back_side") else ""
 	for style in CardDB.BACK_STYLES.values():
@@ -9560,6 +9556,7 @@ func _show_idle() -> void:
 	_ui.detail_art.texture = tex if tex else _back_for(side)
 	UI.rarity_fx(_ui.detail_art.material, int(c.get("rarity", 1)) if tex else 1, 0.37, c if tex and CardView.anim_uids.get(int(c.get("uid", -1)), false) else {})
 	UI.cover_fx(_ui.detail_art.material, str(CardView.cover_uids.get(int(c.get("uid", -1)), "")) if tex else "", c)
+	UI.veteran_fx(_ui.detail_art.material, int(CardView.vet_uids.get(int(c.get("uid", -1)), 0)) if tex else 0, c)
 	_detail_spin = ""
 	for style in CardDB.BACK_STYLES.values():
 		_ui.detail_art.material.set_shader_parameter(style, 0.0)
@@ -9621,10 +9618,11 @@ func _clan_line(p: Panel, prof) -> void:
 	p.add_child(l)
 
 
-func _build_panel(side: String, p: Panel, display_name: String, avatar: String, subtitle: String, level := 0, stars := 0) -> void:
+func _build_panel(side: String, p: Panel, display_name: String, avatar: String, subtitle: String, level := 0, stars := 0, prof := {}) -> void:
 	var accent := BLUE if side == "player" else RED
 	# Player plates glow in their side's colour
 	p.add_theme_stylebox_override("panel", UI._glow(_box(INK, accent, 2, 10), accent, 0.8))
+	_background(p, prof, accent, 150.0)
 	var av := TextureRect.new()
 	av.position = Vector2(14, 14)
 	av.size = Vector2(64, 64)
@@ -9676,7 +9674,7 @@ func _build_panel(side: String, p: Panel, display_name: String, avatar: String, 
 		sub.label_settings.line_spacing = -4.0
 		sub.size = Vector2(room, 0)
 		sub.position.y = 34
-	var cap := _label(13, Color(0.55, 0.57, 0.7))
+	var cap := _label(13, Color(0.74, 0.76, 0.88))
 	cap.text = "MORALE"
 	cap.position = Vector2(14, 92)
 	p.add_child(cap)
@@ -9711,7 +9709,7 @@ func _build_panel(side: String, p: Panel, display_name: String, avatar: String, 
 	flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	p.add_child(flash)
 	_panels[side] = {"root": p, "morale": morale, "bar": bar, "auth": auth, "piles": piles,
-		"flash": flash, "shown": float(DuelState.START_MORALE), "base": p.position, "pic": av}
+		"flash": flash, "shown": float(DuelState.START_MORALE), "base": p.position, "accent": accent, "pic": av, "name": display_name}
 
 
 ## What an attack on a leader that has taken the field costs it, of what's left of it (_leader_left): held off, a mark; beaten, three.
@@ -10301,7 +10299,6 @@ func _nudge_next(on: bool) -> void:
 	_next_pulse.tween_property(b, "modulate", Color.WHITE, 0.7).set_trans(Tween.TRANS_SINE)
 
 
-
 ## A note over the bottom of the card panel (this week's challenge): GOT IT or 30 seconds.
 func _tip_panel(heading: String, text: String, accent: Color) -> void:
 	_close_tip()
@@ -10868,17 +10865,37 @@ func pad_targets() -> Array:
 	return out
 
 
+## A match played on this device alone (the CPU, with no server): the player's own cards as they have them, from what the server last
+## said (Game.veterans, animated, covers). The tutorial and the Daily Puzzle deal cards of their own.
+static func _own_looks() -> Dictionary:
+	if str(Game.duel_setup.get("mode", "")) in ["tutorial", "puzzle"]:
+		return {}
+	var vets := {}
+	var kos := {}
+	for id in Game.veterans:
+		vets[id] = Game.veteran_tier(id)
+		kos[id] = Game.veteran_kos(id)
+	return {"player": {"vets": vets, "vet_kos": kos, "anim": Game.animated.keys(), "covers": Game.covers}}
+
+
 ## Opens the big view of the card under the mouse (face-up ones, and your own face-down ones).
 func _zoom_hovered() -> bool:
 	var v := _view_at(Game.pad.pointer(self))
 	if v == null or v.card.is_empty() or not (v.face_up or v.peek or v.side == "player"):
 		return false
+	UI.card_zoom($HUD/UI, _zoom_card(v))
+	return true
+
+
+## A card on the table as the big view shows it: as its owner has it.
+func _zoom_card(v: CardView) -> Dictionary:
 	var base := CardDB.get_card(str(v.card.get("id", "")))
 	var zc: Dictionary = (base if not base.is_empty() else v.card).duplicate()
 	zc.live_status = _live_statuses(v)   # (the zoom explains its statuses too: DOWNED, STASIS, ...)
 	zc.veteran = v.veteran   # (its owner's frame, not yours)
 	zc.anim = v.animated   # (and its owner's animated version)
 	zc.cover = v.cover     # (and the variant cover they put on it)
+	zc.owner = {"vets": v.vets, "anims": v.anims, "covers": v.covers, "kos": _vet_kos.get(v.side, {})}   # (a Striver's other levels: theirs too)
 	if _vet_xp.has(v.side) and not v.card.get("token", false):
 		zc.vet_xp = int(_vet_xp[v.side].get(str(v.card.get("id", "")), 0))   # (and its owner's card XP)
 	if _vet_kos.has(v.side) and not v.card.get("token", false):
@@ -10886,8 +10903,7 @@ func _zoom_hovered() -> bool:
 	zc.mine = v.side == "player" and _replay.is_empty() and not _spectating   # (yours: the zoom shows its card XP)
 	if v.card.has("uid"):
 		zc.uid = v.card.uid   # (a token zooms in on the same one of its artworks as on the field)
-	UI.card_zoom($HUD/UI, zc)
-	return true
+	return zc
 
 
 ## Whether a finger here (viewport coordinates) is on something of the board's own, a card, a pile or a
@@ -11780,6 +11796,7 @@ func _build_my_tag(players: Dictionary) -> void:
 	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tag.add_theme_stylebox_override("panel", UI._glow(_box(INK, BLUE, 2, 8), BLUE, 0.6))
 	cards_layer.add_child(tag)
+	_background(tag, prof, BLUE, minf(tag.size.y, 76.0))
 	var av := TextureRect.new()
 	av.position = Vector2(8, 8)
 	av.size = Vector2(52, 52)
@@ -11814,9 +11831,23 @@ func _plate_level(p: Control, sub: Label, prof: Dictionary, fmt: String) -> void
 	sub.position.x = 92
 
 
+## The background a player chose in their profile, behind their name on their plate (ui/player_banner.gd): the picture their icon is from if
+## they chose none, nothing for a plain CPU.
+func _background(p: Panel, prof: Dictionary, accent: Color, tall: float) -> void:
+	if prof.is_empty() or prof.get("cpu", false) or (not prof.get("banner") is String and str(prof.get("avatar_url", "")) == "cpu"):
+		return
+	var how: Dictionary = PlatePicker.IN_MATCH.duplicate()
+	if tall < 100.0:
+		how.merge({"corner": 8.0, "dots": 5.0}, true)
+	var art := PlayerBanner.make(prof, PlayerBanner.ink(prof, accent), Vector2(p.size.x - 4.0, tall), how)
+	art.position = Vector2(2, 2)   # (inside the plate's edge)
+	p.add_child(art)
+
+
 ## A compact plate: picture, name, Morale (and its bar), Authority, hand and deck.
 func _build_plate(side: String, p: Panel, prof: Dictionary, accent: Color) -> void:
 	p.add_theme_stylebox_override("panel", UI._glow(_box(INK, accent, 2, 8), accent, 0.6))
+	_background(p, prof, accent, minf(p.size.y, 76.0))
 	var av := TextureRect.new()
 	av.position = Vector2(8, 8)
 	av.size = Vector2(52, 52)
@@ -11867,7 +11898,7 @@ func _build_plate(side: String, p: Panel, prof: Dictionary, accent: Color) -> vo
 	flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	p.add_child(flash)
 	_panels[side] = {"root": p, "morale": morale, "bar": bar, "auth": auth, "piles": piles,
-		"flash": flash, "shown": float(DuelState.START_MORALE), "base": p.position, "accent": accent, "pic": av}
+		"flash": flash, "shown": float(DuelState.START_MORALE), "base": p.position, "accent": accent, "pic": av, "name": str(prof.get("username", ""))}
 
 
 ## An opponent's colour (their plate's): red, orange, violet. You: blue.
@@ -12045,7 +12076,6 @@ func _ffa_result_into(r: Dictionary, data: Dictionary) -> void:
 		r.achievements = data.achievements
 	if data.get("mastery") is Dictionary:
 		r.mastery = data.mastery
-
 
 
 # ── Turf Defense (backend/socket/coopMatch.js) ───────────────────────────────

@@ -492,7 +492,7 @@ func _start(mode: String) -> void:
 		if mine.is_empty():
 			return
 		Game.duel_setup = {"mode": mode, "difficulty": difficulty, "deck": mine.deck, "hideout": mine.hideout, "leader": mine.leader}
-		var others := NearDecks.starters().filter(func(d): return d.clan != mine.clan)
+		var others := NearDecks.rivals(mine.clan)
 		if not others.is_empty():
 			Game.duel_setup.rival = others.pick_random()
 		Game.go("rps")

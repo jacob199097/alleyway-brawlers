@@ -46,7 +46,7 @@ const conn = (database) => new Client({
     // Two clans' cards: a pair from one, one from another (rows the server knows; the schema's clan doesn't matter here)
     const clans = [...new Set(Object.values(able).map(x => x.clan))].filter(x => x && x !== 'neutral');
     const today = variants.featured(able);
-    const plainOf = (clan, not = []) => Object.keys(able).find(id => able[id].clan === clan && !not.includes(id) && !today.some(f => f.card === id));
+    const plainOf = (clan, not = []) => Object.keys(able).find(id => able[id].clan === clan && able[id].line.length === 1 && !not.includes(id) && !today.some(f => f.card === id));
     const a1 = plainOf(clans[0]), a2 = plainOf(clans[0], [a1]), b1 = plainOf(clans[1]);
     const row = (await q('SELECT unnest(enum_range(NULL::pack_type))::text AS c LIMIT 1')).rows[0].c;
     const know = async (id) => {
@@ -134,6 +134,43 @@ const conn = (database) => new Client({
     assert.deepEqual(o.owned.filter(x => x.card === a1).map(x => [x.style, x.worn]), [['noir', false], ['sketch', false]]);
     assert.ok(o.resetsIn > 0 && o.resetsIn <= 86400);
     assert.deepEqual(await variants.worn(null), {});
+
+    // ── A Striver's line ──────────────────────────────────────────────────────
+    // Lines as the catalogue has them: every level says the same line, first level first, and nobody else is in one
+    const lines = variants.linesOf(CARD_CATALOG);
+    for (const [id, line] of lines) {
+        assert.ok(line.includes(id) && line.length > 1);
+        for (let i = 1; i < line.length; i++) assert.equal(CARD_CATALOG[line[i - 1]].promotesTo, line[i]);
+        assert.equal(able[id].rarity, Math.max(...line.map(x => Number(CARD_CATALOG[x].rarity))), 'one price for the whole line');
+    }
+    assert.ok(Object.keys(CARD_CATALOG).every(id => !CARD_CATALOG[id].promotesTo || lines.has(id)));
+    assert.deepEqual(variants.linesOf({ a: { promotesTo: 'b' }, b: { promotesTo: 'a' }, c: { promotesTo: 'gone' } }).size, 0, 'a broken line is no line');
+    assert.equal(new Set(today.map(f => able[f.card].line[0])).size, today.length, "a line isn't in the shop twice a day");
+    const [l1, l2, l3] = [...lines.values()].find(l => l.length === 3 && !l.some(id => today.some(f => f.card === id)));
+    for (const id of [l1, l2, l3]) await know(id);
+    const cleo = await player('cleo', 5000);
+    await assert.rejects(variants.acquire(cleo, l1, 'noir'), /first: a cover is for a card you have/);
+    await give(cleo, l2);
+    const all3 = (style) => ({ [l1]: style, [l2]: style, [l3]: style });
+    assert.equal((await variants.acquire(cleo, l3, 'noir')).spent, variants.priceOf(able[l1].rarity), 'any level will do, for one price');
+    assert.deepEqual(await variants.worn(cleo), all3('noir'), 'every level wears it');
+    assert.deepEqual(await variants.worn(cleo, [l1]), { [l1]: 'noir' }, "(a deck's own cards only)");
+    assert.deepEqual((await variants.overview(cleo)).owned.map(o => [o.card, o.style, o.worn]).sort(), [l1, l2, l3].map(id => [id, 'noir', true]).sort());
+    await assert.rejects(variants.acquire(cleo, l1, 'noir'), /already have/, 'not again for another level');
+    await variants.acquire(cleo, l1, 'comic');
+    assert.deepEqual(await variants.worn(cleo), all3('comic'), 'the new one is on them all');
+    await variants.wear(cleo, l2, 'noir');
+    assert.deepEqual(await variants.worn(cleo), all3('noir'));
+    await variants.wear(cleo, l3, null);
+    assert.deepEqual(await variants.worn(cleo), {});
+    // Covers got before (one level at a time, each wearing its own): the newest one worn is on them all
+    const dan = await player('dan', 0);
+    await q(`INSERT INTO variant_cards (player_id, card_id, style, source, worn, acquired_at) VALUES
+        ($1, $2, 'comic', 'contraband', TRUE, NOW() - INTERVAL '2 days'), ($1, $3, 'noir', 'contraband', TRUE, NOW()), ($1, $3, 'comic', 'contraband', FALSE, NOW())`, [dan, l1, l2]);
+    assert.deepEqual(await variants.worn(dan), all3('noir'));
+    assert.equal((await variants.overview(dan)).owned.length, 6, 'both styles, on all three, each said once');
+    await variants.wear(dan, l3, 'comic');
+    assert.deepEqual(await variants.worn(dan), all3('comic'));
 
     // Deleting the account takes them too
     await q('DELETE FROM players WHERE id = $1', [anna]);

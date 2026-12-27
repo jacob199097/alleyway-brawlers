@@ -57,6 +57,11 @@ func _decks() -> void:
 	_ok("every clan with a starter has it (%d)" % all.size(), all.size() >= 6)
 	for d in all:
 		_ok("%s can be played" % d.name, Decks.problem(d) == "")
+	var cpus := Decks.rivals()
+	_ok("the CPU has decks besides the starters (%d)" % cpus.size(), cpus.size() > all.size())
+	for d in cpus:
+		_ok("%s can be played" % d.name, Decks.problem(d) == "")
+	_ok("never your own clan's", not Decks.rivals(all[0].clan).any(func(d): return d.clan == all[0].clan))
 	var good: Dictionary = all[0]
 	var broken := func(change: Callable) -> String:
 		var d := good.duplicate(true)

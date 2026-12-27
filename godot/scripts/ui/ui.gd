@@ -667,18 +667,19 @@ static func card_material(size: Vector2, rarity := 1, card := {}, face := false)
 ## Settings → Animated Card Art off (Low graphics) keeps the art still and drops the sparkles.
 ## card: the card (its artFx, set in the Forge: its own animated art, art_anim_fx); {} or a card without one: none.
 static func rarity_fx(m: ShaderMaterial, rarity: int, seed := 0.0, card := {}) -> void:
-	var motion: bool = Game.settings.get("card_motion", true) and not Game.photosafe()
-	m.set_shader_parameter("calm", 1.0 if Game.photosafe() else 0.0)   # (no glints or twinkles)
+	var alive: bool = Game.settings.get("card_motion", true)
+	var motion: bool = alive and not Game.photosafe()
+	m.set_shader_parameter("calm", 1.0 if Game.photosafe() else 0.0)   # (no glints or twinkles; an animated card moves, gently and with no flashes)
 	m.set_shader_parameter("foil", 1.0 if rarity >= 4 else 0.0)
 	m.set_shader_parameter("shine", 0.7 if rarity == 3 else 0.0)
 	m.set_shader_parameter("art_fx", 0.0 if rarity < 4 or not motion else 1.0 if rarity == 4 else 2.0)
 	m.set_shader_parameter("sparkle", 1.0 if rarity >= 5 and motion else 0.0)
 	m.set_shader_parameter("shine_seed", seed)
-	if LiveArt.apply(m, card if motion else {}):   # (an animated card whose picture is alive: it needs none of the rest)
+	if LiveArt.apply(m, card if alive else {}):   # (an animated card whose picture is alive: it needs none of the rest)
 		m.set_shader_parameter("art_fx", 0.0)
 		m.set_shader_parameter("art_anim", 0.0)
 		return
-	art_anim_fx(m, card if motion else {})
+	art_anim_fx(m, card if alive else {})
 
 
 const ART_ANIM_KINDS := {"water": 1.0, "heat": 2.0, "sway": 3.0, "drift": 4.0, "fire": 5.0, "neon": 6.0, "energy": 7.0,
@@ -1350,13 +1351,13 @@ static func veteran_quests(id: String) -> Array:
 
 ## A card's mastery for the zoom and the library: its three quests in order, each done one earning the next
 ## veteran frame, with the one being worked on and how far along it is. `theirs`: a card in a duel that isn't
-## yours: only its owner's tier and its KOs (their_xp: unused since the quests). kos: its knockouts so far in the duel (-1:
+## yours: only its owner's tier (said when it has none, too) and its KOs (their_xp: unused since the quests). kos: its knockouts so far in the duel (-1:
 ## yours, as the server last said). try_on(tier): buttons to see the card at each rank.
 static func veteran_box(id: String, tier: int, theirs := false, width := 560.0, their_xp := -1, try_on := Callable(), kos := -1) -> Control:
 	var t := mini(tier, 3)
 	if theirs:
 		if tier <= 0:
-			return null
+			return label("NOT A VETERAN", 18, MUTED)
 		var told := HBoxContainer.new()
 		told.add_theme_constant_override("separation", 12)
 		told.add_child(label("VETERAN  ·  %s" % VETERAN_NAMES[t], 19, VETERAN_COLORS[t]))
@@ -1467,7 +1468,34 @@ static func card_art(c: Dictionary) -> Texture2D:
 	return null
 
 
-## Large card view over everything: art, name, type line, stats and effect text.
+## Another level of the Striver being looked at, shown as this one is: whose it is, animated or not, and in the same cover.
+static func _same_look(c: Dictionary, id: String) -> Dictionary:
+	var out := CardDB.get_card(id).duplicate()
+	if c.get("owner") is Dictionary:
+		var o: Dictionary = c.owner
+		out.owner = o
+		out.mine = c.get("mine", false)
+		out.veteran = int(o.get("vets", {}).get(id, 0))
+		out.vet_kos = int(o.get("kos", {}).get(id, 0))
+		out.anim = o.get("anims", {}).has(id)
+		out.cover = str(o.get("covers", {}).get(id, ""))
+		return out
+	for k in ["anim", "cover"]:
+		if c.has(k):
+			out[k] = c[k]
+	return out
+
+
+## A card shown the way its owner chose for their showcase (look: {anim, cover}, from the server); null: left as it is.
+static func show_as(c: Dictionary, look) -> void:
+	if look is Dictionary:
+		c.anim = bool(look.get("anim", false))
+		c.cover = str(look.get("cover", ""))
+
+
+## Large card view over everything: art, name, type line, stats and effect text. c may say how its owner's copy looks: "veteran",
+## "anim", "cover", "vet_kos", "mine"; and "owner" ({vets, anims, covers, kos}: the same for their other cards), which a Striver's other
+## levels are shown by, so a rival's card stays the rival's from level to level.
 static func card_zoom(parent: Control, c: Dictionary, instant := false) -> void:
 	var veil := ColorRect.new()
 	veil.color = Color(0, 0, 0, 0.88)
@@ -1578,7 +1606,7 @@ static func card_zoom(parent: Control, c: Dictionary, instant := false) -> void:
 			return
 		Sfx.play("whoosh", 1.3, -10.0)
 		veil.queue_free()
-		card_zoom(parent, CardDB.get_card(levels[i]), true)
+		card_zoom(parent, _same_look(c, levels[i]), true)
 	if not levels.is_empty():
 		info.add_child(label("EVOLUTION", 18, GOLD, true))
 		var row := HBoxContainer.new()

@@ -468,7 +468,8 @@ func set_setting(key: String, value) -> void:
 ## Settings → Gameplay → Photosensitive Mode: no flashing anywhere. Screen flashes, impact frames,
 ## colour splits and shake are off, a Striver's promotion changes form once slowly instead of
 ## flickering between its forms, cards don't flash white when hit, glints and twinkles are off,
-## arena lightning and blinking lights stop, flickering faces and neon signs hold still.
+## arena lightning and blinking lights stop, flickering faces and neon signs hold still. Animated cards still move, slower:
+## what would flash in them (lightning, gunshots, explosions) glows softly (card_core.gdshaderinc `calm`, tests/calm_test.gd).
 func photosafe() -> bool:
 	return bool(settings.get("photosensitive", false))
 
@@ -657,6 +658,29 @@ func load_veterans() -> void:
 	if r.ok and r.data is Dictionary:
 		veterans = r.data.get("cards", {}) if r.data.get("cards") is Dictionary else {}
 		veteran_tiers = r.data.get("tiers", []) if r.data.get("tiers") is Array else []
+
+
+## Cards you've got but not looked at yet (an inventory row's "fresh") are marked NEW! in the deck builder and the Card Library, until
+## you hover over them: the server keeps which, so it's the same on all your devices.
+var _looked := {}           # those looked at since the game started
+var _tell_looked: Array = []
+
+
+func is_fresh(row: Dictionary) -> bool:
+	return row.get("fresh", false) == true and not _looked.has(str(row.get("art_url", "")))
+
+
+func looked_at(id: String) -> void:
+	if id == "" or _looked.has(id):
+		return
+	_looked[id] = true
+	_tell_looked.append(id)
+	if _tell_looked.size() > 1:   # (one already on its way takes them all)
+		return
+	await get_tree().create_timer(1.2).timeout
+	var some := _tell_looked
+	_tell_looked = []
+	Api.request("POST", "/api/profile/inventory/seen", {"cards": some})
 
 
 func load_animated() -> void:

@@ -47,6 +47,15 @@ export function bossSetup(boss, level) {
     return { deck, hideout, leader: boss.leader || recipe.leader };
 }
 
+/** The cards a foe has animated (both players see them move): its leader and its own card, its prize, its rarest cards, and those it
+ *  has a line about. For a boss of Turf Defense and a foe of Story Mode alike; setup: its deck (bossSetup). */
+export function bossAnimated(boss, setup) {
+    const has = [...new Set([...setup.deck, ...setup.hideout])];
+    const said = Object.keys(boss.lines?.chat?.cards || {});
+    return [...new Set([setup.leader, boss.portrait, ...prizeLine(boss.prize), ...has.filter(id => (Number(CARD_CATALOG[id]?.rarity) || 1) >= 4 || said.includes(id))])]
+        .filter(id => CARD_CATALOG[id]?.artFx);
+}
+
 /** A mission's twist (Story Mode: lv.twist, godot/data/story.json) as match rules, for the foe in this seat: rules of its own
  *  (rules, as a weekly challenge's), an effect for every card in place of the arena's (bonus) and what happens on a schedule
  *  (events: DuelState._twist). */

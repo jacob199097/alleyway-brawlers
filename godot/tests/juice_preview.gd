@@ -178,20 +178,24 @@ func _drag(_what: String) -> void:
 	await _sheet("drag", 18, 0.08, Rect2(300, 300, 1320, 440), 3, 0.45)
 
 
-## The Play of the Match page, played on made-up turns: "ko" or "last" (a direct attack that ends it).
+## The Play of the Match page, played on made-up turns: "ko", "direct" (a direct attack) or "last" (one that ends it).
 func _play(what: String) -> void:
 	var PlayOfMatch: GDScript = load("res://scripts/ui/play_of_match.gd")
 	var foe := _card("underworld", true)
 	var log := {}
 	var a := _card("arsonists", true, true)
-	PlayOfMatch.note(log, {"type": "clash", "side": "player", "foe": "opponent"}, 7, {"from": _card("arsonists"), "target": _card("underworld")})
-	PlayOfMatch.note(log, {"type": "ko", "side": "opponent", "card": _card("underworld")}, 7, {})
-	PlayOfMatch.note(log, {"type": "clash", "side": "player", "foe": "opponent"}, 7, {"from": a, "target": foe if what != "last" else {}, "leader": foe})
-	PlayOfMatch.note(log, {"type": "damage", "side": "opponent", "amount": 1800, "morale": 0 if what == "last" else 900}, 7, {})
-	if what != "last":
-		PlayOfMatch.note(log, {"type": "ko", "side": "opponent", "card": foe}, 7, {})
-	print("play: ", log.best.damage, " ", log.best.kos, " ", log.best.worth)
-	PlayOfMatch.open(self, log.best, "caldera", true)
+	PlayOfMatch.note(log, {"type": "turn", "side": "player", "turn": 7}, {})
+	PlayOfMatch.note(log, {"type": "clash", "side": "player"}, {"foe": "opponent", "from": _card("arsonists"), "target": _card("underworld")})
+	PlayOfMatch.note(log, {"type": "ko", "side": "opponent", "card": _card("underworld")}, {})
+	PlayOfMatch.note(log, {"type": "clash", "side": "player"}, {"foe": "opponent", "from": a, "target": foe if what == "ko" else {}})
+	PlayOfMatch.note(log, {"type": "damage", "side": "opponent", "amount": 1800, "morale": 0 if what == "last" else 900}, {})
+	if what == "ko":
+		PlayOfMatch.note(log, {"type": "ko", "side": "opponent", "card": foe}, {})
+	var play: Dictionary = PlayOfMatch.best(log)
+	play.who = {"player": {"name": "ALLEYCAT", "pic": UI.avatar("level:5"), "color": UI.BLUE, "full": 6000.0},
+		"opponent": {"name": "NIGHTSHADE_77", "pic": UI.avatar("clan:underworld"), "color": UI.RED, "full": 6000.0}}
+	print("play: ", play.damage, " ", play.kos, " ", play.worth)
+	PlayOfMatch.open(self, play, "caldera", true)
 	await _sheet("play_" + what, 24, 0.25, Rect2(0, 0, 1920, 1080), 6, 0.33)
 	await _sheet("play_end_" + what, 1, 0.1, Rect2(0, 0, 1920, 1080), 1, 0.8)
 

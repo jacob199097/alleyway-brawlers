@@ -154,8 +154,9 @@ async function grantStartersToEveryone() {
 }
 
 /** Inventory and a starter deck from a recipe (card game IDs = cards.art_url); active: it becomes the
- *  player's active deck. name: the deck's name (a deck already called that is replaced). */
-async function seedStarter(client, playerId, recipe, clanName, active = true, name = `${clanName} Starter`) {
+ *  player's active deck. name: the deck's name (a deck already called that is replaced). fresh: its cards they didn't
+ *  have are marked NEW! (a deck they bought; not the ones everyone starts with). */
+async function seedStarter(client, playerId, recipe, clanName, active = true, name = `${clanName} Starter`, fresh = false) {
     const ids = [...new Set([recipe.leader, ...recipe.deck.map(([id]) => id), ...recipe.hideout.map(([id]) => id)].filter(Boolean))];
     const { rows } = await client.query('SELECT id, art_url FROM cards WHERE art_url = ANY($1::text[])', [ids]);
     const dbId = Object.fromEntries(rows.map(r => [r.art_url, r.id]));
@@ -168,11 +169,11 @@ async function seedStarter(client, playerId, recipe, clanName, active = true, na
     if (recipe.leader) adds.push([recipe.leader, 1]);
     for (const [id, qty] of adds) {
         await client.query(
-            `INSERT INTO player_inventory (player_id, card_id, quantity)
-             VALUES ($1, $2, $3)
+            `INSERT INTO player_inventory (player_id, card_id, quantity, seen)
+             VALUES ($1, $2, $3, $4)
              ON CONFLICT (player_id, card_id)
              DO UPDATE SET quantity = player_inventory.quantity + EXCLUDED.quantity`,
-            [playerId, dbId[id], qty]
+            [playerId, dbId[id], qty, !fresh]
         );
     }
 

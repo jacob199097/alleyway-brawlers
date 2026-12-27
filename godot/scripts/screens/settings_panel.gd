@@ -166,7 +166,7 @@ func _show(tab: String) -> void:
 			_cycle("Colour-Blind Symbols", [false, true], ["OFF", "ON"], "glow_symbols")
 			_cycle("Photosensitive Mode", [false, true], ["OFF", "ON"], "photosensitive")
 			_cycle("Screen Shake & Flashes", [1.0, 0.5, 0.0], ["FULL", "REDUCED", "OFF"], "screen_fx")
-			var note := UI.label("Text size: reading text and small print, from the next screen you open. Colour-blind colours: keywords by what they do (orange: damage, pink: holding back, blue: protection, yellow: card rules); raised and lowered ATK and DEF show blue ▲ and orange ▼. Colour-blind symbols: + can be played, ! can act, a bolt to Activate, arrows to deploy over, X to sacrifice, a crosshair to attack. Photosensitive mode: no flashing or flickering anywhere.", 20, UI.MUTED)
+			var note := UI.label("Text size: reading text and small print, from the next screen you open. Colour-blind colours: keywords by what they do (orange: damage, pink: holding back, blue: protection, yellow: card rules); raised and lowered ATK and DEF show blue ▲ and orange ▼. Colour-blind symbols: + can be played, ! can act, a bolt to Activate, arrows to deploy over, X to sacrifice, a crosshair to attack. Photosensitive mode: no flashing or flickering, and gentler animated cards.", 20, UI.MUTED)
 			note.autowrap_mode = TextServer.AUTOWRAP_WORD
 			note.custom_minimum_size = Vector2(1100, 0)
 			_body.add_child(note)

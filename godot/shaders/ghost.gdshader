@@ -8,6 +8,7 @@ shader_type canvas_item;
 uniform vec2 size = vec2(100.0);
 uniform float here : hint_range(0.0, 1.0) = 1.0;
 uniform float calm = 0.0;
+uniform float inked : hint_range(0.0, 1.0) = 1.0;   // how much of its colour is the ink's (0: its own)
 uniform float dots = 6.0;     // from one dot to the next, in pixels
 uniform float fade = 0.62;    // how far down it starts to come apart
 uniform vec4 ink : source_color = vec4(0.012, 0.05, 0.12, 1.0);
@@ -48,5 +49,5 @@ void fragment() {
 	float gone = smoothstep(fade, 1.08, at.y + 0.10 * (noise(vec2(at.x * 4.0, t * 0.6)) - 0.5));
 	float r = length(fract(p) - 0.5);
 	float dot_ = 1.0 - smoothstep(-0.09, 0.09, r - 0.80 * (1.0 - gone));
-	COLOR = vec4(mix(c.rgb, g, here), c.a * mix(1.0, dot_ * (0.93 + 0.07 * sin(t * 2.3)), here)) * tone;
+	COLOR = vec4(mix(c.rgb, g, here * inked), c.a * mix(1.0, dot_ * (0.93 + 0.07 * sin(t * 2.3)), here)) * tone;
 }

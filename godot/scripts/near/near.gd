@@ -257,8 +257,12 @@ func start_match(arena := "") -> void:
 	for pid in _members:
 		entries.append({"pid": pid, "profile": _members[pid].profile, "setup": _members[pid].setup})
 	if party.mode == "ffa" and party.cpus:
-		var spare: Array = Decks.starters()
-		spare.shuffle()
+		var decks: Array = Decks.rivals()   # (a clan each, with any of its decks)
+		decks.shuffle()
+		var spare: Array = []
+		for d in decks:
+			if not spare.any(func(s): return s.clan == d.clan):
+				spare.append(d)
 		var k := 0
 		while entries.size() < SEATS and not spare.is_empty():
 			k += 1

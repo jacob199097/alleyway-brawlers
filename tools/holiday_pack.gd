@@ -14,6 +14,9 @@ func _init() -> void:
 			quit(1)
 			return
 		for f in list[out]:
+			if str(f).ends_with(".json"):   # (a list: as it is)
+				p.add_file(f, f)
+				continue
 			var about := ConfigFile.new()
 			if about.load(f + ".import") != OK or not about.get_value("remap", "valid", true):
 				printerr("not imported: ", f)

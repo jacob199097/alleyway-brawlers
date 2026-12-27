@@ -475,7 +475,13 @@ static func _hustle_useful(d: DuelState, side: String, c: Dictionary) -> bool:
 	var foes := d.foes_of(side)
 	var allies := d.characters(side).filter(func(e): return not d.in_stasis(e.card))
 	var enemies := d._enemy_chars(side).filter(func(e): return not d.in_stasis(e.card))
+	var worth := func(x): return 0 if x.card.get("token", false) else int(x.card.get("attack", 0))
 	for e in effects:
+		if e.get("if_done", false):   # ("If you do, ...": nothing by itself, but one that costs a better character than it takes isn't worth it)
+			if str(e.get("do", "")) == "ko" and str(e.get("target", "")) == "ally" and not allies.is_empty() \
+					and allies.map(worth).min() >= maxi(0, 0 if enemies.is_empty() else enemies.map(worth).max()):
+				return false
+			continue
 		var what := str(e.get("do", ""))
 		match str(e.get("target", "")):
 			"ally", "allies":

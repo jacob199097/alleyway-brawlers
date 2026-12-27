@@ -78,6 +78,7 @@ const GAME_VERSION     = (() => { try { return require('../../shared/game_versio
 
 const engine = import('../../shared/duel/DuelState.js');
 const cpu = import('../../shared/duel/DuelAI.js');
+const cpuDecks = import('../../shared/cpuDecks.js');
 
 // ── Perspective and hidden information ──────────────────────────────────────
 
@@ -436,10 +437,10 @@ function createOnlineService(io, deps) {
     }
 
     function profileOf(seat) {
-        return { username: seat.profile.username, level: seat.profile.level, avatar_url: seat.profile.avatar_url, rank: seat.profile.rank || null,
+        return { username: seat.profile.username, level: seat.profile.level, avatar_url: seat.profile.avatar_url, banner: seat.profile.banner || null, chosen_clan: seat.profile.chosen_clan || null, rank: seat.profile.rank || null,
             clan: seat.profile.clan || null, clan_level: seat.profile.clan_level || null,
             title: seat.profile.title || null, card_back: seat.profile.card_back || null, vets: seat.vets || {}, vet_xp: seat.vetXp || {}, vet_kos: veterans.kosNow(seat.vetKos, seat.vet), anim: seat.anim || [], covers: seat.covers || {},
-            showcase: seat.profile.showcase || [], champion: seat.profile.champion || [], crew: seat.profile.crew || null, border_tier: seat.profile.border_tier || null,
+            showcase: seat.profile.showcase || [], showcase_looks: seat.profile.showcase_looks || {}, champion: seat.profile.champion || [], crew: seat.profile.crew || null, border_tier: seat.profile.border_tier || null,
             ...(seat.profile.bot ? { bot: true, subtitle: seat.profile.subtitle || 'CPU OPPONENT', ...(seat.profile.stars ? { stars: seat.profile.stars } : {}), ...(seat.ghost ? { ghost: true } : {}) } : {}) };   // (a CPU: who it is; a turf gang's stars; a player's ghost)
     }
 
@@ -473,22 +474,23 @@ function createOnlineService(io, deps) {
     /** Story Mode alone (shared/story.js): a chapter's foe on the other side of a 1v1 board. */
     async function startStory(me, { campaign, chapter, deck } = {}) {
         const { chapterFight, soloRules } = await import('../../shared/story.js');
-        const { bossSetup } = await import('../../shared/turf.js');
+        const { bossSetup, bossAnimated } = await import('../../shared/turf.js');
         const got = chapterFight(String(campaign ?? ''), Number(chapter), 'solo');
         if (!got || !deps.storyEntry) throw new Error("That mission isn't in the story.");
         const allowed = await deps.storyEntry(me, campaign, Number(chapter));
         if (allowed.error) throw new Error(allowed.error);
         const { boss, lv } = got;
         const mine = await storyEntry(me, campaign, deck);
-        const foe = { playerId: `cpu:${randomUUID()}`, bot: true, level: lv.ai, setup: { ...bossSetup(boss, lv), clan: boss.clan },
+        const setup = { ...bossSetup(boss, lv), clan: boss.clan };
+        const foe = { playerId: `cpu:${randomUUID()}`, bot: true, level: lv.ai, setup, anim: bossAnimated(boss, setup),   // (its main cards move)
             profile: { username: boss.name, level: 1, avatar_url: `card:${boss.portrait}`, bot: true, subtitle: boss.title || 'CPU OPPONENT' } };
         await startMatch(mine, foe, 'cpu_story', 'player', null, boss.arena, soloRules(boss, lv), null, got);
     }
 
-    /** The server CPU's seat: a clan's starter deck (shared/clans.js), each clan in turn for this player.
+    /** The server CPU's seat: one of a clan's decks (shared/cpuDecks.js), each clan in turn for this player.
      *  gang: a turf map fight's local gang (territory.gangOf): it plays under their name and picture, at its star rating. */
     async function cpuSeat(ranked, level, playerId, gang = null) {
-        const { cpuSetup } = await cpu;
+        const { cpuDeck } = await cpuDecks;
         const { pickableClans } = await import('../../shared/clans.js');
         const profile = { username: ranked ? 'RANKED CPU' : 'CPU', level: 1, avatar_url: 'cpu', bot: true, subtitle: 'CPU OPPONENT' };
         if (gang) {
@@ -500,7 +502,7 @@ function createOnlineService(io, deps) {
                 avatar_url: faces.length ? `card:${faces[gang.seed % faces.length]}` : 'cpu' });
         }
         return {
-            playerId: `cpu:${randomUUID()}`, bot: true, setup: cpuSetup(nextCpuClan(playerId, pickableClans().map(c => c.id))), level,
+            playerId: `cpu:${randomUUID()}`, bot: true, setup: cpuDeck(nextCpuClan(playerId, pickableClans().map(c => c.id))), level,
             profile, stars: gang?.stars || null,
         };
     }
@@ -964,12 +966,12 @@ function createOnlineService(io, deps) {
         try {
             const entry = await prepare(me);
             raid = await deps.beginRaid(me, String(target ?? ''));
-            // Their deck as it is now; one that can't be played (or a ghost at rest): their clan's starter in its place
+            // Their deck as it is now; one that can't be played (or a ghost at rest): one of their clan's in its place
             const own = raid.owner ? await prepare(raid.owner).catch(() => null) : null;
-            const { cpuSetup } = await cpu;
+            const { cpuDeck } = await cpuDecks;
             const by = `${raid.crew.name.toUpperCase()}  ·  PLAYED BY THE CPU`;
             await startMatch(entry, { playerId: `cpu:${randomUUID()}`, bot: true, level: ghosts.levelFor(entry.profile.level), raid,
-                ...(own ? { ghost: raid.owner, setup: own.setup } : { setup: cpuSetup(raid.clan) }),
+                ...(own ? { ghost: raid.owner, setup: own.setup } : { setup: cpuDeck(raid.clan) }),
                 profile: own ? { ...own.profile, username: `${own.profile.username}'s ghost`, bot: true, subtitle: by }
                     : { username: raid.name, level: raid.level || 1, avatar_url: raid.avatar || 'cpu', bot: true, subtitle: by, crew: raid.crew } }, 'cpu_crew');
             raid = null;
@@ -1334,7 +1336,7 @@ async function loadSetupFromDb(pool, playerId) {
 }
 
 async function loadProfileFromDb(pool, playerId) {
-    const { rows } = await pool.query('SELECT username, level, avatar_url, title, card_back, rank, border FROM players WHERE id = $1', [playerId]);
+    const { rows } = await pool.query('SELECT username, level, avatar_url, banner, chosen_clan, title, card_back, rank, border FROM players WHERE id = $1', [playerId]);
     if (!rows[0]) return { username: 'Player', level: 1, avatar_url: null };
     const { titleText } = require('../economy/achievements');
     const { border, ...p } = rows[0];
@@ -1342,7 +1344,8 @@ async function loadProfileFromDb(pool, playerId) {
         champion: await require('../economy/story').championsOf(playerId).catch(() => []),
         border_tier: await require('../economy/seasons').borderTier(playerId, border).catch(() => null),
         crew: await require('../economy/crews').badge(playerId).catch(() => null),
-        showcase: await require('../economy/showcase').get(playerId).catch(() => []) };
+        showcase: await require('../economy/showcase').get(playerId).catch(() => []),
+        showcase_looks: await require('../economy/showcase').looks(playerId).catch(() => ({})) };
 }
 
 /**

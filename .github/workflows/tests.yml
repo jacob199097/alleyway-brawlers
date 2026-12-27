@@ -55,6 +55,8 @@ jobs:
         run: node shared/duel/passives.test.mjs
       - name: The game's own copy of the starter decks (nearby play)
         run: node tools/make_starters.mjs --check
+      - name: The CPU opponents' decks (up to date, every card in one of them) and what moves on a boss's side
+        run: node tools/make_cpu_decks.mjs --check && node shared/cpuDecks.test.mjs
       - name: Free-for-all rules (3-4 players)
         run: node shared/duel/ffa.test.mjs
       - name: Deck searches and set Hustles
@@ -311,6 +313,8 @@ jobs:
         run: ~/godot/godot --headless --path godot --script res://tests/sim.gd
       - name: The attack forecast tells the truth (what it says against what the attack does)
         run: timeout 300 ~/godot/godot --headless --path godot --script res://tests/forecast_test.gd
+      - name: Both players see the same Play of the Match
+        run: timeout 300 ~/godot/godot --headless --path godot res://tests/play_test.tscn
       - name: The Daily Puzzles' answers win on the game's own rules too
         run: timeout 120 ~/godot/godot --headless --path godot res://tests/puzzle_test.tscn
       - name: Every script and shader compiles
@@ -331,6 +335,10 @@ jobs:
         run: timeout 120 ~/godot/godot --headless --path godot res://tests/holiday_test.tscn
       - name: Leaders' marks (only from attacks on the leader)
         run: timeout 300 ~/godot/godot --headless --fixed-fps 60 --path godot res://tests/leader_marks_test.tscn
+      - name: A card's looks (veteran borders, covers, animated) on the table, its preview and the big card
+        run: timeout 300 ~/godot/godot --headless --fixed-fps 60 --path godot res://tests/looks_test.tscn
+      - name: The Card Library's big card stays while the mouse is on its way to it
+        run: timeout 120 ~/godot/godot --headless --fixed-fps 60 --path godot res://tests/hover_test.tscn
       - name: Touch controls (Android)
         run: timeout 300 ~/godot/godot --headless --path godot res://tests/touch_smoke.tscn -- --touch
       - name: Touch controls on a 20:9 phone screen (no black bars)

@@ -16,6 +16,7 @@ extends Control
 
 const Pack3D := preload("res://scripts/ui/pack_3d.gd")     # (the pack in real foil; without its model, the flat one)
 const Totem := preload("res://scripts/duel/totem.gd")
+const ClipList := preload("res://scripts/ui/clip_list.gd")
 
 signal another(currency: String)
 signal closed
@@ -178,8 +179,7 @@ func _cat_in() -> void:
 	const SHEET := "res://assets/film/bg_pack_q.webp"
 	if Game.battery_saver() or not ResourceLoader.exists(SHEET):
 		return
-	var all = JSON.parse_string(FileAccess.get_file_as_string("res://data/clips.json"))
-	var known: Dictionary = all.get("bg_pack", {}) if all is Dictionary else {}
+	var known: Dictionary = ClipList.of("bg_pack")
 	var who: Array = known.get("stay", {}).get("who", [])
 	if who.is_empty() or who[0].get("acts", []).size() < 2:
 		return
@@ -195,7 +195,7 @@ func _cat_on_with(delta: float) -> void:
 			return
 		var sheet = ResourceLoader.load_threaded_get(_cat_sheet)
 		_cat_sheet = ""
-		if not sheet is Texture2D:
+		if not ClipList.fits(sheet, [_cat.on[0], _cat.on[1]]):
 			_cat = {}
 			return
 		_stage_mat.set_shader_parameter("cat", sheet)

@@ -5,6 +5,8 @@ extends Control
 ## colour, and the art tilts in 3D toward the mouse (Epic and Legendary cards shimmer with foil);
 ## a light runs round the border of Rare and better cards. CardTile.cascade() deals a grid in.
 
+const LOUD := preload("res://fonts/Bangers-Regular.ttf")
+
 signal pressed(tile: CardTile)
 signal zoomed(tile: CardTile)
 signal hovered(tile: CardTile)
@@ -17,6 +19,7 @@ var selected := false: set = set_selected   # outlined in gold (the Card Library
 var rest_rotation := 0.0: set = set_rest_rotation   # degrees: laid by hand on a table; it straightens on hover
 var kos := -1            # its knockouts, on a veteran's tag (ui/ko_tag.gd); -1: yours (Game.veterans)
 var veteran := 0         # its veteran tier (Game.veterans; UI.veteran_fx): set before it's added
+var fresh := false       # one you haven't looked at since you got it (Game.is_fresh): NEW! on it, until it's hovered (set before it's added)
 
 var _art: TextureRect
 var _name: Label
@@ -26,6 +29,7 @@ var _mat: ShaderMaterial
 var _tilt := Vector2.ZERO
 var _glow := 0.0          # 0..1: the hover glow
 var _sweep: Control       # Rare+: the light running round the border
+var _new: Control         # the NEW! on a fresh one
 
 ## A soft round dot (white, fading out): the sweep's streak is drawn with it, since textured rects
 ## batch into one draw call where circles each cost one (a grid of tiles redraws them every frame).
@@ -111,8 +115,12 @@ func _ready() -> void:
 		add_child(_sweep)
 		# (redrawn once a frame; asking for a redraw from inside its own draw would never end)
 		get_tree().process_frame.connect(_sweep.queue_redraw)
+	if fresh:
+		_mark_new()
 	mouse_entered.connect(func():
 		_hover = true
+		if _new:   # (rested on, not only passed over on the way to another)
+			UI.later(self, 0.16, func(): if _hover: _looked_at())
 		hovered.emit(self)
 		set_process(true)
 		Sfx.play("hover", randf_range(1.15, 1.3), -14.0)
@@ -224,10 +232,58 @@ func _gui_input(e: InputEvent) -> void:
 				var t := create_tween()
 				t.tween_property(self, "scale", Vector2.ONE * 1.1, 0.07)
 				t.tween_property(self, "scale", Vector2.ONE * (1.06 if _hover else 1.0), 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+				_looked_at()
 				pressed.emit(self)
 		elif e.button_index == MOUSE_BUTTON_RIGHT and e.pressed:
+			_looked_at()
 			zoomed.emit(self)
 			accept_event()
+
+
+## NEW! on a comic's burst, over the corner of its picture (clear of its cost, its name and the counts).
+func _mark_new() -> void:
+	var r := clampf(size.x * 0.2, 20.0, 40.0)
+	var tag := Control.new()
+	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tag.position = Vector2(size.x * 0.25, size.y * 0.255)
+	tag.rotation = -0.2
+	tag.draw.connect(func():
+		var spikes := func(grow: float) -> PackedVector2Array:
+			var pts := PackedVector2Array()
+			for i in 22:
+				var far := (r + grow) * (1.0 if i % 2 == 0 else 0.76) * (1.0 + 0.09 * sin(i * 2.4))
+				pts.append(Vector2.from_angle(TAU * i / 22.0) * far * Vector2(1.16, 0.80))
+			return pts
+		var shadow: PackedVector2Array = spikes.call(3.0)
+		for i in shadow.size():
+			shadow[i] += Vector2(3, 4)
+		tag.draw_colored_polygon(shadow, Color(0, 0, 0, 0.45))
+		tag.draw_colored_polygon(spikes.call(3.0), Color(0.05, 0.03, 0.02))
+		tag.draw_colored_polygon(spikes.call(0.0), Color("ffd23c"))
+		var pt := roundi(r * 0.72)
+		var wide := LOUD.get_string_size("NEW!", HORIZONTAL_ALIGNMENT_LEFT, -1, pt)
+		var at := Vector2(-wide.x / 2.0, (LOUD.get_ascent(pt) - LOUD.get_descent(pt)) / 2.0)
+		tag.draw_string_outline(LOUD, at, "NEW!", HORIZONTAL_ALIGNMENT_LEFT, -1, pt, maxi(3, pt / 6), Color(0.05, 0.03, 0.02))
+		tag.draw_string(LOUD, at, "NEW!", HORIZONTAL_ALIGNMENT_LEFT, -1, pt, Color("ff3b2f")))
+	add_child(tag)
+	_new = tag
+	var beat := tag.create_tween().set_loops()
+	beat.tween_property(tag, "scale", Vector2.ONE * 1.09, 0.45).set_trans(Tween.TRANS_SINE)
+	beat.tween_property(tag, "scale", Vector2.ONE, 0.45).set_trans(Tween.TRANS_SINE)
+
+
+## You've seen it: the NEW! comes off, for good.
+func _looked_at() -> void:
+	if _new == null:
+		return
+	var tag := _new
+	_new = null
+	fresh = false
+	Game.looked_at(str(card.get("art_url", card.get("id", ""))))
+	var t := tag.create_tween().set_parallel()
+	t.tween_property(tag, "scale", Vector2.ONE * 1.5, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	t.tween_property(tag, "modulate:a", 0.0, 0.18)
+	t.chain().tween_callback(tag.queue_free)
 
 
 func _draw() -> void:

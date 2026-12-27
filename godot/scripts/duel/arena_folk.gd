@@ -12,14 +12,12 @@ extends Node
 ## Only for show. (No class_name: a patch can't add one. Use preload.)
 
 const Watchers := preload("res://scripts/ui/watchers.gd")
-const CLIPS := "res://data/clips.json"
+const ClipList := preload("res://scripts/ui/clip_list.gd")
 const FOLK := preload("res://shaders/folk3d.gdshader")
 const GLOW := preload("res://shaders/lamp_glow3d.gdshader")
 const STEAM := preload("res://shaders/steam3d.gdshader")
 const LIGHTS := 4                    # of theirs that light the place up at once (film3d.gdshader has room for these and four blows)
 const CHEST := 1.15                  # where somebody's middle is, for a click
-
-static var _all := {}
 
 var lights: Array = []               # what they light now: [where, colour, how bright] (arena_3d.gd _burn_down)
 var mood := 0.0                      # 0 to 1: how hot the match is (they get up by themselves more often)
@@ -38,20 +36,13 @@ var _road := 0.0                     # when the road's clear again
 var _r := RandomNumberGenerator.new()
 
 
-static func about(reel: String) -> Dictionary:
-	if _all.is_empty() and FileAccess.file_exists(CLIPS):
-		var d = JSON.parse_string(FileAccess.get_file_as_string(CLIPS))
-		_all = d if d is Dictionary else {}
-	return _all.get(reel, {})
-
-
 ## Everybody in it, or nobody (null) if there's nothing that moves there. table: how it's seen (data/stage.json), sheet: where their pictures are.
 static func make(arena, table: Dictionary, sheet: String) -> Node:
 	var f := (load("res://scripts/duel/arena_folk.gd") as GDScript).new() as Node
 	f._arena = arena
 	f._r.randomize()
 	f._look(table)
-	var clips := about(arena._reel)
+	var clips := ClipList.of(arena._reel)
 	if not clips.is_empty() and ResourceLoader.exists(sheet):
 		f._gather(clips, [sheet, sheet.replace("_p.webp", "_q.webp")])
 	f._light_up()
@@ -76,11 +67,15 @@ func _look(table: Dictionary) -> void:
 func _gather(clips: Dictionary, sheets: Array) -> void:
 	_fps = float(clips.get("fps", 12))
 	_film = Vector2(clips.of[0], clips.of[1])
+	var pics: Array = []                            # their two sheets; null for one that isn't there, or is another version's
+	for i in 2:
+		var pic = load(sheets[i]) if ResourceLoader.exists(sheets[i]) else null
+		pics.append(pic if ClipList.fits(pic, clips.get(["sheet", "sheet2"][i])) else null)
 	var kinds := {}                                 # [which sheet, is it hidden by what's nearer] -> how many
 	for c in clips.clips:
 		var drives: bool = c.kind == "drive"
 		var on := int(c.get("on", 0))
-		if on == 1 and not ResourceLoader.exists(sheets[1]):
+		if pics[on] == null:
 			continue
 		var kind := [on, drives]
 		var n := int(kinds.get(kind, 0))
@@ -104,7 +99,7 @@ func _gather(clips: Dictionary, sheets: Array) -> void:
 	var made := {}
 	for kind in kinds:
 		var size: Array = clips.sheet2 if kind[0] == 1 else clips.sheet
-		made[kind] = [_pictures(kinds[kind], load(sheets[kind[0]]), kind[1], kind[0]), Vector2(size[0], size[1])]
+		made[kind] = [_pictures(kinds[kind], pics[kind[0]], kind[1], kind[0]), Vector2(size[0], size[1])]
 	for w in _who:
 		w.many = made[w.of][0]
 		w.sheet = made[w.of][1]

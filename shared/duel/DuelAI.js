@@ -100,7 +100,12 @@ function hustleUseful(d, side, c) {
     const foes = d.foesOf(side);
     const allies = d.characters(side).filter(e => !d.inStasis(e.card));
     const enemies = foes.flatMap(f => d.characters(f)).filter(e => !d.inStasis(e.card));
+    const worth = (x) => (x.card.token ? 0 : Math.trunc(Number(x.card.attack) || 0));
     for (const e of effects) {
+        if (e.if_done) {   // ("If you do, ...": nothing by itself, but one that costs a better character than it takes isn't worth it)
+            if (e.do === 'ko' && e.target === 'ally' && allies.length && Math.min(...allies.map(worth)) >= Math.max(0, ...enemies.map(worth))) return false;
+            continue;
+        }
         const what = String(e.do ?? '');
         switch (String(e.target ?? '')) {
             case 'ally': case 'allies':

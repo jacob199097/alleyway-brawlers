@@ -9,7 +9,8 @@ const CrewBadge := preload("res://scripts/ui/crew_badge.gd")
 const DeckRecord := preload("res://scripts/ui/deck_record.gd")
 const GhostLook := preload("res://scripts/ui/ghost_look.gd")
 const Seasons := preload("res://scripts/ui/seasons.gd")
-const Entrance := preload("res://scripts/duel/clan_entrance.gd")
+const Banner := preload("res://scripts/ui/player_banner.gd")
+const PlatePicker := preload("res://scripts/ui/plate_picker.gd")
 
 const CARD_W := 700.0     # the player card, on the left
 const RX := 820.0         # where the pages on the right begin, how wide they are, and between one thing and the next
@@ -23,6 +24,7 @@ var _p := {}          # the profile shown
 var _views := {}       # tab -> its Control (built when first opened)
 var _tabs := {}
 var _case_at := Rect2()    # where the showcase stands
+var _looks := {}           # (how the showcase's cards are shown: {id: {anim, cover}}, the server's word)
 var _covers := {}          # (a friend's profile: the variant covers their cards wear)
 
 
@@ -98,6 +100,7 @@ func _render(p: Dictionary) -> void:
 	else:
 		var shown: Array = p.get("showcase", []) if p.get("showcase") is Array else []
 		_covers = p.get("covers", {}) if p.get("covers") is Dictionary else {}
+		_looks = p.get("showcase_looks", {}) if p.get("showcase_looks") is Dictionary else {}
 		if shown.is_empty():
 			_friend_cards(stats_view, p.get("best_cards", []) if p.get("best_cards") is Array else [])
 		else:
@@ -127,7 +130,9 @@ func _player_card(p: Dictionary, col: Color) -> void:
 	top.custom_minimum_size = Vector2(0, tall + face * 0.22)
 	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	left.add_child(top)
-	top.add_child(_banner(p, col, Vector2(CARD_W - 3.0, tall)))
+	var banner := Banner.make(p, col, Vector2(CARD_W - 3.0, tall))   # (their background; "none": the panel as it is)
+	banner.position = Vector2(-12.5, -6.5)   # (out to the panel's edge)
+	top.add_child(banner)
 	var av := UI.texture_rect(UI.avatar(p.get("avatar_url")), Vector2(face, face), true)
 	UI.season_border(av, p.get("border_tier"), face)   # (a season border: economy/seasons.js)
 	var frame := PanelContainer.new()
@@ -196,47 +201,12 @@ func _player_card(p: Dictionary, col: Color) -> void:
 		var does := HBoxContainer.new()
 		does.alignment = BoxContainer.ALIGNMENT_CENTER
 		does.add_theme_constant_override("separation", 14)
-		does.add_child(UI.button("CHANGE LOOK  ·  ACHIEVEMENTS", func(): Game.go("achievements"), Vector2(380, 52), UI.GOLD))
-		does.add_child(UI.button("🏆  LEADERBOARD", func(): Game.go("leaderboard"), Vector2(250, 52), UI.GOLD))
+		does.add_child(UI.button("CUSTOMIZE", func(): PlatePicker.open(self, func(): Game.go("profile")), Vector2(200, 52), UI.GOLD))
+		does.add_child(UI.button("ACHIEVEMENTS", func(): Game.go("achievements"), Vector2(210, 52), UI.GOLD))
+		does.add_child(UI.button("🏆  LEADERBOARD", func(): Game.go("leaderboard"), Vector2(230, 52), UI.GOLD))
 		left.add_child(does)
 	UI.fit(card, UI.frame().y - card.position.y - 92.0)   # (above BACK)
 	UI.stagger(left.get_children().slice(1), 0.12, 0.05)
-
-
-## The top of the player card: the card their picture is from, printed in their clan's ink (ghost.gdshader), coming apart into dots
-## where the rest of the card begins.
-func _banner(p: Dictionary, col: Color, size_: Vector2) -> Control:
-	var id := UI.avatar_source(p.get("avatar_url"))
-	var art: Texture2D = CardDB.art(id) if not CardDB.get_card(id).is_empty() else null
-	if art == null:   # (a picture of its own, or none yet: their clan's leader, else any)
-		var clan := str(p.get("chosen_clan", ""))
-		id = UI._avatar_card(func(c): return c.get("cardType") == "leader" and (clan == "" or c.get("clan") == clan))
-		art = CardDB.art(id) if id != "" else null
-	var c := Control.new()
-	c.position = Vector2(-12.5, -6.5)   # (out to the panel's edge)
-	c.size = size_
-	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	if art == null:
-		return c
-	var s := art.get_size()
-	var framed: Dictionary = Entrance.picture(CardDB.get_card(id))   # (its picture, and where the face is in it)
-	var window: Rect2 = framed.get("window", Rect2(Vector2(0.062, 0.127) * s, Vector2(0.876, 0.432) * s))
-	var face: Array = framed.get("face", [])
-	var from := Rect2(window.position, Vector2(window.size.x, window.size.x * size_.y / size_.x))
-	from.position.y += clampf(window.size.y * (float(face[1]) if face.size() == 3 else 0.3) - from.size.y * 0.36, 0.0, maxf(0.0, window.size.y - from.size.y))
-	var m := ShaderMaterial.new()
-	m.shader = preload("res://shaders/ghost.gdshader")
-	for k in {"size": size_, "here": 0.86, "calm": 1.0, "dots": 9.0, "fade": 0.42, "ink": Color(col.darkened(0.93), 1.0), "mid": Color(col.darkened(0.42), 1.0), "lit": Color(col.lightened(0.62), 1.0)}:
-		m.set_shader_parameter(k, {"size": size_, "here": 0.86, "calm": 1.0, "dots": 9.0, "fade": 0.42, "ink": Color(col.darkened(0.93), 1.0), "mid": Color(col.darkened(0.42), 1.0), "lit": Color(col.lightened(0.62), 1.0)}[k])
-	c.material = m
-	c.draw.connect(func():
-		var cut := 14.0   # (the panel's cut corner)
-		var pts := PackedVector2Array([Vector2(cut, 0), Vector2(size_.x - 3.0, 0), Vector2(size_.x, 3.0), size_, Vector2(0, size_.y), Vector2(0, cut)])
-		var uvs := PackedVector2Array()
-		for q in pts:
-			uvs.append((from.position + q / size_ * from.size) / s)
-		c.draw_polygon(pts, PackedColorArray([Color.WHITE]), uvs, art))
-	return c
 
 
 ## A line of the player card: a picture, what it is, a few words, and a bar when there's somewhere to get to (far: 0 to 1; -1: none).
@@ -593,6 +563,7 @@ func _ghost_panel(g: Dictionary) -> Control:
 ## Your showcase: the three cards you picked to show off (backend/economy/showcase.js), in a lit case.
 ## Friends see it on your profile, and opponents see it under your leader in the match intro. EDIT picks them.
 func _showcase(parent: Control) -> void:
+	_looks = Game.player.get("showcase_looks", {}) if Game.player.get("showcase_looks") is Dictionary else {}
 	_showcase_row(parent, Game.player.get("showcase", []) if Game.player.get("showcase") is Array else [], "YOUR SHOWCASE", true)
 
 
@@ -604,8 +575,8 @@ func _showcase_row(parent: Control, ids: Array, heading: String, mine: bool) -> 
 		var at := _case_slot(i)
 		var c := CardDB.get_card(str(ids[i])) if i < ids.size() else {}
 		if not c.is_empty():
-			if not mine:
-				c = c.merged({"cover": str(_covers.get(str(ids[i]), ""))})
+			c = c.duplicate() if mine else c.merged({"cover": str(_covers.get(str(ids[i]), "")), "anim": false}, true)
+			UI.show_as(c, _looks.get(str(ids[i])))
 			var t := CardTile.make(c, at.size)
 			t.position = at.position
 			t.zoomed.connect(func(tt): UI.card_zoom(self, tt.card))
@@ -686,6 +657,12 @@ func _pick_showcase(old_box: Control) -> void:
 		cards.append(c)
 	cards.sort_custom(func(a, b): return int(a.get("rarity", 1)) > int(b.get("rarity", 1)) if int(a.get("rarity", 1)) != int(b.get("rarity", 1)) else str(a.get("name", "")) < str(b.get("name", "")))
 	var picked: Array = (Game.player.get("showcase", []) as Array).duplicate() if Game.player.get("showcase") is Array else []
+	if Game.variants.is_empty() or Game.animated.is_empty():
+		await Game.load_looks()
+	var looks: Dictionary = (Game.player.showcase_looks as Dictionary).duplicate(true) if Game.player.get("showcase_looks") is Dictionary else {}
+	for id in picked.duplicate():
+		if CardDB.get_card(str(id)).is_empty():
+			picked.erase(id)
 	var veil := ColorRect.new()
 	veil.color = Color(0, 0, 0, 0.8)
 	veil.size = UI.frame()
@@ -699,26 +676,37 @@ func _pick_showcase(old_box: Control) -> void:
 	col.add_theme_constant_override("separation", 14)
 	p.add_child(col)
 	col.add_child(UI.panel_title("YOUR SHOWCASE", 40, UI.GOLD, 520.0))
-	var sub := UI.label("Pick up to three cards to show off: friends see them on your profile, and opponents see them under your leader as a match begins.", 20, UI.MUTED)
+	var sub := UI.label("Pick up to three cards to show off, animated or in any cover you own: friends see them on your profile, and opponents see them under your leader as a match begins.", 20, UI.MUTED)
 	sub.autowrap_mode = TextServer.AUTOWRAP_WORD
 	sub.custom_minimum_size = Vector2(1440, 0)
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(sub)
+	# The three places: each card as it'll be seen, and how it's shown
+	var places := HBoxContainer.new()
+	places.add_theme_constant_override("separation", 18)
+	places.alignment = BoxContainer.ALIGNMENT_CENTER
+	places.custom_minimum_size = Vector2(1440, 196)
+	col.add_child(places)
 	var search := LineEdit.new()
 	search.placeholder_text = "Search your cards"
 	search.custom_minimum_size = Vector2(500, 46)
 	search.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	col.add_child(search)
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(1440, UI.low(600, 450))
+	scroll.custom_minimum_size = Vector2(1440, UI.low(420, 262))
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	col.add_child(scroll)
 	var grid := GridContainer.new()
 	grid.columns = 11
 	grid.add_theme_constant_override("h_separation", 12)
 	grid.add_theme_constant_override("v_separation", 12)
-	scroll.add_child(grid)
+	var pad := MarginContainer.new()   # (room for the first row's stars)
+	pad.add_theme_constant_override("margin_top", 12)
+	pad.add_theme_constant_override("margin_left", 6)
+	pad.add_child(grid)
+	scroll.add_child(pad)
 	var tiles := {}
+	var again: Array[Callable] = []   # (what shows the picks again: mark itself)
 	var mark := func():
 		for id in tiles:
 			var t: CardTile = tiles[id]
@@ -726,6 +714,10 @@ func _pick_showcase(old_box: Control) -> void:
 			t.selected = n >= 0
 			t.badge = str(n + 1) if n >= 0 else ""
 			t.refresh()
+		for x in places.get_children():
+			x.queue_free()
+		for i in 3:
+			places.add_child(_place(str(picked[i]) if i < picked.size() else "", looks, func(): again[0].call()))
 	for c in cards:
 		var t := CardTile.make(c, Vector2(118, 167))
 		var id := str(c.get("id", ""))
@@ -742,6 +734,7 @@ func _pick_showcase(old_box: Control) -> void:
 		t.zoomed.connect(func(tt): UI.card_zoom(self, tt.card))
 		grid.add_child(t)
 		tiles[id] = t
+	again.append(mark)
 	mark.call()
 	search.text_changed.connect(func(q: String):
 		for id in tiles:
@@ -752,11 +745,12 @@ func _pick_showcase(old_box: Control) -> void:
 	col.add_child(row)
 	row.add_child(UI.button("CANCEL", func(): UI.pop_close(veil, p), Vector2(220, 56)))
 	row.add_child(UI.button("SAVE", func():
-		var s := await Api.request("PUT", "/api/profile/showcase", {"cards": picked})
+		var s := await Api.request("PUT", "/api/profile/showcase", {"cards": picked, "looks": looks})
 		if not s.ok:
 			UI.toast(self, str(s.get("error", "That couldn't be saved.")), UI.RED)
 			return
 		Game.player["showcase"] = s.data.get("showcase", picked) if s.data is Dictionary else picked
+		Game.player["showcase_looks"] = s.data.get("showcase_looks", looks) if s.data is Dictionary else looks
 		UI.pop_close(veil, p)
 		if is_instance_valid(old_box):
 			var case: Node = old_box
@@ -769,6 +763,64 @@ func _pick_showcase(old_box: Control) -> void:
 				_showcase(parent)
 		UI.toast(self, "Showcase saved.", UI.GOLD), Vector2(220, 56), UI.GOLD))
 	UI.pop_open(p, veil)
+
+
+## One of the picker's three places: the card as it'll be seen, and what it's shown as (looks[id]: {anim, cover}): animated
+## or still, and in which of the covers you have. redo: something was changed.
+func _place(id: String, looks: Dictionary, redo: Callable) -> Control:
+	var box := UI.panel(Color(UI.GOLD, 0.5 if id != "" else 0.2), Color(0.06, 0.05, 0.1, 0.9))
+	box.custom_minimum_size = Vector2(468, 196)
+	var hold := Control.new()
+	hold.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(hold)
+	if id == "":
+		var empty := UI.label("EMPTY\nPick a card below", 20, UI.MUTED, true)
+		empty.size = Vector2(440, 176)
+		empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		empty.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		hold.add_child(empty)
+		return box
+	var c := CardDB.get_card(id).duplicate()
+	var anims: bool = Game.animated.has(id)
+	var covers: Array[String] = [""]
+	for o in Game.variants.get("owned", []):
+		if o is Dictionary and str(o.get("card", "")) == id and not covers.has(str(o.get("style", ""))):
+			covers.append(str(o.style))
+	if not (looks.get(id) is Dictionary):   # (until something else is picked: as your copy looks)
+		looks[id] = {"anim": anims, "cover": Game.cover_of(c)}
+	var look: Dictionary = looks[id]
+	if not covers.has(str(look.get("cover", ""))):
+		look.cover = Game.cover_of(c)
+	UI.show_as(c, {"anim": anims and bool(look.get("anim", true)), "cover": look.get("cover", "")})
+	var t := CardTile.make(c, Vector2(122, 172))
+	t.zoomed.connect(func(tt): UI.card_zoom(self, tt.card))
+	t.pressed.connect(func(tt): UI.card_zoom(self, tt.card))
+	hold.add_child(t)
+	var who := UI.label(str(c.get("name", "?")).to_upper(), 22, UI.rarity_color(c.get("rarity")), true)
+	who.position = Vector2(140, 0)
+	who.size = Vector2(300, 30)
+	who.clip_text = true
+	who.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	hold.add_child(who)
+	var moves := UI.button(("ANIMATED" if look.get("anim", true) else "STILL") if anims else "NOT ANIMATED YET", func():
+		look.anim = not bool(look.get("anim", true))
+		Sfx.play("click")
+		redo.call(), Vector2(300, 54), UI.PURPLE if anims and look.get("anim", true) else UI.STEEL)
+	moves.position = Vector2(140, 42)
+	moves.disabled = not anims
+	moves.tooltip_text = "Shown moving, or still" if anims else "You don't own this card's animated version: craft or buy it, and it can be shown moving"
+	hold.add_child(moves)
+	var style := str(look.get("cover", ""))
+	var name_of := str(UI.CoverLook.data().get("styles", {}).get(style, {}).get("name", "OWN PICTURE")).to_upper() if style != "" else "OWN PICTURE"
+	var cover := UI.button(name_of if covers.size() > 1 else "NO COVERS YET", func():
+		look.cover = covers[(covers.find(style) + 1) % covers.size()]
+		Sfx.play("click")
+		redo.call(), Vector2(300, 54), UI.GOLD if style != "" else UI.STEEL)
+	cover.position = Vector2(140, 108)
+	cover.disabled = covers.size() < 2
+	cover.tooltip_text = "The next of your covers for it (%d of %d)" % [covers.find(style) + 1, covers.size()] if covers.size() > 1 else "You have no variant cover for this card: the shop sells them, and mastery and achievements give free ones"
+	hold.add_child(cover)
+	return box
 
 
 ## A friend's best cards, in the case: the ones they've played most and won most with (card XP), with their records.

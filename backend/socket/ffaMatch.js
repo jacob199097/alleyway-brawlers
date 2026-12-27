@@ -53,6 +53,7 @@ const SEATS = ['p1', 'p2', 'p3', 'p4'];
 
 const engine = import('../../shared/duel/DuelState.js');
 const cpu = import('../../shared/duel/DuelAI.js');
+const cpuDecks = import('../../shared/cpuDecks.js');
 
 // ── Perspective ─────────────────────────────────────────────────────────────
 
@@ -128,7 +129,7 @@ function createFfaService(io, deps) {
 
     function profileOf(e) {
         const p = e.profile || {};
-        return { username: p.username, level: p.level, avatar_url: p.avatar_url, title: p.title || null,
+        return { username: p.username, level: p.level, avatar_url: p.avatar_url, banner: p.banner || null, chosen_clan: p.chosen_clan || null, title: p.title || null,
             card_back: p.card_back || null, cpu: !!e.bot, border_tier: p.border_tier || null };
     }
 
@@ -176,11 +177,12 @@ function createFfaService(io, deps) {
         closeLobby(l);
         const entries = l.players.map(p => p.entry);
         for (const e of entries) inLobby.delete(e.playerId);
-        const { cpuSetup, randomCpuClan } = await cpu;
+        const { randomCpuClan } = await cpu;
+        const { cpuDeck } = await cpuDecks;
         let n = 0;
         while (entries.length < Math.min(MAX_PLAYERS, Math.max(MIN_PLAYERS, deps.fillTo ?? MAX_PLAYERS))) {
             n += 1;
-            entries.push({ playerId: `cpu:${randomUUID()}`, bot: true, level: 'normal', setup: cpuSetup(randomCpuClan()),
+            entries.push({ playerId: `cpu:${randomUUID()}`, bot: true, level: 'normal', setup: cpuDeck(randomCpuClan()),
                 profile: { username: `CPU ${n}`, level: 1, avatar_url: 'cpu' } });
         }
         await startMatch(shuffle(entries));

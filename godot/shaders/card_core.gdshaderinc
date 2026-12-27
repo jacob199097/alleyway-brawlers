@@ -16,7 +16,7 @@ uniform float flash = 0.0;     // white hit-flash
 uniform float shine = 0.0;        // Rare and up: a soft glint sweeps across the card every few seconds
 uniform float shine_seed = 0.0;   // 0..1, so cards don't all glint at once
 uniform float sparkle = 0.0;      // Legendary: a few faint twinkles, all the time
-uniform float calm = 0.0;         // Photosensitive mode (UI.rarity_fx): no glints, twinkles or sweeping shine
+uniform float calm = 0.0;         // Photosensitive mode (UI.rarity_fx): no glints, twinkles or sweeping shine; animated art moves slower, without a flash or a flicker
 // A veteran card (scripts/ui/veteran_look.gd): its clan's metalwork round it (tools/blender/render_veterans.py), 1 bronze, 2 steel, 3 gold.
 // Only a border: its picture is left alone.
 uniform float veteran = 0.0;
@@ -259,6 +259,10 @@ vec4 inked(float h, float pal) {
 // A light that comes and goes: how bright a sprite is right now (what it throws on the picture)
 float live_glow(int i, float t) {
 	float k = live_sb[i].x, sd = live_sb[i].z;
+	if (calm > 0.5) {   // (Photosensitive mode: every light breathes slowly, what would flash glows softly)
+		if ((k > 0.5 && k < 1.5) || (k > 2.5 && k < 3.5) || k > 9.5 && k < 10.5) return 0.0;
+		return ((k > 1.5 && k < 2.5) || (k > 3.5 && k < 5.5) || (k > 8.5 && k < 9.5) ? 0.5 : 0.8) + 0.12 * sin(t * 1.6 + sd * 6.0);
+	}
 	if (k < 0.5 || k > 10.5) return 0.8 + 0.2 * sin(t * 11.0 + sd * 9.0) * sin(t * 6.3) + 0.2 * (vnoise(vec2(t * 7.0, sd * 31.0)) - 0.5);
 	if (k < 1.5 || (k > 2.5 && k < 3.5)) return 0.0;
 	if (k < 2.5) { float u = mod(t + sd * 5.0, 5.0); return 1.6 * exp(-u * 3.0) * min(1.0, u * 24.0); }   // burst
@@ -307,7 +311,7 @@ void fragment() {
 	vec4 col = textureGrad(TEXTURE, uv + 0.5, cdx * 0.71, cdy * 0.71);   // (a touch sharper than the graphics card would have it: cards are drawn small)
 #ifdef LIVE
 	{
-		float t = TIME + shine_seed * 20.0;
+		float t = TIME * (1.0 - 0.45 * calm) + shine_seed * 20.0;   // (Photosensitive mode: gentler)
 		vec2 span = art_rect.zw - art_rect.xy;
 		vec2 q = (uv - art_rect.xy) / span;      // 0..1 in the art window
 		float wh = span.x / (span.y * aspect);   // the window's width over its height
@@ -364,17 +368,17 @@ void fragment() {
 				way = normalize(way + vec2(0.0001));
 				vec2 side = vec2(-way.y, way.x);
 				float al = dot(pa, way), ac = dot(pa, side);
-				float lean = vnoise(vec2(ac * 8.0, al * 5.0 - t * 2.3)) - 0.5, lick = vnoise(vec2(ac * 21.0 + 5.0, al * 12.0 - t * 5.4)) - 0.5;
+				float lean = vnoise(vec2(ac * 8.0, al * 5.0 - t * 2.3)) - 0.5, lick = (vnoise(vec2(ac * 21.0 + 5.0, al * 12.0 - t * (5.4 - 2.4 * calm))) - 0.5) * (1.0 - 0.6 * calm);
 				float tall = vnoise(vec2(ac * 13.0 + 11.0, al * 6.5 - t * 3.9)) - 0.5;
-				vec2 go = (side * (lean * 0.070 + lick * 0.032) + way * (tall * 0.105 + lick * 0.02)) * amp / vec2(wh, 1.0);
+				vec2 go = (side * (lean * 0.070 + lick * 0.032) + way * (tall * 0.105 + lick * 0.02)) * amp * (1.0 - 0.35 * calm) / vec2(wh, 1.0);
 				float dn = dep(at - go);
 				go *= smoothstep(-0.14, -0.05, dn - hitd);   // (nothing near is carried off by a fire behind it)
 				src = at - go;
 				seen = 1.0 - smoothstep(0.07, 0.13, dn - hitd);   // (nor carried into it)
-				heat = smoothstep(0.03, 0.30, amp) * (vnoise(vec2(ac * 7.0 + 3.0, al * 4.0 - t * 3.2)) * 0.9 - 0.36);
+				heat = smoothstep(0.03, 0.30, amp) * (vnoise(vec2(ac * 7.0 + 3.0, al * 4.0 - t * 3.2)) * 0.9 - 0.36) * (1.0 - 0.65 * calm);
 			}
 			for (int i = 0; i < live_n; i++) {   // (a burst's wave runs through what's behind)
-				if (live_sb[i].x < 1.5 || live_sb[i].x > 2.5) continue;
+				if (live_sb[i].x < 1.5 || live_sb[i].x > 2.5 || calm > 0.5) continue;
 				vec4 sa = live_sa[i];
 				float u = mod(t + live_sb[i].z * 5.0, 5.0);
 				if (u > 1.2) continue;
@@ -406,10 +410,10 @@ void fragment() {
 					vec2 lick = (vec2(vnoise(at * vec2(24.0, 13.0) - run * 9.0), vnoise(at * vec2(17.0, 21.0) - run * 9.0 + 7.0)) - 0.5);
 					if (kind > 4.5 && kind < 5.5) {
 						float w1 = sin(at.y * 60.0 + t * 2.4 + lick.x * 5.0), w2 = sin(at.x * 34.0 - t * 1.7 + lick.y * 6.0);
-						pic = mix(pic, zone_at(TEXTURE, at + vec2(w1, w2 * 0.6) * 0.0055 * zb.y, lod, zc.w), box * m);
-						pic += pic * smoothstep(0.75, 1.0, w1 * w2) * 0.55 * box * m;
+						pic = mix(pic, zone_at(TEXTURE, at + vec2(w1, w2 * 0.6) * 0.0055 * zb.y * (1.0 - 0.45 * calm), lod, zc.w), box * m);
+						pic += pic * smoothstep(0.75, 1.0, w1 * w2) * (0.55 - 0.45 * calm) * box * m;
 					} else {
-						float p1 = fract(t * 0.55 + vnoise(at * 5.0) * 0.7), p2 = fract(p1 + 0.5);
+						float p1 = fract(t * (0.55 - 0.2 * calm) + vnoise(at * 5.0) * 0.7), p2 = fract(p1 + 0.5);
 						vec2 d1 = dir * (p1 - 0.5) * 0.10 + lick * 0.016, d2 = dir * (p2 - 0.5) * 0.10 + lick.yx * 0.016;
 						vec3 a1 = zone_at(TEXTURE, at - d1, lod, zc.w), a2 = zone_at(TEXTURE, at - d2, lod, zc.w);
 						vec3 fl = mix(a1, a2, abs(p1 * 2.0 - 1.0));
@@ -417,12 +421,12 @@ void fragment() {
 						pic = mix(pic, fl, box * m);
 					}
 				} else if (kind < 2.5) {   // spin: a wheel, a fan, a galaxy, turning in its own ellipse
-					float a2 = t * zb.y, c2 = cos(a2), s2 = sin(a2);
+					float a2 = t * (calm > 0.5 ? clamp(zb.y, -0.8, 0.8) : zb.y), c2 = cos(a2), s2 = sin(a2);
 					vec2 r = mat2(vec2(c2, s2), vec2(-s2, c2)) * e;
 					float m = zb.w < 0.5 ? 1.0 : zone_mask(zb.w, raw, zc.rgb);
 					pic = mix(pic, zone_at(TEXTURE, za.xy + r * za.zw, lod, zc.w), (1.0 - smoothstep(0.93, 1.0, length(e))) * m * (zc.w > 0.5 ? box : 1.0));
 				} else if (kind < 3.5) {   // scroll: reels and screens rolling round
-					vec2 r = fract((at - za.xy) / za.zw * 0.5 + 0.5 + zb.yz * t);
+					vec2 r = fract((at - za.xy) / za.zw * 0.5 + 0.5 + zb.yz * t * (1.0 - 0.6 * calm));
 					pic = mix(pic, zone_at(TEXTURE, za.xy + (r - 0.5) * 2.0 * za.zw, lod, zc.w), box);
 				} else if (kind < 4.5) {   // sway: cloth, hair, chains, held at one end (y: -1 the top, 1 the bottom, 0 neither)
 					float hold = zb.z < -0.5 ? clamp(e.y * 0.5 + 0.5, 0.0, 1.0) : zb.z > 0.5 ? clamp(0.5 - e.y * 0.5, 0.0, 1.0) : 1.0;
@@ -432,7 +436,7 @@ void fragment() {
 				} else {   // hum: lights throb, and now and then one stutters (y 1: steady breathing only)
 					float g = max(glowness(raw), zone_mask(zb.w, raw, zc.rgb) * step(0.5, zb.w));
 					float th = 0.5 + 0.5 * sin(t * (2.0 + zb.z) + za.x * 40.0);
-					float stut = zb.z > 0.5 ? 0.0 : step(0.93, hash21(vec2(floor(t * 8.0), za.x * 77.0 + za.y * 13.0)));
+					float stut = zb.z > 0.5 || calm > 0.5 ? 0.0 : step(0.93, hash21(vec2(floor(t * 8.0), za.x * 77.0 + za.y * 13.0)));
 					pic += pic * g * box * zb.y * (0.6 * th * (1.0 - 0.6 * dot(pic, vec3(0.333))) - 0.7 * stut);
 				}
 			}
@@ -474,12 +478,17 @@ void fragment() {
 			if (sc.w > 0.5) d.x = -d.x;
 			float shown = (sc.x > 0.5 ? mix(near_win, 1.0, win) : win) * (sc.y > 0.5 ? step(hitd, z + 0.05) : 1.0);
 			if (shown <= 0.0) continue;
-			float k = sb.x, ts = t + sb.z * 7.3;
+			float k = sb.x, ts = t * (1.0 - 0.3 * calm) + sb.z * 7.3;
 			vec2 cq = vec2(d.x / 0.8 + 0.5, 1.0 + d.y);      // in its frame (128 x 160)
 			float g = live_glow(i, t);
 			vec4 add = vec4(0.0);
 			float fl_ = clamp(log2(px * wh / hgt * 160.0) - 0.4, 0.0, 3.0);
 			int p = int(sb.w + 0.5) * 5;
+			if (calm > 0.5 && ((k > 1.5 && k < 2.5) || (k > 3.5 && k < 4.5) || (k > 8.5 && k < 9.5))) {   // (Photosensitive mode: an explosion, lightning or a gun's flash is a soft light)
+				d.y += 0.35;
+				col.rgb += live_pal[p + 2] * exp(-dot(d, d) * 5.0) * 0.34 * g * shown * sc.z * (1.0 - 0.8 * clamp(col.rgb, 0.0, 1.0));
+				continue;
+			}
 			if (k > 10.5) {   // flame: the painting's own, burning above: only the air round it glows
 				d.y += 0.35;
 				col.rgb += live_pal[p + 2] * exp(-dot(d, d) * 7.0) * 0.17 * g * shown * sc.z * (1.0 - 0.8 * clamp(col.rgb, 0.0, 1.0));
@@ -527,7 +536,7 @@ void fragment() {
 				continue;
 			} else if (k < 3.5) {   // splash: water thrown up
 				vec2 s1 = fx_once(3.0, cq, mod(ts, 2.6), 30.0, fl_);
-				add = vec4(mix(live_pal[p + 2], live_pal[p + 4], smoothstep(0.1, 0.6, s1.g)) * mix(clamp(art_at(TEXTURE, clamp(q, vec2(0.0), vec2(1.0)), 5.0) * 2.4, 0.0, 1.0), vec3(1.0), 0.5), clamp(s1.r * 1.15, 0.0, 0.92));
+				add = vec4(mix(live_pal[p + 2], live_pal[p + 4], smoothstep(0.1, 0.6, s1.g)) * mix(clamp(art_at(TEXTURE, clamp(q, vec2(0.0), vec2(1.0)), 5.0) * 2.4, 0.0, 1.0), vec3(1.0), 0.5), clamp(s1.r * 1.15, 0.0, 0.92) * (1.0 - 0.6 * calm));
 			} else if (k < 4.5) {   // bolt: it strikes, flickers out, and another finds another way
 				float slot = floor((t + sb.z * 3.0) / 1.9), u = mod(t + sb.z * 3.0, 1.9);
 				if (u < 0.34 && hash21(vec2(slot, sb.z)) >= 0.25 && abs(cq.x - 0.5) < 0.5 && cq.y > 0.0 && cq.y < 1.0) {
@@ -537,7 +546,7 @@ void fragment() {
 				}
 			} else if (k < 5.5) {   // sparks
 				vec2 s1 = fx_at(5.0, cq, ts * 1.25, fl_);
-				add = vec4(mix(live_pal[p + 2], live_pal[p + 4], s1.g), clamp(s1.r * 1.5, 0.0, 1.0));
+				add = vec4(mix(live_pal[p + 2], live_pal[p + 4], s1.g), clamp(s1.r * 1.5, 0.0, 1.0) * (1.0 - 0.5 * calm));
 			} else if (k < 6.5) {   // lamp: only its light
 				col.rgb += live_pal[p + 2] * exp(-dot(d, d) * 5.0) * 0.34 * g * shown * sc.z * (1.0 - 0.8 * clamp(col.rgb, 0.0, 1.0));
 				continue;
@@ -577,7 +586,7 @@ void fragment() {
 				if (u < 1.0) {   // (light: a thin front, a glow behind it, broken here and there)
 					float past = r - u * 0.95, br = 0.55 + 0.6 * vnoise(d / max(r, 0.001) * 3.4 + floor(ts / 3.2) * 2.7);
 					float w = exp(-past * past * 1500.0) * 0.8 + smoothstep(0.02, -0.01, past) * smoothstep(-0.26, 0.0, past) * 0.34;
-					col.rgb += mix(live_pal[p + 2], live_pal[p + 3], 0.45) * w * br * (1.0 - u) * smoothstep(0.0, 0.12, u) * 0.9 * shown * sc.z * (1.0 - 0.6 * clamp(col.rgb, 0.0, 1.0));
+					col.rgb += mix(live_pal[p + 2], live_pal[p + 3], 0.45) * w * br * (1.0 - u) * smoothstep(0.0, 0.12, u) * (0.9 - 0.65 * calm) * shown * sc.z * (1.0 - 0.6 * clamp(col.rgb, 0.0, 1.0));
 				}
 				continue;
 			}
@@ -605,7 +614,7 @@ void fragment() {
 					if (seen <= 0.0) continue;
 				}
 				float row = hash21(cell + 6.0) < 0.5 ? live_drop.x : live_drop.y;
-				float fr = floor(mod(t * (7.0 + 6.0 * hash21(cell + 1.0)) + r * 160.0, 16.0));
+				float fr = floor(mod(t * (7.0 + 6.0 * hash21(cell + 1.0)) * (1.0 - 0.6 * calm) + r * 160.0, 16.0));
 				vec4 pc = textureLod(live_props, (vec2(fr, row) + clamp(u, vec2(0.01), vec2(0.99))) / vec2(16.0, 17.0), clamp(log2(px * wh * per / (2.0 * sz) * 128.0) - 0.4, 0.0, 3.0));
 				vec3 amb = art_at(TEXTURE, clamp(q, vec2(0.0), vec2(1.0)), 6.0);   // (in the light of where it is)
 				pc.rgb *= mix(vec3(1.0), amb / max(0.25, dot(amb, vec3(0.333))), 0.55) * (L == 0 ? 0.5 : L == 1 ? 0.85 : 1.0);
@@ -620,13 +629,13 @@ void fragment() {
 					float fl = float(L), z = 0.1 + fl * 0.45;
 					vec2 g = (q - off * (z - 0.35) / LIVE_ZOOM) * vec2(wh, 1.0);
 					g.x += g.y * (0.16 + live_air.z);
-					g = g * vec2(34.0 - fl * 9.0, 3.4 - fl * 0.8) * vec2(1.0 - 0.35 * small, 1.0) + vec2(fl * 7.7, -t * (6.5 + fl * 1.8));
+					g = g * vec2(34.0 - fl * 9.0, 3.4 - fl * 0.8) * vec2(1.0 - 0.35 * small, 1.0) + vec2(fl * 7.7, -t * (6.5 + fl * 1.8) * (1.0 - 0.4 * calm));
 					vec2 cell = floor(g);
 					g.y += hash21(vec2(cell.x, fl)) * 7.0;
 					cell = floor(g);
 					vec2 f = fract(g) - 0.5;
 					float on = step(hash21(cell + fl * 11.0), live_air.y * 0.42);
-					col.rgb += live_air_col * smoothstep(0.10 + 0.03 * fl, 0.0, abs(f.x)) * smoothstep(0.5, 0.05, abs(f.y)) * on * (0.22 + 0.13 * fl) * win * step(hitd, z + 0.12);
+					col.rgb += live_air_col * smoothstep(0.10 + 0.03 * fl, 0.0, abs(f.x)) * smoothstep(0.5, 0.05, abs(f.y)) * on * (0.22 + 0.13 * fl) * (1.0 - 0.65 * calm) * win * step(hitd, z + 0.12);
 				}
 			} else if (ak > 6.5) {   // stars: the dark far sky twinkles
 				float dark = (1.0 - smoothstep(0.12, 0.4, dot(col.rgb, vec3(0.333)))) * (1.0 - smoothstep(0.05, 0.16, hitd));
@@ -652,11 +661,11 @@ void fragment() {
 						float a2 = t * (1.0 + r * 3.0) + r * 30.0;
 						f = mat2(vec2(cos(a2), sin(a2)), vec2(-sin(a2), cos(a2))) * f;
 						float dd = abs(f.x) * 1.5 + abs(f.y) * 0.8;
-						if (ak < 1.5) col.rgb = mix(col.rgb, mix(live_air_col, vec3(1.0, 0.95, 0.8), smoothstep(sz * 0.8, 0.0, dd) * fl * 0.33), smoothstep(sz, sz * 0.5, dd) * (0.55 + 0.45 * sin(t * 6.0 + r * 60.0)) * on);
+						if (ak < 1.5) col.rgb = mix(col.rgb, mix(live_air_col, vec3(1.0, 0.95, 0.8), smoothstep(sz * 0.8, 0.0, dd) * fl * 0.33), smoothstep(sz, sz * 0.5, dd) * (0.55 + (0.45 - 0.35 * calm) * sin(t * 6.0 + r * 60.0)) * on);
 						else col.rgb = mix(col.rgb, live_air_col * (0.6 + 0.4 * sin(a2)), smoothstep(sz * 1.2, sz * 0.9, dd) * 0.9 * on);
 					} else if (ak < 4.5) {   // bubbles: a ring, and a gleam
 						float rr = length(f), br = 0.10 + 0.08 * r;
-						col.rgb += live_air_col * (smoothstep(0.022, 0.0, abs(rr - br)) * 0.75 + smoothstep(0.035, 0.0, length(f + br * 0.45)) * 0.9) * on;
+						col.rgb += live_air_col * (smoothstep(0.022, 0.0, abs(rr - br)) * 0.75 + smoothstep(0.035, 0.0, length(f + br * 0.45)) * 0.9) * (1.0 - 0.6 * calm) * on;
 					} else {   // motes, snow
 						col.rgb += live_air_col * (ak < 5.5 ? exp(-dot(f, f) * 260.0) * (0.35 + 0.65 * sin(t * 1.5 + r * 40.0) * sin(t * 1.5 + r * 40.0)) : smoothstep(sz * 1.3, sz * 0.7, length(f)) * 0.85) * on;
 					}
@@ -719,7 +728,7 @@ void fragment() {
 		float in_art = smoothstep(art_rect.x, art_rect.x + 0.012, uv.x) * (1.0 - smoothstep(art_rect.z - 0.012, art_rect.z, uv.x))
 				* smoothstep(art_rect.y, art_rect.y + 0.01, uv.y) * (1.0 - smoothstep(art_rect.w - 0.01, art_rect.w, uv.y));
 		if (in_art > 0.0) {
-			float t = (TIME + shine_seed * 20.0) * art_speed;
+			float t = (TIME * (1.0 - 0.45 * calm) + shine_seed * 20.0) * art_speed;
 			vec2 p = vec2(uv.x, uv.y * aspect);   // card widths, centred
 			int kind = int(art_anim + 0.5);
 			// What moves: the Forge's mask (all / glowing parts / near a colour); the light-only kinds have their own
@@ -750,7 +759,7 @@ void fragment() {
 			vec2 suv = clamp(uv + off * m, art_rect.xy + 0.002, art_rect.zw - 0.002);
 			if (kind == 12) {   // glitch: now and then the rows tear sideways and the colours split, like a bad signal
 				float gk = floor(t * 0.35);
-				float burst = step(0.55, hash21(vec2(gk, 3.0))) * step(fract(t * 0.35), 0.06);
+				float burst = step(0.55, hash21(vec2(gk, 3.0))) * step(fract(t * 0.35), 0.06) * (1.0 - calm);
 				float row = floor(uv.y * 46.0);
 				suv.x += (hash21(vec2(row, floor(t * 24.0))) - 0.5) * 0.03 * burst * min(art_amp, 2.0);
 				vec2 split = vec2(0.004 * burst + 0.0008, 0.0) * min(art_amp, 2.0);
@@ -778,7 +787,7 @@ void fragment() {
 			} else if (kind == 6) {   // neon: the lights hum, and now and then one stutters
 				vec2 cell = floor(p * 3.0);
 				float hum = 0.5 + 0.5 * sin(t * 2.2 + hash21(cell) * 6.28);
-				float stutter = step(0.93, hash21(cell + floor(t * 7.0)));
+				float stutter = step(0.93, hash21(cell + floor(t * 7.0))) * (1.0 - calm);
 				col.rgb *= 1.0 + (0.28 * hum - 0.45 * stutter) * la;
 				col.rgb += art_tint.rgb * col.rgb * 0.25 * hum * la;
 			} else if (kind == 7) {   // energy: bright bands run through the glowing parts
@@ -790,6 +799,7 @@ void fragment() {
 				float k = floor(t / 4.3);
 				float lt = fract(t / 4.3) * 4.3;
 				float bolt = (exp(-lt * 10.0) + 0.7 * step(0.16, lt) * exp(-(lt - 0.16) * 12.0)) * step(0.3, hash21(vec2(k, 9.0)));
+				bolt = mix(bolt, 0.2 + 0.1 * sin(t * 0.9), calm);   // (Photosensitive mode: a far glow, no lightning)
 				col.rgb += art_tint.rgb * bolt * (0.12 + lum * 0.8) * min(art_amp, 2.0) * 0.7 * m * in_art;
 			} else if (kind == 9) {   // fog: smoke rolls slowly across the picture in its own colour
 				float fg = vnoise(p * 2.6 + vec2(t * 0.09, -t * 0.03)) * 0.6 + vnoise(p * 5.5 + vec2(-t * 0.14, t * 0.02)) * 0.4;

@@ -1,13 +1,14 @@
 ## A card's covers (backend/economy/variants.js): its picture in every printing, big when picked, to put on, take off, buy for
 ## Contraband or take with a free cover. Opened from the Card Library's big card and the shop's COVERS:
 ##   CoverPicker.open(self, card, copies)      changed: something was got, put on or taken off (Game.covers says what's worn)
+## A Striver's covers are its whole line's: got, worn and sold for every level at once, at one price (line_of).
 ##   CoverPicker.spend(self, token, done)      a free cover, first: which card it goes on
 extends ColorRect
 
 signal changed
 
 var card := {}
-var copies := 1              # how many of it they have (0: only a look)
+var copies := 1              # how many of it (of a Striver: of any level of its line) they have (0: only a look)
 var _pick := ""              # the style looked at ("": the card's own picture)
 var _panel: Control
 var _art: TextureRect
@@ -37,6 +38,17 @@ static func _id_of(c: Dictionary) -> String:
 	return str(c.get("art_url", c.get("cardId", c.get("id", ""))))
 
 
+## The cards one cover of this one goes on: every level of a Striver's line, or just the card.
+static func line_of(c: Dictionary) -> Array:
+	var line := CardDB.striver_line(_id_of(c))
+	return line if line.size() > 1 else [_id_of(c)]
+
+
+## How many of a line's cards they have, going by a list of what they own (id → how many): any level will do for a cover.
+static func have_of(c: Dictionary, count: Callable) -> int:
+	return line_of(c).reduce(func(most, id): return maxi(most, int(count.call(id))), 0)
+
+
 ## The free covers a card may use, of one style ("" any).
 static func free_for(c: Dictionary, style := "") -> Array:
 	var clan := str(CardDB.get_card(_id_of(c)).get("clan", c.get("clan", "")))
@@ -51,13 +63,14 @@ static func owns(id: String, style: String) -> bool:
 	return (Game.variants.get("owned", []) as Array).any(func(o): return o is Dictionary and str(o.get("card", "")) == id and str(o.get("style", "")) == style)
 
 
-## What a cover of this style costs on this card today: [Contraband, its full price].
+## What a cover of this style costs on this card today: [Contraband, its full price]. (A line goes by its rarest level.)
 static func price(c: Dictionary, style: String) -> Array:
-	var id := _id_of(c)
+	var line := line_of(c)
 	for f in Game.variants.get("featured", []):
-		if f is Dictionary and str(f.get("card", "")) == id and str(f.get("style", "")) == style:
+		if f is Dictionary and str(f.get("card", "")) in line and str(f.get("style", "")) == style:
 			return [int(f.price), int(f.full)]
-	var p := int(UI.CoverLook.data().get("price", {}).get(str(int(CardDB.get_card(id).get("rarity", c.get("rarity", 1)))), 0))
+	var rarity: int = line.reduce(func(most, id): return maxi(most, int(CardDB.get_card(id).get("rarity", c.get("rarity", 1)))), 1)
+	var p := int(UI.CoverLook.data().get("price", {}).get(str(rarity), 0))
 	return [p, p]
 
 
@@ -207,7 +220,9 @@ func _show(turn := true) -> void:
 	_name.text = UI.CoverLook.title(_pick).to_upper() if _pick != "" else "ORIGINAL"
 	_name.label_settings.font_color = Color(str(look.get("color", "#ffffff")))
 	_about.text = str(look.get("about", "")) if _pick != "" else "The picture it came with."
-	_how.text = _ways(_pick) if _pick != "" and not owns(id, _pick) else "Every copy of the card wears its cover, in your collection and in your matches. Your opponents see it too."
+	var levels := line_of(card).size()
+	_how.text = _ways(_pick) if _pick != "" and not owns(id, _pick) else ("Every copy of the card wears its cover, in your collection and in your matches. Your opponents see it too." if levels == 1 \
+		else "All %d levels of the line wear it together, every copy of them, in your collection and in your matches. Your opponents see it too." % levels)
 	_purse.text = "YOU HAVE %d CONTRABAND" % int(Game.player.get("contraband", 0))
 	for b in _acts.get_children():
 		b.queue_free()
@@ -241,8 +256,11 @@ func _turn(deg: float) -> void:
 ## How this cover is come by, in words.
 func _ways(style: String) -> String:
 	var out: Array = []
+	var levels := line_of(card).size()
 	if copies <= 0:
-		out.append("Find or craft this card first: a cover is for a card you have.")
+		out.append("Find or craft this card first: a cover is for a card you have." if levels == 1 else "Find or craft one of its levels first: a cover is for a card you have.")
+	if levels > 1:
+		out.append("One cover does the whole line: all %d levels wear it." % levels)
 	var look := UI.CoverLook.style(style)
 	if look.get("buy", false):
 		var cost := price(card, style)
@@ -296,16 +314,21 @@ func _wear(style: String) -> void:
 
 
 func _buy(cost: int) -> void:
-	UI.dialog(self, "BUY THIS COVER?", "The %s %s for %d Contraband. It goes on the card at once, and it's yours for good." % [
-		UI.CoverLook.title(_pick), str(card.get("name", "?")), cost], [["BUY IT", func():
+	UI.dialog(self, "BUY THIS COVER?", "The %s %s for %d Contraband. It goes on %s at once, and it's yours for good." % [
+		UI.CoverLook.title(_pick), str(card.get("name", "?")), cost, _onto()], [["BUY IT", func():
 			if await _send("buy", {"card": _id_of(card), "style": _pick}):
 				_got(), UI.PURPLE],
 		["CANCEL", func(): grab_focus()]], UI.PURPLE)
 
 
+func _onto() -> String:
+	var levels := line_of(card).size()
+	return "the card" if levels == 1 else "all %d levels of the line" % levels
+
+
 func _claim(token: Dictionary) -> void:
-	UI.dialog(self, "USE A FREE COVER?", "The %s %s, with the free cover from %s. It goes on the card at once, and it's yours for good." % [
-		UI.CoverLook.title(_pick), str(card.get("name", "?")), str(token.get("name", "?"))], [["USE IT", func():
+	UI.dialog(self, "USE A FREE COVER?", "The %s %s, with the free cover from %s. It goes on %s at once, and it's yours for good." % [
+		UI.CoverLook.title(_pick), str(card.get("name", "?")), str(token.get("name", "?")), _onto()], [["USE IT", func():
 			if await _send("claim", {"card": _id_of(card), "token": str(token.get("source", ""))}):
 				_got(), UI.GOLD],
 		["CANCEL", func(): grab_focus()]], UI.GOLD)

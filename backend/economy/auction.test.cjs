@@ -349,6 +349,64 @@ async function rejects(promise, pattern) {
     await auction.settleDue();
     assert.equal(await owned(rival, commons[2]), 2, 'with no bid left it goes back to the seller');
 
+    // ── The dealers' lots: a day's batch, once; animated ones and covers go to whoever wins them ──
+    const dealers = require('./dealers');
+    const cards = await dealers.stock(pool);
+    assert.ok(cards.length > 300 && !cards.some(c => prizes.has(c.id)), 'dealers bring what packs give, no prizes');
+    const sold = Object.keys(require('./variants').STYLES).filter(k => require('./variants').STYLES[k].buy);
+    let anims = 0, inCovers = 0, nows = 0;
+    for (let n = 0; n < 200; n++) {
+        const day = dealers.batch(cards, sold, Math.random, ['Slick Vinnie']);
+        assert.equal(day.length, S.DEALERS.LOTS);
+        assert.equal(new Set(day.map(l => l.dealer)).size, day.length, 'each dealer goes by a name of their own');
+        assert.equal(new Set(day.map(l => l.card)).size, day.length);
+        for (const l of day) {
+            const { min, max } = auction.priceRange(l.rarity, l.cover, l.anim);
+            assert.ok(l.start >= min && l.start <= max && Number.isInteger(l.start), `${l.card}: ${l.start} is outside ${min}-${max}`);
+            assert.ok(l.buyNow == null || (l.buyNow > l.start && l.buyNow <= max));
+            assert.ok(!(l.anim && l.cover) && l.dealer !== 'Slick Vinnie' && l.hours <= S.DURATION_HOURS && l.hours >= S.DURATION_HOURS - S.DEALERS.SPREAD_HOURS);
+            anims += l.anim; inCovers += !!l.cover; nows += l.buyNow != null;
+        }
+    }
+    const lotsMade = 200 * S.DEALERS.LOTS;
+    assert.ok(Math.abs(anims / lotsMade - S.DEALERS.ANIMATED) < 0.04 && Math.abs(inCovers / lotsMade - S.DEALERS.COVER) < 0.04 && nows > 0, `${anims} animated, ${inCovers} covers of ${lotsMade}`);
+    assert.equal(await dealers.restock(), S.DEALERS.LOTS);
+    assert.equal(await dealers.restock(), 0, 'once a day');
+    delete require.cache[require.resolve('./dealers')];
+    assert.equal(await require('./dealers').restock(), 0, 'nor again when the server restarts');
+    const guest = await player('guest', { karat: 200000 });
+    let shown = (await auction.browse(guest)).filter(a => a.dealer);
+    assert.equal(shown.length, S.DEALERS.LOTS);
+    assert.ok(shown.every(a => a.seller && !a.mine && a.minBid === a.startPrice));
+    const some = commons[3];
+    const dealt = async (anim, cover, buyNow = null) => (await q(
+        `INSERT INTO auctions (dealer, card_id, rarity, start_price, buy_now, ends_at, cover, anim) VALUES ('Slick Vinnie', $1, 1, 60, $2, NOW() + INTERVAL '1 day', $3, $4) RETURNING id`,
+        [await cardId(some), buyNow, cover, anim])).rows[0].id;
+    let lot = await dealt(true, null);
+    assert.ok((await auction.browse(guest, { covers: true })).some(a => a.id === Number(lot) && a.anim), 'animated ones are among the special lots');
+    r = await auction.bid(guest, lot, 60);
+    assert.equal(r.auction.maxPrice, S.PRICES[1].max * S.ANIMATED_PRICE.max);
+    await rejects(auction.bid(guest, await dealt(true, null), 60), /already the top bidder for an animated/);
+    await q('UPDATE players SET dust = 100000 WHERE id = $1', [guest]);
+    await give(guest, some, 1);
+    await rejects(require('./animated').acquire(guest, some, 'dust'), /top bidder for an animated/);
+    await expire(lot);
+    await auction.settleDue();
+    assert.equal(await owned(guest, some), 2);
+    assert.deepEqual(await require('./animated').owned(guest), [some], 'the winner has its animated version');
+    assert.ok((await mails(guest)).some(m => /\(animated\)/.test(m)));
+    await rejects(auction.buyNow(guest, await dealt(true, null, 90), 90), /already have the animated/);
+    lot = await dealt(false, sold[0], 120);
+    const kguest = await karat(guest);
+    await auction.buyNow(guest, lot);
+    assert.equal(await karat(guest), kguest - 120);
+    assert.ok((await q('SELECT 1 FROM variant_cards WHERE player_id = $1 AND card_id = $2 AND style = $3', [guest, some, sold[0]])).rowCount, 'and its cover');
+    lot = await dealt(false, null);
+    await expire(lot);
+    await auction.settleDue();
+    assert.equal((await q('SELECT status FROM auctions WHERE id = $1', [lot])).rows[0].status, 'unsold', "nobody bid: it's gone");
+    assert.equal((await auction.overview(guest)).dealers.lots, S.DEALERS.LOTS);
+
     // ── Old auctions are forgotten ──
     await q(`UPDATE auctions SET settled_at = NOW() - make_interval(days => $1) WHERE status <> 'active'`, [S.KEEP_DAYS + 1]);
     assert.ok(await auction.cleanup() > 0);

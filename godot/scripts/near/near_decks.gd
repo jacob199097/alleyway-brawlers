@@ -47,11 +47,14 @@ static func clean_profile(p) -> Dictionary:
 	var pic := _text(d.get("avatar_url"), 60)
 	var title := _text(d.get("title"), 40)
 	var back := _text(d.get("card_back"), 60)
+	var banner := _text(d.get("banner"), 60)
 	var border = d.get("border_tier")
 	return {
 		"username": name if name != "" else "Player",
 		"level": clampi(int(d.level), 1, 999) if number.call(d.get("level")) else 1,
 		"avatar_url": pic if pic.begins_with("card:") or pic.begins_with("clan:") or pic.begins_with("level:") else "",
+		"banner": banner if banner == "none" or banner.get_slice(":", 0) in ["card", "clan", "level", "arena"] else null,
+		"chosen_clan": _text(d.get("chosen_clan"), 24),
 		"title": title if title != "" else null,
 		"card_back": back if back != "" and not "/" in back and not ".." in back else null,
 		"border_tier": int(border) if number.call(border) else _text(border, 24) if border is String else null,
@@ -80,6 +83,23 @@ static func starters() -> Array:
 				var d := {"name": "%s STARTER" % str(c.name).to_upper(), "clan": c.id, "leader": str(s.leader), "deck": _expand(s.deck), "hideout": _expand(s.hideout), "own": false}
 				if problem(d) == "":
 					out.append(d)
+	return out
+
+
+## What a CPU plays when there's no server to ask (data/cpu_decks.json: every clan's own decks besides its starter, the newest cards in
+## them, made by tools/make_cpu_decks.mjs): one clan's, its starter too. The server picks the same way (shared/cpuDecks.js).
+static func rivals(not_clan := "") -> Array:
+	var out: Array = starters().filter(func(d): return d.clan != not_clan)
+	var list = JSON.parse_string(FileAccess.get_file_as_string("res://data/cpu_decks.json")) if FileAccess.file_exists("res://data/cpu_decks.json") else null
+	if not list is Dictionary:
+		return out
+	for c in CardDB.clans():
+		if c.id == not_clan or not list.get(c.id) is Array:
+			continue
+		for s in list[c.id]:
+			var d := {"name": "%s CPU" % str(c.name).to_upper(), "clan": c.id, "leader": str(s.leader), "deck": _expand(s.deck), "hideout": _expand(s.hideout), "own": false}
+			if problem(d) == "":
+				out.append(d)
 	return out
 
 
@@ -171,7 +191,7 @@ static func remember() -> void:
 						d[part[1]].append(str(c.get("art_url", "")))
 			list.append(d)
 		var p := {}
-		for k in ["username", "level", "avatar_url", "title", "card_back", "border_tier"]:
+		for k in ["username", "level", "avatar_url", "banner", "chosen_clan", "title", "card_back", "border_tier"]:
 			p[k] = Game.player.get(k)
 		var text := JSON.stringify({"player": p, "decks": list})
 		if text != JSON.stringify(kept):

@@ -53,6 +53,7 @@ const last = (s, ev) => [...s.got].reverse().find(([e]) => e === ev)?.[1];
     const want = chapterFight('pirates', 2, 'solo');
     check(st?.mode === 'cpu_story' && st.story.campaign === 'pirates' && st.story.chapter === 2, 'chapter 2 starts');
     check(st.arena === want.boss.arena && st.opponent.username === want.boss.name && st.opponent.avatar_url === `card:${want.boss.portrait}`, 'in its arena, against its foe');
+    check(st.opponent.anim?.includes(want.boss.portrait), "its foe's own card moves");
     check(st.view.sides.opponent.morale === want.lv.morale && st.view.sides.player.morale === 6000, "the foe's Morale");
     check(st.view.active === 'player', 'you go first');
     check(st.story.foe.lines.defeat && !st.story.foe.levels && !JSON.stringify(st.story).includes('"fx"'), "the foe's lines, not how it's built");

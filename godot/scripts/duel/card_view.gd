@@ -103,8 +103,9 @@ var _tag_pop := 0.0:
 var anims: Dictionary = {}
 var animated := false
 static var anim_uids := {}
-## The covers on the table, by uid (the card panel's big card)
+## The covers on the table, and the veterans' ranks, by uid (the card panel's big card)
 static var cover_uids := {}
+static var vet_uids := {}
 ## The variant covers its owner's cards wear (card id → style, the profiles' covers; set before setup) and this one's ("": none)
 var covers: Dictionary = {}
 var cover := ""
@@ -269,6 +270,7 @@ func set_card(c: Dictionary) -> void:
 	if uid >= 0:
 		anim_uids[uid] = animated
 		cover_uids[uid] = cover
+		vet_uids[uid] = veteran
 	var tex: Texture2D = null
 	if not c.is_empty():
 		tex = CardDB.art_for(c)   # (a token picks one of its artworks)

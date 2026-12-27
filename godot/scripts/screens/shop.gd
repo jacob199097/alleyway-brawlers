@@ -472,8 +472,9 @@ func _cover_offer(f: Dictionary) -> Control:
 	art.mouse_exited.connect(func(): art.create_tween().tween_property(art, "scale", Vector2.ONE, 0.14))
 	holder.add_child(art)
 	var look := UI.CoverLook.style(style)
+	var levels := CoverPicker.line_of(c).size()   # (a Striver's: its whole line's)
 	for r in [[str(c.get("name", id)).to_upper(), 26, UI.rarity_color(c.get("rarity")), 530, 36],
-			["%s COVER" % UI.CoverLook.title(style).to_upper(), 20, Color(str(look.get("color", "#ffffff"))), 572, 26],
+			["%s COVER%s" % [UI.CoverLook.title(style).to_upper(), "  ·  ALL %d LEVELS" % levels if levels > 1 else ""], 20, Color(str(look.get("color", "#ffffff"))), 572, 26],
 			[str(look.get("about", "")), 16, Color(1, 1, 1, 0.65), 602, 24]]:
 		var l := UI.label(r[0], r[1], r[2], r[1] >= 20)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -502,12 +503,11 @@ func _open_cover(c: Dictionary, style: String) -> void:
 	_busy = false
 	if not is_inside_tree():
 		return
-	var have := 0
+	var owned := {}
 	if r.ok and r.data is Array:
 		for it in r.data:
-			if str(it.get("art_url", "")) == str(c.get("id", "")):
-				have = int(it.get("quantity", 1))
-	CoverPicker.open(self, c, have, style).changed.connect(_covers_changed)
+			owned[str(it.get("art_url", ""))] = int(it.get("quantity", 1))
+	CoverPicker.open(self, c, CoverPicker.have_of(c, func(id): return owned.get(id, 0)), style).changed.connect(_covers_changed)
 
 
 func _covers_changed() -> void:
@@ -645,8 +645,8 @@ func _contract_note(on: bool) -> void:
 	if _tab == "covers":
 		var left := int(Game.variants.get("resetsIn", 0))
 		var when := "NEW ONES IN %dH %02dM" % [left / 3600, (left % 3600) / 60]
-		_contract_info.text = "Every copy of the card wears it. Free ones come with achievements and clan mastery.  ·  %s" % when if UI.cut() > 100.0 \
-			else "A cover goes on a card you have, and every copy wears it. Any card can have any of them: open it in the Card Library. Free ones come with achievements and clan mastery.\n%s" % when
+		_contract_info.text = "Every copy of the card wears it, every level of a Striver. Free ones come with achievements and clan mastery.  ·  %s" % when if UI.cut() > 100.0 \
+			else "A cover goes on a card you have, and every copy wears it: a Striver's, on every level of its line. Any card can have any of them: open it in the Card Library.\nFree ones come with achievements and clan mastery.  ·  %s" % when
 		return
 	if _tab == "animated":
 		var secs := int(Game.get("animated_resets_in")) if Game.get("animated_resets_in") != null else 0

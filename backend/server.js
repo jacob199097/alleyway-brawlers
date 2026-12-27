@@ -327,9 +327,16 @@ migrate(pool)
         onboardingRoutes.grantStartersToEveryone().catch(err => console.error('[Onboarding] starters:', err.message));
         require('./utils/push').start();   // phone notifications: reminders and news (FCM_SERVICE_ACCOUNT)
         require('./utils/news').start();   // news emails: new seasons and cards, to players who asked (utils/news.js)
-        // The auction house: finish auctions as their time runs out, and forget old ones once a day
+        // The auction house: finish auctions as their time runs out, the dealers' new lots each day (economy/dealers.js), and
+        // forget old ones once a day
         const auction = require('./economy/auction');
-        setInterval(() => auction.settleDue().catch(err => console.error('[Auction] settle:', err.message)), 30 * 1000);
+        const dealers = require('./economy/dealers');
+        const restock = () => dealers.restock().catch(err => console.error('[Auction] dealers:', err.message));
+        restock();
+        setInterval(() => {
+            auction.settleDue().catch(err => console.error('[Auction] settle:', err.message));
+            restock();
+        }, 30 * 1000);
         setInterval(() => auction.cleanup().catch(err => console.error('[Auction] cleanup:', err.message)), 24 * 3600 * 1000);
         auction.cleanup().catch(() => {});
         // The website's visit counter: saves its counts every half a minute (site/visits.js)

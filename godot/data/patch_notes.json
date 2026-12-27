@@ -1,5 +1,28 @@
 [
     {
+        "version": "0.9.216",
+        "notes": [
+            "16 new Underworld cards. Corvin, the Crow Keeper climbs from level 1 to 3 and takes to the air at the top. The Butcher of Hollow Street is a new Legendary Heavy, Madame Séance calls the dead back to the table, and Grin, the Gargoyle breaks into two Skeletons.",
+            "Pallbearer Pete, Ratcatcher Nell, The Embalmer and The Ferryman join them, with six new Hustles and Ambushes from Grave Robbing to Midnight Express. All 16 have an animated version and can wear any cover.",
+            "CPU opponents play far more decks. Every clan has several now, and between them they hold every card of the clan, the newest too.",
+            "Many Story Mode foes and Turf Defense bosses have reworked decks with the new Nebula and Underworld cards. Those whose fights became too easy or too hard were evened out again.",
+            "Bosses and Story Mode's foes bring the animated versions of their main cards: their own card, their leader, their rarest, and the ones they like to talk about.",
+            "A Striver's cover is its whole line's now. Get one for any level and all of them wear it, for the price of one. Covers you already had cover the line too.",
+            "In the Card Library, the big card stays with you as you cross other cards on the way to it. A card only changes when you stop on it.",
+            "A card's veteran border shows on its preview during a match, not only on the table, and on every level of a Striver as you look through them.",
+            "Choose the background behind your name: CUSTOMIZE on your profile puts any card you own, an arena or a clan's picture there. It's on your profile and on your panel in a match, where your rival sees it too.",
+            "Cards you've just got wear a NEW! tag in the Deck Builder and the Card Library, and come first. It goes once you hover over the card.",
+            "Dealers sell in the Auction House now: a dozen random lots every day at midnight UTC, some with the card's animated version, some in a cover. They're tagged DEALER, and SPECIAL lists the animated ones and the covers.",
+            "Your profile's showcase can show your cards animated, or in the covers you own.",
+            "Animated cards move in photosensitive mode too, with their flashes held back.",
+            "Both players see the same Play of the Match, whoever made it. A direct attack in it hits the player, not their leader's card.",
+            "Emotes are lettered like Story Mode's comics.",
+            "The Void Leviathan has its head back: the whole of it is in the picture now.",
+            "Fixed people turning up in slices over the winter main menu after an update.",
+            "The newest Nebula cards' pictures are cleaner: sharper lines, without the speckle."
+        ]
+    },
+    {
         "version": "0.9.215",
         "notes": [
             "25 new Nebula cards. Caelix, the Starcaller, Skreel, the Riftblade and Mourn, the Soulkeeper each climb from level 1 to 3; Umbra, Grix, Thrax, Cragmaw and DS-606 join the brawl; and the Void Leviathan is a new Legendary that grows with everything it eats.",

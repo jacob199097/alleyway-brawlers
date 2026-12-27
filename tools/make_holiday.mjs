@@ -26,6 +26,8 @@ const arenas = [...JSON.parse(readFileSync(join(ROOT, 'godot/data/arenas.json'),
 const REELS = ['.webp', '_b.webp', '_l.webp', '_m.webp', '_z.png', '_s.png', '_p.webp', '_q.webp'];
 const LIKE = { '_s.png': 'alley_s.png', '_p.webp': 'arena_lobby_p.webp', '_q.webp': 'arena_lobby_p.webp' };      // (imported as these are, where the everyday one has none)
 
+const CLIPS = JSON.parse(readFileSync(join(ROOT, 'godot/data/clips.json'), 'utf8'));
+
 rmSync(join(PROJECT, 'assets'), { recursive: true, force: true });
 mkdirSync(OUT, { recursive: true });
 mkdirSync(PROJECT, { recursive: true });
@@ -45,6 +47,14 @@ function put(from, to, like) {
     writeFileSync(dest + '.import', `[remap]\n\n${importer}\n\n${params}`);
     return 'res://' + to;
 }
+/** Where everybody is on a picture's sheets (godot/data/clips.json), to go in the pack beside them: the pack and the game's updates are
+ *  fetched apart, and another version's list cuts people into slices (scripts/ui/clip_list.gd). → its res:// path, in a list, if it has one */
+function people(film) {
+    if (!CLIPS[film]) return [];
+    const to = `assets/film/${film}_p.json`;
+    writeFileSync(join(PROJECT, to), JSON.stringify(CLIPS[film]));
+    return ['res://' + to];
+}
 const named = (image, id) => image.replace(/(\.\w+)$/, `_${id}$1`);
 
 const packs = {}, small = [];
@@ -58,6 +68,7 @@ for (const id of Object.keys(HOLIDAYS).filter(h => !only || h === only)) {
         }
         const files = [];
         for (const r of REELS) if (existsSync(join(SRC, film + r))) files.push(put(join(SRC, film + r), `assets/film/${film}${r}`, existsSync(join(ROOT, `godot/assets/film/${arena}${r}.import`)) ? `assets/film/${arena}${r}` : `assets/film/${LIKE[r] ?? arena + '.webp'}`));
+        files.push(...people(film));
         files.push(put(set, `assets/models/set_${film}.glb`, `assets/models/set_${arena}.glb`));
         const stills = [put(still, `assets/${named(image, id)}`, `assets/${image}`)];
         if (existsSync(join(ROOT, `godot/assets/arena_thumbs/${image}.import`))) {
@@ -72,7 +83,8 @@ for (const id of Object.keys(HOLIDAYS).filter(h => !only || h === only)) {
     const menu = join(SRC, `menu_background_${id}.jpg`);
     if (existsSync(menu)) packs[join(OUT, `${id}_menu.pck`)] = [put(menu, `assets/menu_background_${id}.jpg`, 'assets/menu_background.jpg'),
         ...['_z.png', '_s.png', '_p.webp', '_q.webp'].filter(r => existsSync(join(SRC, `menu_background_${id}${r}`)))      // (how far, what sways, who goes about)
-            .map(r => put(join(SRC, `menu_background_${id}${r}`), `assets/film/menu_background_${id}${r}`, `assets/film/${LIKE[r] ?? 'menu_background_z.png'}`))];
+            .map(r => put(join(SRC, `menu_background_${id}${r}`), `assets/film/menu_background_${id}${r}`, `assets/film/${LIKE[r] ?? 'menu_background_z.png'}`)),
+        ...people(`menu_background_${id}`)];
 }
 if (!Object.keys(packs).length) {
     console.error(`Nothing filmed in ${SRC}.`);

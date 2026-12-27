@@ -37,6 +37,20 @@ module.exports = {
     },
     COVER_PRICE: { min: 2, max: 3 },   // sold with a variant cover: the lowest price × min, the highest × max
 
+    ANIMATED_PRICE: { min: 2, max: 5 },   // the same for one with its animated version (only the dealers have those to sell)
+
+    // ── The dealers (economy/dealers.js): made-up sellers whose own lots come every day, at midnight UTC ──
+    DEALERS: {
+        LOTS: 12,                                    // a day (0: none)
+        RARITY: { 1: 16, 2: 24, 3: 28, 4: 22, 5: 10 },   // the odds of each rarity (weights)
+        ANIMATED: 0.14,                              // how often a lot comes animated...
+        COVER: 0.18,                                 // ...or in a variant cover (never both)
+        RESERVE: { 1: [20, 40], 2: [40, 80], 3: [120, 220], 4: [350, 600], 5: [1100, 1700] },   // what they'd like for it, by rarity...
+        ANIMATED_TIMES: 2.5, COVER_TIMES: 2,         // ...this many times as much animated, or in a cover
+        BUY_NOW: 0.4, BUY_NOW_TIMES: [1.5, 2],       // how often there's a Buy Now price, and how many times the reserve
+        SPREAD_HOURS: 4,                             // they end up to this long before DURATION_HOURS, so not all at once
+    },
+
     // ── Fees (they leave the game: an auction house needs a Karat sink) ──
     LISTING_FEE_PCT: 5,         // of the starting price, paid when listing, not refunded...
     LISTING_FEE_MIN: 5,         // ...and at least this
