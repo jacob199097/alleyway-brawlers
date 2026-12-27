@@ -34,4 +34,10 @@ function current(now = new Date(), forced = process.env.HOLIDAY || '') {
     return null;
 }
 
-module.exports = { current, HOLIDAYS, DIR, FILE };
+/** When one that began in `year` is over (ms), whatever .env says, or null: there's no such one. */
+function endOf(id, year) {
+    const h = HOLIDAYS[id];
+    return h && Number(year) ? at(h.to < h.from ? Number(year) + 1 : Number(year), h.to) + DAY : null;
+}
+
+module.exports = { current, endOf, HOLIDAYS, DIR, FILE };

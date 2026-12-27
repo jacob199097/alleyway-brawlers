@@ -174,6 +174,29 @@ function data() {
     assert.deepEqual((await events.overview(p)).map((e) => e.kind), ['season']);
     assert.ok((await achievements.cosmetics(p)).backs.includes('winter'), 'winter is over, its card back stays');
 
+    // ── It's over: what was won and never taken is paid, once, with a letter ──
+    const newcomer = async (name) => (await q(`INSERT INTO players (username, email, password_hash) VALUES ($1, $2, 'x') RETURNING id`, [name, `${name}@test.local`])).rows[0].id;
+    const [all6, none] = [await newcomer('kim'), await newcomer('lou')];
+    for (const x of [all6, none]) await q('INSERT INTO player_events (player_id, event) VALUES ($1, $2)', [x, W]);
+    await q('UPDATE players SET wins = 20 WHERE id = $1', [all6]);
+    for (const x of DATA.holidays.winter.quests) if (!['matches', 'wins'].includes(x.stat)) await bump(pool, all6, x.stat, x.target);
+    const letters = async (x) => (await q(`SELECT body FROM player_mail WHERE player_id = $1 AND subject LIKE '%Cold Streets%'`, [x])).rows.map((r) => r.body);
+    const end = require('../utils/holiday').endOf('winter', W.split(':')[1]);
+    assert.equal(await events.settleOver(new Date(end - 1000)), 0, 'not before its last second');
+    process.env.HOLIDAY = '';
+    const rest = await purse();
+    const settled = await Promise.all([events.settleOver(new Date(end + 1000)), events.settleOver(new Date(end + 1000))]);   // (two at once pay once)
+    assert.equal(settled[0] + settled[1], 2, 'the two with something left');
+    const paid = await purse(), quests = DATA.holidays.winter.quests;
+    assert.equal(paid.karat - rest.karat, quests.reduce((n, x) => n + (x.reward.karat || 0), 0));
+    assert.equal(paid.dust - rest.dust, quests.filter((x) => x.id !== 'win').reduce((n, x) => n + (x.reward.dust || 0), 0), 'not the quest that was claimed');
+    assert.equal((await letters(p)).length, 1);
+    assert.match((await letters(all6))[0], /7 rewards .* the title Snowed In/);
+    assert.deepEqual(await letters(none), []);
+    assert.ok((await achievements.cosmetics(all6)).backs.includes('winter'), 'the prize too');
+    assert.ok(!(await achievements.cosmetics(none)).backs.includes('winter'));
+    assert.equal(await events.settleOver(new Date(end + 60000)), 0);
+
     await pool.end();
     console.log('events: ok');
 })().catch((err) => { console.error(err); process.exit(1); });

@@ -4,7 +4,10 @@ extends Node
 ## Run two at once against tests/mock_server.mjs:
 ##   godot --headless --path godot res://tests/online_bot.tscn -- <email> [server] [--autoplay]
 ## Flags after the email: "--autoplay" (required for the bot to play), "--drop" (disconnects once
-## mid-match to test reconnecting), "--concede" (concedes after a few turns), "--cpu" (plays the
+## mid-match to test reconnecting; "--drop=<secs>": back after that long), "--restart" (has the mock server restart mid-match, as an
+## update does: backend/socket/keep.js; "--restart=spoil": and change something, so the match is called off), "--drop-early" (disconnects
+## before the match: at Scissors Paper Rock, which calls it off, or while waiting for a partner, who still finds them), "--concede"
+## (concedes after a few turns), "--cpu" (plays the
 ## server's CPU instead of queueing; Ranked is against players only), "--ffa" (joins a
 ## free-for-all lobby, readies up, and plays its seat), "--turf=<boss>:<level>" (quick-matches Turf Defense
 ## for that boss level and plays its seat with its partner), "--raid" (joins a crew
@@ -88,16 +91,38 @@ func _process(delta: float) -> void:
 		_readied = true
 		print("[%s] attacks %s" % [_email, rivals[0].username])
 		scene._attack(rivals[0], null)
+	if "--drop-early" in args and not _dropped and ((scene.get("_rps_id") is String and scene._rps_id != "") or scene.get("_looking") is Dictionary and not scene._looking.is_empty()):
+		_dropped = true
+		print("[%s] dropping the connection at %s" % [_email, scene.name])
+		Net.disconnect_from_server()
+		get_tree().create_timer(3.0, true, false, true).timeout.connect(func(): Net.connect_to_server())
+	if scene.get("_rps_id") is String and _dropped and UI.dialog_open(scene):
+		_finish(0, "said: %s" % " / ".join(UI.dialog_open(scene).find_children("*", "Label", true, false).map(func(l): return l.text)))
+		return
 	if scene.name == "Duel" and scene.get("_vet_kos") != null and scene._vet_kos.has("player"):
 		if _kos_before.is_empty():
 			_kos_before = scene._vet_kos.player.duplicate()
 		_kos_after = scene._vet_kos.player.duplicate()
 	if scene.name == "Duel" and scene.get("duel") != null and scene.duel.turn >= 3:
-		if "--drop" in args and not _dropped:
+		if _flag("--drop") != "" and not _dropped:
 			_dropped = true
 			print("[%s] dropping the connection" % _email)
 			Net.disconnect_from_server()
-			get_tree().create_timer(3.0).timeout.connect(func(): Net.connect_to_server())
+			get_tree().create_timer(maxf(3.0, float(_flag("--drop"))), true, false, true).timeout.connect(func(): Net.connect_to_server())
+		if _flag("--restart") != "" and not _dropped:
+			_dropped = true
+			print("[%s] has the server restart on turn %d" % [_email, scene.duel.turn])
+			Net.closed.connect(func(): print("[%s] told: %s" % [_email, _countdown_words(get_tree().current_scene)]), CONNECT_ONE_SHOT | CONNECT_DEFERRED)
+			Net.event.connect(func(name: String, data):
+				if name in ["mp:start", "ffa:start", "coop:start"]:
+					print("[%s] back in the match, turn %d" % [_email, int(data.view.turn)]))
+			Api.request("POST", "/mock/restart" + ("?spoil=1" if _flag("--restart") == "spoil" else ""))
+	if scene.name == "Duel" and scene.get("overlay") != null and scene.get("_mode") == "over":
+		var said: Control = UI.dialog_open(scene.overlay)
+		if said:
+			_finish(0, "said: %s" % " / ".join(said.find_children("*", "Label", true, false).map(func(l): return l.text)))
+			return
+	if scene.name == "Duel" and scene.get("duel") != null and scene.duel.turn >= 3:
 		if "--concede" in args and not _conceded:
 			_conceded = true
 			print("[%s] conceding" % _email)
@@ -112,6 +137,21 @@ func _process(delta: float) -> void:
 			"+%s XP +%s Karat" % [rw.xpEarned, rw.karatEarned] if rw is Dictionary else "none"])
 		if "--raid" in args:
 			print("[%s] mode %s, crew battle %s" % [_email, d.get("mode"), JSON.stringify(d.get("crew_battle"))])
+
+
+## "--name" → "yes", "--name=<value>" → its value, "" without it.
+func _flag(name: String) -> String:
+	for a in OS.get_cmdline_user_args():
+		if a == name:
+			return "yes"
+		if a.begins_with(name + "="):
+			return a.get_slice("=", 1)
+	return ""
+
+
+func _countdown_words(scene: Node) -> String:
+	var box = scene.get("_ui").get("countdown") if scene and scene.get("_ui") != null else null
+	return "nothing" if box == null or not is_instance_valid(box) else " / ".join(box.find_children("*", "Label", true, false).map(func(l): return l.text))
 
 
 func _finish(code: int, msg: String) -> void:

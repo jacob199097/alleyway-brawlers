@@ -260,7 +260,8 @@ browser the Mac build (`/download/mac` always does).
 `node tools/deploy.mjs` updates the server from the PC: it checks everything is pushed, pulls on the
 server, restarts the backend and shows the log if that fails. Add `--patch` or `--build` to copy the
 latest patch or full build into `downloads/` first, `--sync-cards` after importing Forge cards, or
-`--logs` just to read the backend's log. It logs in with an SSH key, set up once:
+`--logs` just to read the backend's log. Matches being played go on after the restart (`backend/socket/keep.js`), except
+any with a card or rule in them that the update changed: those are called off and count for nobody. It logs in with an SSH key, set up once:
 
 1. On the PC (Command Prompt), make a key just for the server and an `alleyway` shortcut:
 
@@ -334,7 +335,7 @@ effects happen. An Ambush that changes the attacker's ATK changes it for that Br
 removes or puts the attacker in Stasis the attack stops. (The Forge hides the options that need a card on
 the field: "This card", Pierce, PROMOTE, Attack again, once per turn.)
 
-**Neutral cards** (clan `neutral`, made in Card Forge 2, prompts in `docs/NEUTRAL_PROMPTS.md`) go in any deck:
+**Neutral cards** (clan `neutral`, made in Card Forge 2, prompts in `docs/NEUTRAL_PROMPTS.md`, the next 30 in `docs/NEUTRAL_50_PROMPTS.md`) go in any deck:
 a deck holds only its leader's clan and Neutral cards (no leader: one clan and Neutral). The server checks it
 when a deck is saved (`deckClanProblem` in `shared/clans.js`, used by `backend/routes/deck.js`) and the
 Deck Builder shows only the cards that fit. Neutral is not a clan anywhere else: no starter, clan pick,

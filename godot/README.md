@@ -272,6 +272,7 @@ godot --headless --path godot res://tests/foe_talk_test.tscn                  # 
 godot --headless --path godot res://tests/holiday_test.tscn              # the seasonal arenas: everyday until their pack is here, dressed once it is
 godot --headless --fixed-fps 60 --path godot res://tests/looks_test.tscn # a card's veteran border, cover and animated version: on the table, its preview, the big card
 godot --headless --fixed-fps 60 --path godot res://tests/hover_test.tscn # the Card Library's big card, as a mouse crosses other cards on its way to it
+godot --headless --fixed-fps 60 --path godot res://tests/toast_test.tscn # the pop-ups in the corner: clicked, flicked away, waiting under the mouse
 godot --headless --path godot res://tests/play_test.tscn                 # both players' games pick the same Play of the Match
 godot --path godot res://tests/calm_test.tscn                            # how much each animated card flashes in photosensitive mode (needs a screen)
 godot --headless --path godot --script res://tests/forecast_test.gd      # the attack forecast against what the attacks really do
@@ -293,6 +294,7 @@ each other; add `--drop` to one to test reconnecting, or `--concede` to test con
 ```
 godot --headless --fixed-fps 60 --path godot res://tests/online_bot.tscn -- a@test http://127.0.0.1:3999 --autoplay
 godot --headless --fixed-fps 60 --path godot res://tests/online_bot.tscn -- b@test http://127.0.0.1:3999 --autoplay
+# (one of them with --restart: the mock server restarts mid-match, as an update does, and the match goes on; more flags at the top of online_bot.gd)
 ```
 Nearby play needs no server: its automated test, then two copies of the game playing each other through the screens.
 ```

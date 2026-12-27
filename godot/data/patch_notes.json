@@ -1,5 +1,15 @@
 [
     {
+        "version": "0.9.221",
+        "notes": [
+            "Your match goes on through a server update now. The game says what's happening, reconnects by itself within seconds, and everything on the board is where you left it.",
+            "If a match ends while the game is minimized or your connection is down, you get the result and what it paid when you come back. Before, you could be left on a board where nothing worked.",
+            "Losing your connection while waiting for a co-op partner no longer takes you out of the search. Losing it at Scissors Paper Rock tells you so, and lets you search again.",
+            "The notices in the bottom right corner can be flicked away to the side (or right-clicked on a PC), and they wait while your mouse is on them.",
+            "Rewards you've earned in an event like Cold Streets and forgotten to claim are paid out by themselves when it ends."
+        ]
+    },
+    {
         "version": "0.9.220",
         "notes": [
             "Every arena in its winter dress has been filmed again, as detailed as the everyday ones: deeper snow, better lights, and people with depth who catch the light. The main menu's alley too. The game fetches them by itself from the menus.",

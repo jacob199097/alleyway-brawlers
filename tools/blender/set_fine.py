@@ -61,6 +61,7 @@ class Seen:
                 n = -n
             self.hits.append(Hit(p, n, mats[i], far, u, v))
         self.taken, self.made = {}, 0
+        self.never = ()                                                      # (words of materials nothing's to be put up on, off the ground)
         for m in s.marks:
             self.take(Vector((m[1], m[2], 0.2)), 0.5 * m[4])
         for x, y, r in keep or ():
@@ -115,6 +116,8 @@ class Seen:
         for h in self.hits:
             up = h.n.z
             if not (face == "any" or face == "up" and up > 0.93 or face == "side" and abs(up) < 0.25 or face == "slope" and 0.35 < up <= 0.93 or face == "ledge" and up > 0.93 and h.p.z > 0.25):
+                continue
+            if self.never and h.p.z > 0.25 and any(w in h.m for w in self.never):
                 continue
             if on and not any(w in h.m for w in on) or z and not z[0] <= h.p.z <= z[1] or where and not where(h.p):
                 continue

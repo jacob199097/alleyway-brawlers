@@ -27,21 +27,22 @@
  * over for them (coop:go) and the clock starts afresh.
  *
  *   client → server  coop:queue {boss, level}, coop:leave, coop:action {matchId, action}, coop:scene {matchId, state},
- *                    coop:emote {matchId, key}, coop:concede {matchId}, coop:quit, coop:resync
+ *                    coop:emote {matchId, key}, coop:concede {matchId}, coop:quit, coop:resync {matchId?}
  *                    coop:invite {targetPlayerId, boss, level}, coop:invite_accept {fromPlayerId},
  *                    coop:invite_decline {fromPlayerId}
- *   server → client  coop:queue {boss, level, since}, coop:left {reason}, coop:error {message}, coop:none,
+ *   server → client  coop:queue {boss, level, since}, coop:left {reason}, coop:error {message}, coop:none {matchId, calledOff},
  *                    coop:invite {fromPlayerId, fromUsername, boss, level, boss_name, level_name},
  *                    coop:inviteSent {targetPlayerId, boss, level}, coop:inviteDeclined {byUsername},
  *                    coop:looking {username, boss, level, boss_name, level_name} (to everyone else),
  *                    coop:start {matchId, mode: 'coop', resync, boss: bossInfo, players: {player, ally, boss}, view, clock},
  *                    coop:update {matchId, events, view, clock, away}, coop:emote {matchId, key},
  *                    coop:scene {matchId, player, ally} (who's asked to skip), coop:go {matchId, clock, skipped},
- *                    coop:over {matchId, won, rewards, achievements, mastery, turns, boss}
+ *                    coop:over {matchId, won, rewards, achievements, mastery, turns, boss, late} (late, calledOff: keep.js)
  */
 
 const { randomUUID } = require('crypto');
 const { awayNotGone } = require('./away');
+const keep = require('./keep');   // (matches through a restart, and results for whoever was away)
 const { arenaPlay } = require('./arenaPlay');   // (a click on the arena's scenery: what may be passed on)
 const { viewFor, filterEvent, statsFilter } = require('./onlineMatch');
 const { rename } = require('./ffaMatch');
@@ -133,6 +134,10 @@ function createCoopService(io, deps) {
     const queued = new Map();         // playerId → its queue key
     const byPlayer = new Map();       // playerId → match (until they leave it)
     const matches = new Map();
+    const missed = keep.missedResults();
+    const calledOff = new Map();      // playerId → the id of a match of theirs a restart ended
+    const ending = new Set();         // matches being paid out: { ids, done }
+    let frozen = false;               // the server is stopping: nothing moves any more
     const lastLooking = new Map();    // playerId → when their last coop:looking went out
     const invites = new Map();        // "from:to" → {boss, level, expires}
     const emitTo = (id, ev, data) => sockets.get(id)?.emit(ev, data);
@@ -295,6 +300,7 @@ function createCoopService(io, deps) {
     // ── Match ──
     async function startMatch(boss, lv, players) {
         const { DuelState } = await engine;
+        if (frozen) throw new Error('The server is restarting.');
         const { bossSetup, bossAnimated, turfRules, bossInfo } = await turf;
         const b = bossSetup(boss, lv);
         const humans = Math.random() < 0.5 ? players : [players[1], players[0]];
@@ -316,13 +322,12 @@ function createCoopService(io, deps) {
         const pick = (k) => Object.fromEntries(seats.map(s => [s, entries[s].setup[k]]));
         const seed = 1 + Math.floor(Math.random() * 2147483646);
         const edge = arenaBonus(boss.arena, 'coop');   // (the district's arena: its effect, as in Casual)
-        const state = new DuelState(pick('deck'), pick('hideout'), pick('leader'), 'p1', seed, { ...(edge ? { arena_bonus: edge } : {}), ...turfRules(boss, lv), weather: weatherPlan(boss.arena, 'coop') });
+        const rules = { ...(edge ? { arena_bonus: edge } : {}), ...turfRules(boss, lv), weather: weatherPlan(boss.arena, 'coop') };
+        const state = new DuelState(pick('deck'), pick('hideout'), pick('leader'), 'p1', seed, rules);
         const match = { id: randomUUID(), mode: 'coop', state, seats: {}, over: false, timer: null, startedAt: Date.now(),
-            boss, lv, info: { ...bossInfo(boss, lv), ...(boss.story ? { story: boss.story, chapter: boss.chapter } : {}) } };
-        for (const s of seats) {
-            match.seats[s] = { ...entries[s], seat: s, connected: true, grace: null, idle: 0, kos: 0, promotes: 0, awakens: 0,
-                cardsPlayed: 0, damage: 0, settled: null, watching: !entries[s].bot, played: new Set(), vet: veterans.tracker() };
-        }
+            boss, lv, info: { ...bossInfo(boss, lv), ...(boss.story ? { story: boss.story, chapter: boss.chapter } : {}) },
+            record: structuredClone({ decks: pick('deck'), hideouts: pick('hideout'), leaders: pick('leader'), first: 'p1', seed, rules, actions: [] }) };   // (to play it back after a restart: keep.js)
+        for (const s of seats) match.seats[s] = newSeat(s, entries[s]);
         matches.set(match.id, match);
         for (const s of ['p1', 'p2']) byPlayer.set(entries[s].playerId, match);
         state.start();
@@ -331,6 +336,10 @@ function createCoopService(io, deps) {
         broadcast(match, events);
         console.log(`[Turf] ${humans.map(e => e.profile?.username).join(' + ')} vs ${boss.name} (${lv.name}) — ${match.id}`);
     }
+
+    /** A player's (or the boss's) side of a match, with nothing counted yet. */
+    const newSeat = (seat, e) => ({ settled: null, watching: !e.bot, ...e, seat, connected: true, grace: null, idle: 0, kos: 0, promotes: 0, awakens: 0,
+        cardsPlayed: 0, damage: 0, played: new Set(), vet: veterans.tracker() });
 
     const seatOf = (match, playerId) => ['p1', 'p2'].find(s => match.seats[s].playerId === playerId);
     const partnerOf = (seat) => (seat === 'p1' ? 'p2' : 'p1');
@@ -360,9 +369,9 @@ function createCoopService(io, deps) {
         });
     }
 
-    function broadcast(match, events) {
+    /** What a move did, counted (achievements, quests, veterans). */
+    function count(match, events) {
         const st = match.state;
-        match.lastEvents = events.length;
         for (const ev of events) {
             for (const [seat, x] of Object.entries(match.seats)) if (x.vet) veterans.track(x.vet, ev, seat);
             const s = match.seats[ev.side];
@@ -374,6 +383,12 @@ function createCoopService(io, deps) {
         }
         // A KO of the boss's characters counts for whoever was attacking at the time (the active player)
         for (const ev of events) if (ev.type === 'ko' && ev.side === 'boss' && match.seats[st.active] && st.active !== 'boss') match.seats[st.active].kos += 1;
+    }
+
+    function broadcast(match, events) {
+        const st = match.state;
+        match.lastEvents = events.length;
+        count(match, events);
         const clock = st.winner ? 0 : armTimer(match);
         const away = !st.winner && match.seats[toAct(st)].idle > 0;
         for (const seat of ['p1', 'p2']) {
@@ -440,44 +455,58 @@ function createCoopService(io, deps) {
     }
 
     async function botMove(match) {
-        if (match.over) return;
         const { choose } = await cpu;
+        if (match.over || frozen) return;
         const st = match.state;
         const seat = toAct(st);
         if (!match.seats[seat].bot) return armTimer(match);
         const action = choose(st, seat, match.seats[seat].level || 'normal');
-        if (!Object.keys(action).length || !st.doAction(seat, action)) {
-            if (!st.doAction(seat, { kind: 'next' })) return autoPlay(match);
+        if (!Object.keys(action).length || !move(match, seat, action)) {
+            if (!move(match, seat, { kind: 'next' })) return autoPlay(match);
         }
         broadcast(match, st.takeEvents());
     }
 
+    /** A move, if it's allowed, written down (keep.js). */
+    function move(match, seat, action) {
+        if (!match.state.doAction(seat, action)) return false;
+        match.record.actions.push([seat, action]);
+        return true;
+    }
+
+    /** A player leaves the match, written down as well. */
+    function concede(match, seat, reason) {
+        match.state.concede(seat, reason);
+        match.record.actions.push([seat, { kind: keep.OUT, reason }]);
+    }
+
     function autoPlay(match) {
-        if (match.over) return;
+        if (match.over || frozen) return;
         const st = match.state;
         const p = st.pending;
         const seat = toAct(st);
         const s = match.seats[seat];
         s.idle += 1;
         if (s.idle >= AFK_FORFEIT && !s.bot) {
-            st.concede(seat, 'afk');
+            concede(match, seat, 'afk');
             return broadcast(match, st.takeEvents());
         }
         let action = { kind: 'next' };
         if (p && p.kind === 'choose') action = { kind: 'choose', option: p.options[0].id };
         else if (p && p.kind === 'discard') action = { kind: 'discard', uid: st.sides[seat].hand[0].uid };
-        if (st.doAction(seat, action)) broadcast(match, st.takeEvents());
+        if (move(match, seat, action)) broadcast(match, st.takeEvents());
         else armTimer(match);
     }
 
     function act(playerId, matchId, action) {
+        if (frozen) return;   // (their game asks for the board again once the server is back)
         const match = byPlayer.get(playerId);
         if (!match || match.id !== matchId || match.over) return emitTo(playerId, 'coop:error', { message: 'Match not found.' });
         const seat = seatOf(match, playerId);
         if (!action || typeof action !== 'object' || typeof action.kind !== 'string') {
             return emitTo(playerId, 'coop:error', { message: 'Invalid action.' });
         }
-        const ok = match.state.doAction(seat, actionFrom(action, seat));
+        const ok = move(match, seat, actionFrom(action, seat));
         if (!ok) {
             emitTo(playerId, 'coop:error', { message: 'That move is not allowed right now.' });
             return sendStart(match, seat, true);
@@ -518,9 +547,17 @@ function createCoopService(io, deps) {
         return s.settled;
     }
 
-    async function finish(match) {
-        if (match.over) return;
+    /** The match is over: paid and told. (Kept track of until that's done: a restart waits for it, and so does a player who comes back.) */
+    function finish(match) {
+        if (match.over || frozen) return;
         match.over = true;
+        const end = { ids: ['p1', 'p2'].map(s => match.seats[s].playerId) };
+        ending.add(end);
+        end.done = wrapUp(match).catch(err => console.error('[Turf] A match failed to end:', err)).finally(() => ending.delete(end));
+        return end.done;
+    }
+
+    async function wrapUp(match) {
         clearTimeout(match.timer);
         clearTimeout(match.sceneTimer);
         for (const s of Object.values(match.seats)) clearTimeout(s.grace);
@@ -530,20 +567,85 @@ function createCoopService(io, deps) {
             await settle(match, seat);
             if (byPlayer.get(s.playerId) === match) byPlayer.delete(s.playerId);
             if (s.watching) {
-                emitTo(s.playerId, 'coop:over', { matchId: match.id, won: s.settled.won, boss: match.info,
+                const news = { matchId: match.id, won: s.settled.won, boss: match.info,
                     players: playersFor(match, seat), rewards: s.settled.rewards, achievements: s.settled.achievements,
                     mastery: s.settled.mastery, veterans: s.settled.veterans, turf: s.settled.turf, turns: match.state.turn,
-                    morale: { player: match.state.sides[seat].morale, ally: match.state.sides[partnerOf(seat)].morale, boss: match.state.sides.boss.morale } });
+                    morale: { player: match.state.sides[seat].morale, ally: match.state.sides[partnerOf(seat)].morale, boss: match.state.sides.boss.morale } };
+                missed.add(s.playerId, news);   // (handed over if they weren't there to hear it: coop:resync)
+                emitTo(s.playerId, 'coop:over', news);
             }
         }
         console.log(`[Turf] Match ${match.id} over — ${match.state.winner === 'boss' ? match.boss.name : 'the crew'} won (turn ${match.state.turn})`);
     }
 
     function goOut(match, seat, reason) {
-        if (match.over || match.state.sides[seat].out) return;
-        match.state.concede(seat, reason);
+        if (match.over || frozen || match.state.sides[seat].out) return;
+        concede(match, seat, reason);
         broadcast(match, match.state.takeEvents());
         if (match.scene) letIn(match);   // (nobody left to wait for)
+    }
+
+    // ── Restarts of the server (keep.js) ──
+    /** A match a restart ended (nobody came back to it, or the update changed something in it): it counts for nobody. */
+    function callOff(match) {
+        if (match.over) return;
+        match.over = true;
+        clearTimeout(match.timer);
+        matches.delete(match.id);
+        for (const s of Object.values(match.seats)) {
+            clearTimeout(s.grace);
+            if (byPlayer.get(s.playerId) === match) byPlayer.delete(s.playerId);
+            if (!s.bot) calledOff.set(s.playerId, match.id);
+        }
+        console.log(`[Turf] Match ${match.id} called off after a restart`);
+    }
+
+    function freeze() {
+        frozen = true;
+        const out = [];
+        for (const match of matches.values()) {
+            clearTimeout(match.timer);
+            clearTimeout(match.sceneTimer);
+            for (const s of Object.values(match.seats)) clearTimeout(s.grace);
+            out.push({ id: match.id, mode: match.mode, startedAt: match.startedAt, boss: match.boss, lv: match.lv, info: match.info, record: match.record,
+                print: keep.fingerprint(match.state, viewFor),
+                seats: Object.fromEntries(Object.entries(match.seats).map(([k, s]) => [k, keep.seatToKeep(s, sockets.get(s.playerId))])) });
+        }
+        return { matches: out, ending: [...ending].map(e => e.done) };
+    }
+
+    /** The matches from before, asleep until one of their players is here again (a story's opening comic is over by then). */
+    async function thaw(list) {
+        const { DuelState } = await engine;
+        const total = { back: 0, lost: 0 };
+        for (const kept of list) {
+            const { print, seats, ...rest } = kept;
+            const match = { ...rest, over: false, timer: null, asleep: true, moved: true, open: true, seats: {} };
+            for (const [seat, e] of Object.entries(seats)) match.seats[seat] = newSeat(seat, e);
+            matches.set(match.id, match);
+            try {
+                keep.playBack(match, DuelState, count);
+                if (keep.fingerprint(match.state, viewFor) !== print) throw new Error("it doesn't come out the same");
+            } catch (err) {
+                console.log(`[Turf] Match ${match.id} can't go on: ${err.message}`);
+                callOff(match);
+                total.lost += 1;
+                continue;
+            }
+            for (const seat of ['p1', 'p2']) {
+                const s = match.seats[seat];
+                s.idle = seats[seat].idle || 0;
+                if (!s.watching) continue;   // (they left for good: their share still comes at the end)
+                byPlayer.set(s.playerId, match);
+                s.connected = false;
+                s.grace = setTimeout(() => {
+                    if (match.asleep) callOff(match);
+                    else if (!s.away) goOut(match, seat, 'disconnect');
+                }, secs('backSecs', keep.BACK_SECS) * 1000);
+            }
+            total.back += 1;
+        }
+        return total;
     }
 
     // ── Sockets ──
@@ -605,7 +707,7 @@ function createCoopService(io, deps) {
             byPlayer.delete(me);
         });
 
-        socket.on('coop:resync', () => {
+        socket.on('coop:resync', async ({ matchId } = {}) => {
             const key = queued.get(me);
             if (key) {
                 const [boss, level] = key.split(':');
@@ -613,15 +715,25 @@ function createCoopService(io, deps) {
                 return socket.emit('coop:queue', { boss, level: Number(level), since: e?.since || Date.now() });
             }
             const match = byPlayer.get(me);
-            if (!match || match.over) return socket.emit('coop:none', {});
+            if (!match || match.over) {
+                for (const e of [...ending]) if (e.ids.includes(me)) await e.done;   // (it may be paying out right now)
+                const late = missed.take(me, matchId);
+                if (late) return socket.emit('coop:over', late);
+                return socket.emit('coop:none', { matchId, calledOff: !!matchId && calledOff.get(me) === matchId });
+            }
             const seat = seatOf(match, me);
             const s = match.seats[seat];
             if (!s.connected) {
                 s.connected = true;
+                s.away = false;
                 clearTimeout(s.grace);
                 tellOthers(match, seat, { status: 'back', name: s.profile?.username || '' });
             }
             s.watching = true;
+            if (match.asleep) {   // (the first one back after a restart wakes the match)
+                match.asleep = false;
+                armTimer(match);
+            }
             sendStart(match, seat, true);
         });
 
@@ -636,13 +748,16 @@ function createCoopService(io, deps) {
             s.connected = false;
             if (match.state.sides[seat].out) return;
             if (match.scene) letIn(match);   // (their partner isn't kept in the comic for them)
-            if (awayNotGone(reason)) return;   // (the game minimized on a phone: its moves go on being played, the away rule decides)
+            if (awayNotGone(reason)) {   // (the game minimized on a phone: its moves go on being played, the away rule decides)
+                s.away = true;
+                return;
+            }
             tellOthers(match, seat, { status: 'disconnected', graceSecs: secs('reconnectSecs', RECONNECT_SECS), name: s.profile?.username || '' });
             s.grace = setTimeout(() => goOut(match, seat, 'disconnect'), secs('reconnectSecs', RECONNECT_SECS) * 1000);
         });
     }
 
-    return { register, isBusy: busy, leaveQueue, waiting, _matches: matches };
+    return { register, isBusy: busy, leaveQueue, waiting, freeze, thaw, _matches: matches };
 }
 
 /** The clan most of a deck's cards belong to (achievements and clan mastery). */

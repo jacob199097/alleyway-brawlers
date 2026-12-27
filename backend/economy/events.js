@@ -11,7 +11,9 @@
  *
  * A player's part in one is a player_events row ('winter:2026', 'season:0'), made the first time they're shown it. Titles, card
  * backs and free covers (tokens: economy/variants.js) aren't stored: they're what the row says they took, so they're theirs for
- * good. When a season ends, whatever was reached and not taken is paid (settleSeason, from economy/seasons.js endSeason).
+ * good. When a season ends, whatever was reached and not taken is paid (settleSeason, from economy/seasons.js endSeason), and when a
+ * time of the year is over, the quests and the prize that were won and not taken (settleOver, from server.js).
+ * Whoever pays locks the player first, then their row here: always in that order.
  */
 
 const fs = require('fs');
@@ -139,6 +141,7 @@ async function claim(playerId, key, what) {
     const client = await db().connect();
     try {
         await client.query('BEGIN');
+        await client.query('SELECT 1 FROM players WHERE id = $1 FOR UPDATE', [playerId]);
         const now = await stats(client, playerId);
         const row = now && await rowOf(client, playerId, event, now, true);
         if (!row) { await client.query('ROLLBACK'); return { error: 'Player not found.' }; }
@@ -235,6 +238,7 @@ async function ways(client = db()) {
 /** The season's over: everything on its track that was reached and never taken is paid. Inside endSeason's transaction. → how many players */
 async function settleSeason(client, season) {
     const key = `season:${season}`, track = trackOf(season);
+    await client.query('SELECT id FROM players WHERE id IN (SELECT player_id FROM player_events WHERE event = $1) ORDER BY id FOR UPDATE', [key]);   // (nobody claims meanwhile)
     const { rows } = await client.query(
         `SELECT e.player_id, e.taken, GREATEST(0, p.xp - COALESCE((e.base->>'xp')::int, 0))::int AS xp
            FROM player_events e JOIN players p ON p.id = e.player_id WHERE e.event = $1`, [key]);
@@ -252,4 +256,62 @@ async function settleSeason(client, season) {
     return n;
 }
 
-module.exports = { DATA, trackOf, on, overview, claim, earned, titleText, ways, settleSeason, view };
+let looked = { on: null, next: 0 };   // (which time of the year was on when settleOver last looked, and when the next of the players' is over: nothing to do till then)
+
+/**
+ * Times of the year that are over: every quest that was done, and the prize, that a player never took is paid, with a letter. Each
+ * player's row is settled once ('over' among what they took). Called every half a minute, and when the server starts. → how many players
+ */
+async function settleOver(now = new Date()) {
+    const h = holiday.current(now), at = h ? `${h.id}:${h.year}` : '';
+    if (at === looked.on && now.getTime() < looked.next) return 0;
+    const { rows } = await db().query(
+        `SELECT player_id, event FROM player_events WHERE event NOT LIKE 'season:%' AND event <> $1 AND NOT 'over' = ANY(taken)`, [at]);
+    let n = 0, next = Infinity;
+    for (const { player_id: playerId, event: key } of rows) {
+        const [id, year] = key.split(':'), about = DATA.holidays[id], end = holiday.endOf(id, year);
+        if (!about || !end) continue;
+        if (end > now.getTime()) { next = Math.min(next, end); continue; }
+        try {
+            if (await settleOne(playerId, { key, id, kind: 'holiday', ends: null, about })) n++;
+        } catch (err) {   // (the others are still paid; this one's tried again in an hour)
+            console.error(`[Events] settling ${key}:`, err.message);
+            next = Math.min(next, now.getTime() + 3600000);
+        }
+    }
+    looked = { on: at, next };
+    if (n) console.log(`[Events] ${n} players were paid what they'd left`);
+    return n;
+}
+
+/** One player's part in a time of the year that's over. → whether there was something to pay */
+async function settleOne(playerId, event) {
+    const client = await db().connect();
+    try {
+        await client.query('BEGIN');
+        await client.query('SELECT 1 FROM players WHERE id = $1 FOR UPDATE', [playerId]);
+        const now = await stats(client, playerId);
+        const row = now && await rowOf(client, playerId, event, now, true);
+        if (!row || row.taken.includes('over')) { await client.query('ROLLBACK'); return false; }
+        const v = view(event, row, now);
+        const due = v.quests.filter((q) => q.progress >= q.target && !q.claimed).map((q) => ({ id: q.id, reward: q.reward }));
+        if (v.prize.ready && !v.prize.claimed) due.push({ id: 'prize', reward: v.prize.reward });
+        await client.query('UPDATE player_events SET taken = taken || $3::text[] WHERE player_id = $1 AND event = $2', [playerId, event.key, [...due.map((d) => d.id), 'over']]);
+        if (due.length) {
+            const it = due.length === 1;
+            await pay(client, playerId, sum(due.map((d) => d.reward)));
+            await client.query(`INSERT INTO player_mail (player_id, sender, subject, body) VALUES ($1, 'AlleyWay Brawlers', $2, $3)`, [playerId,
+                `What you'd left at ${event.about.name}`,
+                `${event.about.name} is over for this year. You'd earned ${it ? 'a reward' : `${due.length} rewards`} and not taken ${it ? 'it' : 'them'} yet, so here ${it ? 'it is' : 'they are'}: ${inWords(due.map((d) => d.reward))}.`]);
+        }
+        await client.query('COMMIT');
+        return due.length > 0;
+    } catch (err) {
+        await client.query('ROLLBACK').catch(() => {});
+        throw err;
+    } finally {
+        client.release();
+    }
+}
+
+module.exports = { DATA, trackOf, on, overview, claim, earned, titleText, ways, settleSeason, settleOver, view };

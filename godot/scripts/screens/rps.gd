@@ -12,6 +12,7 @@ const CHOICES := {
 var _round := 1
 var _layer: Control
 var _online := false      # against a player (the server decides)
+var _queued := false      # met in the queue (not a friend's challenge): searching again makes sense
 var _rps_id := ""
 var _rival := "RIVAL"
 var _record := ""         # your record against them ("RIVALS 5 – 3"), once you've met before
@@ -40,6 +41,28 @@ func _ready() -> void:
 		return
 	_text("SCISSORS · PAPER · ROCK", Vector2(0, 60), 56, UI.GOLD)
 	_text("Getting ready…", Vector2(0, 140), 26, UI.MUTED)
+	Net.closed.connect(_lost)
+	Net.opened.connect(_found)
+
+
+## Connected again: if the match started just before the connection went, it opens. (A method, not a loose function: those go on
+## listening after the screen is gone.)
+func _found() -> void:
+	Net.send("mp:resync")
+
+
+## The connection went: the server calls it off (their opponent goes back to searching).
+func _lost() -> void:
+	if UI.dialog_open(self):
+		return
+	_deadline = 0
+	if _countdown and is_instance_valid(_countdown):
+		_countdown.text = ""
+	var ways := [["BACK", func(): Game.go("fight_mode"), UI.MUTED]]
+	if _queued:
+		ways.push_front(["SEARCH AGAIN", func(): Game.go("matchmaking")])
+	UI.dialog(self, "MATCH CANCELLED", "The server is restarting for an update. Your match hadn't started yet." if Net.restarting()
+		else "Your connection dropped before the match started.", ways, UI.RED)
 
 
 ## Net marks this screen as the place for mp:rps messages.
@@ -62,6 +85,7 @@ func _on_rps_event(name: String, d: Dictionary) -> void:
 		"mp:rps":
 			_rps_id = str(d.get("rpsId", ""))
 			_round = int(d.get("round", 1))
+			_queued = str(d.get("mode", "")) in ["casual", "ranked"]
 			var opp = d.get("opponent")
 			if opp is Dictionary:
 				_rival = str(opp.get("username", "RIVAL")).to_upper()

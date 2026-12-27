@@ -110,9 +110,9 @@ const last = (s, ev) => [...s.got].reverse().find(([e]) => e === ev)?.[1];
     for (const s of four) s.handlers['ffa:ready']({ ready: true });
     check(await until(() => four.every(s => last(s, 'ffa:start')), 300), 'four ready: no waiting for the timer');
     check(Object.keys(last(four[0], 'ffa:start').players).length === 4, 'a 4-player game');
-    // Busy players can't queue again
+    // Busy players can't queue again: they're put back in their match
     await four[0].handlers['ffa:queue']();
-    check(/already/.test(last(four[0], 'ffa:error')?.message || ''), "a player in a match can't queue again");
+    check(last(four[0], 'ffa:start').resync, 'a player in a match who queues is put back in it');
     // Quitting after going out: no more updates
     const m4 = [...svc._matches.values()].find(m => Object.keys(m.seats).length === 4);
     four[0].handlers['ffa:quit']();

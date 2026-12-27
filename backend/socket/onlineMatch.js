@@ -17,18 +17,20 @@
  *   the winner chooses to go first or second.
  *   client → server  mp:queue {ranked}, mp:cancel, mp:cpu {difficulty}, mp:challenge {targetPlayerId}, mp:accept {fromPlayerId},
  *                    mp:decline {fromPlayerId}, mp:action {matchId, action}, mp:concede {matchId},
- *                    mp:resync, mp:rematch, mp:rematch_decline, mp:spectate {targetPlayerId}, mp:unspectate,
+ *                    mp:resync {matchId?}, mp:rematch, mp:rematch_decline, mp:spectate {targetPlayerId}, mp:unspectate,
  *                    mp:arena {matchId, do, ...} (only for show, passed on to the other player: arenaPlay.js),
  *                    mp:ghost {id} (one of the ghosts offered, while still in the queue)
  *                    mp:crew {target} (one of the week's crew battle attacks: economy/crewBattles.js)
  *   server → client  mp:queued, mp:cancelled, mp:error {message}, mp:challenge {fromPlayerId, fromUsername},
  *                    mp:declined {byUsername}, mp:start {matchId, you, opponent, view, resync, clock},
  *                    mp:update {matchId, events, view, clock, away}, mp:opponent {status, graceSecs?},
- *                    mp:over {matchId, result, reason, rewards, series}, mp:none (resync with no match),
+ *                    mp:over {matchId, result, reason, rewards, series, late}, mp:none {matchId, calledOff} (resync with no match),
  *                    mp:ghosts {ghosts} (nobody in the queue for a while: other players' decks, played by the CPU: economy/ghosts.js),
  *                    mp:rematch_offer {fromUsername, ranked, game}, mp:rematch_sent, mp:rematch_declined {message}
  *   clock = seconds the player who acts next has before a safe move is played for them;
  *   away = that player was auto-played last time (so they get AWAY_SECS).
+ *   late: the match ended while this player was away, and this is the first they hear of it (keep.js, missedResults).
+ *   A restart of the server doesn't end a match: see keep.js.
  *
  *   Spectators (friends of a player, mp:spectate) get mp:start {spectate: true, ...} and every
  *   mp:update and mp:over from that player's side, with both hands and all face-down cards hidden
@@ -40,6 +42,7 @@
 
 const { randomUUID } = require('crypto');
 const { awayNotGone } = require('./away');
+const keep = require('./keep');   // (matches through a restart, and results for whoever was away)
 const { arenaPlay } = require('./arenaPlay');   // (throwing the arena's things about: what may be passed on)
 const rivalry = require('../economy/rivalry');   // (two players' record against each other)
 const contracts = require('../economy/contracts');   // (judging them; the database parts come in through deps)
@@ -229,7 +232,7 @@ function forSeat(v, seat) {
  * @param {(playerId, questId, amount) => Promise} [deps.incrementDailyQuest]
  * @param {(playerId) => Promise} [deps.recordDailyWin]
  * @param {(args) => Promise<object>} [deps.resolveCpuMatch]  {playerId, outcome, ranked, turns} → rewards
- * @param {number} [deps.turnSecs] [deps.awaySecs]  shorter move clocks (tests)
+ * @param {number} [deps.turnSecs] [deps.awaySecs] [deps.backSecs]  shorter move clocks, and wait after a restart (tests)
  * @param {number} [deps.botMoveMs] [deps.botEventMs]  the server CPU's pause between moves (tests: none)
  * @param {(a, b) => Promise<boolean>} [deps.areFriends]  may a watch b's match (mp:spectate)
  * @param {(m) => Promise<Array>} [deps.recordMatch]  a player's match for achievements → what it unlocked
@@ -268,6 +271,10 @@ function createOnlineService(io, deps) {
     const rematchable = new Map();   // playerId → { opp, until } after a match against a player
     const rematchAsks = new Map();   // playerId → the opponent they offered a rematch to
     const watching = new Map();      // spectator playerId → { match, seat } (the seat they watch from)
+    const missed = keep.missedResults();
+    const calledOff = new Map();     // playerId → the id of a match of theirs a restart ended
+    const ending = new Set();        // matches being paid out: { ids, done }
+    let frozen = false;              // the server is stopping: nothing moves any more
     const busyHere = (id) => byPlayer.has(id) || rpsByPlayer.has(id);
     const busy = (id) => busyHere(id) || !!deps.isBusyElsewhere?.(id);
 
@@ -383,6 +390,7 @@ function createOnlineService(io, deps) {
     // rules: the match's rules (DuelState) when there's no challenge: a turf map gang's edge
     async function startMatch(a, b, mode, firstSeat = null, challenge = null, arena = null, rules = null, series = null, story = null) {
         const { DuelState } = await engine;
+        if (frozen) throw new Error('The server is restarting for an update. Try again in a moment.');
         rules = challenge ? challenge.rules : rules || {};
         const where = pickArena(arena);
         const edge = challenge ? null : arenaBonus(where, mode);   // (Ranked arenas are only scenery; a weekly challenge keeps its own rules)
@@ -407,14 +415,12 @@ function createOnlineService(io, deps) {
             e.anim = await deps.animatedCards?.(owner, deckIds(e.setup))?.catch?.(() => []) ?? [];   // (their animated cards: both see them move)
             e.covers = await deps.covers?.(owner, [...deckIds(e.setup), ...(e.profile?.showcase || [])])?.catch?.(() => ({})) ?? {};   // (and the covers they wear)
             const c = counts && !e.bot ? await deps.activeContract?.(e.playerId)?.catch?.(() => null) ?? null : null;
+            e.contractRow = c;
             e.contract = c ? contracts.tracker(c) : null;
         }
         const match = {
             id: randomUUID(), mode, state, startedAt: Date.now(), over: false, timer: null, challenge, arena: where, series, story,
-            seats: {
-                player: { ...a, connected: true, grace: null, cardsPlayed: 0, idle: 0, kos: 0, promotes: 0, awakens: 0, drawn: new Set(), played: new Set(), vet: veterans.tracker(), hype: hype.tracker() },
-                opponent: { ...b, connected: true, grace: null, cardsPlayed: 0, idle: 0, kos: 0, promotes: 0, awakens: 0, drawn: new Set(), played: new Set(), vet: veterans.tracker(), hype: hype.tracker() },
-            },
+            seats: { player: newSeat(a), opponent: newSeat(b) },
         };
         // Everything needed to play the match again (replays: routes/replays.js, replaySteps)
         match.record = {
@@ -433,8 +439,15 @@ function createOnlineService(io, deps) {
         const events = state.takeEvents();
         for (const seat of ['player', 'opponent']) sendStart(match, seat, false);
         broadcast(match, events);
+        for (const [seat, s] of Object.entries(match.seats)) {   // (their connection went just as it was starting)
+            if (!s.bot && !sockets.has(s.playerId) && !match.over) dropped(match, seat);
+        }
         console.log(`[Online] ${a.profile.username} vs ${b.profile.username}${b.bot && b.setup?.clan ? ` [${b.setup.clan}]` : ''} (${mode}) — ${match.id}`);
     }
+
+    /** A player's (or CPU's) side of a match, with nothing counted yet. */
+    const newSeat = (e) => ({ ...e, connected: true, grace: null, cardsPlayed: 0, idle: 0, kos: 0, promotes: 0, awakens: 0,
+        drawn: new Set(), played: new Set(), vet: veterans.tracker(), hype: hype.tracker() });
 
     function profileOf(seat) {
         return { username: seat.profile.username, level: seat.profile.level, avatar_url: seat.profile.avatar_url, banner: seat.profile.banner || null, chosen_clan: seat.profile.chosen_clan || null, rank: seat.profile.rank || null,
@@ -548,7 +561,8 @@ function createOnlineService(io, deps) {
         return t ? { text: t.text, payout: t.payout, matches_left: t.matches_left, win: t.win, progress: contracts.progressText(t), done: t.done } : null;
     }
 
-    function broadcast(match, events) {
+    /** What a move did, counted: for the balance dashboard, achievements, contracts, veterans and the crowd. */
+    function count(match, events) {
         for (const ev of events) {
             if (['summon', 'set', 'hustle'].includes(ev.type)) match.seats[ev.side].cardsPlayed += 1;
             // For the balance dashboard: which cards each side drew and played
@@ -566,6 +580,10 @@ function createOnlineService(io, deps) {
                 hype.track(match.seats[seat].hype, ev, seat);
             }
         }
+    }
+
+    function broadcast(match, events) {
+        count(match, events);
         const doneNow = {};   // seat → its contract, just done (a "contract" event in that player's update)
         for (const seat of ['player', 'opponent']) {
             const s = match.seats[seat], t = s.contract;
@@ -623,8 +641,8 @@ function createOnlineService(io, deps) {
     }
 
     async function botMove(match) {
-        if (match.over) return;
         const { choose } = await cpu;
+        if (match.over || frozen) return;
         const st = match.state;
         const seat = seatToAct(st);
         if (!match.seats[seat].bot) return armTimer(match);
@@ -638,7 +656,7 @@ function createOnlineService(io, deps) {
     }
 
     function autoPlay(match) {
-        if (match.over) return;
+        if (match.over || frozen) return;
         const st = match.state;
         const p = st.pending;
         const seat = p && p.side ? p.side : st.active;
@@ -654,6 +672,7 @@ function createOnlineService(io, deps) {
     }
 
     function act(playerId, matchId, action) {
+        if (frozen) return;   // (their game asks for the board again once the server is back)
         const match = byPlayer.get(playerId);
         if (!match || match.id !== matchId || match.over) return emitTo(playerId, 'mp:error', { message: 'Match not found.' });
         const seat = match.seats.player.playerId === playerId ? 'player' : 'opponent';
@@ -672,8 +691,16 @@ function createOnlineService(io, deps) {
         broadcast(match, match.state.takeEvents());
     }
 
-    async function finish(match, winnerSeat, reason) {
-        if (match.over) return;
+    /** The match is over: paid, recorded and told. (Kept track of until that's done: a restart waits for it, and so does a player who comes back.) */
+    function finish(match, winnerSeat, reason) {
+        if (match.over || frozen) return;
+        const end = { ids: Object.values(match.seats).map(s => s.playerId) };
+        ending.add(end);
+        end.done = settle(match, winnerSeat, reason).catch(err => console.error('[Online] A match failed to end:', err)).finally(() => ending.delete(end));
+        return end.done;
+    }
+
+    async function settle(match, winnerSeat, reason) {
         match.over = true;
         clearTimeout(match.timer);
         for (const seat of Object.values(match.seats)) clearTimeout(seat.grace);
@@ -825,7 +852,7 @@ function createOnlineService(io, deps) {
         }
         for (const seat of ['player', 'opponent']) {
             const s = match.seats[seat];
-            emitTo(s.playerId, 'mp:over', {
+            const news = {
                 contract: contractEnd[s.playerId] || null,
                 rivalry: s.rivalry ? rivalry.after(s.rivalry, !winnerSeat ? 'draw' : winnerSeat === seat ? 'win' : 'loss') : null,
                 matchId: match.id, reason,
@@ -843,7 +870,9 @@ function createOnlineService(io, deps) {
                 series: match.series ? { game: match.series.games, of: SERIES_GAMES, over: seriesOver(match.series), ranked: match.mode === 'ranked',
                     you: match.series.wins[s.playerId], them: match.series.wins[match.seats[other(seat)].playerId],
                     rankPoints: match.mode === 'ranked' ? match.series.applied[s.playerId] : 0 } : null,
-            });
+            };
+            if (!s.bot) missed.add(s.playerId, news);   // (handed over if they weren't there to hear it: mp:resync)
+            emitTo(s.playerId, 'mp:over', news);
         }
         if (!bot && match.series && seriesOver(match.series)) {   // (a decided series: no rematch, only a reason why)
             const until = Date.now() + REMATCH_SECS * 1000;
@@ -875,6 +904,82 @@ function createOnlineService(io, deps) {
         console.log(`[Online] Match ${match.id} over (${reason}) — winner ${winner?.profile.username ?? 'none'}`);
         match.record.end = { winner: winnerSeat || '', reason, turns: match.state.turn };
         Promise.resolve(deps.saveReplay?.(match.record)).catch(err => console.error('[Online] Replay save failed:', err.message));
+    }
+
+    // ── Players who drop out, and restarts of the server (keep.js) ──
+    /** A player's connection is gone: their seat is kept this long. */
+    function dropped(match, seat, secs = RECONNECT_SECS) {
+        const s = match.seats[seat];
+        s.connected = false;
+        s.goneUntil = Date.now() + secs * 1000;
+        clearTimeout(s.grace);
+        s.grace = setTimeout(() => {
+            if (match.asleep) callOff(match);
+            else if (!s.away) finish(match, other(seat), 'disconnect');
+        }, secs * 1000);
+    }
+
+    /** A match a restart ended (nobody came back to it, or the update changed something in it): it counts for nobody. */
+    function callOff(match) {
+        if (match.over) return;
+        match.over = true;
+        clearTimeout(match.timer);
+        matches.delete(match.id);
+        for (const s of Object.values(match.seats)) {
+            clearTimeout(s.grace);
+            if (byPlayer.get(s.playerId) === match) byPlayer.delete(s.playerId);
+            if (!s.bot) calledOff.set(s.playerId, match.id);
+            if (s.raid) Promise.resolve(deps.undoRaid?.(s.raid.id)).catch(() => {});   // (a crew battle's attack: theirs to make again)
+        }
+        console.log(`[Online] Match ${match.id} called off after a restart`);
+    }
+
+    /** The server is stopping: nothing moves any more. → the matches in play, as kept, and the ones just being paid out. */
+    function freeze() {
+        frozen = true;
+        const out = [];
+        for (const match of matches.values()) {
+            clearTimeout(match.timer);
+            for (const s of Object.values(match.seats)) clearTimeout(s.grace);
+            out.push({ id: match.id, mode: match.mode, startedAt: match.startedAt, challenge: match.challenge || null, arena: match.arena,
+                series: match.series || null, story: match.story || null, record: match.record, print: keep.fingerprint(match.state, viewFor),
+                seats: Object.fromEntries(Object.entries(match.seats).map(([k, s]) => [k, keep.seatToKeep(s, sockets.get(s.playerId))])) });
+        }
+        return { matches: out, ending: [...ending].map(e => e.done) };
+    }
+
+    /** ...and it's back: the matches played back in, asleep until one of their players is here again. */
+    async function thaw(list) {
+        const { DuelState } = await engine;
+        const total = { back: 0, lost: 0 };
+        for (const kept of list) {
+            const { print, seats, ...rest } = kept;
+            const match = { ...rest, over: false, timer: null, asleep: true, seats: {} };
+            for (const seat of ['player', 'opponent']) {
+                const { contractDone, idle, ...e } = seats[seat];
+                match.seats[seat] = { ...newSeat(e), contract: e.contractRow ? contracts.tracker(e.contractRow) : null };
+            }
+            matches.set(match.id, match);
+            try {
+                keep.playBack(match, DuelState, count);
+                if (keep.fingerprint(match.state, viewFor) !== print) throw new Error("it doesn't come out the same");
+            } catch (err) {
+                console.log(`[Online] Match ${match.id} (${match.mode}, from ${match.record.version || '?'}) can't go on: ${err.message}`);
+                callOff(match);
+                total.lost += 1;
+                continue;
+            }
+            for (const [seat, s] of Object.entries(match.seats)) {
+                s.idle = seats[seat].idle || 0;
+                if (s.contract) s.contract.done = !!seats[seat].contractDone;
+                if (s.bot) continue;
+                byPlayer.set(s.playerId, match);
+                dropped(match, seat, deps.backSecs ?? keep.BACK_SECS);
+                if (s.away) s.goneUntil = 0;   // (nobody's told to wait for them)
+            }
+            total.back += 1;
+        }
+        return total;
     }
 
     // ── Spectators ──
@@ -990,6 +1095,7 @@ function createOnlineService(io, deps) {
         socket.on('mp:queue', async ({ ranked } = {}) => {
             const mode = ranked === true ? 'ranked' : 'casual';
             const waiting = () => queue.filter(e => e.mode === mode).length;
+            if (byPlayer.has(me)) return resync();   // (they're in a match still: back into it)
             if (busy(me)) return socket.emit('mp:error', { message: 'You are already in a match.' });
             const queued = queue.find(e => e.playerId === me);
             if (queued?.mode === mode) return socket.emit('mp:queued', { position: waiting(), ranked: mode === 'ranked' });
@@ -1209,11 +1315,17 @@ function createOnlineService(io, deps) {
         });
 
         // A client (re)connecting mid-match asks for the board again
-        socket.on('mp:resync', () => {
+        async function resync({ matchId } = {}) {
             const w = watching.get(me);
             if (w && !w.match.over) return spectatorStart(w.match, me, w.seat);
             const match = byPlayer.get(me);
-            if (!match) return socket.emit('mp:none', {});
+            if (!match) {
+                // It ended while they were away: how, and what it paid (once that's settled)
+                for (const e of [...ending]) if (e.ids.includes(me)) await e.done;
+                const late = missed.take(me, matchId);
+                if (late) return socket.emit('mp:over', late);
+                return socket.emit('mp:none', { matchId, calledOff: !!matchId && calledOff.get(me) === matchId });
+            }
             const seat = match.seats.player.playerId === me ? 'player' : 'opponent';
             const s = match.seats[seat];
             if (!s.connected) {
@@ -1222,10 +1334,12 @@ function createOnlineService(io, deps) {
                 s.goneUntil = 0;
                 clearTimeout(s.grace);
                 emitTo(match.seats[other(seat)].playerId, 'mp:opponent', { status: 'back' });
-                if (seatToAct(match.state) === seat) armTimer(match);   // (their clock starts again)
+                if (match.asleep || seatToAct(match.state) === seat) armTimer(match);   // (their clock starts again; the first one back after a restart wakes the match)
+                match.asleep = false;
             }
             sendStart(match, seat, true);
-        });
+        }
+        socket.on('mp:resync', resync);
 
         socket.on('disconnect', (reason) => {
             if (sockets.get(me) !== socket) return;   // an older connection closing
@@ -1245,14 +1359,13 @@ function createOnlineService(io, deps) {
                 if (seatToAct(match.state) === seat) armTimer(match);
                 return;
             }
-            s.goneUntil = Date.now() + RECONNECT_SECS * 1000;
+            dropped(match, seat);
             if (seatToAct(match.state) === seat) armTimer(match);   // (their clock stops: nothing is played for them)
             emitTo(match.seats[other(seat)].playerId, 'mp:opponent', { status: 'disconnected', graceSecs: RECONNECT_SECS });
-            s.grace = setTimeout(() => finish(match, other(seat), 'disconnect'), RECONNECT_SECS * 1000);
         });
     }
 
-    return { register, isInMatch: (playerId) => busy(playerId), isBusyHere: busyHere, leaveQueue, notify: emitTo, _matches: matches };
+    return { register, isInMatch: (playerId) => busy(playerId), isBusyHere: busyHere, leaveQueue, notify: emitTo, freeze, thaw, _matches: matches };
 }
 
 /** An invite as a phone notification (utils/push.js, required here so tests without a database load this file).

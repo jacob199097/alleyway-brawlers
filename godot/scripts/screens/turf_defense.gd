@@ -24,6 +24,7 @@ var _queue: Control            # the "looking for a partner" overlay while queue
 var _queue_since := 0.0
 var _queue_clock: Label
 var _queue_sent := {}          # {boss, level} asked for, sent once the connection is open
+var _looking := {}             # ...and what was sent, while they wait (asked for again if the connection drops)
 var _refresh_in := 10.0
 
 
@@ -112,7 +113,10 @@ func _unhandled_input(e: InputEvent) -> void:
 func _process(delta: float) -> void:
 	if not _queue_sent.is_empty() and Net.is_open:
 		Net.send("coop:queue", _queue_sent)
+		_looking = _queue_sent
 		_queue_sent = {}
+	elif _queue and not Net.is_open and not _looking.is_empty():   # (the server has forgotten them by the time they're back: asked again then)
+		_queue_sent = _looking
 	while not Net.coop_inbox.is_empty():
 		var m: Array = Net.coop_inbox.pop_front()
 		_on_message(m[0], m[1])
@@ -149,6 +153,8 @@ func _on_message(name: String, data) -> void:
 		return
 	match name:
 		"coop:queue":
+			if _looking.is_empty():   # (still waiting from before this screen opened)
+				_looking = {"boss": str(data.get("boss", "")), "level": int(data.get("level", 1))}
 			for b in _data.get("bosses", []):
 				if b.id == str(data.get("boss", "")):
 					_select(b, int(data.get("level", 1)))
@@ -680,6 +686,7 @@ func _show_queue(since: float) -> void:
 
 func _hide_queue() -> void:
 	_queue_sent = {}
+	_looking = {}
 	if _queue and is_instance_valid(_queue):
 		UI.pop_close(_queue)
 	_queue = null

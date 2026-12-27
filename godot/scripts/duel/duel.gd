@@ -1721,9 +1721,12 @@ func _on_net_event(name: String, data) -> void:
 			_pump()
 		"mp:over":
 			_over = data
-			if not str(data.get("reason", "")) in ["morale", "deck_out"] and _mode != "over":   # (those play out on the board)
+			if data.get("late", false) and str(data.get("reason", "")) in ["morale", "deck_out"]:
+				_late_over(data.get("result") == "win")
+			elif not str(data.get("reason", "")) in ["morale", "deck_out"] and _mode != "over":   # (those play out on the board)
 				_mode = "over"
 				_cancel_interaction()
+				_close_countdown()
 				var won: bool = data.get("result") == "win"
 				var why: String = {"concede": "CONCEDED", "disconnect": "DISCONNECTED", "afk": "WENT AWAY"}.get(str(data.reason), "LEFT")
 				_log("%s %s" % ["Your opponent" if won else "You", why.to_lower()], "opponent" if won else "player")
@@ -1733,6 +1736,8 @@ func _on_net_event(name: String, data) -> void:
 				_finish_match(won)
 		"ffa:over", "coop:over":
 			_over = data
+			if data.get("late", false):
+				_late_over(data.get("won", false) if _coop else int(data.get("place", 0)) == 1)
 		"ffa:out":
 			_over = data
 			await _when_idle()
@@ -1773,6 +1778,37 @@ func _on_net_event(name: String, data) -> void:
 				UI.toast(overlay, ("%s is back." % who) if who != "" else "Your opponent is back.", BLUE)
 
 
+## The match ended on the board while this player was away, and this is the first they hear of it (backend/socket/keep.js):
+## straight to how it went.
+func _late_over(won: bool) -> void:
+	if _mode == "over":
+		return
+	_mode = "over"
+	_cancel_interaction()
+	_close_countdown()
+	_log("The match ended while you were away", "player" if won else "opponent")
+	_sweep_banner("IT ENDED WITHOUT YOU", GOLD if won else RED)
+	await _wait(1.6)
+	_finish_match(won)
+
+
+## The server has no such match any more, and no result waiting (net.gd): there's nothing left to play here.
+func on_match_gone(data: Dictionary) -> void:
+	if not _online or not _replay.is_empty() or str(data.get("matchId", "")) != _match_id or _mode == "over" or duel.winner != "" or not _over.is_empty():
+		return
+	_mode = "over"
+	_cancel_interaction()
+	_close_countdown()
+	_hide_net_banner()
+	if _spectating:
+		UI.dialog(overlay, "THE MATCH IS OVER", "It ended while you were disconnected.", [["OK", func(): Game.go("social")]], GOLD)
+	elif data.get("calledOff", false):
+		UI.dialog(overlay, "MATCH CALLED OFF", "The server restarted for an update and this match couldn't go on. It counts for nobody: nothing won, nothing lost.",
+			[["MAIN MENU", func(): Game.go("main_menu")]], GOLD)
+	else:
+		UI.dialog(overlay, "THE MATCH IS OVER", "It ended while you were disconnected. If it was played out, your profile has how it went.", [["MAIN MENU", func(): Game.go("main_menu")]], GOLD)
+
+
 ## The server played a move for whoever has to act (they let their clock run out): from now on
 ## they get a short clock, and lose if they keep not playing (backend/socket/onlineMatch.js).
 func _on_away(away: bool) -> void:
@@ -1790,6 +1826,7 @@ func _on_away(away: bool) -> void:
 ## Net calls this when the server (re)sends the whole match, e.g. after a reconnect.
 func on_online_start(_data: Dictionary) -> void:
 	Engine.time_scale = 1.0
+	set_process(false)   # (what comes next is for the new board: this one mustn't take it out of Net.inbox)
 	get_tree().reload_current_scene()
 
 
@@ -1801,13 +1838,15 @@ func on_online_error(message: String) -> void:
 func _on_net_opened() -> void:
 	_hide_net_banner()
 	_close_countdown()
-	Net.send("coop:resync" if _coop else "ffa:resync" if _ffa else "mp:resync")
+	Net.send("coop:resync" if _coop else "ffa:resync" if _ffa else "mp:resync", {"matchId": _match_id})   # (the board, or how it ended without them)
 
 
 func _on_net_closed() -> void:
 	# (just back from a phone's background: the seat was kept and the connection is coming back at once)
 	var back := Time.get_ticks_msec() - Net.resumed_msec < 15000
-	if _mode != "over" and not _spectating and not back:   # (the server keeps the seat for 60 seconds: backend/socket/onlineMatch.js)
+	if _mode != "over" and not _spectating and not Net.near.on() and Net.restarting():
+		_countdown_box("THE SERVER IS UPDATING", "Your match is safe. It goes on as soon as the server is back, in a few seconds.", 90, GOLD)
+	elif _mode != "over" and not _spectating and not back:   # (the server keeps the seat for 60 seconds: backend/socket/onlineMatch.js)
 		_countdown_box("CONNECTION LOST — RECONNECTING…", "Your seat is kept for a minute. Stay close, on the same network." if Net.near.on() else "Your seat is kept for a minute. If the game closed, open it again to rejoin.", 60, RED)
 	elif _mode != "over":
 		_show_net_banner("RECONNECTING…" if back else "CONNECTION LOST — RECONNECTING…")

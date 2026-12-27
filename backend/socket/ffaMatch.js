@@ -17,19 +17,21 @@
  * (ffa:quit). Conceding, being away too long or disconnected puts a player out; the game goes on.
  *
  *   client → server  ffa:queue, ffa:ready {ready}, ffa:leave (the lobby), ffa:action {matchId, action},
- *                    ffa:concede {matchId}, ffa:quit (stop watching after going out), ffa:resync
+ *                    ffa:concede {matchId}, ffa:quit (stop watching after going out), ffa:resync {matchId?}
  *   server → client  ffa:lobby {lobbyId, secs, players: [{username, level, avatar_url, title, ready, you}], max},
  *                    ffa:left {reason}, ffa:error {message},
  *                    ffa:start {matchId, resync, arena, players: {player: profile, foe1: ...}, view, clock},
  *                    ffa:update {matchId, events, view, clock, away},
  *                    ffa:out {matchId, place, players, rewards, achievements},
- *                    ffa:over {matchId, place, places: {player: 1, foe1: 3, ...}, rewards, achievements}
+ *                    ffa:over {matchId, place, places: {player: 1, foe1: 3, ...}, rewards, achievements, late},
+ *                    ffa:none {matchId, calledOff} (no match to come back to; late, calledOff: keep.js)
  * Rewards by place (economy/postMatch.js resolveFfaMatch): 1st a win, 2nd between a win and a loss,
  * the rest a loss.
  */
 
 const { randomUUID } = require('crypto');
 const { awayNotGone } = require('./away');
+const keep = require('./keep');   // (matches through a restart, and results for whoever was away)
 const { viewFor, filterEvent, statsFilter } = require('./onlineMatch');
 
 const LOBBY_SECS   = 60;
@@ -108,6 +110,7 @@ function shuffle(a) {
  * @param {(deckId, outcome) => Promise} [deps.recordDeck]
  * @param {(playerId, questId, amount) => Promise} [deps.incrementDailyQuest]
  * @param {(playerId) => Promise} [deps.recordDailyWin]
+ * @param {number} [deps.backSecs]  how long a match waits after a restart (tests)
  * @param {number} [deps.lobbySecs] [deps.turnSecs] [deps.awaySecs] [deps.reconnectSecs] [deps.botMoveMs] [deps.botEventMs]  (tests)
  * @param {number} [deps.fillTo]  CPUs fill the seats up to this many players (default 4; tests: 3)
  */
@@ -117,6 +120,10 @@ function createFfaService(io, deps) {
     const inLobby = new Map();        // playerId → lobby
     const byPlayer = new Map();       // playerId → match (until they leave it)
     const matches = new Map();
+    const missed = keep.missedResults();
+    const calledOff = new Map();      // playerId → the id of a match of theirs a restart ended
+    const ending = new Set();         // results being paid out: { ids, done }
+    let frozen = false;               // the server is stopping: nothing moves any more
     const emitTo = (id, ev, data) => sockets.get(id)?.emit(ev, data);
     const busy = (id) => inLobby.has(id) || byPlayer.has(id);
     const secs = (k, d) => deps[k] ?? d;
@@ -191,6 +198,7 @@ function createFfaService(io, deps) {
     // ── Match ──
     async function startMatch(entries) {
         const { DuelState } = await engine;
+        if (frozen) return;
         const seats = SEATS.slice(0, entries.length);
         const decks = {}, hideouts = {}, leaders = {};
         seats.forEach((s, i) => {
@@ -202,14 +210,13 @@ function createFfaService(io, deps) {
         const seed = 1 + Math.floor(Math.random() * 2147483646);
         const arena = deps.arena || ARENAS[Math.floor(Math.random() * ARENAS.length)];   // (deps.arena: tests pick)
         const edge = arenaBonus(arena, 'ffa');
-        const state = new DuelState(decks, hideouts, leaders, first, seed, { ...(edge ? { arena_bonus: edge } : {}), weather: weatherPlan(arena, 'ffa') });
+        const rules = { ...(edge ? { arena_bonus: edge } : {}), weather: weatherPlan(arena, 'ffa') };
+        const state = new DuelState(decks, hideouts, leaders, first, seed, rules);
         const match = { id: randomUUID(), mode: 'ffa', state, seats: {}, over: false, timer: null, startedAt: Date.now(),
             arena,
-            humans: entries.filter(e => !e.bot).length };
-        seats.forEach((s, i) => {
-            match.seats[s] = { ...entries[i], seat: s, connected: true, grace: null, idle: 0, kos: 0, promotes: 0, awakens: 0,
-                cardsPlayed: 0, settled: null, watching: !entries[i].bot };
-        });
+            humans: entries.filter(e => !e.bot).length,
+            record: structuredClone({ decks, hideouts, leaders, first, seed, rules, actions: [] }) };   // (to play it back after a restart: keep.js)
+        seats.forEach((s, i) => { match.seats[s] = newSeat(s, entries[i]); });
         matches.set(match.id, match);
         for (const e of entries) if (!e.bot) byPlayer.set(e.playerId, match);
         state.start();
@@ -218,6 +225,10 @@ function createFfaService(io, deps) {
         broadcast(match, events);
         console.log(`[FFA] ${entries.map(e => e.profile.username).join(' vs ')} — ${match.id}`);
     }
+
+    /** A player's (or CPU's) side of a match, with nothing counted yet. */
+    const newSeat = (seat, e) => ({ settled: null, watching: !e.bot, ...e, seat, connected: true, grace: null, idle: 0, kos: 0, promotes: 0, awakens: 0,
+        cardsPlayed: 0 });
 
     const seatOf = (match, playerId) => Object.keys(match.seats).find(s => match.seats[s].playerId === playerId);
     const toAct = (st) => (st.pending && st.pending.side ? st.pending.side : st.active);
@@ -246,9 +257,9 @@ function createFfaService(io, deps) {
         });
     }
 
-    function broadcast(match, events) {
+    /** What a move did, counted (achievements, quests). */
+    function count(match, events) {
         const st = match.state;
-        match.lastEvents = events.length;
         for (const ev of events) {
             const s = match.seats[ev.side];
             if (!s) continue;
@@ -258,6 +269,12 @@ function createFfaService(io, deps) {
         }
         // A KO counts for whoever was attacking at the time (the active player)
         for (const ev of events) if (ev.type === 'ko' && ev.side !== st.active && match.seats[st.active]) match.seats[st.active].kos += 1;
+    }
+
+    function broadcast(match, events) {
+        const st = match.state;
+        match.lastEvents = events.length;
+        count(match, events);
         const clock = st.winner ? 0 : armTimer(match);
         const away = !st.winner && match.seats[toAct(st)].idle > 0;
         for (const seat of Object.keys(match.seats)) {
@@ -294,44 +311,58 @@ function createFfaService(io, deps) {
     }
 
     async function botMove(match) {
-        if (match.over) return;
         const { choose } = await cpu;
+        if (match.over || frozen) return;
         const st = match.state;
         const seat = toAct(st);
         if (!match.seats[seat].bot) return armTimer(match);
-        let action = choose(st, seat, match.seats[seat].level || 'normal');
-        if (!Object.keys(action).length || !st.doAction(seat, action)) {
-            if (!st.doAction(seat, { kind: 'next' })) return autoPlay(match);
+        const action = choose(st, seat, match.seats[seat].level || 'normal');
+        if (!Object.keys(action).length || !move(match, seat, action)) {
+            if (!move(match, seat, { kind: 'next' })) return autoPlay(match);
         }
         broadcast(match, st.takeEvents());
     }
 
+    /** A move, if it's allowed, written down (keep.js). */
+    function move(match, seat, action) {
+        if (!match.state.doAction(seat, action)) return false;
+        match.record.actions.push([seat, action]);
+        return true;
+    }
+
+    /** A player leaves the match, written down as well. */
+    function concede(match, seat, reason) {
+        match.state.concede(seat, reason);
+        match.record.actions.push([seat, { kind: keep.OUT, reason }]);
+    }
+
     function autoPlay(match) {
-        if (match.over) return;
+        if (match.over || frozen) return;
         const st = match.state;
         const p = st.pending;
         const seat = toAct(st);
         const s = match.seats[seat];
         s.idle += 1;
         if (s.idle >= AFK_FORFEIT) {
-            st.concede(seat, 'afk');
+            concede(match, seat, 'afk');
             return broadcast(match, st.takeEvents());
         }
         let action = { kind: 'next' };
         if (p && p.kind === 'choose') action = { kind: 'choose', option: p.options[0].id };
         else if (p && p.kind === 'discard') action = { kind: 'discard', uid: st.sides[seat].hand[0].uid };
-        if (st.doAction(seat, action)) broadcast(match, st.takeEvents());
+        if (move(match, seat, action)) broadcast(match, st.takeEvents());
         else armTimer(match);
     }
 
     function act(playerId, matchId, action) {
+        if (frozen) return;   // (their game asks for the board again once the server is back)
         const match = byPlayer.get(playerId);
         if (!match || match.id !== matchId || match.over) return emitTo(playerId, 'ffa:error', { message: 'Match not found.' });
         const seat = seatOf(match, playerId);
         if (!action || typeof action !== 'object' || typeof action.kind !== 'string') {
             return emitTo(playerId, 'ffa:error', { message: 'Invalid action.' });
         }
-        const ok = match.state.doAction(seat, actionFrom(action, match.state.seats, seat));
+        const ok = move(match, seat, actionFrom(action, match.state.seats, seat));
         if (!ok) {
             emitTo(playerId, 'ffa:error', { message: 'That move is not allowed right now.' });
             return sendStart(match, seat, true);
@@ -341,9 +372,16 @@ function createFfaService(io, deps) {
     }
 
     /** A player's result (once): their place, rewards, achievements; told with \`event\`. */
-    async function settle(match, seat, event) {
+    function settle(match, seat, event) {
         const s = match.seats[seat];
-        if (s.settled) return s.settled;
+        if (s.settled) return Promise.resolve(s.settling).then(() => s.settled);   // (one still being paid: wait for it)
+        s.settling = payOut(match, seat, event).catch(err => { console.error('[FFA] A result failed:', err); return s.settled; })
+            .finally(() => { s.settling = null; });
+        return follow([s.playerId], s.settling);
+    }
+
+    async function payOut(match, seat, event) {
+        const s = match.seats[seat];
         const place = match.state.places[seat] || match.state.sides[seat].out || 0;
         s.settled = { place, rewards: null, achievements: [], mastery: null };
         if (!s.bot) {
@@ -363,13 +401,15 @@ function createFfaService(io, deps) {
                 morale: match.state.sides[seat].morale,
             })?.catch?.(() => []) || [];
             s.settled.mastery = await deps.masteryProgress?.(s.playerId, clan, outcome)?.catch?.(() => null) ?? null;
-            if (event && s.watching) {
-                emitTo(s.playerId, event, { matchId: match.id, place, ...placesFor(match, seat),
-                    rewards: s.settled.rewards, achievements: s.settled.achievements, mastery: s.settled.mastery,
-                    turns: match.state.turn });
-            }
+            if (event && s.watching) emitTo(s.playerId, event, resultFor(match, seat));
         }
         return s.settled;
+    }
+
+    /** A settled player's result, as their game gets it. */
+    function resultFor(match, seat) {
+        const { place, rewards, achievements, mastery } = match.seats[seat].settled;
+        return { matchId: match.id, place, ...placesFor(match, seat), rewards, achievements, mastery, turns: match.state.turn };
     }
 
     function placesFor(match, seat) {
@@ -379,9 +419,21 @@ function createFfaService(io, deps) {
         return { places, players: playersFor(match, seat) };
     }
 
-    async function finish(match) {
-        if (match.over) return;
+    /** Something being paid out: a restart waits for it, and so does a player who comes back. */
+    function follow(ids, done) {
+        const end = { ids, done };
+        ending.add(end);
+        done.finally(() => ending.delete(end));
+        return done;
+    }
+
+    function finish(match) {
+        if (match.over || frozen) return;
         match.over = true;
+        return follow(Object.values(match.seats).map(s => s.playerId), wrapUp(match).catch(err => console.error('[FFA] A match failed to end:', err)));
+    }
+
+    async function wrapUp(match) {
         clearTimeout(match.timer);
         for (const s of Object.values(match.seats)) clearTimeout(s.grace);
         matches.delete(match.id);
@@ -391,9 +443,8 @@ function createFfaService(io, deps) {
             await settle(match, seat, null);
             if (byPlayer.get(s.playerId) === match) byPlayer.delete(s.playerId);
             if (s.watching) {
-                emitTo(s.playerId, 'ffa:over', { matchId: match.id, place: s.settled.place, ...placesFor(match, seat),
-                    rewards: s.settled.rewards, achievements: s.settled.achievements, mastery: s.settled.mastery,
-                    turns: match.state.turn });
+                missed.add(s.playerId, resultFor(match, seat));   // (handed over if they weren't there to hear it: ffa:resync)
+                emitTo(s.playerId, 'ffa:over', resultFor(match, seat));
             }
         }
         const winner = match.state.winner ? match.seats[match.state.winner] : null;
@@ -401,9 +452,70 @@ function createFfaService(io, deps) {
     }
 
     function goOut(match, seat, reason) {
-        if (match.over || match.state.sides[seat].out) return;
-        match.state.concede(seat, reason);
+        if (match.over || frozen || match.state.sides[seat].out) return;
+        concede(match, seat, reason);
         broadcast(match, match.state.takeEvents());
+    }
+
+    // ── Restarts of the server (keep.js) ──
+    /** A match a restart ended (nobody came back to it, or the update changed something in it): it counts for nobody. */
+    function callOff(match) {
+        if (match.over) return;
+        match.over = true;
+        clearTimeout(match.timer);
+        matches.delete(match.id);
+        for (const s of Object.values(match.seats)) {
+            clearTimeout(s.grace);
+            if (byPlayer.get(s.playerId) === match) byPlayer.delete(s.playerId);
+            if (!s.bot) calledOff.set(s.playerId, match.id);
+        }
+        console.log(`[FFA] Match ${match.id} called off after a restart`);
+    }
+
+    function freeze() {
+        frozen = true;
+        const out = [];
+        for (const match of matches.values()) {
+            clearTimeout(match.timer);
+            for (const s of Object.values(match.seats)) clearTimeout(s.grace);
+            out.push({ id: match.id, mode: match.mode, startedAt: match.startedAt, arena: match.arena, humans: match.humans, record: match.record,
+                print: keep.fingerprint(match.state, viewFor),
+                seats: Object.fromEntries(Object.entries(match.seats).map(([k, s]) => [k, keep.seatToKeep(s, sockets.get(s.playerId))])) });
+        }
+        return { matches: out, ending: [...ending].map(e => e.done) };
+    }
+
+    /** The matches from before, asleep until one of their players is here again. */
+    async function thaw(list) {
+        const { DuelState } = await engine;
+        const total = { back: 0, lost: 0 };
+        for (const kept of list) {
+            const { print, seats, ...rest } = kept;
+            const match = { ...rest, over: false, timer: null, asleep: true, seats: {} };
+            for (const [seat, e] of Object.entries(seats)) match.seats[seat] = newSeat(seat, e);
+            matches.set(match.id, match);
+            try {
+                keep.playBack(match, DuelState, count);
+                if (keep.fingerprint(match.state, viewFor) !== print) throw new Error("it doesn't come out the same");
+            } catch (err) {
+                console.log(`[FFA] Match ${match.id} can't go on: ${err.message}`);
+                callOff(match);
+                total.lost += 1;
+                continue;
+            }
+            for (const [seat, s] of Object.entries(match.seats)) {
+                s.idle = seats[seat].idle || 0;
+                if (s.bot || match.state.sides[seat].out) continue;   // (one who's out has their result already)
+                byPlayer.set(s.playerId, match);
+                s.connected = false;
+                s.grace = setTimeout(() => {
+                    if (match.asleep) callOff(match);
+                    else if (!s.away) goOut(match, seat, 'disconnect');
+                }, secs('backSecs', keep.BACK_SECS) * 1000);
+            }
+            total.back += 1;
+        }
+        return total;
     }
 
     // ── Sockets ──
@@ -412,6 +524,7 @@ function createFfaService(io, deps) {
         sockets.set(me, socket);
 
         socket.on('ffa:queue', async () => {
+            if (byPlayer.has(me) && !byPlayer.get(me).over) return resync();   // (they're in a match still: back into it)
             if (busy(me) || deps.isBusyElsewhere?.(me)) return socket.emit('ffa:error', { message: 'You are already in a match.' });
             let entry;
             try {
@@ -464,21 +577,33 @@ function createFfaService(io, deps) {
             byPlayer.delete(me);
         });
 
-        socket.on('ffa:resync', () => {
+        async function resync({ matchId } = {}) {
             const l = inLobby.get(me);
             if (l) return lobbyNews(l);
             const match = byPlayer.get(me);
-            if (!match || match.over) return socket.emit('ffa:none', {});
+            if (!match || match.over) {
+                for (const e of [...ending]) if (e.ids.includes(me)) await e.done;   // (it may be paying out right now)
+                const late = missed.take(me, matchId);
+                if (late) return socket.emit('ffa:over', late);
+                return socket.emit('ffa:none', { matchId, calledOff: !!matchId && calledOff.get(me) === matchId });
+            }
             const seat = seatOf(match, me);
             const s = match.seats[seat];
             if (!s.connected) {
                 s.connected = true;
+                s.away = false;
                 clearTimeout(s.grace);
                 tellOthers(match, seat, { status: 'back', name: s.profile?.username || '' });
             }
             s.watching = true;
+            if (match.asleep) {   // (the first one back after a restart wakes the match)
+                match.asleep = false;
+                armTimer(match);
+            }
             sendStart(match, seat, true);
-        });
+            if (s.settled && !s.settling) emitTo(me, 'ffa:out', resultFor(match, seat));   // (out while they were away: their place)
+        }
+        socket.on('ffa:resync', resync);
 
         socket.on('disconnect', (reason) => {
             if (sockets.get(me) !== socket) return;
@@ -493,13 +618,16 @@ function createFfaService(io, deps) {
                 byPlayer.delete(me);
                 return;
             }
-            if (awayNotGone(reason)) return;   // (the game minimized on a phone: its moves go on being played, the away rule decides)
+            if (awayNotGone(reason)) {   // (the game minimized on a phone: its moves go on being played, the away rule decides)
+                s.away = true;
+                return;
+            }
             tellOthers(match, seat, { status: 'disconnected', graceSecs: secs('reconnectSecs', RECONNECT_SECS), name: s.profile?.username || '' });
             s.grace = setTimeout(() => goOut(match, seat, 'disconnect'), secs('reconnectSecs', RECONNECT_SECS) * 1000);
         });
     }
 
-    return { register, isBusy: busy, _matches: matches };
+    return { register, isBusy: busy, freeze, thaw, _matches: matches };
 }
 
 /** The clan most of a deck's cards belong to (achievements: wins with a clan). */

@@ -37,7 +37,8 @@ const veterans = require('./economy/veterans');
 const territory = require('./economy/territory');
 const ghosts = require('./economy/ghosts');
 const deckRecords = require('./economy/deckRecords');
-const { migrate } = require('./db/migrate');
+const { migrateWhenUp } = require('./db/migrate');
+const keep = require('./socket/keep');   // (matches through a restart)
 
 // ── REST routes ───────────────────────────────────────────────────────────────
 const authRoutes    = require('./routes/auth');
@@ -319,13 +320,20 @@ io.on('connection', (socket) => {
 });
 
 // ── Start ─────────────────────────────────────────────────────────────────────
-// The database gets any new tables and columns first (db/migrate.js)
-migrate(pool)
-    .catch(err => console.error('[Server] Database migration failed:', err.message))
-    .finally(() => server.listen(PORT, '0.0.0.0', () => {
+// The database gets any new tables and columns first (db/migrate.js). One that isn't up yet (it's restarting too) is waited for; after a
+// minute the server starts all the same, for the website, and the tables follow when it is.
+const upToDate = migrateWhenUp(pool).catch(err => console.error('[Server] Database migration failed:', err.message));
+// Then, before anybody can connect: nobody is online yet, whatever was true as the server stopped, and the matches it was in the
+// middle of come back (socket/keep.js)
+const ready = upToDate
+    .then(() => pool.query('UPDATE players SET is_online = FALSE, socket_id = NULL WHERE is_online OR socket_id IS NOT NULL'))
+    .then(() => keep.restore(pool, { online, ffa, coop }))
+    .catch(err => console.error('[Server] Matches from before the restart are lost:', err.message));
+Promise.race([ready, new Promise(done => setTimeout(done, 60 * 1000).unref())])
+    .then(() => server.listen(PORT, '0.0.0.0', () => {
         console.log(`[Server] AlleyWay Brawlers running on port ${PORT}`);
         // Pre-launch: everyone gets every clan's starter deck (routes/onboarding.js GIVE_ALL_STARTERS)
-        onboardingRoutes.grantStartersToEveryone().catch(err => console.error('[Onboarding] starters:', err.message));
+        upToDate.then(() => onboardingRoutes.grantStartersToEveryone()).catch(err => console.error('[Onboarding] starters:', err.message));
         require('./utils/push').start();   // phone notifications: reminders and news (FCM_SERVICE_ACCOUNT)
         require('./utils/news').start();   // news emails: new seasons and cards, to players who asked (utils/news.js)
         // The auction house: finish auctions as their time runs out, the dealers' new lots each day (economy/dealers.js), and
@@ -333,10 +341,15 @@ migrate(pool)
         const auction = require('./economy/auction');
         const dealers = require('./economy/dealers');
         const restock = () => dealers.restock().catch(err => console.error('[Auction] dealers:', err.message));
+        // What was won in a time of the year and never taken, once it's over (economy/events.js)
+        const events = require('./economy/events');
+        const settleEvents = () => events.settleOver().catch(err => console.error('[Events] settling:', err.message));
         restock();
+        upToDate.then(settleEvents);
         setInterval(() => {
             auction.settleDue().catch(err => console.error('[Auction] settle:', err.message));
             restock();
+            settleEvents();
         }, 30 * 1000);
         setInterval(() => auction.cleanup().catch(err => console.error('[Auction] cleanup:', err.message)), 24 * 3600 * 1000);
         auction.cleanup().catch(() => {});
@@ -344,10 +357,16 @@ migrate(pool)
         site.visits.start();
     }));
 
-// A restart (systemd stops the server first) saves the visit counts still waiting
+// A restart (systemd stops the server first): the matches being played are written down, to go on once it's back (socket/keep.js),
+// and so are the visit counts still waiting. The games are told, so they say it's an update and not the player's connection.
 process.on('SIGTERM', () => {
-    const stop = setTimeout(() => process.exit(0), 3000);
-    site.visits.flush().finally(() => { clearTimeout(stop); process.exit(0); });
+    const stop = setTimeout(() => process.exit(0), 8000);
+    io.emit('server:restart', {});
+    Promise.allSettled([
+        keep.save(pool, { online, ffa, coop }).then(n => n && console.log(`[Server] Stopping: ${n} match${n === 1 ? '' : 'es'} kept for after the restart.`))
+            .catch(err => console.error('[Server] Could not keep the matches:', err.message)),
+        site.visits.flush(),
+    ]).finally(() => { clearTimeout(stop); process.exit(0); });
 });
 
 module.exports = { app, io };

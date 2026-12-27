@@ -3,7 +3,7 @@
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
-const { current, HOLIDAYS, FILE } = require('./holiday');
+const { current, endOf, HOLIDAYS, FILE } = require('./holiday');
 
 const on = (day, forced = '') => current(new Date(day), forced);
 for (const [day, id] of [['2026-11-30T23:59:59Z', null], ['2026-12-01T00:00:00Z', 'winter'], ['2026-12-25T12:00:00Z', 'winter'], ['2027-01-01T00:00:00Z', 'winter'],
@@ -14,6 +14,10 @@ assert.equal(on('2027-01-02T00:00:00Z').until, Date.UTC(2027, 0, 7) / 1000);
 assert.equal(on('2026-07-01T00:00:00Z', 'halloween').id, 'halloween');
 for (const [day, forced, year] of [['2026-12-25T00:00:00Z', '', 2026], ['2027-01-02T00:00:00Z', '', 2026], ['2027-01-02T00:00:00Z', 'winter', 2026], ['2027-07-02T00:00:00Z', 'winter', 2027]]) assert.equal(on(day, forced).year, year, day);
 assert.equal(on('2026-12-25T00:00:00Z', 'off'), null);
+
+assert.equal(endOf('winter', 2026), Date.UTC(2027, 0, 7));
+assert.equal(endOf('halloween', '2026'), Date.UTC(2026, 10, 3));
+assert.equal(endOf('spring', 2026), null);
 
 // What the data names is there
 const arenas = JSON.parse(fs.readFileSync(path.join(__dirname, '../../godot/data/arenas.json'), 'utf8')).map(a => a.id);

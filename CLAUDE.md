@@ -105,7 +105,7 @@
 - Events (what's on: a holiday's present a day, jobs and prize; the season's track, for everyone): all of it is data, `godot/data/events.json`, which the
   server reads (`backend/economy/events.js`, `routes/events.js`, table `player_events`); the page `ui/event_page.gd` opens by itself once for each new event, then
   from its tag on the main menu. Titles, card backs and covers won there aren't stored, they're worked out from what the row says was taken: never change a track or
-  a gift list that has been live, only add. A season's end pays what was left on its track (`settleSeason`). Card backs `tools/blender/render_backs.py`.
+  a gift list that has been live, only add. A season's end pays what was left on its track (`settleSeason`), a holiday's what was finished and not claimed (`settleOver`). Card backs `tools/blender/render_backs.py`.
 - Ranked seasons: `backend/economy/seasons.js` (numbers in `season_settings.js`, each season's prize card (Kingpin and Legend) in
   `shared/seasons.js`), `godot/scripts/ui/seasons.gd`. Rewards go by the highest rank reached, claimed in the game; a new
   season drops every rank two. Season 0 runs until launch. End one with `node backend/scripts/season.mjs end --apply`.
@@ -210,6 +210,13 @@
   `backend/utils/push.js` (`FCM_SERVICE_ACCOUNT` in .env), game `godot/scripts/push.gd`, the APK's plugin `android/alleyway_push`
   (built in by build_android.mjs when its `google-services.json` is there); see "Phone notifications" in docs/ANDROID.md.
   A phone with the game minimized is away, not gone, in a match (`backend/socket/away.js`).
+- Matches go on through a restart of the server (every update is one): `backend/socket/keep.js`, for all three kinds of match (`freeze` / `thaw` in
+  `onlineMatch.js`, `ffaMatch.js`, `coopMatch.js`; table `live_matches`). They're written down on SIGTERM as their decks, seed, rules and moves, and played back
+  before anyone can connect; one that comes out different (the update changed a card or rule in it) or that nobody comes back to is called off, for nobody's loss.
+  So anything new that changes a match's state must go through its record's `actions`, and anything new kept on a seat into `SEAT` in keep.js. The game asks for
+  its match with its id (`…:resync {matchId}`): one that ended while the player was away gives them its result (`late`), else `…:none` (`duel.gd on_match_gone`).
+  Tests: `keep.test.cjs`; with real games, `online_bot.tscn -- <email> <mock server> --autoplay --restart`.
+- The server waits for a database that's still starting (`migrateWhenUp` in `backend/db/migrate.js`).
   Battery: `Game.battery_saver()` / `Game.fps_target()` (phones: 30 or 60 fps, 10 when idle in the menus, no
   frosted glass with the saver on); keep phone-only costs behind them.
 - The website (https://alleywaybrawlers.com, `website/README.md`): the game server sends it too. Addresses in `backend/routes/site.js`,

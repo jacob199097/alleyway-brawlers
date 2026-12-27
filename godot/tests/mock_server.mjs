@@ -580,6 +580,11 @@ function route(method, path) {
 
 let contentApp = null;   // the real backend/routes/content.js (card data and art downloads)
 const server = http.createServer((req, res) => {
+    if (down) return res.writeHead(503).end();
+    if (req.url.startsWith('/mock/restart')) {   // (as an update restarts the real one: tests/online_bot.gd --restart)
+        restart(new URL(req.url, 'http://x').searchParams.get('spoil') === '1');
+        return res.writeHead(200, { 'Content-Type': 'application/json' }).end('{}');
+    }
     if (req.url.startsWith('/api/content/')) {
         if (!contentApp) {
             contentApp = require('../../backend/node_modules/express')();
@@ -613,7 +618,8 @@ const { createFfaService } = require('../../backend/socket/ffaMatch.js');
 const { createCoopService } = require('../../backend/socket/coopMatch.js');
 const { nextForm } = await import('../../shared/duel/DuelState.js');
 
-const io = new Server(server, { cors: { origin: '*' } });
+let down = false;   // (between stopping and starting again)
+const io = new Server(server, { cors: { origin: '*' }, allowRequest: (_req, cb) => cb(null, !down) });
 const online = new Set();   // player ids with a socket
 io.use((socket, next) => {
     const p = players.get(socket.handshake.auth?.token);
@@ -770,8 +776,8 @@ Object.assign(serviceDeps, {
         return { kind: 'raid', stars, target: 'Vex', us: battleSide(b.us, battleStars.us), them: battleSide(b.them, battleStars.them), left: 0 };
     },
 });
-const service = createOnlineService(io, serviceDeps);
-ffa = createFfaService(io, {
+let service = createOnlineService(io, serviceDeps);
+const ffaDeps = {
     loadSetup: serviceDeps.loadSetup,
     loadProfile: serviceDeps.loadProfile,
     isBusyElsewhere: (id) => service.isBusyHere(id),
@@ -790,10 +796,11 @@ ffa = createFfaService(io, {
         return { outcome: win ? 'win' : 'loss', place, karatEarned: karat, xpEarned: xp, firstWinBonus: false,
             newKarat: p.karat, newXp: p.xp, newLevel: p.level, leveledUp: false, newRank: p.rank, rankChanged: false, rankPointDelta: 0 };
     },
-});
+};
+ffa = createFfaService(io, ffaDeps);
 // Turf Defense: the real quick match and matches (backend/socket/coopMatch.js); rewards in memory.
 // TURF_CLEARED=1: every level starts open (to look at Hard and Nightmare)
-coop = createCoopService(io, {
+const coopDeps = {
     ...storyDeps,
     loadSetup: serviceDeps.loadSetup,
     loadProfile: serviceDeps.loadProfile,
@@ -817,11 +824,40 @@ coop = createCoopService(io, {
             prize: first && level === 1 ? boss.prize : null, newKarat: p.karat, newXp: p.xp, newLevel: p.level, leveledUp: false,
             packsEarned: 0, avatarsUnlocked: [], unlockedNext: first && !!TURF.bossLevel(boss, level + 1) };
     },
-});
+};
+coop = createCoopService(io, coopDeps);
+
+/** The server restarted for an update, the real way (backend/socket/keep.js): the matches written down, everyone's connection gone, and
+ *  a few seconds later all of it back. spoil: as if the update had changed something in them, so they can't go on. */
+async function restart(spoil) {
+    const keep = require('../../backend/socket/keep.js');
+    let rows = [];
+    const pool = { query: async (sql, p) => {
+        if (/^INSERT/.test(sql)) return rows.push({ kind: p[1], data: JSON.parse(p[2]), saved_at: new Date() });
+        const out = rows;
+        rows = [];
+        return { rows: out };
+    } };
+    io.emit('server:restart', {});
+    console.log(`RESTART: ${await keep.save(pool, { online: service, ffa, coop })} kept`);
+    if (spoil) for (const r of rows) r.data.record.actions.pop();
+    await new Promise(done => setTimeout(done, 200));
+    down = true;
+    for (const s of [...io.sockets.sockets.values()]) s.conn.close();
+    await new Promise(done => setTimeout(done, 2500));
+    service = createOnlineService(io, serviceDeps);
+    ffa = createFfaService(io, ffaDeps);
+    coop = createCoopService(io, coopDeps);
+    const { back, lost } = await keep.restore(pool, { online: service, ffa, coop });
+    down = false;
+    console.log(`RESTART: ${back} back, ${lost} called off`);
+}
+
 io.on('connection', (socket) => {
     const { playerId, username } = socket.playerData;
     online.add(playerId);
     console.log('socket connected', username);
+    socket.onAny((name, data) => /:resync$/.test(name) && console.log(name.toUpperCase(), username, data?.matchId || '(any)'));
     service.register(socket, socket.playerData);
     ffa.register(socket, socket.playerData);
     coop.register(socket, socket.playerData);

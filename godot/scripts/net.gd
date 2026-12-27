@@ -43,6 +43,15 @@ func _ready() -> void:
 	add_child(near)
 
 
+## When the server last said it's restarting for an update (Time.get_ticks_msec): it's back in a moment, and matches go on
+## (backend/socket/keep.js).
+var restarting_msec := -1000000
+
+
+func restarting() -> bool:
+	return Time.get_ticks_msec() - restarting_msec < 120000
+
+
 ## When a phone last brought the game back from the background (Time.get_ticks_msec)
 var resumed_msec := -100000
 
@@ -257,6 +266,15 @@ func _on_global_event(name: String, data) -> void:
 		"friend:online":
 			if data is Dictionary:
 				_friend_online(data)
+		"mp:none", "ffa:none", "coop:none":   # (the match the duel screen asked for is gone: it ended without them)
+			var scene := get_tree().current_scene
+			if data is Dictionary and str(data.get("matchId", "")) != "" and scene and scene.has_method("on_match_gone"):
+				scene.on_match_gone(data)
+		"server:restart":
+			restarting_msec = Time.get_ticks_msec()
+			var scene := get_tree().current_scene
+			if not (scene and scene.has_method("on_match_gone")):   # (the duel screen says it in its own way)
+				_toast("The server is restarting for an update. It's back in a moment.", UI.GOLD)
 		"mp:challenge":
 			_show_challenge(data)
 		"mp:declined":
@@ -315,9 +333,8 @@ func clear_corner_toasts() -> void:
 	_friend_toasts.clear()
 
 
-## A pop-up sliding in at the bottom right (a friend online, a new message): the ones still up move
-## up to make room. on_click: clicking it does that (and closes it); otherwise clicks pass through.
 const COMIC_SKIP := 62.0
+const FLICK := 70.0   # how far to the right a pop-up's pulled before it goes
 
 
 ## A comic starts (ui/cutscene.gd): the pop-ups already in the corner make way for its SKIP.
@@ -327,19 +344,26 @@ func clear_skip() -> void:
 			t.create_tween().tween_property(t, "position:y", t.position.y - COMIC_SKIP, 0.25)
 
 
+## A pop-up sliding in at the bottom right (a friend online, a new message): the ones still up move
+## up to make room. on_click: clicking it does that (and closes it); otherwise clicks pass through. One that can be clicked can be
+## flicked off to the right too (or right-clicked away), and waits while the mouse is on it.
 func corner_toast(p: Control, sound := "", on_click := Callable(), secs := 4.5) -> void:
 	if _banner_layer == null:
 		_banner_layer = CanvasLayer.new()
 		_banner_layer.layer = 90
 		add_child(_banner_layer)
+	var at := {"home": INF, "from": NAN, "stay": null}   # (where it lives, where the finger went down, the tween that takes it away in time)
 	if on_click.is_valid():
 		p.mouse_filter = Control.MOUSE_FILTER_STOP
 		p.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		p.gui_input.connect(func(e):
-			if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
-				_friend_toasts.erase(p)
-				p.queue_free()
-				on_click.call())
+		p.gui_input.connect(_toast_input.bind(p, at, on_click))
+		if not Game.mobile():   # (a finger has no hovering, and never leaves)
+			p.mouse_entered.connect(func():
+				if at.stay and at.stay.is_valid() and absf(p.position.x - at.home) < 1.0:
+					at.stay.pause())
+			p.mouse_exited.connect(func():
+				if at.stay and at.stay.is_valid() and is_nan(at.from):
+					at.stay.play())
 	_banner_layer.add_child(p)
 	await get_tree().process_frame   # (its size, before it's placed)
 	if not is_instance_valid(p):
@@ -356,12 +380,51 @@ func corner_toast(p: Control, sound := "", on_click := Callable(), secs := 4.5) 
 	if sound != "":
 		Sfx.play(sound, 1.0, -8.0)
 	var t := p.create_tween()
+	at.home = home.x
+	at.stay = t
 	t.tween_property(p, "position:x", home.x, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	t.tween_interval(secs)
 	t.tween_property(p, "position:x", 1940.0 + Game.wide.margin.x, 0.3).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
 	t.tween_callback(func():
 		_friend_toasts.erase(p)
 		p.queue_free())
+
+
+## A finger or the mouse on a pop-up: let go where it was, it's clicked; pulled to the right, it goes with it, and away.
+func _toast_input(e: InputEvent, p: Control, at: Dictionary, on_click: Callable) -> void:
+	if at.home == INF or p.has_meta("going"):   # (not placed yet, or on its way out)
+		return
+	if e is InputEventMouseMotion and not is_nan(at.from):
+		p.position.x = at.home + maxf(0.0, p.position.x + e.position.x - at.from)   # (the event's place is within the pop-up, which moves)
+		return
+	if not e is InputEventMouseButton:
+		return
+	if e.button_index == MOUSE_BUTTON_RIGHT and e.pressed:
+		_toast_away(p, at)
+	elif e.button_index == MOUSE_BUTTON_LEFT and e.pressed:
+		at.from = p.position.x + e.position.x
+		at.stay.pause()
+	elif e.button_index == MOUSE_BUTTON_LEFT and not is_nan(at.from):
+		var pulled: float = p.position.x + e.position.x - at.from
+		at.from = NAN
+		if pulled > FLICK:
+			_toast_away(p, at)
+		elif absf(pulled) < 14.0:
+			_friend_toasts.erase(p)
+			p.queue_free()
+			on_click.call()
+		else:   # (not far enough: back where it was, and its time goes on)
+			p.create_tween().tween_property(p, "position:x", at.home, 0.18).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+			at.stay.play()
+
+
+func _toast_away(p: Control, at: Dictionary) -> void:
+	p.set_meta("going", true)
+	at.stay.kill()
+	_friend_toasts.erase(p)
+	var t := p.create_tween()
+	t.tween_property(p, "position:x", 1940.0 + Game.wide.margin.x, 0.18).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	t.tween_callback(p.queue_free)
 
 
 ## "Achievement unlocked" banners, one after another at the top of the screen. They sit on their

@@ -645,6 +645,7 @@ def sweets(s, q):
 def halloween(s, e, name):
     any_ = lambda p: p.y > -4.6                                              # noqa: E731
     back = lambda p: p.y > 1.6                                               # noqa: E731
+    e.never = ("canvas",)                                                    # (no candle or pumpkin up on an awning)
     e.put(4, 0.66, patch, z=(-0.6, 0.6), off=1.12)
     e.put(1, 0.52, cauldron, where=back, off=1.14)
     e.put(3, 0.34, ghost, z=(-0.6, 0.8), where=back, off=1.12)
@@ -658,6 +659,7 @@ def halloween(s, e, name):
     e.put(9, 0.14, candles, "ledge", z=(0.25, 1.8))
     if name not in ("casino", "clocktower", "lab", "observatory", "koi", "mirror", "pit", "docks", "rooftop"):
         e.put(5, 0.20, hand, off=1.08)
+    e.never = ()
     e.put(9, 0.17, f.crow, "ledge", None, (0.3, 4))
     e.put(8, 0.22, spider_down, "any", None, (-0.5, 3), off=1.08)
     walls = ("brick", "blocks", "concrete", "plaster", "plates", "corrugated", "planks", "marble", "rock", "cobble", "brass", "tiles")
@@ -730,7 +732,7 @@ def alley_halloween(s, e):
     pumpkin(0.9)(s, T(3.62, 3.6, 1.53))
     pumpkin(0.8)(s, T(-3.62, 1.95, 1.43))
     pumpkin(0.62)(s, T(2.25, -3.35, 0.70))
-    for x, y, z, k in ((0.9, 12.0, 1.5, 1.7), (-1.7, 17.5, 2.0, 1.9), (2.4, 24.0, 2.4, 2.2)):
+    for x, y, z, k in ((0.55, 12.0, 0.25, 1.7), (-2.3, 16.5, 0.9, 1.9), (2.6, 22.0, 0.0, 2.2)):      # (under the game's name, never over it)
         ghost(s, T(x, y, z) @ Matrix.Scale(k, 4))
     for y, z in ACROSS:
         f.fairy_lights(s, (-4.4, y, z), (4.4, y + s.r.uniform(-0.6, 0.6), z + s.r.uniform(-0.2, 0.3)), 0.55, 36, SPOOKY, 5)

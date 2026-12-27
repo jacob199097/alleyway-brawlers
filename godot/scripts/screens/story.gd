@@ -32,6 +32,7 @@ var _queue: Control
 var _queue_since := 0.0
 var _queue_clock: Label
 var _queue_sent := {}
+var _looking := {}     # what they're waiting for (asked for again if the connection drops)
 var _refresh_in := 10.0
 var _busy := false             # a match is on its way, or a cutscene is playing
 var _spin: Label
@@ -133,7 +134,10 @@ func _unhandled_input(e: InputEvent) -> void:
 func _process(delta: float) -> void:
 	if not _queue_sent.is_empty() and Net.is_open:
 		Net.send("coop:queue", _queue_sent)
+		_looking = _queue_sent
 		_queue_sent = {}
+	elif _queue and not Net.is_open and not _looking.is_empty():   # (the server has forgotten them by the time they're back: asked again then)
+		_queue_sent = _looking
 	while not Net.coop_inbox.is_empty():
 		var m: Array = Net.coop_inbox.pop_front()
 		_on_message(m[0], m[1])
@@ -167,6 +171,8 @@ func _on_message(name: String, data) -> void:
 		return
 	match name:
 		"coop:queue":
+			if _looking.is_empty():   # (still waiting from before this screen opened)
+				_looking = {"boss": str(data.get("boss", "")), "level": int(data.get("level", 1))}
 			var id := str(data.get("boss", ""))
 			if not id.begins_with(PREFIX):   # (waiting for a Turf Defense partner)
 				Game.go("turf_defense")
@@ -933,6 +939,7 @@ func _stop_looking() -> void:
 
 func _hide_queue() -> void:
 	_queue_sent = {}
+	_looking = {}
 	if _queue and is_instance_valid(_queue):
 		UI.pop_close(_queue)
 	_queue = null
