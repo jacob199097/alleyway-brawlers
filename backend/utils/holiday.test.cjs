@@ -12,6 +12,7 @@ for (const [day, id] of [['2026-11-30T23:59:59Z', null], ['2026-12-01T00:00:00Z'
 assert.equal(on('2026-12-25T00:00:00Z').until, Date.UTC(2027, 0, 7) / 1000);
 assert.equal(on('2027-01-02T00:00:00Z').until, Date.UTC(2027, 0, 7) / 1000);
 assert.equal(on('2026-07-01T00:00:00Z', 'halloween').id, 'halloween');
+for (const [day, forced, year] of [['2026-12-25T00:00:00Z', '', 2026], ['2027-01-02T00:00:00Z', '', 2026], ['2027-01-02T00:00:00Z', 'winter', 2026], ['2027-07-02T00:00:00Z', 'winter', 2027]]) assert.equal(on(day, forced).year, year, day);
 assert.equal(on('2026-12-25T00:00:00Z', 'off'), null);
 
 // What the data names is there

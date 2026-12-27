@@ -138,6 +138,23 @@ const friends = [
     { friendship_id: randomUUID(), status: 'accepted', friend_id: randomUUID(), friend_username: 'Brickhouse', friend_avatar: null, is_online: false, level: 3 },
     { friendship_id: randomUUID(), status: 'pending', friend_id: randomUUID(), friend_username: 'NewKid', friend_avatar: null, is_online: false, level: 1 },
 ];
+// What's on (backend/economy/events.js; MOCK_EVENTS=1, or a holiday's id: that one): a few presents opened, jobs done, half the track walked
+const EVENTS = createRequire(import.meta.url)('../../backend/economy/events.js');
+const eventsOn = !process.env.MOCK_EVENTS ? [] : [[process.env.MOCK_EVENTS === '1' ? 'winter' : process.env.MOCK_EVENTS, 'holiday'], ['0', 'season']].map(([id, kind]) => ({
+    key: kind === 'season' ? `season:${id}` : `${id}:2026`, id, kind, ends: kind === 'season' ? null : Math.floor(Date.now() / 1000) + 10.4 * 86400, about: EVENTS.DATA[kind === 'season' ? 'seasons' : 'holidays'][id],
+    ...(kind === 'season' ? { name: 'Season 0', card: 'card_pira_038' } : {}) }));
+const eventRows = new Map(eventsOn.map((e) => [e.key, { base: {}, gifts: 3, today: false, taken: e.kind === 'season' ? ['t1', 't2', 't3', 't4', 't5', 't6'] : ['play'] }]));
+const eventNow = { xp: 5180, matches: 8, wins: 5, kos: 17, promotes: 5, awakens: 3, hype_a: 1, packs: process.env.MOCK_EVENTS_DONE ? 3 : 1, ...(process.env.MOCK_EVENTS_DONE ? { kos: 40, hype_a: 2 } : {}) };
+const eventView = (e) => EVENTS.view(e, eventRows.get(e.key), eventNow);
+function eventClaim({ event, what }) {
+    const e = eventsOn.find((x) => x.key === event), row = eventRows.get(event), v = e && eventView(e);
+    if (!e) return [409, { error: "That's over." }];
+    const ids = what === 'track' ? v.track.map((t, i) => (t.reached && !t.claimed ? `t${i + 1}` : null)).filter(Boolean) : [what];
+    const rewards = e.kind === 'season' ? ids.map((t) => v.track[Number(t.slice(1)) - 1].reward) : what === 'gift' ? [v.gifts.list[v.gifts.taken]] : what === 'prize' ? [v.prize.reward] : [v.quests.find((q) => q.id === what).reward];
+    if (what === 'gift') { row.gifts++; row.today = true; } else row.taken.push(...ids);
+    for (const r of rewards) for (const [k, to] of [['karat', 'karat'], ['dust', 'dust'], ['contraband', 'contraband'], ['packs', 'free_packs']]) player[to] = (player[to] ?? 0) + (r[k] ?? 0);
+    return [200, { rewards, event: eventView(e), karat: player.karat, dust: player.dust ?? 0, contraband: player.contraband, free_packs: player.free_packs ?? 0 }];
+}
 // Variant covers: each player's, as the server would say them
 const VARIANTS = createRequire(import.meta.url)('../../backend/economy/variants.js');
 const coverBoxes = new Map();
@@ -413,6 +430,8 @@ const routes = {
         soft_reset_tiers: 2,
     }],
     'POST /api/seasons/claim': () => { player.karat += 800; return [200, { season: 0, name: 'Season 0', peak_tier: 'kingpin', reward: { karat: 800, free_packs: 4, cards: [] }, karat: player.karat, free_packs: 4 }]; },
+    'GET /api/events': () => [200, { events: eventsOn.map(eventView) }],
+    'POST /api/events/claim': (b) => eventClaim(b),
     'GET /api/daily': () => [200, { day: 3, claimed: true, streak: 3, rewards: [{ karat: 100 }, { dust: 50 }, { karat: 150 }, { dust: 100 }, { karat: 200 }, { dust: 150 }, { karat: 300, free_packs: 1 }] }],
     'POST /api/daily/claim': () => { player.karat += 150; return [200, { day: 3, reward: { karat: 150 }, karat: player.karat, dust: player.dust ?? 0, free_packs: player.free_packs ?? 0 }]; },
     // The leaderboard (backend/economy/leaderboard.js shape): a few rivals around the player

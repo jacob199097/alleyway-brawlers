@@ -85,6 +85,7 @@ const conn = (database) => new Client({
         await q(`INSERT INTO boss_clears (player_id, boss_id, level, clears, attempts) VALUES ($1, 'boss', 1, 1, 2)`, [id]);
         await q(`INSERT INTO solo_matches (player_id, outcome) VALUES ($1, 'win')`, [id]);
         await q(`INSERT INTO player_starter_grants (player_id, clan) VALUES ($1, 'every_clan')`, [id]);
+        await q(`INSERT INTO player_events (player_id, event, gifts, taken) VALUES ($1, 'season:0', 0, '{t5,t10,t15}'), ($1, 'winter:2026', 4, '{play}')`, [id]);
     }
     await q(`INSERT INTO matches (player_one_id, player_two_id, winner_id, turns) VALUES ($1, $2, $1, 9)`, [ana, ben]);
     const { rows: [sale] } = await q(
@@ -157,6 +158,9 @@ const conn = (database) => new Client({
     assert.equal(await rows('messages'), 1);
     assert.equal(await rows('match_stats'), 1);
     assert.equal(await rows('player_seasons'), 1);
+    assert.equal(await rows('player_events'), 4, "the finished season's track stays, the winter event's gifts go");
+    const alpha = await require('../economy/events').earned(ana);
+    assert.deepEqual([alpha.titles.map((t) => t.text), alpha.backs, alpha.covers.length], [['Alpha Brawler'], ['alpha'], 1], 'what it gave to wear is still theirs');
     assert.equal(await rows('payment_grants'), 3);
     assert.equal(await rows('player_avatar_gifts'), 1);
     assert.ok(await rows('cards') > 100);

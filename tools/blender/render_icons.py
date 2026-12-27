@@ -431,6 +431,137 @@ def ghost(s):
         s.turned(S("plaster", "f4e8d8"), 0, 0, 0, [(0.017, 0), (0.012, 0.007), (0, 0.009)], 12, q @ T(x, front - 0.030 + 0.30 * x * x, z) @ FACE)
 
 
+# ── What an event gives each day: a present in winter, a pumpkin at Halloween, shut and opened ──
+
+def bow(s, m, q, k=1.0):
+    """A ribbon's bow: two loops, two tails, the knot."""
+    for side in (-1, 1):
+        rows = []
+        for i in range(29):
+            t = i / 28 * TAU
+            x, z = side * (0.03 + 0.150 * (1 - math.cos(t))), 0.115 * math.sin(t) + 0.055 * (1 - math.cos(t))
+            w = 0.055 + 0.030 * (1 - math.cos(t)) / 2
+            rows.append([q @ Vector((x * k, (y * w) * k, z * k)) for y in (-1, -0.5, 0, 0.5, 1)])
+        grid(s, m, rows)
+        grid(s, m, [[v + (q.to_3x3() @ Vector((0, 0, 0.012 * k))) for v in r[::-1]] for r in rows])
+        solid(s, m, q @ T(side * 0.10 * k, -0.05 * k, -0.005) @ RZ(side * -0.5) @ RX(-0.25), [(-0.045 * k, 0.03 * k), (0.045 * k, 0.03 * k), (side * 0.13 * k + 0.055 * k, -0.20 * k), (side * 0.13 * k, -0.150 * k), (side * 0.13 * k - 0.055 * k, -0.20 * k)], 0.014, 0.003)
+    b = bmesh.new()
+    bmesh.ops.create_uvsphere(b, u_segments=24, v_segments=14, radius=1.0, matrix=Matrix.Diagonal((0.058 * k, 0.070 * k, 0.050 * k, 1)))
+    s.pour(b, m, q @ T(0, 0, 0.045 * k), smooth=True)
+
+
+def chest(s, q, w, h, m, ribbon, lid=False):
+    b = bmesh.new()
+    bmesh.ops.create_cube(b, size=1.0, matrix=Matrix.Translation((0, 0, h / 2)) @ Matrix.Diagonal((w, w, h, 1)))
+    bmesh.ops.bevel(b, geom=b.edges[:], offset=0.014, segments=2, affect="EDGES", profile=0.6)
+    s.pour(b, m, q)
+    for turn in (0, HALF):                                                     # the ribbon, round both ways
+        slab(s, ribbon, q @ RZ(turn) @ T(0, 0, h / 2), 0.125, w + 0.016, h + 0.004 + (0.012 if lid else 0))
+
+
+def present(s, opened):
+    paper_, dark_ = S("canvas", "d02430"), S("canvas", "981622")
+    gold_ = S("brass", "f0c050")
+    q = RZ(0.42)
+    chest(s, q, 0.80, 0.56, paper_, gold_)
+    for i in range(4):                                                        # its pattern: small gold stars, a few on each side
+        for turn in (0, -HALF):
+            x, z = (-0.28, -0.24, 0.24, 0.28)[i], (0.13, 0.40, 0.17, 0.43)[i]
+            solid(s, gold_, q @ RZ(turn) @ T(x, -0.403, z) @ RY(0.3 * i), [((0.046 if j % 2 == 0 else 0.020) * math.sin(TAU * j / 10), (0.046 if j % 2 == 0 else 0.020) * math.cos(TAU * j / 10)) for j in range(10)], 0.010, 0.002)
+    if not opened:
+        chest(s, q @ T(0, 0, 0.545), 0.88, 0.17, dark_, gold_, True)
+        bow(s, gold_, q @ T(0, 0, 0.735) @ RZ(-0.42), 1.25)
+        return
+    slab(s, Glow("ffd870", 3.4), q @ T(0, 0, 0.566), 0.72, 0.72, 0.02)         # what's in it shines
+    lid = T(0.34, 0.12, 0.92) @ RY(0.62) @ RZ(0.42)
+    chest(s, lid, 0.88, 0.17, dark_, gold_, True)
+    bow(s, gold_, lid @ T(0, 0, 0.19) @ RZ(-0.42), 1.25)
+    for x, y, z, r, k in ((-0.24, -0.10, 0.86, 0.3, 0.30), (0.02, -0.22, 0.98, -0.4, 0.26), (-0.10, 0.05, 1.20, 0.2, 0.22)):
+        coin(s, T(x, y, z) @ RY(r) @ RZ(r), k)
+
+
+@icon(from_=(0.35, -4.0, 1.9))
+def gift(s):
+    present(s, False)
+
+
+@icon(from_=(0.35, -4.0, 1.7))
+def gift_open(s):
+    present(s, True)
+
+
+def lantern(s, opened):
+    """A jack-o'-lantern: dark till it's opened, then its candle's lit and what was in it comes out of the top."""
+    skin, inside = S("plaster", "e8701c"), Glow("ffb040", 3.6) if opened else S("canvas", "1c0c06")
+    cols, rows = 420, 220
+
+    def cut_out(pts, x, z):
+        odd, d = False, 9.0
+        for (ax, az), (bx, bz) in zip(pts, pts[1:] + pts[:1]):
+            ex, ez = bx - ax, bz - az
+            t = min(1, max(0, ((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez)))
+            d = min(d, math.hypot(x - ax - t * ex, z - az - t * ez))
+            if (az > z) != (bz > z) and x < ex * (z - az) / ez + ax:
+                odd = not odd
+        return -d if odd else d
+    eye = [(0.08, 0.06), (0.34, 0.22), (0.31, 0.03), (0.20, 0.0)]
+    grin = [(-0.40, -0.02), (-0.27, -0.10), (-0.22, -0.05), (-0.13, -0.13), (-0.02, -0.08), (0.05, -0.15), (0.13, -0.08), (0.22, -0.12), (0.28, -0.04), (0.40, -0.02),
+            (0.30, -0.22), (0.18, -0.29), (0.15, -0.22), (0.04, -0.23), (0.02, -0.31), (-0.10, -0.30), (-0.12, -0.22), (-0.20, -0.28), (-0.32, -0.20)]
+    holes = [eye, [(-x, z) for x, z in reversed(eye)], grin]
+    top = 0.36 if opened else 0.0
+    at, deep = {}, {}
+    for i in range(rows + 1):
+        a = top + (math.pi - top) * i / rows
+        for j in range(cols):
+            u = TAU * j / cols
+            r = 0.58 * (0.80 + 0.20 * abs(math.cos(u * 4.5 + 0.35)) ** 0.75) * math.sin(a) ** 0.86 if a > 0 else 0.0
+            dip = 0.26 * math.exp(-(a / 0.34) ** 2) + 0.16 * math.exp(-((math.pi - a) / 0.32) ** 2)
+            x, y, z = r * math.cos(u), r * math.sin(u), 0.47 * math.cos(a) * (1 - dip)
+            k = 0.0
+            if y < -0.05 and z < 0.30:
+                k = min(1.0, max(0.0, -min(cut_out(h, x, z) for h in holes) / 0.012))
+            at[i, j], deep[i, j] = Vector((x * (1 - 0.17 * k), y * (1 - 0.17 * k), z)), k
+    sk, lit = bmesh.new(), bmesh.new()
+    seen = ({}, {})
+    for i in range(rows):
+        for j in range(cols):
+            f = (i, j), (i + 1, j), (i + 1, (j + 1) % cols), (i, (j + 1) % cols)
+            n = 1 if min(deep[q] for q in f) > 0.9 else 0
+            b, own = (sk, lit)[n], seen[n]
+            vs = []
+            for q in f:
+                if q not in own:
+                    own[q] = b.verts.new(at[q])
+                vs.append(own[q])
+            if len({tuple(round(c, 6) for c in v.co) for v in vs}) > 2:
+                b.faces.new(vs)
+    s.pour(sk, skin, T(0, 0, 0.5), smooth=True)
+    s.pour(lit, inside, T(0, 0, 0.5), smooth=True)
+    stalk = S("plaster", "5c7a30")
+    cap = T(0, 0, 0.5)
+    if opened:
+        s.turned(Glow("ffc850", 3.6), 0, 0, 0, [(0.225, 0.40), (0, 0.41)], 48, T(0, 0, 0.5))
+        cap = T(0.36, 0.06, 0.80) @ RY(0.75)
+        s.turned(skin, 0, 0, 0, [(0.0, 0.335), (0.10, 0.350), (0.19, 0.360), (0.235, 0.345), (0.22, 0.31), (0, 0.30)], 48, cap @ T(0, 0, -0.10))
+        cap = cap @ T(0, 0, -0.06)
+        for x, z, r, c in ((-0.24, 1.10, 0.5, "7a34d8"), (-0.02, 1.26, -0.3, "e02848"), (-0.12, 0.99, 1.1, "30b8a0")):       # sweets, in their papers
+            w, m = T(x, -0.12, z) @ RY(r), S("plaster", c)
+            s.turned(m, 0, 0, 0, [(0, -0.085), (0.055, -0.065), (0.078, 0.0), (0.055, 0.065), (0, 0.085)], 26, w @ RY(HALF))
+            for side in (-1, 1):
+                solid(s, m, w @ T(side * 0.075, 0, 0), [(0.0, 0.012), (side * 0.095, 0.070), (side * 0.080, 0.0), (side * 0.095, -0.070), (0.0, -0.012)][::side], 0.018, 0.003)
+    s.tube(stalk, [cap @ Vector(p) for p in ((0, 0, 0.32), (0.01, 0, 0.44), (0.05, -0.01, 0.55), (0.13, -0.02, 0.62))], [0.085, 0.062, 0.056, 0.070], 12)
+
+
+@icon(from_=(0.30, -4.0, 0.9))
+def pumpkin(s):
+    lantern(s, False)
+
+
+@icon(from_=(0.30, -4.0, 0.9))
+def pumpkin_open(s):
+    lantern(s, True)
+
+
 # ── Rock, paper, scissors: a brawler's glove ─────────────────────────────────
 
 def digit(s, m, pts, r0, r1, bands=(0.36, 0.68), band=None):

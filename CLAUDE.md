@@ -101,6 +101,10 @@
 - Deck records (won, lost, the last ten, and against each clan, players apart from CPUs): `backend/economy/deckRecords.js`, table `deck_matchups`; shown by
   `ui/deck_record.gd`. Editing a deck keeps its record; only the player starts it again.
 - Rivalries (two players' record in the 1v1 opening, a little more XP at stake): `backend/economy/rivalry.js`, from the matches table.
+- Events (what's on: a holiday's present a day, jobs and prize; the season's track, for everyone): all of it is data, `godot/data/events.json`, which the
+  server reads (`backend/economy/events.js`, `routes/events.js`, table `player_events`); the page `ui/event_page.gd` opens by itself once for each new event, then
+  from its tag on the main menu. Titles, card backs and covers won there aren't stored, they're worked out from what the row says was taken: never change a track or
+  a gift list that has been live, only add. A season's end pays what was left on its track (`settleSeason`). Card backs `tools/blender/render_backs.py`.
 - Ranked seasons: `backend/economy/seasons.js` (numbers in `season_settings.js`, each season's prize card (Kingpin and Legend) in
   `shared/seasons.js`), `godot/scripts/ui/seasons.gd`. Rewards go by the highest rank reached, claimed in the game; a new
   season drops every rank two. Season 0 runs until launch. End one with `node backend/scripts/season.mjs end --apply`.
@@ -186,7 +190,7 @@
   person trading with their own accounts get flagged: `node backend/scripts/auction_report.mjs` on the server.
   Its dealers (made-up sellers, tagged DEALER: new random lots each day at midnight UTC, some animated or in a cover; what they sell for leaves the
   game): `backend/economy/dealers.js`, numbers in `DEALERS` in the settings. `auctions.anim`: a lot that comes with its animated version (dealers' only).
-- Rank emblems (`assets/ranks`) and the Contraband screen's bundles (`assets/contraband/<how much>.png`) are Blender's: `tools/blender/render_ranks.py`,
+- Level emblems (`assets/levels`, `render_levels.py`; the first set is kept in `assets/levels/old`), rank emblems (`assets/ranks`) and the Contraband screen's bundles (`assets/contraband/<how much>.png`) are Blender's: `tools/blender/render_ranks.py`,
   `render_contraband.py`. What a bundle holds and costs comes from the server (`bundles`, `backend/routes/shop.js`); the screen works out "more for the money" itself.
 - Steam (`docs/STEAM.md`): GodotSteam in `godot/addons/godotsteam`, `godot/scripts/steam.gd` (on only in the "Windows Steam"
   export, feature `steam`, or with `--steam`); server `backend/routes/steam.js`; `tools/steam_build.mjs` builds and uploads.

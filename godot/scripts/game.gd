@@ -68,6 +68,7 @@ const DEFAULT_SETTINGS := {
 	"screen_fx": 1.0,               # screen shake, flashes and impact frames: 1 full, 0.5 reduced, 0 off
 	"photosensitive": false,        # Photosensitive mode: no flashes, flickers or quick changes in brightness (photosafe)
 	"ambience_volume": 0.8,         # rain, the crowd, the wind (Game.sound)
+	"events_seen": [],              # what's on (ui/event_page.gd) opens by itself once for each
 	"last_seen_version": "",        # patch notes are shown once per new version (screens/main_menu.gd)
 	"display_version": 1,           # settings saved before 1 had the old 1600×900 window: moved to the new default once
 }

@@ -9,8 +9,9 @@
  *
  * Getting one, always for a card the player has:
  *   - for Contraband (price, by rarity), any style that's sold; a day's FEATURED ones cost less (UTC, the same for everyone);
- *   - with a free cover (a token): some achievements (reward.cover, economy/achievements.js) and clan mastery levels
- *     (economy/mastery.js) each give one of a style, for a card of the player's choosing (of that clan, for a clan's).
+ *   - with a free cover (a token): some achievements (reward.cover, economy/achievements.js), clan mastery levels
+ *     (economy/mastery.js) and events (economy/events.js) each give one of a style, for a card of the player's choosing (of that
+ *     clan, for a clan's).
  *     Tokens aren't stored: they're what the player has unlocked, less those used (variant_tokens_used: kept even when the
  *     cover is sold), so what was unlocked before there were covers counts, and none can be used twice;
  *   - with a card bought in the auction house (economy/auction.js). Only styles that are sold for Contraband can be: a seller's
@@ -119,15 +120,16 @@ async function tokens(playerId, client = pool) {
     const out = defs.filter(a => a.reward.cover && have.has(a.id))
         .map(a => ({ source: `token:${a.id}`, style: a.reward.cover, clan: a.clan || null, name: a.name }));
     for (const r of levels) out.push(...await mastery.covers(r.clan, r.xp));
+    out.push(...(await require('./events').earned(playerId, client)).covers);
     return out.filter(t => validStyle(t.style) && !gone.has(t.source));
 }
 
-/** The achievements still to earn that give a free cover: [{style, clan, name, desc}] (the mastery levels that do are in the data). */
+/** The achievements still to earn that give a free cover, and the events that do: [{style, clan, name, desc}] (the mastery levels that do are in the data). */
 async function ways(playerId) {
     const { rows } = await pool.query('SELECT achievement_id FROM player_achievements WHERE player_id = $1', [playerId]);
     const have = new Set(rows.map(r => r.achievement_id));
-    return (await require('./achievements').definitions()).filter(a => a.reward.cover && !have.has(a.id))
-        .map(a => ({ style: a.reward.cover, clan: a.clan || null, name: a.name, desc: a.desc }));
+    return [...(await require('./achievements').definitions()).filter(a => a.reward.cover && !have.has(a.id))
+        .map(a => ({ style: a.reward.cover, clan: a.clan || null, name: a.name, desc: a.desc })), ...await require('./events').ways()];
 }
 
 /** GET /api/variants: the player's covers, the free ones they may still pick, how to earn more, and the shop's today. */

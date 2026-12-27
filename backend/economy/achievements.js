@@ -251,11 +251,12 @@ async function cosmetics(playerId, defs, unlocked) {
     // Pictures given to this player by hand (scripts/give_avatar.js)
     const { rows: gifts } = await pool.query('SELECT avatar FROM player_avatar_gifts WHERE player_id = $1 ORDER BY granted_at', [playerId]);
     const honours = await require('./seasons').honours(playerId);   // each season's highest rank: a title and a border
+    const events = await require('./events').earned(playerId);   // winter's, Halloween's and the seasons' tracks: titles and card backs
     return {
         avatars: [...new Set([...freeAvatars(), ...levelAvatars, ...got.map(a => a.reward.avatar).filter(Boolean), ...ms.avatars,
             ...gifts.map(g => g.avatar)])],
-        titles: [...honours.map(h => ({ id: h.id, text: h.title })), ...got.filter(a => a.reward.title).map(a => ({ id: a.id, text: a.reward.title })), ...ms.titles],
-        backs: got.map(a => a.reward.back).filter(Boolean),
+        titles: [...honours.map(h => ({ id: h.id, text: h.title })), ...events.titles, ...got.filter(a => a.reward.title).map(a => ({ id: a.id, text: a.reward.title })), ...ms.titles],
+        backs: [...new Set([...got.map(a => a.reward.back).filter(Boolean), ...events.backs])],
         borders: honours.map(h => ({ id: h.id, text: `${h.name} ${h.tier_name}`, tier: h.tier })),
     };
 }
@@ -266,6 +267,7 @@ async function titleText(achievementId, playerId = null) {
     if (!achievementId) return null;
     if (String(achievementId).startsWith('season:')) return (await require('./seasons').honourOf(playerId, achievementId))?.title || null;
     if (String(achievementId).startsWith('mastery:')) return mastery.titleText(achievementId);
+    if (String(achievementId).startsWith('event:')) return require('./events').titleText(achievementId);
     const a = (await definitions()).find(d => d.id === achievementId);
     return a?.reward.title || null;
 }

@@ -9,6 +9,7 @@
  *   - everyone who played Ranked in it gets a player_seasons row: the highest rank they reached, and
  *     its reward (REWARDS; Kingpin and Legend: the season's prize card too), which they claim in the game;
  *   - every rank drops SOFT_RESET_TIERS ranks, to the bottom of that rank, and the counts start again;
+ *   - whatever was reached and not taken on the season's track is paid (events.js);
  *   - the next season starts.
  * Season 0 is the pre-launch season: it ends before the launch wipe, which keeps player_seasons, so
  * its rewards are claimed on the new accounts.
@@ -132,6 +133,7 @@ async function endSeason({ name, subtitle = '', weeks = DEFAULT_WEEKS } = {}, ap
                  VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT (player_id, season) DO NOTHING`,
                 [p.id, s.id, p.season_ranked, p.season_peak_points, tier, p.rank_points, JSON.stringify(reward)]);
         }
+        const track = await require('./events').settleSeason(client, s.id);   // (what was left on the season's track)
         const nextName = name || `Season ${s.id + 1}`;
         const ends = Number(weeks) > 0 ? new Date(Date.now() + Number(weeks) * 7 * 86400000) : null;
         if (apply) {
@@ -153,6 +155,7 @@ async function endSeason({ name, subtitle = '', weeks = DEFAULT_WEEKS } = {}, ap
             season: seasonOut(s),
             players: RANK_TIERS.map((t) => ({ tier: t.tier, name: TIER_NAMES[t.tier], count: byTier[t.tier] || 0 })),
             rewards: totals,
+            track,
             next: { id: s.id + 1, name: nextName, subtitle, ends_at: ends },
             applied: apply,
         };

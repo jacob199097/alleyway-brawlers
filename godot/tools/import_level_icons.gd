@@ -1,6 +1,6 @@
 extends SceneTree
 ## Brings level emblems made in ChatGPT into the game: assets/levels/chatgpt/level_NN.png →
-## assets/levels/level_NN.png (256×256). If the picture came with a solid or checkerboard background
+## assets/levels/old/level_NN.png (256×256; the game's are Blender's now: tools/blender/render_levels.py). If the picture came with a solid or checkerboard background
 ## instead of a transparent one, that is cut away from the edges inwards; then the emblem is trimmed,
 ## squared and resized. Prompts: docs/LEVEL_ICON_PROMPTS.md.
 ## Run:  godot --headless --path godot --script res://tools/import_level_icons.gd   then tools/sync_assets.
@@ -33,7 +33,7 @@ func _init() -> void:
 		var out := Image.create(side, side, false, Image.FORMAT_RGBA8)
 		out.blit_rect(img, used, Vector2i((side - used.size.x) / 2, (side - used.size.y) / 2))
 		out.resize(SIZE, SIZE, Image.INTERPOLATE_LANCZOS)
-		out.save_png(levels.path_join("level_%s.png" % m.get_string(1)))
+		out.save_png(levels.path_join("old/level_%s.png" % m.get_string(1)))
 		print("level_%s.png%s" % [m.get_string(1), "  (background removed)" if cut else ""])
 		n += 1
 	print("%d level icon(s) imported from %s" % [n, src.simplify_path()])

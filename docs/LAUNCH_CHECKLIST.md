@@ -40,6 +40,7 @@ what to keep. My suggestion:
 | Keep | Reset |
 |---|---|
 | Accounts: email or Steam login, name, avatar | Collections and decks: back to their chosen clan's starter |
+| Season 0's track: the Alpha title, card back and Blueprint covers (to choose cards for again) | Other events' gifts and prizes |
 | Friends and chat | Karat, Dust, packs, gifts in the mail |
 | Anything bought with real money (none so far: Stripe has been in test mode) | Level, XP, rank and Rank Points (`backend/scripts/reset_progress.js` does these two) |
 | | Achievements, quests, mastery, veteran cards, turf map, Story Mode progress, match history and replays |

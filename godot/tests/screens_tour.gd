@@ -2302,6 +2302,25 @@ func _run() -> void:
 			await _shot("pk_done_%d" % i, 9.0)
 		get_tree().quit()
 		return
+	if "--events" in OS.get_cmdline_user_args():   # (what's on, MOCK_EVENTS=1 or a holiday's id: opened by itself, a present, the prize, the season's track, all of it taken)
+		Game.set_setting("events_seen", [])
+		Game.set_setting("last_seen_version", str(ProjectSettings.get_setting("application/config/version", "")))
+		Game.go("main_menu")
+		await _shot("ev_first", 4.0)
+		var page: Control = UI.dialog_open(_screen())
+		page._open_gift()
+		await _shot("ev_present", 1.5)
+		await get_tree().create_timer(3.0).timeout
+		await _shot("ev_after", 0.6)
+		page._show(1)
+		await _shot("ev_track", 1.6)
+		page._take("track")
+		await _shot("ev_all", 1.6)
+		await get_tree().create_timer(4.5).timeout
+		page.close()
+		await _shot("ev_menu", 1.0)
+		get_tree().quit()
+		return
 	if "--panels" in OS.get_cmdline_user_args():   # (What's New, Settings, How to Play and the screens made of big panels)
 		Game.go("main_menu")
 		await get_tree().create_timer(1.6).timeout

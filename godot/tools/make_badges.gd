@@ -1,6 +1,6 @@
 extends SceneTree
-## Draws the level emblems (assets/levels/level_01.png … level_50.png) and the ranked-tier emblems
-## (assets/ranks/<tier>.png) in the card-frame style: gunmetal plates, neon trim, dark tinted faces.
+## Draws the first level emblems (assets/levels/old/level_01.png … level_50.png: the game's are Blender's now,
+## tools/blender/render_levels.py) and the ranked-tier emblems (assets/ranks/<tier>.png) in the card-frame style: gunmetal plates, neon trim, dark tinted faces.
 ## Every level has its own centrepiece (street gear early on, cosmic and royal ones at the top); the
 ## frame changes with each title bracket in ui.gd (1-4, 5-9 … 45-49, 50) and grows crests, spikes
 ## and wings as it climbs.
@@ -32,12 +32,12 @@ var _col := ""   # the colour of the emblem being drawn
 
 func _init() -> void:
 	var root := ProjectSettings.globalize_path("res://").path_join("../assets")
-	DirAccess.make_dir_recursive_absolute(root.path_join("levels"))
+	DirAccess.make_dir_recursive_absolute(root.path_join("levels/old"))
 	DirAccess.make_dir_recursive_absolute(root.path_join("ranks"))
 	for lv in range(1, MAX_LEVEL + 1):
 		if FileAccess.file_exists(root.path_join("levels/chatgpt/level_%02d.png" % lv)):
 			continue   # drawn in ChatGPT instead (tools/import_level_icons.gd)
-		_save(_level_svg(lv), root.path_join("levels/level_%02d.png" % lv), 1.0)
+		_save(_level_svg(lv), root.path_join("levels/old/level_%02d.png" % lv), 1.0)
 	for r in RANKS:
 		if FileAccess.file_exists(root.path_join("ranks/chatgpt/sheet.png")):
 			break   # drawn in ChatGPT instead (tools/import_rank_icons.gd)

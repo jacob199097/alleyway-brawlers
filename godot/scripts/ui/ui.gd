@@ -314,11 +314,11 @@ static func button(text: String, on_press: Callable, size := Vector2(240, 56), a
 ## The game's pictures of things: a coin, a lock, a trophy ... (made in Blender: tools/blender/render_icons.py -> assets/icons).
 ## Words that begin with one of these signs get its picture instead of it: on buttons, in dialogs' headings, in a sign_line.
 const SIGNS := {"⚔": "clash", "🏆": "cup_gold", "🎁": "pack", "👑": "crown", "👤": "person", "💬": "chat", "👥": "crew", "🔒": "lock",
-	"🗺": "turf", "📖": "story", "📜": "contract", "🛡": "shield", "⚡": "bolt", "★": "star", "🪙": "karat", "💼": "contraband", "💎": "dust", "🧩": "puzzle", "👻": "ghost"}
+	"🗺": "turf", "📖": "story", "📜": "contract", "🛡": "shield", "⚡": "bolt", "★": "star", "🪙": "karat", "💼": "contraband", "💎": "dust", "🧩": "puzzle", "👻": "ghost", "🎄": "gift", "🎃": "pumpkin"}
 
 
 ## What some words are about (the first of these that's in them): the picture for a note, a message, an achievement.
-const ABOUT := [["ghost", "ghost"], ["puzzle", "puzzle"], ["story", "story"], ["campaign", "story"], ["mission", "story"], ["turf", "turf"], ["crew", "crew"],
+const ABOUT := [["halloween", "pumpkin"], ["pumpkin", "pumpkin"], ["winter event", "gift"], ["a present", "gift"], ["ghost", "ghost"], ["puzzle", "puzzle"], ["story", "story"], ["campaign", "story"], ["mission", "story"], ["turf", "turf"], ["crew", "crew"],
 	["friend", "person"], ["profile", "person"], ["chat", "chat"], ["message", "chat"], ["contract", "contract"], ["quest", "contract"], ["season", "crown"],
 	["leader", "crown"], ["legendary", "crown"], ["achievement", "cup_gold"], ["ranked", "cup_gold"], ["win ", "cup_gold"], ["won ", "cup_gold"], ["pack", "pack"],
 	["dust", "dust"], ["craft", "dust"], ["scrap", "dust"], ["contraband", "contraband"], ["karat", "karats"], ["auction", "karats"], ["sold", "karats"],

@@ -146,6 +146,8 @@ Everything 3D is built by scripts in `tools/blender` (Blender 5.3; each file's t
 | `sways.py` | What moves by itself in an arena or a room: people shift their weight, cloth fills, leaves stir, lamps swing. The makers of those things say so as they make them (`@goes`, `mark` / `done`); `render_arena.py` / `render_rooms.py` film it as a map (`sway`: seconds each), `assets/film/<place>_s.png`, and the game moves the picture by it (`shaders/sway.gdshaderinc`). |
 | `cast.py`, `clips.py` | People who really move, in the arenas and the menus' rooms: `cast.py` has the jointed figure, its clothes, what it holds, how it walks (each foot stays where it's put), watches (`STANCE`, `CHEER`) and works (`work`: cooks, sweeps, deals, boxes, wipes a glass...); `cast_cat.py`, `cast_bird.py` and `cast_rat.py` the alley's animals (each run alone photographs its own poses); `clips.py` who does what where, and films it there frame by frame: `ARENAS` ("The arenas' people", below), `CLIPS` (who goes through a room) and `STAY` (who's there all the time: "People in the rooms"). |
 | `render_ranks.py` | The ranked ladder's emblems, `assets/ranks/<rank>.png` (`-- <folder> full [rank]`). |
+| `render_levels.py` | The players' level emblems, 1 to 50, `assets/levels/level_<n>.png` (`-- <folder> full [level]`; 768 pixels, made 512 for the game). An object for each title, more of it with every level. The first set, ChatGPT's and the drawn ones, is kept in `assets/levels/old`. |
+| `render_backs.py` | The card backs events give, `assets/card_back_<it>.png` (`-- <folder> full [back]`): `winter`, `halloween`, `alpha`. |
 | `render_contraband.py` | The bundles on the Contraband screen, `assets/contraband/<how much>.png` (`-- <folder> full [bundle]`). No prices in them: the server's (`backend/routes/shop.js`) are written by the game. |
 | `render_icons.py` | The small pictures of things: coins, Dust, trophies, a padlock... (256 pixels), and the gloves of Scissors Paper Rock (`rock paper scissors`, 512) |
 | `make_city.py` | Story Mode's city, every district a clan's. |
@@ -186,6 +188,10 @@ After changing an arena, its seasons or its people:
 2. `-- <folder> 1.35 folk <id>` (some ten minutes; `full` does the arena and them), and `flat` for the still picture. For another season: `<id>@winter`, `<id>@halloween`.
 3. `node tools/make_clips.mjs <folder>`, then `sync_assets`. Import the sheets lossy (0.86) with mipmaps, like the others (VRAM compression makes a patch several times bigger).
 A set can also have things that move by themselves, as empties the game looks for (`make_sets.py` `live`, `steam`): `Live_siren`, `Live_swap` (walk signals), `Live_blink`, `Live_flick`, `Live_steam`.
+
+**Events.** What's on (a holiday, the season's track) is `data/events.json`: names, words, gifts, jobs, prizes. A holiday's dates are
+`data/holidays.json`'s. The page is `scripts/ui/event_page.gd`; pictures of it: `tests/screens_tour.tscn -- <folder> <server> --events`
+(mock server with `MOCK_EVENTS=1`, or `MOCK_EVENTS=halloween`). A new season's own title, card back and cover go in `seasons` there.
 
 **Seasonal arenas.** `render_arena.py ... docks@winter` (or `@halloween`) films an arena dressed for that time of the year by `set_season.py`, and
 `render_rooms.py ... alley@winter` the main menu's alley. When each is on, what falls and what lies by the board: `data/holidays.json`. They

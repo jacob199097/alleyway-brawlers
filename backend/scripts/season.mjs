@@ -30,6 +30,7 @@ try {
     console.log(`\n${apply ? 'Ended' : 'Ending it would give'} rewards to the players who played Ranked in it, by the highest rank they reached:`);
     for (const t of r.players) console.log(`  ${t.name.padEnd(13)} ${t.count}`);
     console.log(`  in all: ${r.rewards.karat} Karat, ${r.rewards.free_packs} free packs, ${r.rewards.cards} prize cards (claimed in the game)`);
+    console.log(`  and ${r.track} player${r.track === 1 ? '' : 's'} had reached rewards on the season's track and not taken them: paid, with a mail`);
     console.log(`Every rank drops back, and ${r.next.name}${r.next.subtitle ? ` ("${r.next.subtitle}")` : ''} starts` +
         (r.next.ends_at ? `, planned to end ${r.next.ends_at.toISOString().slice(0, 10)}.` : ', with no end date.'));
     if (!apply) console.log('\nNothing changed. Add --apply to end the season.');

@@ -1,0 +1,72 @@
+{
+	"_about": "What's on: the times of the year and the seasons as events (the game: scripts/ui/event_page.gd; the server, which decides and pays: backend/economy/events.js). holidays: by their id in data/holidays.json, which has their dates. gifts: one a day, in this order, whichever days they're taken. quests: stat: a count the server keeps (backend/economy/events.js stats), from the day the player first saw the event. prize: for all the quests. seasons: by their number ('*': any other); track: each step is `step` XP won that season, every season's the same but for its own title, card back and cover (\"season\"). A reward: karat, dust, contraband, packs, cover (a free one of that style: data/variants.json), title, back (assets/card_back_<it>.png). picture: what the page is drawn over (the holiday's own film of it, when it's there; without: what's shown till it is; focus: what has to be in it, across and down, and how much bigger it's shown). about: what's on, a picture (assets/icons) and words. Nothing in an event is ever stronger than what anybody can have.",
+	"holidays": {
+		"winter": {
+			"name": "Cold Streets", "tag": "COLD STREETS", "line": "Snow on the rooftops, ice on the docks, and somebody's leaving presents.",
+			"color": "#8fdcff", "accent": "#ff4a5a", "picture": "menu_background.jpg", "without": "arena_1v1_frozen.jpg", "focus": [0.56, 0.5, 1.0], "falls": "snow", "gift": "gift", "open": "gift_open",
+			"about": [
+				["gift", "A present a day, ten in all. Miss a day and none are lost: take one whenever you're back."],
+				["contract", "Six jobs to do while the snow lies. All six earn a card back and a title that only come in winter."],
+				["star", "Prismatic, a cover that's never sold: your card in cut foil that breaks the light up. Two of them."],
+				["turf", "Every arena is under the snow, and so is the alley."]
+			],
+			"gifts": [{"karat": 100}, {"dust": 60}, {"karat": 100}, {"packs": 1}, {"contraband": 10}, {"dust": 80}, {"karat": 150}, {"packs": 1}, {"dust": 120}, {"cover": "prism"}],
+			"quests": [
+				{"id": "play", "label": "Play 8 matches", "stat": "matches", "target": 8, "reward": {"karat": 100}},
+				{"id": "win", "label": "Win 5 matches", "stat": "wins", "target": 5, "reward": {"dust": 100}},
+				{"id": "ko", "label": "KO 25 characters", "stat": "kos", "target": 25, "reward": {"karat": 150}},
+				{"id": "promote", "label": "Promote 5 characters", "stat": "promotes", "target": 5, "reward": {"dust": 80}},
+				{"id": "hype", "label": "Reach A Hype twice", "stat": "hype_a", "target": 2, "reward": {"packs": 1}},
+				{"id": "packs", "label": "Open 3 packs", "stat": "packs", "target": 3, "reward": {"contraband": 15}}
+			],
+			"prize": {"title": "Snowed In", "back": "winter", "cover": "prism"}
+		},
+		"halloween": {
+			"name": "Fright Night", "tag": "FRIGHT NIGHT", "line": "The lights are out, the pumpkins are lit, and something's moving in the graveyard.",
+			"color": "#ff8a2a", "accent": "#a24bff", "picture": "menu_background.jpg", "without": "arena_1v1_graveyard.jpg", "falls": "embers", "gift": "pumpkin", "open": "pumpkin_open",
+			"about": [
+				["pumpkin", "A trick or a treat a day, ten in all, and they're all treats. Miss a day and none are lost."],
+				["contract", "Six jobs to do before the candles burn down. All six earn a card back and a title that only come at Halloween."],
+				["star", "Haunted, a cover that's never sold: your card, seen by candlelight in an old mirror."],
+				["turf", "Every arena is dressed for the night, and so is the alley."]
+			],
+			"gifts": [{"karat": 100}, {"dust": 60}, {"karat": 100}, {"packs": 1}, {"contraband": 10}, {"dust": 80}, {"karat": 150}, {"packs": 1}, {"dust": 120}, {"cover": "haunted"}],
+			"quests": [
+				{"id": "play", "label": "Play 8 matches", "stat": "matches", "target": 8, "reward": {"karat": 100}},
+				{"id": "win", "label": "Win 5 matches", "stat": "wins", "target": 5, "reward": {"dust": 100}},
+				{"id": "ko", "label": "KO 31 characters", "stat": "kos", "target": 31, "reward": {"karat": 150}},
+				{"id": "awaken", "label": "Awaken your leader 3 times", "stat": "awakens", "target": 3, "reward": {"dust": 80}},
+				{"id": "hype", "label": "Reach A Hype twice", "stat": "hype_a", "target": 2, "reward": {"packs": 1}},
+				{"id": "packs", "label": "Open 3 packs", "stat": "packs", "target": 3, "reward": {"contraband": 15}}
+			],
+			"prize": {"title": "Night Terror", "back": "halloween", "cover": "haunted"}
+		}
+	},
+	"seasons": {
+		"0": {
+			"name": "Alpha", "line": "Before the doors opened. You were here first.", "color": "#7fb8ff", "accent": "#ffd34d", "picture": "arena_rooftop.jpg", "focus": [0.36, 0.36, 1.35],
+			"title": "Alpha Brawler", "back": "alpha", "cover": "blueprint",
+			"about": [
+				["star", "Every match you play wins season XP, and every 500 of it a reward: thirty of them, for everyone."],
+				["pack", "Blueprint, the season's own cover, three times over, and the Alpha card back. Neither comes round again."],
+				["crown", "Ranked pays by the highest rank you reach. Kingpins and Legends win the season's prize card."]
+			]
+		},
+		"*": {
+			"name": "", "line": "New ranks to climb, and a new track to walk.", "color": "#7fb8ff", "accent": "#ffd34d", "picture": "arena_rooftop.jpg",
+			"about": [
+				["star", "Every match you play wins season XP, and every 500 of it a reward: thirty of them, for everyone."],
+				["crown", "Ranked pays by the highest rank you reach. Kingpins and Legends win the season's prize card."]
+			]
+		}
+	},
+	"step": 500,
+	"track": [
+		{"karat": 100}, {"dust": 50}, {"karat": 100}, {"packs": 1}, {"title": "season"},
+		{"dust": 75}, {"karat": 150}, {"contraband": 15}, {"dust": 75}, {"cover": "season"},
+		{"karat": 150}, {"packs": 1}, {"dust": 100}, {"karat": 150}, {"back": "season"},
+		{"contraband": 20}, {"dust": 100}, {"karat": 200}, {"packs": 1}, {"cover": "season"},
+		{"dust": 125}, {"karat": 200}, {"contraband": 25}, {"packs": 1}, {"packs": 2},
+		{"dust": 150}, {"karat": 250}, {"contraband": 30}, {"packs": 1}, {"karat": 500, "cover": "season"}
+	]
+}

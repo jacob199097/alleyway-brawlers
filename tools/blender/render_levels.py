@@ -27,7 +27,9 @@ from make_totems import FACE_FRONT, TAU, at, ball, bolt, box, curve, gem, lathe,
 from render_ranks import MOVE, barbed, blade, brilliant, chain, crown, dark, diamond, feather, gold, light, nail, set_stone, spin, steel, stone  # noqa: E402
 
 FONT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "godot", "fonts", "Bangers-Regular.ttf"))
-FRAME = (-2.34, 2.34, -2.18, 2.50)          # what every picture shows (x, then z): so the number never changes size
+FRAME = (-2.34, 2.34, -2.18, 2.50)          # what a title's pictures show (x, then z): the same for all its levels, so the number never changes size
+FRAMES = {1: (-2.34, 2.34, -2.27, 2.41), 10: (-2.44, 2.44, -2.33, 2.55), 25: (-2.34, 2.34, -2.09, 2.59), 30: (-2.34, 2.34, -1.80, 2.88),
+          35: (-2.53, 2.53, -2.17, 2.89), 40: (-2.42, 2.42, -2.24, 2.60), 45: (-2.34, 2.34, -2.38, 2.30), 50: (-2.45, 2.45, -2.30, 2.60)}   # (by a title's first level: those that reach further one way)
 TIERS = []                                  # (first level, last, its colour, how it's made)
 
 
@@ -741,4 +743,4 @@ if __name__ == "__main__":
     os.makedirs(args[0], exist_ok=True)
     all_ = made()
     for name in ["level_%02d" % int(a) for a in args[2:]] or list(all_):
-        rr.shoot(name, os.path.abspath(args[0]), args[1] == "look", all_, frame=FRAME)
+        rr.shoot(name, os.path.abspath(args[0]), args[1] == "look", all_, frame=FRAMES.get(next(t[0] for t in TIERS if t[0] <= int(name[-2:]) <= t[1]), FRAME))

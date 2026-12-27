@@ -163,6 +163,13 @@ jobs:
           DB_PORT: 5432
           DB_USER: postgres
           DB_PASS: postgres
+      - name: Events (a present a day, jobs, a season's track, what they give to wear, a season's end)
+        run: node backend/economy/events.test.cjs
+        env:
+          DB_HOST: localhost
+          DB_PORT: 5432
+          DB_USER: postgres
+          DB_PASS: postgres
       - name: Card mastery quests (counted from a match's events, done in order, earlier veteran tiers kept)
         run: node backend/economy/veterans.test.cjs
         env:

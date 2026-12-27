@@ -284,12 +284,24 @@ func _render_look() -> void:
 		var v := VBoxContainer.new()
 		v.add_child(_pick(CardDB.back(str(key)), Vector2(96, 134), back_now is String and back_now == key,
 			func(): _equip({"back": key})))
-		v.add_child(_caption(str(CardDB.clan(str(key)).get("name", key)).to_upper()))
+		v.add_child(_caption(_back_name(str(key)).to_upper()))
 		backs.add_child(v)
 	var note := UI.label("Your card back shows on your cards in every match, for both players.", 16, UI.MUTED)
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD
 	note.custom_minimum_size = Vector2(560, 0)
 	_look.add_child(note)
+
+
+## Whose back it is: a clan's, or the event's it came from (data/events.json).
+static func _back_name(key: String) -> String:
+	var events: Dictionary = preload("res://scripts/ui/event_page.gd").data()
+	for h in events.get("holidays", {}).values():
+		if str(h.get("prize", {}).get("back", "")) == key:
+			return str(h.get("name", key))
+	for s in events.get("seasons", {}).values():
+		if str(s.get("back", "")) == key:
+			return str(s.get("name", key))
+	return str(CardDB.clan(key).get("name", key))
 
 
 func _caption(t: String) -> Label:

@@ -4,7 +4,8 @@
 //
 //   Kept:   the account (login, name, bio, Steam link, the day it was made), friends and chat, a profile
 //           picture everyone has or one given by hand, the finished season's rewards still to claim
-//           (seasons, player_seasons), payment records, the balance dashboard's match data.
+//           (seasons, player_seasons), what was won on its track to wear (the Alpha title, card back and its
+//           covers, to choose cards for again: player_events), payment records, the balance dashboard's match data.
 //   Reset:  the collection and decks (back to the chosen clan's starter deck), Karat (what a new account
 //           gets), Contraband, Dust, packs, the mailbox, level, XP, rank, Rank Points, the win / loss
 //           record, the daily reward, puzzles and quests, achievements (with their titles, card backs and
@@ -48,7 +49,7 @@ const CLEARED = {
 const KEPT = ['players', 'friendships', 'messages', 'seasons', 'player_seasons', 'payment_grants', 'steam_orders',
     'player_avatar_gifts', 'match_stats', 'client_errors', 'site_counts', 'cards', 'level_thresholds',
     'push_tokens', 'push_outbox', 'push_sent', 'news_outbox', 'news_sent',
-    'crews', 'crew_members', 'crew_requests'];
+    'crews', 'crew_members', 'crew_requests', 'player_events'];   // (player_events: only the finished seasons', below)
 
 /**
  * The wipe, inside the caller's transaction. → { lines: what it did, problems: why --apply must not go ahead }
@@ -103,6 +104,12 @@ async function wipe(client, opts = {}) {
         if (!here.has(table)) continue;   // (made the first time it's used: routes/replays.js)
         const { rowCount } = await q(`DELETE FROM ${table}`);
         if (CLEARED[table]) lines.push(`  ${String(rowCount).padStart(7)} ${CLEARED[table]}${table === 'player_inventory' ? `, ${inv.copies} copies` : ''}`);
+    }
+
+    if (here.has('player_events')) {
+        const { rowCount } = await q(`DELETE FROM player_events WHERE event NOT IN (SELECT 'season:' || id FROM seasons WHERE ended_at IS NOT NULL)`);
+        const kept = await num(`SELECT COUNT(*) AS n FROM player_events WHERE taken <> '{}'`);
+        lines.push(`  ${String(rowCount).padStart(7)} parts in events (${kept} players keep what a finished season's track gave them to wear)`);
     }
 
     const { rows: [was] } = await q(

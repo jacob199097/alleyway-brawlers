@@ -1,9 +1,9 @@
 // For card_core.gdshaderinc: a variant cover (scripts/ui/cover_look.gd; data/variants.json): the picture printed another way. 1 noir (black and white, one colour
 // left in), 2 pencils, 3 newsprint (four inks out of line on cheap paper), 4 blacklight poster, 5 gold foil, 6 comic book, 7 pop art, 8 a mural sprayed on
-// brick, 9 stained glass, 10 woodblock print, 11 prismatic foil. cover_tint: its one colour.
+// brick, 9 stained glass, 10 woodblock print, 11 prismatic foil, 13 in a haunted mirror, 14 blueprint (12: none). cover_tint: its one colour.
 uniform float cover = 0.0;
 uniform vec4 cover_tint : source_color = vec4(0.95, 0.20, 0.30, 1.0);
-uniform vec3 cover_face = vec3(0.0);     // where the face is in the picture (across, down, how tall): stained glass gives it a pane of its own, a mural keeps its paint there
+uniform vec3 cover_face = vec3(0.0);     // where the face is in the picture (across, down, how tall): stained glass gives it a pane of its own, a mural keeps its paint there, tarnish stays off it
 vec3 art_lod(sampler2D card_tex, vec2 at, float lod) {     // (at: 0..1 of the living picture, or the card's own uv)
 #ifdef LIVE
 	return art_at(card_tex, at, lod);
@@ -60,6 +60,13 @@ vec2 bricks(vec2 p, float px) {
 	e *= vec2(0.098, 0.040);
 	float d = min(e.x, e.y) + (vnoise(p * 170.0) - 0.5) * 0.0022;
 	return vec2(smoothstep(0.0016 - px * 0.5, 0.0042 + px, d), hash21(id));
+}
+
+// How near this is to the face: 1 on it, 0 well off it (or when there's none)
+float by_face(vec2 p, float from, float to) {
+	vec2 fc = mix(LIVE_WIN.xy, LIVE_WIN.zw, cover_face.xy) * vec2(1.0, aspect);
+	float fr = cover_face.z * (LIVE_WIN.w - LIVE_WIN.y) * aspect;
+	return fr > 0.0 ? smoothstep(fr * to, fr * from, length(p - fc)) : 0.0;
 }
 
 // The picture's colour here (c), printed as this cover has it. at: where in the picture; p: where on the card (its widths); lean: how it's tilted
@@ -263,6 +270,70 @@ vec3 covered(sampler2D card_tex, vec3 c, vec2 at, vec2 p, float px, vec2 lean) {
 		o = mix(o, o * vec3(0.38, 0.52, 0.72), sky * 0.80);
 		return mix(o, vec3(0.055, 0.060, 0.095), clamp(smoothstep(0.017, 0.072, ln - L), 0.0, 1.0) * (0.86 + 0.14 * grain));
 	}
+	if (cover > 12.5 && cover < 13.5) {                                // haunted: by candlelight, in a mirror nobody's cleaned
+		float face_ = by_face(p, 0.70, 1.30);
+		vec2 w = (vec2(p.x, p.y / aspect) - LIVE_WIN.xy) / (LIVE_WIN.zw - LIVE_WIN.xy);
+		// what else is in it: the picture again, a little off, drifting
+		vec2 off = vec2(0.030 + 0.010 * sin(t * 0.41), -0.020 + 0.008 * cos(t * 0.33)) + lean * 0.02;
+		vec3 ghost = pow(max(art_lod(card_tex, at + art_step(off), lod + 2.2), 0.0), up);
+		float gl = dot(ghost, LUM);
+		float v = pow(smoothstep(0.0, 0.70, clamp(L * 0.55 + local * 0.35 + ln * 0.22, 0.0, 1.0)), 0.86);
+		vec3 o = mix(vec3(0.020, 0.028, 0.034), vec3(0.56, 0.70, 0.50), v);                   // old silver, gone green
+		o = mix(o, c * vec3(1.10, 1.08, 0.88), 0.50);
+		o += vec3(0.28, 0.62, 0.34) * smoothstep(0.30, 0.85, gl) * 0.30 * (1.0 - 0.7 * face_);
+		float flick = 1.0 + 0.05 * sin(t * 5.3) * sin(t * 3.1 + 1.0) + 0.03 * sin(t * 8.7);      // (a candle's: never a flash)
+		vec2 cp = p - vec2(-0.20 + lean.x * 0.10, 0.36);
+		float glow_ = exp(-dot(cp, cp) * 3.4) * flick;
+		o *= 0.80 + 0.85 * glow_ + 0.35 * face_;
+		o += vec3(1.0, 0.46, 0.10) * (v * v * 0.70 + 0.10) * glow_ * 0.72;
+		o = mix(o, vec3(1.0, 0.90, 0.66), smoothstep(0.55, 0.98, v) * 0.42 * flick);
+		o *= 1.0 - 0.55 * line;
+		// tarnish: black creeping in from the edges, spots of it further in, long scratches
+		vec2 q = min(w, 1.0 - w);
+		float d = min(q.x, q.y * 1.15), blot = vnoise(p * 13.0) * 0.55 + vnoise(p * 34.0) * 0.30 + vnoise(p * 90.0) * 0.15;
+		float rot = smoothstep(0.150, 0.0, d - 0.20 * (blot - 0.46));
+		float spot = smoothstep(0.66, 0.80, vnoise(p * 52.0 + 7.0) * 0.52 + vnoise(p * 150.0) * 0.20 + 0.36 * smoothstep(0.34, 0.0, d)) * 0.62;
+		rot = max(rot, spot) * (1.0 - face_);
+		vec3 brown = mix(vec3(0.115, 0.070, 0.030), vec3(0.008, 0.007, 0.010), smoothstep(0.25, 0.85, rot + 0.25 * (blot - 0.5)));
+		o = mix(o, brown * (0.6 + 0.9 * glow_), clamp(rot, 0.0, 0.96));
+		float sl = p.x * 0.86 + p.y * 0.51, sa = floor(sl / 0.043), sj = hash21(vec2(sa, 4.0));
+		float sx = abs(sl - (sa + 0.2 + 0.6 * sj) * 0.043), run = p.y * 0.86 - p.x * 0.51;
+		o += vec3(0.75, 0.80, 0.62) * step(0.62, sj) * smoothstep(px * 1.1 + 0.0004, 0.0, sx) * smoothstep(0.55, 0.75, vnoise(vec2(run * 5.0, sa))) * 0.22 * (1.0 - face_);
+		return o;
+	}
+	if (cover > 13.5) {                                                // blueprint: a cyanotype, with what it was laid out by still on it
+		vec3 a_ = pow(max(art_lod(card_tex, at, lod + 0.9), 0.0), up), b_ = pow(max(art_lod(card_tex, at, lod + 2.5), 0.0), up);
+		float la = dot(a_, LUM), lb = dot(b_, LUM), a = max(px, 0.0009);
+		vec3 blue = mix(vec3(0.024, 0.115, 0.330), vec3(0.045, 0.185, 0.450), smoothstep(0.55, -0.45, p.y + 0.4 * p.x)) * (0.94 + 0.12 * vnoise(p * 140.0)) * (0.92 + 0.16 * vnoise(p * 5.0));
+		vec3 chalk = vec3(0.90, 0.965, 1.0);
+		float v = clamp(la * 0.80 + ln * 0.20 + (la - lw) * 0.45, 0.0, 1.0);
+		vec3 o = mix(blue * 0.62, blue, smoothstep(0.03, 0.18, v));
+		o = mix(o, vec3(0.200, 0.440, 0.760), smoothstep(0.16, 0.44, v) * 0.92);
+		o = mix(o, chalk, smoothstep(0.42, 0.90, v) * 0.90);
+		vec2 f = abs(fract(p / 0.022) - 0.5) * 0.022, h5 = abs(fract(p / 0.110) - 0.5) * 0.110;     // the paper's squares
+		float dim = 1.0 - 0.75 * smoothstep(0.25, 0.60, v);
+		o = mix(o, vec3(0.55, 0.78, 1.0), (smoothstep(0.011 - a, 0.011, max(f.x, f.y)) * 0.13 * smoothstep(0.009, 0.003, px) + smoothstep(0.055 - 1.3 * a, 0.055 - 0.3 * a, max(h5.x, h5.y)) * 0.30) * dim);
+		o = mix(o, chalk, strokes(p, 0.785, 0.0098, px) * smoothstep(0.20, 0.34, v) * smoothstep(0.62, 0.44, v) * 0.22);
+		float rough = 0.70 + 0.30 * vnoise(p * 130.0);
+		o = mix(o, blue * 0.42, smoothstep(0.030, 0.110, lb - la) * smoothstep(0.10, 0.26, lb) * 0.88);     // its lines: dark where it's light, white where it's dark
+		o = mix(o, chalk, clamp(smoothstep(0.022, 0.085, la - lb) + 0.8 * smoothstep(0.030, 0.100, lb - la) * smoothstep(0.24, 0.10, lb), 0.0, 1.0) * rough * 0.82);
+		// the draughtsman's circles and centre lines, about the face (or the middle), never over it
+		vec2 mid = (LIVE_WIN.xy + LIVE_WIN.zw) * 0.5 * vec2(1.0, aspect);
+		float fr = cover_face.z * (LIVE_WIN.w - LIVE_WIN.y) * aspect, ro = fr > 0.0 ? clamp(fr * 0.85, 0.055, 0.21) : 0.17;
+		if (fr > 0.0) mid = mix(LIVE_WIN.xy, LIVE_WIN.zw, cover_face.xy) * vec2(1.0, aspect);
+		vec2 m = p - mid;
+		float rr = length(m), dash = smoothstep(0.42, 0.50, abs(fract((abs(m.x) > abs(m.y) ? m.x : m.y) / 0.034) - 0.5) + 0.12);
+		float drawn = smoothstep(0.0011 + a, 0.0004, abs(rr - ro)) * 0.75 + smoothstep(0.0008 + a, 0.0002, abs(rr - ro * 1.32)) * 0.45 * step(0.5, fract(atan(m.y, m.x) * 9.0));
+		drawn += smoothstep(0.0008 + a, 0.0002, min(abs(m.x), abs(m.y))) * step(ro, rr) * (1.0 - dash) * 0.42;
+		o = mix(o, chalk, clamp(drawn, 0.0, 1.0));
+		// a sheet that's been folded, its edges ruled
+		vec2 w = (vec2(p.x, p.y / aspect) - LIVE_WIN.xy) / (LIVE_WIN.zw - LIVE_WIN.xy), q = min(w, 1.0 - w) * (LIVE_WIN.zw - LIVE_WIN.xy) * vec2(1.0, aspect);
+		float d = min(q.x, q.y);
+		o = mix(o, blue * 0.92, smoothstep(0.0190, 0.0175, d) * 0.80);
+		o = mix(o, chalk, smoothstep(0.0016 + a, 0.0010, abs(d - 0.020)) * 0.85 + smoothstep(0.0008 + a, 0.0005, abs(d - 0.026)) * 0.55);
+		float fold = exp(-pow((p.x + 0.13 + 0.004 * sin(p.y * 30.0)) / 0.0028, 2.0)) + exp(-pow((p.y + 0.02 + 0.003 * sin(p.x * 34.0)) / 0.0028, 2.0));
+		return mix(o, vec3(0.70, 0.84, 0.98), fold * 0.22 * (0.3 + 0.7 * vnoise(p * 80.0)));
+	}
 	if (cover > 10.5) {                                                // prismatic: the picture in foil that breaks the light up
 		vec2 e2 = vec2(max(px * 1.4, 0.0022), 0.0);
 		float gx = dot(art_lod(card_tex, at + art_step(e2.xy), lod + 1.1) - art_lod(card_tex, at - art_step(e2.xy), lod + 1.1), LUM);
@@ -313,6 +384,11 @@ vec3 cover_frame(vec3 c, vec2 p, vec2 lean) {
 		float grain = vnoise(vec2(p.x * 160.0 + 5.0 * vnoise(p * 7.0), p.y * 6.0));
 		return mix(mix(c, mix(vec3(0.090, 0.050, 0.030), vec3(0.80, 0.60, 0.38), smoothstep(0.0, 0.66, L)) * (0.82 + 0.34 * grain), 0.70), c, words);
 	}
+	if (cover > 12.5 && cover < 13.5) {
+		float tarn = vnoise(p * 11.0) * 0.6 + vnoise(p * 42.0) * 0.4;
+		return mix(mix(c, mix(vec3(0.020, 0.020, 0.018), vec3(0.60, 0.56, 0.34), smoothstep(0.02, 0.70, L)) * mix(vec3(0.62, 0.80, 0.56), vec3(1.10, 0.92, 0.66), tarn), 0.74), c, words);
+	}
+	if (cover > 13.5) return mix(mix(c, mix(vec3(0.020, 0.085, 0.250), vec3(0.72, 0.88, 1.0), smoothstep(0.02, 0.72, L)), 0.80), c, words);
 	if (cover > 10.5) {
 		vec3 rain = 0.56 + 0.44 * cos(6.28318 * ((p.x + p.y * 1.25) * 1.3 + lean.x * 0.5 + lean.y * 0.35 + vec3(0.0, 0.33, 0.67)));
 		return mix(mix(c, rain * smoothstep(0.02, 0.55, L), 0.58), c, words);

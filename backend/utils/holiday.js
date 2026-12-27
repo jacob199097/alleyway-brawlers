@@ -17,15 +17,18 @@ const { _about, ...HOLIDAYS } = JSON.parse(fs.readFileSync(path.join(__dirname, 
 const DAY = 86400000;
 const at = (year, monthDay) => { const [m, d] = monthDay.split('-').map(Number); return Date.UTC(year, m - 1, d); };
 
-/** The one that's on: {id, until (unix seconds)}, or null. */
+/** The one that's on: {id, year (it began in), until (unix seconds)}, or null. */
 function current(now = new Date(), forced = process.env.HOLIDAY || '') {
-    if (forced) return HOLIDAYS[forced] ? { id: forced, until: Math.floor(now.getTime() / 1000) + 2 * 86400 } : null;
     const t = now.getTime(), year = now.getUTCFullYear();
+    if (forced) {   // (forced early in a year, one that runs over New Year is still last year's)
+        const h = HOLIDAYS[forced];
+        return h ? { id: forced, year: h.to < h.from && t < at(year, h.to) + DAY ? year - 1 : year, until: Math.floor(t / 1000) + 2 * 86400 } : null;
+    }
     for (const [id, h] of Object.entries(HOLIDAYS)) {
         for (const from of [at(year, h.from), at(year - 1, h.from)]) {   // (one that runs over New Year began last year)
             const began = new Date(from).getUTCFullYear();
             const end = at(h.to < h.from ? began + 1 : began, h.to) + DAY;
-            if (t >= from && t < end) return { id, until: Math.floor(end / 1000) };
+            if (t >= from && t < end) return { id, year: began, until: Math.floor(end / 1000) };
         }
     }
     return null;

@@ -105,6 +105,7 @@ app.use('/api/crews',     require('./routes/crews'));       // crews (economy/cr
 app.use('/api/territory', require('./routes/territory'));   // the turf map (economy/territory.js)
 app.use('/api/veterans', require('./routes/veterans'));   // veteran cards (economy/veterans.js)
 app.use('/api/auction', require('./routes/auction'));   // the auction house (economy/auction.js)
+app.use('/api/events', require('./routes/events'));   // what's on: winter, Halloween, the season's track (economy/events.js)
 app.use('/api/seasons', require('./routes/seasons'));   // ranked seasons and their rewards (economy/seasons.js)
 app.use('/api/push', require('./routes/push'));   // phone notifications (utils/push.js)
 app.use('/api/news', require('./routes/news').api);   // news emails on or off (utils/news.js)

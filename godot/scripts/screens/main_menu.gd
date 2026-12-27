@@ -14,6 +14,11 @@ var _shop_sign: Control
 var _pack_tag: PanelContainer  # "2 FREE PACKS" on the shop's sign
 const Puzzle := preload("res://scripts/duel/puzzle.gd")
 const WhatsNew := preload("res://scripts/ui/whats_new.gd")
+const EventPage := preload("res://scripts/ui/event_page.gd")
+var _events: Array = []         # what's on (ui/event_page.gd), as the server has it
+var _events_known := false
+var _event_tag: PanelContainer  # its tag on FIGHT's sign
+var _fight_sign: Control
 
 
 func _low() -> bool:
@@ -49,7 +54,8 @@ func _ready() -> void:
 		if not is_inside_tree():
 			return
 		_ghost_news()
-	_patch_notes(returning)
+	if not _patch_notes(returning) and returning:   # (one big page a visit)
+		_event_news()
 	if Game.offline:
 		var l := UI.label("OFFLINE  ·  vs CPU, or friends nearby (PLAY, then NEARBY)  ·  nothing is saved", 22, UI.PURPLE, true)
 		l.size = Vector2(1920, 30)
@@ -275,14 +281,15 @@ func _daily_paid(d: Dictionary, tile) -> void:
 
 ## "What's new" once per version (data/patch_notes.json): every version since the one the
 ## player last saw. New players just start from the current one.
-func _patch_notes(returning: bool) -> void:
+func _patch_notes(returning: bool) -> bool:
 	var mine := str(ProjectSettings.get_setting("application/config/version", ""))
 	var seen := str(Game.settings.get("last_seen_version", ""))
 	if mine == "" or seen == mine:
-		return
+		return false
 	Game.set_setting("last_seen_version", mine)
 	if returning:
 		_show_patch_notes(seen, mine)
+	return returning
 
 
 ## The notes for every version after `seen` up to `mine` ("" seen: just `mine`): ui/whats_new.gd.
@@ -292,6 +299,99 @@ func _show_patch_notes(seen: String, mine: String) -> void:
 		return
 	await get_tree().create_timer(0.7).timeout
 	WhatsNew.open(self, versions)
+
+
+# ── What's on: a time of the year, the season (ui/event_page.gd) ─────────────
+
+## Asked for as the menu opens: a new player's first look at it is where their count starts.
+func _load_events() -> void:
+	_events = await EventPage.fetch()
+	_events_known = true
+	if is_inside_tree():
+		_tag_events()
+
+
+## An event they haven't been shown opens by itself, once.
+func _event_news() -> void:
+	for i in 30:
+		if _events_known:
+			break
+		await get_tree().create_timer(0.1).timeout
+		if not is_inside_tree():
+			return
+	var seen: Array = Game.settings.get("events_seen", [])
+	var fresh: Array = _events.filter(func(e): return not str(e.get("key", "")) in seen)
+	if fresh.is_empty() or int(Game.player.get("level", 1)) < 2:
+		return
+	await get_tree().create_timer(0.7).timeout
+	if not is_inside_tree() or UI.dialog_open(self):
+		return
+	_open_events(_events.find(fresh[0]))
+
+
+func _open_events(which := 0) -> void:
+	if _events.is_empty():
+		return
+	var seen: Array = Game.settings.get("events_seen", []).duplicate()
+	for e in _events:   # (the others are a tab away)
+		if not str(e.get("key", "")) in seen:
+			seen.append(str(e.get("key", "")))
+	Game.set_setting("events_seen", seen.slice(-12))
+	EventPage.open(self, _events, which, func(list: Array):
+		_events = list
+		_contraband.text = str(int(Game.player.get("contraband", 0)))
+		_karat.text = str(int(Game.player.get("karat", 0)))
+		_free_tag()
+		_tag_events())
+
+
+## Its name on FIGHT's sign, left of the day's puzzle, and how much is waiting in it.
+func _tag_events() -> void:
+	if _event_tag and is_instance_valid(_event_tag):
+		_event_tag.queue_free()
+		_event_tag = null
+	if _events.is_empty() or _fight_sign == null or int(Game.player.get("level", 1)) < 2:
+		return
+	var first: Dictionary = _events[0]
+	var look: Dictionary = EventPage.about(first)
+	var col := Color(str(look.get("color", "#7fb8ff")))
+	var tag := PanelContainer.new()
+	tag.add_theme_stylebox_override("panel", UI.box(Color(0.03, 0.04, 0.09).lerp(col, 0.34), Color.WHITE, 2, 14))
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var pic := UI.icon(str(look.get("gift", "star")), 31)
+	if pic:
+		row.add_child(pic)
+	row.add_child(UI.label(EventPage.title(first).get_slice(": ", EventPage.title(first).count(": ")), 20, Color.WHITE, true))
+	var waiting := 0
+	for e in _events:
+		waiting += int(e.get("waiting", 0))
+	if waiting > 0:
+		var dot := PanelContainer.new()
+		var round_ := UI.box(UI.RED, Color.WHITE, 2, 13)
+		round_.content_margin_left = 9
+		round_.content_margin_right = 9
+		round_.content_margin_top = 0
+		round_.content_margin_bottom = 0
+		dot.add_theme_stylebox_override("panel", round_)
+		dot.add_child(UI.label(str(waiting), 18, Color.WHITE, true))
+		dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(dot)
+	tag.add_child(row)
+	tag.tooltip_text = "What's on: %s" % "  ·  ".join(_events.map(func(e): return EventPage.title(e)))
+	add_child(tag)
+	tag.position = _fight_sign.position + Vector2(252.0 - tag.get_combined_minimum_size().x, 14)   # (measured once it has the screen's own text sizes)
+	var b := Button.new()   # (the whole of it; a gamepad finds it too)
+	b.flat = true
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	b.add_theme_stylebox_override("hover", UI.box(Color(1, 1, 1, 0.16), Color.WHITE, 2, 14))
+	b.pressed.connect(func():
+		Sfx.play("click")
+		_open_events())
+	tag.add_child(b)
+	_event_tag = tag
 
 
 func _unhandled_input(e: InputEvent) -> void:
@@ -474,7 +574,9 @@ func _build_center() -> void:
 	var fight := UI.image_button("fight_menu.png", Vector2(560, 306), func(): Game.go("fight_mode"), "FIGHT")
 	fight.position = Vector2(760, UI.low(236, 170))   # (lower: closer together, the pictures have room round their signs)
 	add_child(fight)
+	_fight_sign = fight
 	_puzzle_tag(fight)
+	_load_events()
 	var deck := UI.image_button("deck_editor.png", Vector2(560, 306), func(): Game.go("deck_builder"), "DECK EDITOR")
 	deck.position = Vector2(760, UI.low(560, 404))
 	add_child(deck)
