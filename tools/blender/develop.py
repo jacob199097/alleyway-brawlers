@@ -2,7 +2,8 @@
 # together into a picture's range, the lamps bloom, the paint is laid on in patches (Kuwahara) with a small brush and the grain
 # of things put back over it, a little light is caught along the top of whatever stands before something, and over it goes the
 # ink: a thin line along every edge a hand would follow (where the depth or the way a surface faces breaks), a heavy one
-# round what stands out, and shade into the nooks.
+# round what stands out, and shade into the nooks. What's behind something nearer is a little darker all round it (apart), and what
+# turns away from us a little darker than what faces us: so everything stands off what it's in front of.
 import numpy as np
 
 
@@ -214,6 +215,22 @@ def burn(p, depth, fires, sheet):
     return p
 
 
+def apart(z, k, far=60.0):
+    """How much of a shade there is behind what stands before something else (0 to 1), and how much of a light along its own near side: the
+    depth itself sharpened, wide round what's big and close round what's small. (A floor that slopes away has neither.)"""
+    d = np.log(np.clip(z, 0.5, far))
+    step = max(1, int(2 * k))
+    s = d[::step, ::step]
+    dark, bright = np.zeros_like(s), np.zeros_like(s)
+    for r, much in ((5, 0.55), (16, 0.75), (44, 1.0)):
+        off = s - blur(s, r * k / step)                                         # (over 0: farther than what's round it)
+        dark = np.maximum(dark, ease(off, 0.012, 0.16) * much)
+        bright = np.maximum(bright, ease(-off, 0.012, 0.16) * much)
+    # (back to its own size, and no further than the edge it's the shade of)
+    wide = lambda a: blur(np.repeat(np.repeat(a, step, 0), step, 1)[:z.shape[0], :z.shape[1]], 0.6 * step)      # noqa: E731
+    return wide(dark), wide(bright)
+
+
 def develop(shot, look, k=1.0):
     """k: how fine the picture is (1: 1600 high)."""
     c = shot["Combined"] * look.get("exposure", 1.0) * np.array(look.get("white", (1.0, 1.0, 1.0)), np.float32)
@@ -249,6 +266,12 @@ def develop(shot, look, k=1.0):
     p = p * np.clip(1 + (l - wide) * 1.1, 0.55, 1.7)
     l = lum(p)[..., None]
     p = np.clip(l + (p - l) * look.get("rich", 1.18), 0, 1)
+    # Depth: a shade behind what stands before something, and its own near side a little up out of it
+    shines = ease(blur(lum(shot["Emission"]), 2.0 * k), 0.15, 0.8) if "Emission" in shot else 0.0
+    dark, bright = apart(z, k)
+    deep = look.get("deep", 1.0) * (1 - shines)
+    p = p * (1 - 0.46 * dark * deep)[..., None] ** np.array([1.0, 0.94, 0.82], np.float32)                       # (a cool one)
+    p = np.clip(p * (1 + 0.16 * bright * deep)[..., None], 0, 1)
     # Ink (not on what's shining)
     lit = 1 - ease(blur(lum(shot["Emission"]), 1.5 * k), 0.15, 0.8) if "Emission" in shot else 1.0
     near = np.clip(look.get("pen", 11.0) / np.maximum(z, 1.0), 0.25, 1.0)

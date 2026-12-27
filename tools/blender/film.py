@@ -306,19 +306,39 @@ def lacquer(m, rust, tint, look):
 
 
 def shattered(m, tint, look):
-    """Safety glass that's been hit: crazed white all over, a hole in it here and there."""
+    """Safety glass that's been hit: stars where something struck it, their cracks running out and round, crushed white in the middle of them (or
+    gone altogether), and dark glass with the seats behind it in between."""
     s = Nodes(m.node_tree)
     s.n.clear()
     at = s.new("NewGeometry").outputs["Position"]
-    w = s.vec("ADD", at, s.vec("SCALE", s.join(s.noise(at, 6.0, 3), s.noise(s.vec("ADD", at, (4.0, 0.0, 0.0)), 6.0, 3), 0.0), 0.06))
-    d, e = s.cells(w, 26.0, "DISTANCE_TO_EDGE"), s.cells(w, 5.0, "DISTANCE_TO_EDGE")
-    line = s.math("MAXIMUM", s.mul(s.step(d, 0.09, 0.02), 0.45), s.mul(s.step(e, 0.05, 0.010), 0.8))
-    hole = s.step(s.noise(at, 1.7, 5, 0.6), 0.60, 0.61)
-    frost = s.step(s.noise(at, 2.6, 7, 0.7), 0.42, 0.70)
-    col = s.mix(s.mul(line, s.add(0.35, s.mul(frost, 0.65))), s.vec("SCALE", lin(tint), s.add(0.20, s.mul(frost, 0.75))), (0.42, 0.52, 0.52))
+    x, y, z = s.split(at)[:3]
+    flat = s.join(s.add(x, s.mul(z, 0.45)), s.add(y, s.mul(z, 0.8)), 0.0)     # (any pane, lying or standing, as if it lay flat)
+    v = s.new("TexVoronoi")                                                    # (where it was struck: one place in every metre or so)
+    v.voronoi_dimensions, v.feature = "2D", "F1"
+    v.inputs["Scale"].default_value, v.inputs["Randomness"].default_value = 1.15, 0.9
+    s.put(v.inputs["Vector"], flat)
+    dx, dy = s.split(s.vec("SUBTRACT", flat, v.outputs["Position"]))[:2]
+    off, own = v.outputs["Distance"], s.split(v.outputs["Color"])[0]
+    far = s.mul(off, 1.0 / 1.15)
+    wander = s.sub(s.noise(at, 7.0, 3), 0.5)
+    turn = s.add(s.mul(s.math("ARCTAN2", dy, dx), 1.0 / 6.2832), s.mul(wander, 0.045))
+    near0 = lambda a: s.math("ABSOLUTE", s.sub(s.math("FRACT", a), 0.5))                                           # noqa: E731 (0.5 on a line)
+    wide = s.math("DIVIDE", 0.0040, s.math("MAXIMUM", far, 0.02))                # (as thin a line far out as near its middle)
+    ray = lambda n, k: s.step(near0(s.add(s.mul(turn, float(n)), s.mul(s.sub(s.noise(at, 3.0, 2), 0.5), 0.8))), s.sub(0.5, s.mul(wide, n * k * 0.32)), 0.5)      # noqa: E731
+    rays = s.math("MAXIMUM", ray(11, 1.3), s.mul(ray(23, 0.8), s.step(far, 0.36, 0.20)))
+    ring_ = s.mul(s.step(near0(s.add(s.mul(s.math("POWER", far, 0.7), 11.0), s.add(s.mul(wander, 1.2), s.mul(turn, 0.6)))), 0.40, 0.49), s.step(far, 0.44, 0.12))
+    ring_ = s.mul(ring_, s.step(s.noise(at, 9.0, 2), 0.40, 0.52))
+    crushed = s.step(s.add(far, s.mul(wander, 0.10)), 0.13, 0.05)
+    grains = s.step(s.cells(at, 70.0, "DISTANCE_TO_EDGE"), 0.10, 0.03)
+    line = s.sat(s.add(s.math("MAXIMUM", s.mul(rays, 0.85), s.mul(ring_, 0.7)), s.mul(crushed, s.add(0.35, s.mul(grains, 0.65)))))
+    hole = s.mul(s.step(own, 0.52, 0.54), s.step(s.add(far, s.mul(s.add(wander, s.mul(s.sub(s.math("FRACT", s.mul(turn, 11.0)), 0.5), 0.35)), 0.30)), 0.165, 0.150))
+    seats = s.step(s.noise(s.join(s.mul(x, 2.4), s.mul(y, 2.4), s.mul(z, 3.2)), 1.0, 2), 0.50, 0.60)
+    dust = s.step(s.noise(at, 4.0, 7, 0.7), 0.44, 0.80)
+    glass_ = s.mix(s.mul(dust, 0.22), s.mix(s.mul(seats, 0.6), s.vec("SCALE", lin(tint), 0.10), (0.018, 0.015, 0.014)), (0.26, 0.26, 0.25))
+    col = s.mix(line, glass_, (0.46, 0.56, 0.57))
     b = s.new("BsdfPrincipled")
     s.put(b.inputs["Base Color"], s.mix(hole, col, (0.004, 0.004, 0.005)))
-    s.put(b.inputs["Roughness"], s.mix(hole, s.add(0.08, s.mul(line, 0.4)), 0.9))
+    s.put(b.inputs["Roughness"], s.mix(hole, s.add(0.06, s.add(s.mul(dust, 0.2), s.mul(line, 0.4))), 0.9))
     s.t.links.new(b.outputs[0], s.new("OutputMaterial").inputs[0])
 
 
@@ -887,7 +907,24 @@ def printed(m, name, lit, how, look):
     s.t.links.new(b.outputs[0], s.new("OutputMaterial").inputs[0])
 
 
-KINDS = ("S", "Glow", "City", "Front", "Water", "Glass", "Sky", "Pane", "Turned", "Pic", "Paint", "Shatter", "Window")       # (what make() knows)
+def felt(m, tint, look):
+    """A playing mat: a close nap, brushed a little one way and the other, worn shiny where hands go."""
+    s = Nodes(m.node_tree)
+    s.n.clear()
+    at, c = s.new("NewGeometry").outputs["Position"], lin(tint)
+    nap, wear = s.noise(at, 300.0, 3, 0.7), s.step(s.noise(at, 1.7, 5, 0.6), 0.42, 0.66)
+    b = s.new("BsdfPrincipled")
+    s.put(b.inputs["Base Color"], s.vec("SCALE", c, s.add(s.add(0.74, s.mul(nap, 0.36)), s.mul(wear, 0.20))))
+    s.put(b.inputs["Roughness"], s.sub(0.92, s.mul(wear, 0.16)))
+    b.inputs["Sheen Weight"].default_value, b.inputs["Specular IOR Level"].default_value = 0.35, 0.25
+    n = s.new("Bump")
+    n.inputs["Strength"].default_value, n.inputs["Distance"].default_value = 0.35, 0.002
+    s.put(n.inputs["Height"], s.noise(at, 170.0, 4, 0.7))
+    s.put(b.inputs["Normal"], n.outputs[0])
+    s.t.links.new(b.outputs[0], s.new("OutputMaterial").inputs[0])
+
+
+KINDS = ("S", "Glow", "City", "Front", "Water", "Glass", "Sky", "Pane", "Turned", "Pic", "Paint", "Felt", "Shatter", "Window")       # (what make() knows)
 
 
 def make(m, look):
@@ -914,6 +951,8 @@ def make(m, look):
         glass(m, p[1], look)
     elif p[0] == "Paint":
         lacquer(m, float(p[1]), p[2], look)
+    elif p[0] == "Felt":
+        felt(m, p[1], look)
     elif p[0] == "Shatter":
         shattered(m, p[1], look)
     elif p[0] == "Window":

@@ -56,6 +56,8 @@ matched to what they replaced), with silence trimmed off the start; the .m4a mus
 | `lockon` | Militia: the airdrop reticle locks onto a lane | **wanted** (synthesised radar beeps) |
 | `airdrop` | Militia: a character is flown in and dropped (jet pass, then a thud) | **wanted** (synthesised) |
 | `tear` | Shop: the foil crackling as the player swipes across a pack (played over and over) | **wanted** (synthesised) |
+| `crinkle` | Shop: foil taken hold of, a pack picked up or shaken | **wanted** (synthesised) |
+| `slide` | Shop: a pack sliding to a stop over felt | **wanted** (synthesised) |
 | `charge` | Shop: the build-up before a pack bursts and before a Rare or better turns over (played faster for shorter ones) | **wanted** (synthesised riser) |
 | `burst` | Shop: the open pack bursts and the cards fly out | **wanted** (synthesised) |
 | `shimmer` | Shop: an Uncommon turns over | **wanted** (synthesised sparkle) |

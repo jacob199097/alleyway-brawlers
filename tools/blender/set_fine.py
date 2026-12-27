@@ -1249,14 +1249,13 @@ def roots(tint="5c4840", l=1.2):
 
 
 def chain_hung(s, q, l=None):
+    import set_table as st
     l = l or s.r.uniform(0.5, 1.2)
     m = S("plates", "7c7470")
     spun(s, m, q, [(0.05, 0), (0.05, 0.015), (0.02, 0.02), (0.02, 0.07)], (0, 0, 0), RX(HALF), 10)
-    n = int(l / 0.075)
-    for i in range(n):
-        s.ring(m, 0, 0, 0, 0.040, 0.010, q @ T(0, -0.07, -0.05 - 0.066 * i) @ RZ(HALF * (i % 2)) @ Matrix.Diagonal((0.72, 1, 1, 1)), 12)
+    st.links(s, m, [q @ Vector((0, -0.066, 0.0)), q @ Vector((0, -0.07, -l * 0.5)), q @ Vector((0, -0.07, -l))], 0.0105)
     if s.r.random() < 0.6:
-        rod(s, m, q, [(0, -0.07, -0.06 - 0.066 * n), (0, -0.07, -0.13 - 0.066 * n), (0.05, -0.07, -0.19 - 0.066 * n), (0.0, -0.07, -0.245 - 0.066 * n), (-0.055, -0.07, -0.20 - 0.066 * n)], [0.015, 0.017, 0.018, 0.015, 0.005], 8, 14)
+        st.hook(s, q @ T(0, -0.07, -l), 0.72, m, m, False)
 
 
 def tools_hung(s, q):
@@ -2037,12 +2036,14 @@ def charred(s, q):
 
 
 def chain_links(s, q):
-    a = 0.0
-    p = Vector((-0.4, 0, 0.03))
+    import set_table as st
+    a, p = 0.0, Vector((-0.4, 0, 0.022))
+    path = [q @ p]
     for i in range(12):
-        s.ring(S("plates", "6c5c54"), 0, 0, 0, 0.055, 0.015, q @ T(*p) @ RZ(a) @ RX(HALF if i % 2 else 0.4) @ Matrix.Diagonal((1.25, 0.8, 1, 1)), 12)
         a += s.r.uniform(-0.5, 0.5)
         p = p + Vector((math.cos(a), math.sin(a), 0)) * 0.085
+        path.append(q @ p)
+    st.links(s, S("plates", "6c5c54"), path, 0.0145, 6, 5, 0.6)      # (lying down: neither link flat, neither upright)
 
 
 @own
@@ -2313,19 +2314,18 @@ def room_clan_select(s, e):
 
 @own
 def room_pack(s, e):
-    e.runs(10, S("plates", "7c7c80"), 0.034, WALL, (1.0, 3.2), 0.5, S("plates", "34343c"), bends=2)
-    e.runs(10, S("plaster", "1c1c22"), 0.013, WALL, (0.9, 3.0), 0.4, S("plates", "6c6c74"), bends=3)
-    e.put(3, 0.34, meter, "side", WALL, (0.9, 3.0))
-    e.put(3, 0.62, tools_hung, "side", WALL, (1.0, 2.6))
-    e.put(5, 0.36, flyposter, "side", WALL, (0.8, 2.8), None)
-    e.put(3, 0.30, wall_lamp("fff0d0", 20), "side", WALL, (1.6, 3.6))
-    e.put(1, 0.30, extinguisher, "side", WALL, (0.6, 1.8))
+    solid = tuple(w for w in WALL if w != "plates")                                                          # (nothing hangs on the shutter, nor on the racks)
+    e.runs(10, S("plates", "7c7c80"), 0.034, solid, (1.0, 3.2), 0.5, S("plates", "34343c"), bends=2)
+    e.runs(10, S("plaster", "1c1c22"), 0.013, solid, (0.9, 3.0), 0.4, S("plates", "6c6c74"), bends=3)
+    e.put(3, 0.34, meter, "side", ("brick",), (0.9, 3.0))
+    e.put(2, 0.62, tools_hung, "side", ("brick",), (1.0, 2.6))
+    e.put(5, 0.36, flyposter, "side", ("brick",), (0.8, 2.8), None)
+    e.put(1, 0.30, extinguisher, "side", ("brick",), (0.6, 1.8))
     e.put(7, 0.46, bare_brick("9c9088"), "side", ("brick",), (0.3, 4.2))
     e.put(5, 0.34, crate_open("a88860", books), where=aside(2.2))
     e.put(4, 0.34, [toolbox, jerrycan("5c6840")], where=aside(2.0))
     e.put(8, 0.22, [ironmongery, spanner, clipboard, newspaper], where=aside(1.6))
     e.put(4, 0.34, [coil_rope, milk_crate], where=aside(2.2))
-    e.put(8, 0.16, [mug("c8c0b0"), clipboard, banknotes], "ledge", None, (0.3, 1.5), aside(0.9))
 
 
 @own

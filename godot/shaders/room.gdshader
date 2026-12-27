@@ -1,5 +1,6 @@
 shader_type canvas_item;
 #include "res://shaders/sway.gdshaderinc"
+#include "res://shaders/caught.gdshaderinc"
 // A menu's backdrop with room in it (scripts/ui/living_bg.gd): its picture, and a small map of it (assets/film/<picture>_z.png:
 // how far off everything is, what's wet, what's lit). Near things slide past far ones, wet floors shiver, lamps breathe.
 uniform sampler2D map : filter_linear, repeat_disable;
@@ -9,6 +10,13 @@ uniform float alive = 1.0;          // 0: nothing moves by itself
 uniform sampler2D sways : filter_linear, repeat_disable;        // what moves by itself in it, how far (sway.gdshaderinc)
 uniform sampler2D sway_kinds : filter_nearest, repeat_disable;  // the same map: whose, and how
 uniform bool swaying = false;
+uniform sampler2D faces : filter_linear, repeat_disable;        // which way everything in it faces (r: across, g: up), b: how open it is
+uniform bool faced = false;
+uniform vec3 pointer = vec3(0.5, 0.5, 0.0);                     // a soft light that goes with it: where in the picture, how bright
+uniform sampler2D clip_faces : filter_linear, repeat_disable;   // ... and which way those people do, laid out as their sheets
+uniform bool clip_faced = false;
+uniform sampler2D stay_faces : filter_linear, repeat_disable;
+uniform bool stay_faced = false;
 uniform sampler2D clip : filter_linear, repeat_disable;         // somebody going about in it (tools/blender/clips.py): every frame of them, cut out
 uniform vec4 clip_at = vec4(0.0);     // where this frame goes in the picture (x, y, wide, high, of 1)
 uniform vec4 clip_from = vec4(0.0);   // and where it is on the sheet
@@ -74,9 +82,23 @@ vec2 with(float far, vec2 uv) {
 }
 
 varying vec4 tint;   // (COLOR in fragment() has the picture in it already)
+varying flat vec3 lamp;      // the pointer's light: where
+
+// Where a place in the picture is, as we see it (metres, across, up, towards us); far: as the map has it
+vec3 stands(vec2 at, float far) {
+	return vec3((at.x - 0.5) * 1.51, (0.5 - at.y) * 0.85, -1.0) * 1.5 * exp(far * 3.4011974);
+}
 
 void vertex() {
 	tint = COLOR;
+	lamp = vec3(0.0);
+	if (faced && pointer.z > 0.0) {     // (nearer than what's round there, and it doesn't jump at every edge)
+		float far = 0.0;
+		for (int i = 0; i < 25; i++) {
+			far += textureLod(map, pointer.xy + (vec2(float(i % 5), float(i / 5)) - 2.0) * vec2(0.045, 0.08), 0.0).r / 25.0;
+		}
+		lamp = stands(pointer.xy, far) * 0.74;
+	}
 }
 
 void fragment() {
@@ -114,11 +136,15 @@ void fragment() {
 	vec4 fire = vec4(0.0);
 	int behind_ = MANY + 1;
 	float warm = 0.0;
+	float flicks[FIRES];
+	vec3 side = faced ? textureLod(faces, there, 0.0).rgb * vec3(2.0, 2.0, 1.0) - vec3(1.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0);
+	float off_ = what.r;
 	for (int i = 0; i < fire_n; i++) {
 		vec4 f = fire_at[i];
 		vec2 from = (with(f.w, UV) - f.xy) * vec2(16.0 / 9.0, 1.0) / f.z;   // (in flames' heights, from its foot)
 		float own = float(i) * 11.0;
 		float flick = smooth_noise(vec2(t * 7.0 + own, own)) - 0.5 + 0.5 * (smooth_noise(vec2(t * 17.0, own + 5.0)) - 0.5);
+		flicks[i] = flick * alive;
 		warm += flick * alive * exp(-dot(from + vec2(0.0, 0.5), from + vec2(0.0, 0.5)) * 0.10);
 		vec2 q = vec2(from.x / 0.8 + 0.5, from.y + 0.96);
 		if (q.x > 0.0 && q.x < 1.0 && q.y > 0.0 && q.y < 1.0 && (-from.y > fire_tint[i].a || fire_tint[i].a < 0.001) && (!deep || what.r > f.w - 0.012)) {
@@ -127,10 +153,11 @@ void fragment() {
 			behind_ = fire_order[i];
 		}
 	}
-	c *= 1.0 + 0.26 * warm;
+	c *= faced ? 1.0 : 1.0 + 0.26 * warm;
 	for (int i = 0; i <= stay_n; i++) {
 		if (i == behind_) {
 			c = mix(c, fire.rgb, fire.a);
+			side.z *= 1.0 - fire.a;
 		}
 		if (i == clip_order && clip_much > 0.0) {   // (whoever's going by)
 			float far = deep ? textureLod(map, clip_at.xy + clip_at.zw * vec2(0.5, 0.86), 0.0).r : 0.0;      // (as far off as the floor by their feet)
@@ -138,6 +165,11 @@ void fragment() {
 			if (p.x > 0.0 && p.y > 0.0 && p.x < 1.0 && p.y < 1.0) {
 				vec4 k = textureLod(clip, clip_from.xy + p * clip_from.zw, 0.0);
 				c = mix(c, k.rgb, k.a * clip_much);
+				if (clip_faced && k.a > 0.01) {
+					vec3 f = textureLod(clip_faces, clip_from.xy + p * clip_from.zw, 0.0).rgb;
+					side = mix(side, vec3(f.rg * 2.0 - 1.0, 1.0), f.b * k.a * clip_much);
+					off_ = mix(off_, far, f.b);
+				}
 			}
 		}
 		if (i < stay_n) {
@@ -145,7 +177,28 @@ void fragment() {
 			if (p.x > 0.0 && p.y > 0.0 && p.x < 1.0 && p.y < 1.0 && (!deep || what.r > stay_far[i] - 0.035)) {
 				vec4 k = textureLod(stay, stay_from[i].xy + p * stay_from[i].zw, 0.0);
 				c = mix(c, k.rgb, k.a);
+				if (stay_faced && k.a > 0.01) {
+					vec3 f = textureLod(stay_faces, stay_from[i].xy + p * stay_from[i].zw, 0.0).rgb;
+					side = mix(side, vec3(f.rg * 2.0 - 1.0, 1.0), f.b * k.a);
+					off_ = mix(off_, stay_far[i], f.b);
+				}
 			}
+		}
+	}
+	// What lights it from its own side: the fires, as they flicker, and the pointer
+	if (faced) {
+		vec3 n = normalize(vec3(side.xy, sqrt(max(0.05, 1.0 - dot(side.xy, side.xy)))));
+		vec3 now = stands(there, off_), see = normalize(-now);
+		float glow = 0.0;
+		for (int i = 0; i < fire_n; i++) {
+			vec4 f = fire_at[i];
+			vec3 from = stands(f.xy - vec2(0.0, f.z * 0.5), f.w), to = from - now;
+			glow += flicks[i] * caught(to, n, see, 0.4 * what.g, 0.9 / max(0.2, f.z * f.z * from.z * from.z));
+		}
+		c *= 1.0 + 0.34 * glow * side.z;
+		if (pointer.z > 0.0) {
+			float wide = 0.42 * -lamp.z;
+			c += (c * 1.5 + 0.010) * vec3(1.0, 0.92, 0.80) * pointer.z * (0.35 + 0.65 * side.z) * caught(lamp - now, n, see, 0.15 + 0.85 * what.g, 1.0 / (wide * wide));
 		}
 	}
 	// Steam: it rises, wanders and thins

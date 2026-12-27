@@ -8,6 +8,7 @@ extends Node
 ##   walk    somebody walking through, every so often (`fars`: how far off they are, frame by frame)
 ##   drive   something going by: `ride` is how far along each frame is; the arena's own shapes hide it
 ## `on` 1: it's on the second sheet (_q.webp: the nearer half of them, when one sheet isn't enough).
+## _pn.webp and _qn.webp say which way every bit of them faces: a blow, a siren, a passing car lights them from its own side.
 ## The set's Live_* say what else there is (make_sets.py live, steam): siren, swap, blink, flick, steam.
 ## Only for show. (No class_name: a patch can't add one. Use preload.)
 
@@ -99,7 +100,8 @@ func _gather(clips: Dictionary, sheets: Array) -> void:
 	var made := {}
 	for kind in kinds:
 		var size: Array = clips.sheet2 if kind[0] == 1 else clips.sheet
-		made[kind] = [_pictures(kinds[kind], pics[kind[0]], kind[1], kind[0]), Vector2(size[0], size[1])]
+		var sides: String = sheets[kind[0]].replace(".webp", "n.webp")      # (which way every bit of them faces)
+		made[kind] = [_pictures(kinds[kind], pics[kind[0]], kind[1], kind[0], load(sides) if ResourceLoader.exists(sides) else null), Vector2(size[0], size[1])]
 	for w in _who:
 		w.many = made[w.of][0]
 		w.sheet = made[w.of][1]
@@ -110,13 +112,16 @@ func _gather(clips: Dictionary, sheets: Array) -> void:
 
 
 ## Pictures standing in it. hides: what's nearer hides them (somebody who stands there was cut out behind it already).
-func _pictures(n: int, sheet: Texture2D, hides: bool, on: int) -> MultiMesh:
+func _pictures(n: int, sheet: Texture2D, hides: bool, on: int, sides: Texture2D) -> MultiMesh:
 	var m := ShaderMaterial.new()
 	m.shader = FOLK
 	if not hides:
 		var code := FOLK.code.replace("render_mode ", "render_mode depth_test_disabled, ")
 		m.shader = _made(code)
 	m.set_shader_parameter("sheet", sheet)
+	if sides and sides.get_width() * 2 == sheet.get_width() and sides.get_height() * 2 == sheet.get_height():
+		m.set_shader_parameter("faces", sides)
+		m.set_shader_parameter("faced", true)
 	m.render_priority = 1 if hides else 2 + on
 	_arena._film.append(m)              # (blows and lamps light them too)
 	var mm := _lot(m)

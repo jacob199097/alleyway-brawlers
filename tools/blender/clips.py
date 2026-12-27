@@ -1,6 +1,7 @@
 # Short films of people going about in the filmed rooms (cast.py makes them move): render_rooms.py "clips". Each frame is filmed where it happens, in the
 # room's own light, behind and before what's there; only the somebody, their shadow and what the wet ground shows of them is kept, cut out. The game
-# lays that over the room's picture (living_bg.gd, room.gdshader): assets/film/<picture>_p.webp has every frame, _p.json where each one goes.
+# lays that over the room's picture (living_bg.gd, room.gdshader): assets/film/<picture>_p.webp has every frame, _p.json where each one goes; _pn.webp,
+# laid out the same and half as big, which way every bit of them faces, so what lights up in the game lights them from its own side.
 # The arenas have theirs too (ARENAS, below; render_arena.py "folk"): people who watch the match and are on their feet when something happens in it, some
 # at their work, what drives by; godot/scripts/duel/arena_folk.gd shows them, each as far off as they really are.
 import json
@@ -183,6 +184,7 @@ def film(name, name_, season, table, objs, look, out, w, h, fine, quick=False):
             under = np.roll(develop.blur(mine, tall_), int(0.45 * tall), 0) if Y1 - Y0 > tall else 0.0
             near = np.maximum(near, develop.ease(under, 0.02, 0.10))
             col, alpha = own(a_, b_, mine, near, fine)
+            faces = facing(now["Normal"], mine, fine)
             rim = np.zeros_like(alpha)                                        # (nothing cut off straight at the side of what was filmed)
             rim[inside] = 1.0
             alpha *= develop.ease(develop.blur(rim, 5 * fine), 0.5, 0.95) if x0 > 0 and x1 < w and y1 < h else rim
@@ -190,11 +192,11 @@ def film(name, name_, season, table, objs, look, out, w, h, fine, quick=False):
             if not len(ys):
                 continue
             ya, yb, xa, xb = max(0, ys.min() - 2), ys.max() + 3, max(0, xs.min() - 2), xs.max() + 3
-            cut = np.concatenate([col, alpha[..., None]], -1)[ya:yb, xa:xb]
+            cut = np.concatenate([col, alpha[..., None], faces], -1)[ya:yb, xa:xb]
             cuts.append((X0 + xa, Y0 + ya, cut))
             if quick:
                 s = np.s_[Y0 + ya:Y0 + ya + cut.shape[0], X0 + xa:X0 + xa + cut.shape[1]]
-                plain[s] = plain[s] * (1 - cut[..., 3:]) + cut[..., :3] * cut[..., 3:]
+                plain[s] = plain[s] * (1 - cut[..., 3:4]) + cut[..., :3] * cut[..., 3:4]
         for a in who:
             a.o.hide_render = True
         print("  clip: %d of %d frames, %.1f MP, %.1f s" % (len(cuts), len(steps), sum(c_[2].shape[0] * c_[2].shape[1] for c_ in cuts) / 1e6, time.time() - t0), flush=True)
@@ -225,6 +227,30 @@ def own(now, was, mine, near, fine):
     return np.clip(col, 0, 1).astype(np.float32), alpha.astype(np.float32)
 
 
+def facing(n, mine, fine):
+    """Which way each dot of them faces, as the camera sees it (r: across, g: up; 0.5: neither), and b: how much of it is them. What's right round
+    them faces as their edge does, so the light doesn't stop short of it."""
+    turn = np.array(bpy.context.scene.camera.matrix_world.to_3x3(), np.float32)
+    v = (n @ turn)[..., :2]
+    v = v / np.maximum(1.0, np.linalg.norm(v, axis=-1))[..., None]
+    solid = (develop.blur(mine, 1.0) > 0.97).astype(np.float32)               # (their very edge is half what's behind them)
+    if not solid.any():
+        solid = mine
+    out, left = v * solid[..., None], 1 - solid
+    for r in (1.2, 3.0, 7.0):
+        w = develop.blur(solid, r * max(1.0, fine))
+        near, take = develop.blur(v * solid[..., None], r * max(1.0, fine)) / np.maximum(w, 1e-4)[..., None], left * np.clip(w * 25, 0, 1)
+        out, left = out + near * take[..., None], left - take
+    return np.concatenate([out * 0.5 + 0.5, develop.blur(mine, 0.8)[..., None]], -1).astype(np.float32)
+
+
+def write_faces(path, b):
+    """The sheet of which way they face, half as big as theirs."""
+    h, w = b.shape[0] // 2, b.shape[1] // 2
+    develop.write(path, b.reshape(h, 2, w, 2, 3).mean((1, 3)), 90)
+    return os.path.getsize(path) // 1024
+
+
 def fewer(a):
     """How much of each dot is there, in 24 steps: it can't be seen, and the sheets are a third smaller (that part of a picture is kept exactly)."""
     a[..., 3] = np.round(np.clip(a[..., 3], 0, 1) * 24) / 24
@@ -250,15 +276,18 @@ def lay(sheet, about, path, w, h):
             break
         k *= 0.94
     a = np.zeros(((y + tall + 3) // 4 * 4, WIDE, 4), np.float32)
+    b = np.zeros((a.shape[0], WIDE, 3), np.float32) + np.array((0.5, 0.5, 0.0), np.float32)
     clips = []
     for i, l in enumerate(sheet):
         frames = []
         for j, (px, py, c) in enumerate(l):
             x, y, cw, ch = where[(i, j)]
-            a[y:y + ch, x:x + cw] = c if k == 1.0 else shrink(c, cw, ch)
-            frames.append([int(v) for v in (px, py, c.shape[1], c.shape[0], x, y, cw, ch)])
+            c = c if k == 1.0 else shrink(c, cw, ch)
+            a[y:y + ch, x:x + cw], b[y:y + ch, x:x + cw] = c[..., :4], c[..., 4:]
+            frames.append([int(v) for v in (px, py, l[j][2].shape[1], l[j][2].shape[0], x, y, cw, ch)])
         clips.append({**about[i], "frames": frames})
     develop.write(path + ".webp", fewer(a), 90)
+    write_faces(path + "n.webp", b)
     with open(path + ".json", "w", encoding="utf8") as f:
         json.dump({"fps": cast.FPS, "of": [w, h], "sheet": [a.shape[1], a.shape[0]], "clips": clips}, f, separators=(",", ":"))
     print("  sheet: %d x %d at %.2f, %d KB" % (a.shape[1], a.shape[0], k, os.path.getsize(path + ".webp") // 1024), flush=True)
@@ -290,19 +319,23 @@ def lay_wide(sheet, about, path, w, h, fine, room=None):
     clips, sizes, kb = [], [], 0
     for n, (part_, where, tall) in enumerate(parts):
         a = np.zeros(((tall + 3) // 4 * 4, WIDE, 4), np.float32)
+        b = np.zeros((a.shape[0], WIDE, 3), np.float32) + np.array((0.5, 0.5, 0.0), np.float32)
         for i in part_:
             frames = []
             for j, (px, py, c) in enumerate(sheet[i]):
                 x, y, cw, ch = where[(i, j)]
-                a[y:y + ch, x:x + cw] = c if c.shape[:2] == (ch, cw) else shrink(c, cw, ch)
                 frames.append([int(v) for v in (px, py, c.shape[1], c.shape[0], x, y, cw, ch)])
+                c = c if c.shape[:2] == (ch, cw) else shrink(c, cw, ch)
+                a[y:y + ch, x:x + cw], b[y:y + ch, x:x + cw] = c[..., :4], c[..., 4:]
             clips.append({**about[i], **({"on": n} if n else {}), "frames": frames})
         file = (path if n == 0 else path[:-1] + "q") + ".webp"
         develop.write(file, fewer(a), 86)
         sizes.append([a.shape[1], a.shape[0]])
-        kb += os.path.getsize(file) // 1024
-    if room is None and len(parts) == 1 and os.path.exists(path[:-1] + "q.webp"):
-        os.remove(path[:-1] + "q.webp")
+        kb += os.path.getsize(file) // 1024 + write_faces(file.replace(".webp", "n.webp"), b)
+    if room is None and len(parts) == 1:
+        for old in ("q.webp", "qn.webp"):
+            if os.path.exists(path[:-1] + old):
+                os.remove(path[:-1] + old)
     with open(path + ".json", "w", encoding="utf8") as f:
         json.dump({"fps": cast.FPS, "of": [w, h], "sheet": sizes[0], **({"sheet2": sizes[1]} if len(sizes) > 1 else {}), "clips": clips, **(room or {})}, f, separators=(",", ":"))
     print("  sheet: %s at %.2f, %d KB" % (sizes, k, kb), flush=True)
@@ -557,7 +590,7 @@ STAY = {
         who(-1.95, 14.35, -76, "talk 48", 823, z=0.0, top="3c3448", legs="16161c", hem=0.84, hat="cap", hat_tint="a83038"), who(2.62, 9.8, -66, "phone hold", 824, {"R": "phone"}, z=0.0, top="2c5c5c", legs="1c1c28", sex=1, cut="bob", hem=0.56),
     ],
     "pack": [                                                                 # (on the takings: its eyes on the pack, till that goes off; pack_opening.gd)
-        {"cat": [("watching", {"look": -42, "up": 14}), ("fright", {"look": -42, "up": 14})], "at": (1.80, -2.985, 1.203), "face": -18, "big": 1.0, "own": {"tail": PILE, "coat": "cream", "collar": "2c5cb0", "eyes": "58b0d8"}},
+        {"cat": [("watching", {"look": -42, "up": 14}), ("fright", {"look": -42, "up": 14})], "at": (1.42, -2.60, 1.197), "face": -18, "big": 1.0, "own": {"tail": PILE, "coat": "cream", "collar": "2c5cb0", "eyes": "58b0d8"}},
     ],
     "rooftop": [
         who(1.25, 7.30, 188, "talk 48", 841, z=0.0, top="4c2c34", legs="1c1c28", hem=0.84), who(1.98, 7.34, 164, "nod 48", 842, z=0.0, top="8c4c28", legs="16161c", hem=0.56, sex=1, cut="bun"),
@@ -790,6 +823,7 @@ def cutout(base, plain, got, off, box, n, look, w, h, fine, shade=1.0):
             piece[reach[inside]] = new[reach[inside]]
     a_ = develop.develop(now, look, fine)
     col, alpha = own(a_, plain, mine, near, fine)
+    faces = facing(now["Normal"], mine, fine)
     rim = np.zeros_like(alpha)
     rim[inside] = 1.0
     alpha *= rim if x0 <= 0 or x1 >= w or y1 >= h or y0 <= 0 else develop.ease(develop.blur(rim, 5 * fine), 0.5, 0.95)
@@ -797,7 +831,7 @@ def cutout(base, plain, got, off, box, n, look, w, h, fine, shade=1.0):
     if not len(ys):
         return None, plain
     ya, yb, xa, xb = max(0, ys.min() - 2), ys.max() + 3, max(0, xs.min() - 2), xs.max() + 3
-    return (X0 + xa, Y0 + ya, np.concatenate([col, alpha[..., None]], -1)[ya:yb, xa:xb]), plain
+    return (X0 + xa, Y0 + ya, np.concatenate([col, alpha[..., None], faces], -1)[ya:yb, xa:xb]), plain
 
 
 def burning(fires, w, h):
@@ -899,7 +933,7 @@ def arena(name, folk_, got, table, base, look, out, w, h, fine, quick=False, roo
                     px, py, c_ = cut
                     v = np.s_[py:py + c_.shape[0], px:px + c_.shape[1]]
                     p = look_at[0 if i == 3 else 1]
-                    p[v] = p[v] * (1 - c_[..., 3:]) + c_[..., :3] * c_[..., 3:]
+                    p[v] = p[v] * (1 - c_[..., 3:4]) + c_[..., :3] * c_[..., 3:4]
         for d in s:
             d["w"].show(False)
         print("  folk: %d together, %d frames, %d x %d, %.1f s" % (len(s), n, x1 - x0, y1 - y0, time.time() - t0), flush=True)
@@ -924,7 +958,7 @@ def arena(name, folk_, got, table, base, look, out, w, h, fine, quick=False, roo
                 if quick:
                     px, py, c_ = cut
                     v = np.s_[py:py + c_.shape[0], px:px + c_.shape[1]]
-                    look_at[0][v] = look_at[0][v] * (1 - c_[..., 3:]) + c_[..., :3] * c_[..., 3:]
+                    look_at[0][v] = look_at[0][v] * (1 - c_[..., 3:4]) + c_[..., :3] * c_[..., 3:4]
         w_.show(False)
         if fars:
             d["far"], d["fars"] = sum(fars) / len(fars), fars
@@ -998,7 +1032,7 @@ def arena(name, folk_, got, table, base, look, out, w, h, fine, quick=False, roo
                     if quick:
                         px, py, c_ = cut
                         v = np.s_[py:py + c_.shape[0], px:px + c_.shape[1]]
-                        look_at[1][v] = look_at[1][v] * (1 - c_[..., 3:]) + c_[..., :3] * c_[..., 3:]
+                        look_at[1][v] = look_at[1][v] * (1 - c_[..., 3:4]) + c_[..., :3] * c_[..., 3:4]
             w_.show(False)
             d["from"], d["to"] = tuple(a), tuple(b)
             todo.append(d)

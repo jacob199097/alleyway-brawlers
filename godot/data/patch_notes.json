@@ -1,5 +1,17 @@
 [
     {
+        "version": "0.9.218",
+        "notes": [
+            "Opening a pack is in your hands now. It lands on the table in front of you: pick it up, shake it, and tear the strip off as far and as fast as you pull it. Let go halfway and it stays where you left it.",
+            "The cards land on the mat face down, with light coming out from under the good ones. Click one to turn it over, or drag it up slowly for a peek.",
+            "The table is new too, with the stall behind it, lamps that swing when something lands, and the cat closer by. In a hurry, SPACE still does all of it, and REVEAL ALL the rest.",
+            "Choosing your first clan shows each clan's leader as they're painted.",
+            "How to Play has bigger example cards, and the card guide's words are larger.",
+            "Letters in the mailbox look like letters.",
+            "Long names in the Auction House and words in the shop no longer run into each other."
+        ]
+    },
+    {
         "version": "0.9.217",
         "notes": [
             "Winter event, Cold Streets: there's a present to open every day until January 6, ten in all. Miss a day and none are lost.",

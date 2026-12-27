@@ -598,6 +598,26 @@ def angel(s, x, y, turn=0.0, k=1.15, tint="98a0ac"):
                 grid(s, m, row)
 
 
+# What stands behind a bar: the glass, the label and its band, what stops it, and its shape
+SPIRITS = [("2c7038", "e8dcc0", "a82830", "c8a868", 0), ("a85818", "e0c890", "2c1c14", "2c1c14", 1), ("d8d0c0", "2c4c80", "c8a868", "a8a8b0", 2), ("3050a0", "d8dce8", "a83038", "c8a868", 0), ("a02828", "f0e0c0", "c8a868", "181818", 1),
+           ("c87828", "f0e4c8", "6c2018", "c8a868", 3), ("e0a838", "3c2414", "e0c060", "e0c060", 3), ("4c8c50", "e8d050", "2c5030", "181818", 2), ("7038a0", "e0d0f0", "e0c060", "c8a868", 0), ("28889c", "e8e8e0", "1c3c50", "a8a8b0", 2)]
+SHAPES = [[(0, 0), (0.035, 0), (0.037, 0.02), (0.037, 0.16), (0.014, 0.21), (0.013, 0.27)], [(0, 0), (0.042, 0), (0.044, 0.02), (0.044, 0.11), (0.040, 0.14), (0.016, 0.17), (0.014, 0.24)],
+          [(0, 0), (0.031, 0), (0.033, 0.02), (0.033, 0.20), (0.013, 0.24), (0.012, 0.29)], [(0, 0), (0.030, 0), (0.046, 0.03), (0.050, 0.07), (0.044, 0.12), (0.018, 0.16), (0.014, 0.23)]]
+
+
+def spirit(s, p, kind, k=1.0):
+    """A bottle of something, with its label."""
+    tint, label, band, stop, form = kind
+    prof = SHAPES[form]
+    s.turned(paint("Glass|" + tint), *p, [(r * k, h * k) for r, h in prof], 12)
+    top = prof[-1][1]
+    s.turned(S("brass" if stop in ("c8a868", "e0c060") else "plaster", stop), p[0], p[1], p[2] + (top - 0.012) * k, [(0.0165 * k, 0), (0.0175 * k, 0.005 * k), (0.0165 * k, 0.036 * k), (0, 0.038 * k)], 10)
+    fat = max(r for r, _ in prof) * k * 1.025
+    lo, hi = (0.045, 0.115) if form != 3 else (0.052, 0.088)
+    for a, b, c, out in ((lo, hi, label, 1.0), (lo + (hi - lo) * 0.62, lo + (hi - lo) * 0.84, band, 1.012)):
+        s.turned(S("plaster", c), *p, [(fat * out, a * k), (fat * out, b * k)], 14)
+
+
 def shelf(s, q, w, rows, lit=None):
     """Bottles on shelves, light behind them."""
     wood = S("planks", "5a3426")
@@ -608,8 +628,9 @@ def shelf(s, q, w, rows, lit=None):
         x = -w / 2 + 0.08
         while x < w / 2 - 0.05:
             p = q @ Vector((x, -0.17 + s.r.uniform(-0.05, 0.05), 0.5 * j + 0.02))
-            bottle(s, p.x, p.y, p.z, s.r.choice(["2c5030", "6a3a14", "c8b890", "30406a", "7a2020"]), False, s.r.uniform(1.0, 1.35))
-            x += s.r.uniform(0.09, 0.15)
+            k = s.r.uniform(1.0, 1.35)
+            spirit(s, p, s.r.choice(SPIRITS), k)
+            x += s.r.uniform(0.09, 0.15) * (1.15 if k > 1.2 else 1.0)
 
 
 def drum(s, x, y, k=1.0, turn=0.0):

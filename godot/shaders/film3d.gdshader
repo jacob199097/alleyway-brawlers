@@ -5,10 +5,13 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, fog_disabled, shadows_disabled;
 #include "res://shaders/sway.gdshaderinc"
+#include "res://shaders/caught.gdshaderinc"
 uniform sampler2D pic : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D back : source_color, filter_linear_mipmap, repeat_disable;     // what's behind what stands in front
 uniform sampler2D lamps : source_color, filter_linear, repeat_disable;           // only what the lamps give
 uniform sampler2D marks : filter_linear, repeat_disable;                         // r: how far off (2 to 60 m, by its log), g: water, b: what burns
+uniform sampler2D faces : filter_linear, repeat_disable;                         // which way everything in it faces, so a blow lights it from its own side
+uniform bool faced = false;
 uniform sampler2D sways : filter_linear, repeat_disable;                         // what moves by itself in it, how far (sway.gdshaderinc)
 uniform sampler2D sway_kinds : filter_nearest, repeat_disable;                   // the same map: whose, and how
 uniform bool swaying = false;
@@ -88,11 +91,19 @@ void fragment() {
 	float breathe = still > 0.5 ? 0.0 : (lump(vec2(TIME * 1.3, uv.x * 5.0)) - 0.5) * 0.10;
 	c += l * (breathe * 0.6 + flare * 0.7) * (1.0 - hidden);
 	c *= 1.0 + m.b * (still > 0.5 ? 0.0 : 0.5 * (lump(stood.xz * 1.3 + vec2(TIME * 0.25, TIME * 0.1)) - 0.45));
+	vec3 n = vec3(0.0), see = normalize(CAMERA_POSITION_WORLD - now);
 	for (int i = 0; i < 8; i++) {
 		if (burst[i].w > 0.001) {
-			vec3 d = now - burst[i].xyz;
-			float k = burst[i].w / (1.0 + dot(d, d) * 0.9);
-			c += (c * 2.2 + 0.03) * burst_col[i] * k;
+			vec3 d = burst[i].xyz - now;
+			float k = 1.0 / (1.0 + dot(d, d) * 0.9);
+			if (faced) {
+				if (n == vec3(0.0)) {
+					n = moves ? normalize(cross(dFdy(now), dFdx(now))) : normalize(textureLod(faces, uv, 0.0).rgb * 2.0 - 1.0);
+					n *= moves && dot(n, see) < 0.0 ? -1.0 : 1.0;
+				}
+				k = caught(d + vec3(0.0, 0.5, 0.0), n, see, 0.12 + 0.88 * m.g, 0.9);       // (it lights from a little over where it lands)
+			}
+			c += (c * 2.2 + 0.03) * burst_col[i] * burst[i].w * k;
 		}
 	}
 	ALBEDO = c;

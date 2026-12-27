@@ -6,6 +6,8 @@ extends Control
 ## depth: near things slide past far ones, wet floors shiver, lamps breathe (room.gdshader). And somebody goes about in it now and then, or spars all
 ## the time (tools/blender/clips.py: film/<picture>_p.webp, every frame of them; data/clips.json, where each goes). Others stay there: they serve, mend, sort,
 ## watch (film/<picture>_q.webp; the same file's `stay`, which knows where its fires and its steam are too: those are drawn by room.gdshader, on phones as well).
+## Which way everything and everybody faces is in film/<picture>_n.webp, _pn.webp and _qn.webp: the fires light the side that's turned to them, and so does a
+## soft light that goes with the pointer.
 
 const Watchers := preload("res://scripts/ui/watchers.gd")
 const ClipList := preload("res://scripts/ui/clip_list.gd")
@@ -13,6 +15,7 @@ const Holiday := preload("res://scripts/holiday.gd")
 const PARALLAX := 22.0   # px the art shifts toward the mouse at the screen edge
 const OVERSCAN := 1.07   # art is drawn slightly larger so the drift never shows an edge
 const MANY := 34         # (as many as room.gdshader has room for)
+const TORCH := 0.34      # how bright the pointer's light is
 const LEAN := Vector2(0.030, 0.018)   # how far the nearest things slide against the farthest, the mouse at an edge (of the picture)
 
 var _art: TextureRect
@@ -36,6 +39,8 @@ var _rain_p: CPUParticles2D
 var _embers_p: CPUParticles2D
 var _t := 0.0
 var _lean := Vector2.ZERO
+var _faced := false         # it knows which way everything faces
+var _torch := Vector3(0.5, 0.4, 0.0)   # the pointer's light: where in the picture, how bright
 
 
 func setup(texture: Texture2D, dim: float, rain := true) -> Control:
@@ -63,6 +68,11 @@ func setup(texture: Texture2D, dim: float, rain := true) -> Control:
 		_room.set_shader_parameter("deep", _deep)
 		if map:
 			_room.set_shader_parameter("map", map)
+			var sides: Texture2D = UI.tex(film + "_n.webp") if not Game.mobile() else null
+			if sides:
+				_faced = true
+				_room.set_shader_parameter("faces", sides)
+				_room.set_shader_parameter("faced", true)
 		_room.set_shader_parameter("alive", 0.0 if Game.settings.get("photosensitive", false) else 1.0)
 		if stirs:
 			_room.set_shader_parameter("sways", stirs)
@@ -145,6 +155,17 @@ func _people(picture: String) -> void:
 		ResourceLoader.load_threaded_request(others)
 
 
+## Which way the people on a sheet face: the picture that goes with it, if it's this sheet's.
+func _sides(path: String, sheet: Texture2D, name_: String) -> void:
+	var with := path.replace(".webp", "n.webp")
+	if not _faced or not ResourceLoader.exists(with):
+		return
+	var t: Texture2D = load(with)
+	if t and t.get_width() * 2 == sheet.get_width() and t.get_height() * 2 == sheet.get_height():
+		_room.set_shader_parameter(name_ + "_faces", t)
+		_room.set_shader_parameter(name_ + "_faced", true)
+
+
 func _exit_tree() -> void:
 	for path in [_sheet, _stay_sheet]:
 		if path != "":   # (asked for, and not taken yet)
@@ -156,9 +177,11 @@ func _exit_tree() -> void:
 ## Those who stay: here they are.
 func _settle() -> void:
 	var sheet = ResourceLoader.load_threaded_get(_stay_sheet)
+	var path := _stay_sheet
 	_stay_sheet = ""
 	if not ClipList.fits(sheet, _about.stay.get("sheet")):
 		return
+	_sides(path, sheet, "stay")
 	_r.randomize()
 	var stays: Dictionary = _about.stay
 	_stay_on = Vector2(stays.sheet[0], stays.sheet[1])
@@ -221,11 +244,13 @@ func _go_about(delta: float) -> void:
 		if ResourceLoader.load_threaded_get_status(_sheet) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 			return
 		var sheet = ResourceLoader.load_threaded_get(_sheet)
+		var path := _sheet
 		_sheet = ""
 		if not ClipList.fits(sheet, _about.get("sheet")):
 			_clips = []
 			return
 		_room.set_shader_parameter("clip", sheet)
+		_sides(path, sheet, "clip")
 		_next(true)
 	_since += delta
 	if _since < 0.0:
@@ -275,6 +300,12 @@ func _process(delta: float) -> void:
 		var lean := (m * 2.0 + sway * 0.35) * LEAN
 		_lean = _lean.lerp(lean, 1.0 - exp(-3.0 * delta))
 		_room.set_shader_parameter("lean", -_lean)
+	if _faced:
+		var pic := _art.texture.get_size()
+		var shown := pic * maxf(_art.size.x / pic.x, _art.size.y / pic.y)      # (the picture covers it all: some of it may be past the edges)
+		var at := ((m + Vector2(0.5, 0.5)) * size - _art.position + (shown - _art.size) * 0.5) / shown
+		_torch = _torch.lerp(Vector3(at.x, at.y, TORCH), 1.0 - exp(-7.0 * delta))
+		_room.set_shader_parameter("pointer", _torch)
 	var target := -(_art.size - size) / 2 - m * PARALLAX * (1.0 if _deep else 2.0) + sway * 6.0
 	_art.position = _art.position.lerp(target, 1.0 - exp(-3.0 * delta))
 	_art.scale = Vector2.ONE * (1.0 + 0.012 * sin(_t * 0.17))

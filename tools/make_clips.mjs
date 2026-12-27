@@ -15,6 +15,12 @@ if (!from || !existsSync(from)) {
 const seasons = Object.keys(JSON.parse(readFileSync(join(ROOT, 'godot/data/holidays.json'), 'utf8'))).filter(k => !k.startsWith('_'));
 const DATA = join(ROOT, 'godot/data/clips.json');
 const all = existsSync(DATA) ? JSON.parse(readFileSync(DATA, 'utf8')) : {};
+// Which way the people on a sheet face, the same sheet half as big (_pn.webp, _qn.webp): with theirs, or not at all
+function faces(from, sheet, to) {
+    const n = (p) => p.replace(/\.webp$/, 'n.webp');
+    if (existsSync(to) && existsSync(join(from, sheet)) && existsSync(join(from, n(sheet)))) copyFileSync(join(from, n(sheet)), n(to));
+    else if (existsSync(n(to))) rmSync(n(to));
+}
 for (const f of readdirSync(from).filter(x => x.endsWith('_p.json')).sort()) {
     const room = f.slice(0, -'_p.json'.length);
     all[room] = { ...JSON.parse(readFileSync(join(from, f), 'utf8')), ...(all[room]?.stay ? { stay: all[room].stay } : {}) };
@@ -23,6 +29,7 @@ for (const f of readdirSync(from).filter(x => x.endsWith('_p.json')).sort()) {
         const to = join(ROOT, seasonal ? 'builds/holiday_src' : 'assets/film', room + s);
         if (existsSync(join(from, room + s)) && (s === '_p.webp' || all[room].sheet2)) copyFileSync(join(from, room + s), to);
         else if (existsSync(to)) rmSync(to);
+        faces(from, room + s, to);
     }
     console.log(`${room.padEnd(28)} ${all[room].clips.map(c => c.frames.length + (c.kind ? ' ' + c.kind : c.round ? ' round' : '')).join(', ')} frames`);
 }
@@ -33,6 +40,7 @@ for (const f of readdirSync(from).filter(x => x.endsWith('_q.json')).sort()) {
     const to = join(ROOT, seasons.some(s => room.endsWith('_' + s)) ? 'builds/holiday_src' : 'assets/film', room + '_q.webp');
     if (clips.length) copyFileSync(join(from, room + '_q.webp'), to);
     else if (existsSync(to)) rmSync(to);
+    faces(from, room + '_q.webp', to);
     console.log(`${room.padEnd(28)} ${clips.length} who stay, ${(rest.fires ?? []).length} fires, ${(rest.steam ?? []).length} steaming`);
 }
 writeFileSync(DATA, '{\n' + Object.keys(all).sort().map(k => `  ${JSON.stringify(k)}: ${JSON.stringify(all[k])}`).join(',\n') + '\n}\n');

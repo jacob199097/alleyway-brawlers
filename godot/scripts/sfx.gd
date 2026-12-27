@@ -375,6 +375,27 @@ func _r_tear() -> AudioStream:
 		return (crackle * 0.5 + _noise(st, 0.3) * 0.35) * exp(-t * 22.0))
 
 
+## Foil taken hold of: a handful of little creases, one after another.
+func _r_crinkle() -> AudioStream:
+	var ticks: Array = []
+	for i in 14:
+		ticks.append([randf() * randf() * 0.26, randf_range(0.35, 1.0)])
+	return _render(0.34, func(t, st):
+		var v := 0.0
+		for k in ticks:
+			var t0: float = t - k[0]
+			if t0 >= 0.0 and t0 < 0.03:
+				v += exp(-t0 * 260.0) * k[1]
+		return _noise(st, 0.75) * v * 0.7)
+
+
+## Something flat sliding over felt, slower and slower.
+func _r_slide() -> AudioStream:
+	return _render(0.75, func(t, st):
+		var k: float = 1.0 - t / 0.75
+		return _noise(st, lerpf(0.05, 0.34, k)) * k * k * minf(t * 40.0, 1.0) * 0.85)
+
+
 ## The pack bursting open: a blast of air over a falling thump, with glitter ringing out.
 func _r_burst() -> AudioStream:
 	var glints := [2093.0, 2637.0, 3136.0, 4186.0]

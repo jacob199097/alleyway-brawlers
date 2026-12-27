@@ -630,12 +630,14 @@ func _lot(a: Dictionary) -> Control:
 	var sub := UI.label("", 15, UI.MUTED)
 	sub.position = Vector2(14, 44)
 	plate.add_child(sub)
+	var beside: Array = []   # (words sharing a line: [left, right])
 	if _cover_in(a) != "" or _anim_in(a):   # (what it comes with: a cover, in its own colour, or its picture moving)
 		var cov := UI.label("ANIMATED" if _anim_in(a) else UI.CoverLook.title(_cover_in(a)).to_upper(), 15, ANIMATED if _anim_in(a) else _cover_color(_cover_in(a)), true)
 		cov.position = Vector2(LOT.x - 122, 44)
 		cov.size = Vector2(112, 20)
 		cov.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		plate.add_child(cov)
+		beside.append([sub, cov])
 	var chip := Panel.new()   # (the time left, top right of the plate)
 	chip.add_theme_stylebox_override("panel", UI.box(Color(0, 0, 0, 0.55), Color(UI.BLUE, 0.6), 1, 12))
 	chip.position = Vector2(LOT.x - 98, 10)
@@ -656,10 +658,23 @@ func _lot(a: Dictionary) -> Control:
 		who.size = Vector2(112, 20)
 		who.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		plate.add_child(who)
+		beside.append([tag, who])
 	_lots[a.get("id")] = {"root": root, "tile": tile, "plate": plate, "price": price, "sub": sub, "chip": chip,
-		"timer": timer, "tag": tag}
+		"timer": timer, "tag": tag, "beside": beside}
 	_update_lot(a, false)
 	return root
+
+
+## Two labels on one line of `room`: both a little smaller until they're clear of each other.
+func _share(a: Label, b: Label, room: float) -> void:
+	var size: int = a.label_settings.font_size
+	var wide := func(l: Label, s: int) -> float:
+		var f: Font = l.label_settings.font if l.label_settings.font else l.get_theme_font("font")
+		return f.get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, s).x
+	while size > 11 and wide.call(a, size) + wide.call(b, size) + 10.0 > room:
+		size -= 1
+	a.label_settings.font_size = size
+	b.label_settings.font_size = size
 
 
 func _cover_color(style: String) -> Color:
@@ -705,7 +720,7 @@ func _update_lot(a: Dictionary, changed: bool) -> void:
 			tag.text = "▼ OUTBID"
 			tag.label_settings.font_color = UI.RED
 		elif a.get("canBuyNow", false):
-			tag.text = "⚡ BUY NOW %d" % int(a.get("buyNow", 0))
+			tag.text = ("⚡ NOW %d" if a.get("dealer", false) else "⚡ BUY NOW %d") % int(a.get("buyNow", 0))   # (its ribbon says the rest)
 			tag.label_settings.font_color = Color("7dffa8")
 		else:
 			tag.text = UI.RARITY_LABEL.get(int(a.get("rarity", 1)), "").to_upper()
@@ -714,6 +729,8 @@ func _update_lot(a: Dictionary, changed: bool) -> void:
 		tag.text = UI.RARITY_LABEL.get(int(a.get("rarity", 1)), "").to_upper()
 		tag.label_settings.font_color = UI.rarity_color(a.get("rarity", 1))
 		_stamp_on(l.root, _result(a), _result_color(a), false)
+	for two in l.beside:   # (two on one line, each as big as there's room for: a cover's name can be long)
+		_share(two[0], two[1], LOT.x - 24.0)
 	if a.get("canBuyNow", false) and status == "active" and not l.has("ribbon"):
 		l["ribbon"] = _ribbon(l.root, "BUY NOW")
 	elif not a.get("canBuyNow", false) and l.has("ribbon"):

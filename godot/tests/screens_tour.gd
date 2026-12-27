@@ -2302,6 +2302,110 @@ func _run() -> void:
 			await _shot("pk_done_%d" % i, 9.0)
 		get_tree().quit()
 		return
+	if "--hands" in OS.get_cmdline_user_args():   # (a pack opened by hand: put down, picked up, pulled open bit by bit, a card's edge lifted, and another one after it)
+		Game.go("shop")
+		await get_tree().create_timer(1.6).timeout
+		var c: Dictionary = CardDB.clans()[0]
+		_screen()._buy({"id": c.id, "label": c.name, "image": "%s_booster.png" % c.id, "color": c.color}, "karat")
+		for i in 7:
+			await _shot("ph_0_in_%d" % i, 0.14)
+		var o = _screen()._opening
+		o.hand = Vector2(1500, 300)
+		await _shot("ph_1_lying", 1.3)
+		var touch := func(at: Vector2, down: bool):
+			var e := InputEventMouseButton.new()
+			e.button_index = MOUSE_BUTTON_LEFT
+			e.pressed = down
+			e.position = o._stand.get_transform() * at
+			o.hand = at
+			o._gui_input(e)
+		var drag := func(from: Vector2, to: Vector2, steps: int):
+			for s in steps:
+				var e := InputEventMouseMotion.new()
+				o.hand = from.lerp(to, (s + 1.0) / steps)
+				e.position = o._stand.get_transform() * o.hand
+				e.relative = (to - from) / steps
+				o._gui_input(e)
+				await get_tree().process_frame
+		touch.call(o.TABLE, true)
+		await drag.call(o.TABLE, Vector2(1100, 420), 14)
+		await _shot("ph_2_picked_up", 0.25)
+		await drag.call(Vector2(1100, 420), Vector2(1060, 250), 6)
+		await drag.call(Vector2(1060, 250), Vector2(1060, 520), 6)
+		await drag.call(Vector2(1060, 520), Vector2(960, 300), 6)
+		await _shot("ph_3_shaken", 0.02)
+		touch.call(Vector2(960, 300), false)
+		await _shot("ph_4_held", 0.6)
+		touch.call(Vector2(830, 260), true)
+		await drag.call(Vector2(830, 260), Vector2(985, 268), 16)
+		await _shot("ph_5_half_torn", 0.2)
+		touch.call(Vector2(985, 268), false)
+		await _shot("ph_6_let_go", 0.5)
+		touch.call(Vector2(900, 260), true)
+		await drag.call(Vector2(900, 260), Vector2(1010, 262), 12)
+		touch.call(Vector2(1010, 262), false)
+		for i in 10:
+			await _shot("ph_7_burst_%d" % i, 0.16)
+		await _shot("ph_8_cards", 1.6)
+		var k: Dictionary = o._cards[1]
+		o._peek = k
+		o._peek_from = k.flat
+		o.hand = k.flat - Vector2(0, 110)
+		o._peeked(k)
+		await _shot("ph_9_peek", 0.4)
+		o._peek = {}
+		o._enqueue(k)
+		for i in 5:
+			await _shot("ph_a_turned_%d" % i, 0.1)
+		o.hand = Vector2(1700, 200)
+		await get_tree().create_timer(0.8).timeout
+		for x in o._cards:
+			if not x.revealed and o._cards.filter(func(y): return not y.revealed).size() > 1:
+				o._enqueue(x)
+				await get_tree().create_timer(1.2).timeout
+		await _shot("ph_b_one_left", 5.0)
+		o.reveal_all()
+		await _shot("ph_c_done", 6.0)
+		o._again()
+		await get_tree().create_timer(0.3).timeout
+		for i in 6:
+			await _shot("ph_d_next_%d" % i, 0.16)
+		await _shot("ph_e_next_lying", 1.4)
+		get_tree().quit()
+		return
+	if "--mail" in OS.get_cmdline_user_args():   # (the mailbox: a letter, and a longer one)
+		Game.go("mailbox")
+		await _shot("ma_mail", 2.5)
+		_screen()._open({"id": "x", "sender": "Auction House", "subject": "Sold: The Butcher of Hollow Street, for 1450 Karat", "created_at": "2026-11-03T09:12:00Z", "read_at": "x",
+			"body": "Your lot went to AlleyCat after 9 bids.\n\n1450 Karat, less the house's 10%, is in your purse.\n\nThe street remembers a good seller."})
+		await _shot("ma_mail_long", 1.0)
+		get_tree().quit()
+		return
+	if "--lessons" in OS.get_cmdline_user_args():   # (picking a clan, every page of How to Play and Street School, the shop's shelves)
+		Game.go("clan_select")
+		await _shot("le_clans", 2.5)
+		_screen()._select(_screen()._tiles.keys()[1])
+		await _shot("le_clan_picked", 1.0)
+		Game.go("main_menu")
+		await get_tree().create_timer(1.5).timeout
+		var book: Control = load("res://scripts/ui/how_to_play.gd").open(_screen())
+		for tab in book._tabs:
+			book._show(tab)
+			await _shot("le_how_%s" % str(tab).to_lower().replace(" ", "_").replace("&", "and"), 0.8)
+		book._open_page(book._pages("KEYWORDS")[0])
+		await _shot("le_how_keyword_page", 0.8)
+		var school: Control = load("res://scripts/ui/card_school.gd").open(book)
+		for i in school._pages.size():
+			if i > 0:
+				school._go(i)
+			await _shot("le_school_%02d" % (i + 1), 2.2)
+		Game.go("shop")
+		await get_tree().create_timer(2.0).timeout
+		for tab in ["animated", "covers", "contracts"]:
+			_screen()._show(tab)
+			await _shot("le_shop_" + tab, 2.0)
+		get_tree().quit()
+		return
 	if "--events" in OS.get_cmdline_user_args():   # (what's on, MOCK_EVENTS=1 or a holiday's id: opened by itself, a present, the prize, the season's track, all of it taken)
 		Game.set_setting("events_seen", [])
 		Game.set_setting("last_seen_version", str(ProjectSettings.get_setting("application/config/version", "")))

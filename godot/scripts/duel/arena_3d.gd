@@ -19,7 +19,8 @@ const LOOK := [0.0, 0.0, 0.35]
 const FOV := 42.0
 const ASIDE := 0.222                  # the board's middle is right of the screen's (1080 of 1920): the place's middle goes with it
 const FILM := "res://assets/film/%s%s"   # an arena's pictures (tools/blender/render_arena.py): film3d.gdshader says what each is
-const REELS := {"pic": ".webp", "back": "_b.webp", "lamps": "_l.webp", "marks": "_z.png", "moves": "_m.webp", "sways": "_s.png", "folk": "_p.webp", "folk2": "_q.webp"}
+const REELS := {"pic": ".webp", "back": "_b.webp", "lamps": "_l.webp", "marks": "_z.png", "moves": "_m.webp", "sways": "_s.png", "faces": "_n.webp",
+	"folk": "_p.webp", "folk2": "_q.webp", "folk_faces": "_pn.webp", "folk2_faces": "_qn.webp"}
 const OVER := 1.10                   # how much more than the screen the picture shows (render_arena.py's)
 const SHAPE := 2.2                   # and how wide it is for its height
 const LEAN := Vector2(0.42, 0.24)    # how far the camera goes with the mouse, metres
@@ -181,6 +182,9 @@ func _roll(about: Dictionary) -> void:
 			var f: String = FILM % [_reel, REELS["moves" if moving and k == "pic" else k]]
 			if ResourceLoader.exists(f):
 				m.set_shader_parameter(k, load(f))
+		if ResourceLoader.exists(FILM % [_reel, REELS.faces]):     # which way everything faces: a blow lights it from its own side
+			m.set_shader_parameter("faces", load(FILM % [_reel, REELS.faces]))
+			m.set_shader_parameter("faced", true)
 		var stirs: String = FILM % [_reel, REELS.sways]            # what sways in it (tools/blender/sways.py)
 		if not moving and ResourceLoader.exists(stirs):
 			m.set_shader_parameter("sways", load(stirs))

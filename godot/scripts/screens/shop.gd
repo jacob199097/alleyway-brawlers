@@ -37,6 +37,7 @@ var _starter_list: Array = []
 var _starter_cost := {}
 var _contracts := {}             # GET /api/contracts: today's offers, the active one, seconds until new ones
 var _contract_info: Label
+var _contract_band: Panel   # (behind it, so it reads over the wet street)
 var _free_covers: Button          # COVERS: the free ones waiting for a card
 ## The pack opening's synthesised sounds (sfx.gd), made ready while the shop is open
 const PACK_SOUNDS := ["tear", "charge", "burst", "shimmer", "reveal_rare", "reveal_epic", "new_card"]
@@ -94,7 +95,7 @@ func _ready() -> void:
 	tabs.position = Vector2(336, UI.low(990, 784))   # (between the back button, bottom left, and PURCHASE CONTRABAND, bottom right: 5 × 208 + gaps ends at 1440)
 	add_child(tabs)
 	for t in [["packs", "CARD PACKS"], ["starters", "STARTER DECKS"], ["contracts", "CONTRACTS"], ["animated", "ANIMATED"], ["covers", "COVERS"]]:
-		var tb := UI.button(t[1], _show.bind(t[0]), Vector2(208, 64), UI.GOLD)
+		var tb := UI.tab(UI.button(t[1], _show.bind(t[0]), Vector2(208, 64)), UI.GOLD)
 		tabs.add_child(tb)
 		_tabs[t[0]] = tb
 	_show("packs")
@@ -103,11 +104,12 @@ func _ready() -> void:
 
 ## The shelf for a tab: card packs, or every clan's starter deck (its deck box)
 func _show(tab: String) -> void:
+	if not (_opening or _busy):
+		_tab = tab
+	for k in _tabs:
+		(_tabs[k] as Button).set_pressed_no_signal(k == _tab)
 	if _opening or _busy:
 		return
-	_tab = tab
-	for k in _tabs:
-		(_tabs[k] as Button).modulate = Color.WHITE if k == tab else Color(1, 1, 1, 0.5)
 	if tab == "starters" and _starter_list.is_empty():
 		var r := await Api.request("GET", "/api/shop/starters")
 		if not is_inside_tree():
@@ -194,7 +196,7 @@ func _fill(entries: Array, maker: Callable) -> void:
 			_arrows.append(b)
 		_dots = HBoxContainer.new()
 		_dots.add_theme_constant_override("separation", 10)
-		_dots.position = Vector2(960 - _count * 13, UI.low(960, 763))
+		_dots.position = Vector2(960 - _count * 13, UI.low(971, 765))
 		add_child(_dots)
 		for i in _count:
 			var d := ColorRect.new()
@@ -391,6 +393,7 @@ func _animated_offer(o: Dictionary) -> Control:
 	art.mouse_exited.connect(func(): art.create_tween().tween_property(art, "scale", Vector2.ONE, 0.14))
 	holder.add_child(art)
 	var col := UI.rarity_color(o.get("rarity"))
+	holder.add_child(_text_band(Vector2(-6, 524 + up), Vector2(412, 112), col))
 	var name := UI.label(str(c.get("name", id)).to_upper(), 26, col, true)
 	name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -473,6 +476,7 @@ func _cover_offer(f: Dictionary) -> Control:
 	holder.add_child(art)
 	var look := UI.CoverLook.style(style)
 	var levels := CoverPicker.line_of(c).size()   # (a Striver's: its whole line's)
+	holder.add_child(_text_band(Vector2(-6, 524 + up), Vector2(412, 132), Color(str(look.get("color", "#ffffff")))))
 	for r in [[str(c.get("name", id)).to_upper(), 26, UI.rarity_color(c.get("rarity")), 530, 36],
 			["%s COVER%s" % [UI.CoverLook.title(style).to_upper(), "  ·  ALL %d LEVELS" % levels if levels > 1 else ""], 20, Color(str(look.get("color", "#ffffff"))), 572, 26],
 			[str(look.get("about", "")), 16, Color(1, 1, 1, 0.65), 602, 24]]:
@@ -635,6 +639,8 @@ func _buy_contract(o: Dictionary) -> void:
 ## Under the contracts: how they work, and when new ones arrive.
 func _contract_note(on: bool) -> void:
 	if _contract_info == null:
+		_contract_band = _text_band(Vector2(210, UI.low(903, 704)), Vector2(1500, UI.low(62, 56)), UI.STEEL)
+		add_child(_contract_band)
 		_contract_info = UI.label("", 18, UI.MUTED)
 		_contract_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_contract_info.size = Vector2(1500, 64)
@@ -642,6 +648,7 @@ func _contract_note(on: bool) -> void:
 		_contract_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		add_child(_contract_info)
 	_contract_info.visible = on or _tab in ["animated", "covers"]
+	_contract_band.visible = _contract_info.visible
 	if _tab == "covers":
 		var left := int(Game.variants.get("resetsIn", 0))
 		var when := "NEW ONES IN %dH %02dM" % [left / 3600, (left % 3600) / 60]

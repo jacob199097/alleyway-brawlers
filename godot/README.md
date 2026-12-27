@@ -161,7 +161,8 @@ Matches are played in those places (`scripts/duel/arena_3d.gd`). They're filmed:
 game's camera stands, and the game lays that picture back on the arena's own shapes, simplified (`shaders/film3d.gdshader`), so it
 has a film's light and still shifts as the camera leans. What moves, the three props that break and the flames are separate and
 live. An arena's files: `assets/film/<id>.webp`, `_b` (what's behind what stands in front), `_l` (the lamps' light alone), `_m`
-(what moves), `_z.png` (how far off, water, what burns), `_s.png` (what sways), `assets/models/set_<id>.glb` (the shapes) and, seen flat,
+(what moves), `_z.png` (how far off, water, what burns), `_s.png` (what sways), `_n.webp` (which way everything faces, half as big; the
+people's sheets have theirs, `_pn.webp` and `_qn.webp`: `shaders/caught.gdshaderinc` lights things by it, and without it they're simply lit all over), `assets/models/set_<id>.glb` (the shapes) and, seen flat,
 `assets/arena_1v1_<id>.jpg`, for phones and with 3D Arenas off. Clicking what's there does something (`arena_touch.gd`: every kind of touch is in its `TOUCH`). In a 1v1 the loose things round the
 board can be picked up and thrown (`arena_loose.gd`, `data/loose.json`): both players work a throw out from the same numbers, so it lands in the same place on
 both screens, turned about the board's middle. What's clicked and thrown goes to the other player as `mp:arena` (`backend/socket/arenaPlay.js` says what may be
@@ -217,8 +218,9 @@ of its own keeps the whole city's.
 
 A menu screen's backdrop is `assets/bg_<screen>.jpg` if there is one (`UI.background`), and it has depth if `assets/film/bg_<screen>_z.png`
 says how far off everything in it is. `render_rooms.py` makes both for a filmed room (`-- <folder> 1 full <screen>`: about a minute; `0.5 look` for a small one first, `1 map` for the second file alone);
-they show whatever cards and packs are in `assets` that day. `tools/live_art/make_rooms.py <picture>` reads the second from a painting, should one stand in for a room. The pack opening's room is one of them (`bg_pack.jpg`), lit by the pack itself
-(`shaders/pack_stage.gdshader`). Three have names of their own, not `bg_`: `alley` makes `menu_background`, `rooftop` `arena_rooftop`, `yard` `arena_lobby`
+and `assets/film/bg_<screen>_n.webp`, which way everything in it faces (its fires light the side toward them, and a soft light goes with the mouse);
+they show whatever cards and packs are in `assets` that day. `tools/live_art/make_rooms.py <picture>` reads the second from a painting, should one stand in for a room. The pack opening's table is one of them, filmed twice: `pack` (`bg_pack.jpg`), lit where the
+pack is, and `pack_lamp` (`bg_pack_lamp.jpg`), by its own lamps; the game mixes them (`shaders/pack_stage.gdshader`), so after changing it film both, and `stay pack` for its cat. Three have names of their own, not `bg_`: `alley` makes `menu_background`, `rooftop` `arena_rooftop`, `yard` `arena_lobby`
 (shared by several screens). `tests/room_preview.tscn` photographs them, leaning (`MAPS=<folder>`: with the depth maps there, to judge new ones by).
 
 **People in the rooms.** Somebody walks through a room now and then, two spar in the yard, and others are there all the time: they tend the bar, mend a bike, sort the letters, box, bid, warm their

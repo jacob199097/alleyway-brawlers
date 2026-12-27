@@ -20,10 +20,16 @@ const AT := {
 	"number": Vector2(0.88, 0.975), "influence": Vector2(0.84, 0.655),
 }
 
+## Where an arrow ends, from the left and from the right: beside what it's about, never on it
+const EDGE := {"cost": Vector2(0.022, 0.12), "name": Vector2(0.2, 0.8), "crest": Vector2(0.86, 0.978), "art": Vector2(0.05, 0.95), "type": Vector2(0.17, 0.83),
+	"text": Vector2(0.035, 0.965), "flavour": Vector2(0.1, 0.9), "atk": Vector2(0.03, 0.46), "def": Vector2(0.54, 0.97), "number": Vector2(0.72, 0.985),
+	"influence": Vector2(0.66, 0.965)}
+## And from below (a row of cards, captions under them)
+const UNDER := {"type": Vector2(0.045, 0.606), "text": Vector2(0.045, 0.72), "atk": Vector2(0.045, 0.909)}
+
 const CARD := Vector2(430, 609)        # one card, big
 const CARD_POS := Vector2(745, 140)
-const SMALL := Vector2(290, 411)       # a row of cards
-const BOX_W := 440.0
+const SMALL := Vector2(320, 453)       # a row of cards
 
 var chapters: Array = []
 var on_done := Callable()
@@ -131,7 +137,7 @@ func _go(i: int) -> void:
 		"tiles":
 			_tiles(p)
 	if p.has("text"):
-		_page_text(str(p.text), 806 if p.get("mode", "single") != "tiles" else 900)
+		_page_text(str(p.text), {"single": 880.0, "row": 830.0, "tiles": 905.0}[str(p.get("mode", "single"))])
 
 
 func _process(_delta: float) -> void:
@@ -163,9 +169,10 @@ func _single(p: Dictionary) -> void:
 	var right: Array = []
 	for co in p.get("callouts", []):
 		var a: Vector2 = AT[co[0]] if co[0] is String else co[0]
-		(left if a.x < 0.5 or (a.x == 0.5 and left.size() <= right.size()) else right).append([a, co[1], co[2]])
+		(left if a.x < 0.5 or (a.x == 0.5 and left.size() <= right.size()) else right).append([a, co[1], co[2], EDGE[co[0]] if co[0] is String else Vector2(a.x, a.x)])
 	var n := 0
-	const STEP := 126.0   # a box's height and the gap under it
+	const STEP := 148.0   # a box's height and the gap under it
+	const BOX_W := 560.0
 	for side in [left, right]:
 		var on_left: bool = side == left
 		side.sort_custom(func(x, y): return x[0].y < y[0].y)
@@ -175,14 +182,13 @@ func _single(p: Dictionary) -> void:
 			var want: float = rect.position.y + side[i][0].y * rect.size.y - 40.0
 			ys.append(maxf(want, (ys[i - 1] + STEP) if i > 0 else 120.0))
 		for i in range(side.size() - 1, -1, -1):
-			var limit: float = 800.0 - STEP * (side.size() - i)
+			var limit: float = 870.0 - STEP * (side.size() - i)
 			if ys[i] > limit:
 				ys[i] = limit
 		for i in side.size():
 			var a: Vector2 = side[i][0]
-			if absf(a.x - 0.5) < 0.01:   # (a part in the middle: point at its near side, so arrows don't cross)
-				a.x = 0.36 if on_left else 0.64
-			var box := _callout(side[i][1], side[i][2], p.get("color", UI.GOLD))
+			a.x = side[i][3].x if on_left else side[i][3].y
+			var box := _callout(side[i][1], side[i][2], p.get("color", UI.GOLD), BOX_W)
 			box.position = Vector2(CARD_POS.x - 60 - BOX_W if on_left else CARD_POS.x + CARD.x + 60, ys[i])
 			_arrow(box, rect.position + a * rect.size, on_left, n)
 			n += 1
@@ -205,7 +211,7 @@ func _row(p: Dictionary) -> void:
 			var box := _callout(cap[1], cap[2], p.get("color", UI.GOLD), rect.size.x + 20)
 			box.position = Vector2(rect.position.x - 10, rect.end.y + 26)
 			if cap[0] != "":
-				_arrow(box, rect.position + AT[cap[0]] * rect.size, false, i, true)
+				_arrow(box, rect.position + UNDER.get(cap[0], AT[cap[0]]) * rect.size, false, i, true)
 
 
 ## A grid of coloured tiles: [[heading, colour, text], ...] (keywords, ways to get stronger).
@@ -218,6 +224,7 @@ func _tiles(p: Dictionary) -> void:
 	grid.add_theme_constant_override("h_separation", 20)
 	grid.add_theme_constant_override("v_separation", 16)
 	grid.position = Vector2(80, 130)
+	grid.resized.connect(func(): grid.position.y = 130.0 + maxf(0.0, 750.0 - grid.size.y) * 0.36)   # (a short page: nearer the middle)
 	_stage.add_child(grid)
 	var i := 0
 	for t in tiles:
@@ -227,14 +234,14 @@ func _tiles(p: Dictionary) -> void:
 		var v := VBoxContainer.new()
 		v.add_theme_constant_override("separation", 4)
 		panel.add_child(v)
-		v.add_child(UI.label(str(t[0]), 22, col, true))
+		v.add_child(UI.label(str(t[0]), 26, col, true))
 		var body := RichTextLabel.new()
 		body.bbcode_enabled = true
 		body.fit_content = true
 		body.scroll_active = false
 		body.custom_minimum_size = Vector2(tw - 30, 0)
-		body.add_theme_font_size_override("normal_font_size", 17)
-		body.add_theme_font_size_override("bold_font_size", 17)
+		body.add_theme_font_size_override("normal_font_size", 20)
+		body.add_theme_font_size_override("bold_font_size", 20)
 		body.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		body.text = _rich(str(t[2]))
 		v.add_child(body)
@@ -252,8 +259,8 @@ func _page_text(text: String, y: float) -> void:
 	body.position = Vector2(260, y)
 	body.custom_minimum_size = Vector2(1400, 0)
 	body.size = Vector2(1400, 0)
-	body.add_theme_font_size_override("normal_font_size", 21)
-	body.add_theme_font_size_override("bold_font_size", 21)
+	body.add_theme_font_size_override("normal_font_size", 24)
+	body.add_theme_font_size_override("bold_font_size", 24)
 	body.add_theme_color_override("default_color", Color(0.88, 0.88, 0.96))
 	body.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	body.text = "[center]%s[/center]" % _rich(text)
@@ -261,7 +268,8 @@ func _page_text(text: String, y: float) -> void:
 
 
 ## BBCode with keywords coloured (Keywords.markup) in the text between its tags.
-static func _rich(text: String) -> String:
+static func _rich(said: String) -> String:
+	var text := UI.touch_words(said)
 	var re := RegEx.create_from_string("\\[/?[a-z]+[^\\]]*\\]")
 	var out := ""
 	var at := 0
@@ -288,21 +296,22 @@ func _card(c: Dictionary, rect: Rect2) -> void:
 	art.create_tween().tween_property(art, "scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
-func _callout(heading: String, text: String, col: Color, width := BOX_W) -> Control:
+func _callout(heading: String, text: String, col: Color, width: float) -> Control:
 	var panel := UI.panel(Color(col, 0.9), Color(0.035, 0.03, 0.08, 0.97))
 	panel.custom_minimum_size = Vector2(width, 0)
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 2)
 	panel.add_child(v)
-	v.add_child(UI.label(heading, 20, col, true))
+	v.add_child(UI.label(heading, 24, col, true))
 	var body := RichTextLabel.new()
 	body.bbcode_enabled = true
 	body.fit_content = true
 	body.scroll_active = false
 	body.custom_minimum_size = Vector2(width - 30, 0)
-	body.add_theme_font_size_override("normal_font_size", 16)
-	body.add_theme_font_size_override("bold_font_size", 16)
+	var size_ := 20 if width > 400.0 else 18   # (a box as narrow as a card in a row)
+	body.add_theme_font_size_override("normal_font_size", size_)
+	body.add_theme_font_size_override("bold_font_size", size_)
 	body.add_theme_color_override("default_color", Color(0.86, 0.86, 0.94))
 	body.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	body.text = _rich(text)
@@ -323,7 +332,7 @@ func _arrow(box: Control, to: Vector2, from_left: bool, n: int, from_top := fals
 		if not is_instance_valid(box):
 			return
 		var r := box.get_rect()
-		var from := Vector2(r.position.x + r.size.x / 2.0, r.position.y) if from_top \
+		var from := Vector2(to.x, r.position.y) if from_top \
 			else Vector2(r.end.x if from_left else r.position.x, r.position.y + minf(r.size.y / 2.0, 36.0))
 		var end := from.lerp(to, grow[0])
 		line.draw_line(from, end, Color(0, 0, 0, 0.6), 6.0, true)

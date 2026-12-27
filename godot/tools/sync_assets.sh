@@ -43,7 +43,7 @@ for dir in surfaces surfaces/small; do
 done
 # What's been filmed: the arenas, the turf map and the rooms behind the menus (film), Story Mode's city (city). Pictures seen big, a
 # little smaller than they are; _z.png and _s.png are numbers, not colours; _p.webp and _q.webp the people in them, frame by frame (the rooms' as they are,
-# the arenas', which the board shows a little smaller, with mipmaps)
+# the arenas', which the board shows a little smaller, with mipmaps); _n, _pn and _qn which way it all faces
 for dir in film city; do
     mkdir -p "$dst/$dir"
     for f in "$src/$dir"/*.webp "$src/$dir"/*.png; do
@@ -52,6 +52,7 @@ for dir in film city; do
         imp="$dst/$dir/$(basename "$f").import"
         case "$(basename "$f")" in
             *_z.png|*_s.png) mode=0; mips=false; q=0.92 ;;
+            *_n.webp|*_pn.webp|*_qn.webp) mode=1; mips=false; q=0.88 ;;
             bg_*_[pq].webp|menu_*_[pq].webp|arena_*_[pq].webp|city_*_p.webp) mode=1; mips=false; q=0.8 ;;
             *_[pq].webp) mode=1; mips=true; q=0.8 ;;
             *) mode=1; mips=true; q=0.92 ;;

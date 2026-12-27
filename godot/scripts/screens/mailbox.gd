@@ -1,5 +1,10 @@
 extends Screen
-## Mailbox: message list on the left, the open message on the right.
+## Mailbox: message list on the left, the open message on the right: a letter on paper, its postmark and its wax seal.
+
+const INK := Color("2b2118")        # what a letter's written in
+const PAPER := Color("dccfb2")
+const WAX := Color("8e1f26")
+const MONTHS := ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"]
 
 var _messages: Array = []
 var _list: VBoxContainer
@@ -87,8 +92,10 @@ func _render_list() -> void:
 		subject.size = Vector2(540, 34)
 		subject.clip_text = true
 		b.add_child(subject)
-		var date := UI.label(_date(str(m.get("created_at", "")), false), 16, UI.MUTED)
-		date.position = Vector2(520, 12)
+		var date := UI.label(_date(str(m.get("created_at", ""))), 16, UI.MUTED)
+		date.position = Vector2(440, 12)
+		date.size = Vector2(196, 24)
+		date.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		b.add_child(date)
 		if unread:
 			var dot := ColorRect.new()
@@ -110,28 +117,42 @@ func _open(m: Dictionary) -> void:
 	_render_list()
 	for c in _body.get_children():
 		c.queue_free()
-	# The letter's head: an envelope seal, the subject, who sent it and when
-	var head := HBoxContainer.new()
-	head.add_theme_constant_override("separation", 20)
-	_body.add_child(head)
-	head.add_child(_seal(_about(m)))
-	var titles := VBoxContainer.new()
-	titles.add_theme_constant_override("separation", 4)
-	titles.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	head.add_child(titles)
-	var s := UI.label(str(m.get("subject", "(no subject)")), 36, UI.GOLD, true)
+	# The letter: who it's from and what it's about, then its words, in ink; it takes whatever room is left
+	var sheet := _sheet(str(m.get("created_at", "")))
+	_body.add_child(sheet)
+	var within := MarginContainer.new()
+	within.set_anchors_preset(Control.PRESET_FULL_RECT)
+	for side in [["margin_left", 52], ["margin_right", 52], ["margin_top", 34], ["margin_bottom", 30]]:
+		within.add_theme_constant_override(side[0], side[1])
+	sheet.add_child(within)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 12)
+	within.add_child(col)
+	var from := UI.label("FROM  %s" % str(m.get("sender", "System")).to_upper(), 20, Color(INK, 0.72), true)
+	col.add_child(from)
+	var s := UI.label(str(m.get("subject", "(no subject)")), 40, INK, true)
 	s.autowrap_mode = TextServer.AUTOWRAP_WORD
-	s.custom_minimum_size = Vector2(940, 0)
-	titles.add_child(s)
-	titles.add_child(UI.label("From %s  ·  %s" % [m.get("sender", "System"), _date(str(m.get("created_at", "")), true)], 20, UI.MUTED))
-	_body.add_child(HSeparator.new())
-	var text := RichTextLabel.new()   # (the letter itself takes whatever room is left)
+	s.custom_minimum_size = Vector2(730, 88)   # (clear of the postmark, and the words under it too)
+	s.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	col.add_child(s)
+	for l in [from, s]:   # (ink on paper: no shadow under it, no edge round it)
+		l.label_settings.shadow_color = Color.TRANSPARENT
+		l.label_settings.outline_size = 0
+	var rule := ColorRect.new()
+	rule.color = Color(INK, 0.45)
+	rule.custom_minimum_size = Vector2(0, 2)
+	col.add_child(rule)
+	var text := RichTextLabel.new()
 	text.text = str(m.get("body", ""))
-	text.custom_minimum_size = Vector2(1060, 0)
 	text.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	text.add_theme_font_size_override("normal_font_size", UI.text_size(24))
-	_body.add_child(text)
-	_body.add_child(HSeparator.new())
+	text.add_theme_font_size_override("normal_font_size", UI.text_size(25))
+	text.add_theme_color_override("default_color", INK)
+	text.add_theme_color_override("font_shadow_color", Color.TRANSPARENT)
+	text.add_theme_constant_override("line_separation", 5)
+	col.add_child(text)
+	var seal := _seal(_about(m))
+	sheet.add_child(seal)
+	sheet.resized.connect(func(): seal.position = sheet.size - Vector2(158, 150))
 	# The foot: where this letter is in the pile, and DELETE out of the way on the right
 	var foot := HBoxContainer.new()
 	_body.add_child(foot)
@@ -149,19 +170,94 @@ static func _about(m: Dictionary) -> String:
 	return UI.about("%s %s %s" % [m.get("subject", ""), m.get("sender", ""), m.get("body", "")], "chat")
 
 
-## What it's about in a gold ring, at the head of the open letter.
+## The sheet it's written on: old paper folded twice, the comic's dots in a corner, and the postmark with the day it came.
+func _sheet(iso: String) -> Control:
+	var c := Control.new()
+	c.custom_minimum_size = Vector2(1060, 0)
+	c.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	c.draw.connect(func():
+		var z := c.size
+		# Its edges, not quite straight (the same every time)
+		var edge := PackedVector2Array()
+		for side in 4:
+			var a: Vector2 = [Vector2(4, 4), Vector2(z.x - 4, 4), z - Vector2(4, 4), Vector2(4, z.y - 4)][side]
+			var b: Vector2 = [Vector2(z.x - 4, 4), z - Vector2(4, 4), Vector2(4, z.y - 4), Vector2(4, 4)][side]
+			var out := (b - a).normalized().orthogonal()
+			for i in 14:
+				edge.append(a.lerp(b, i / 14.0) + out * (sin(i * 2.7 + side * 1.9) * 1.6 + sin(i * 5.3 + side) * 1.2))
+		var under := PackedVector2Array()
+		for p in edge:
+			under.append(p + Vector2(7, 9))
+		c.draw_colored_polygon(under, Color(0, 0, 0, 0.45))
+		var tones := PackedColorArray()
+		for p in edge:
+			tones.append(PAPER.darkened(0.03 + 0.17 * p.y / z.y + 0.05 * p.x / z.x))
+		c.draw_polygon(edge, tones)
+		for f in [0.345, 0.68]:   # (where it was folded: a dark line and a light one)
+			var y := roundf(z.y * f)
+			c.draw_line(Vector2(6, y), Vector2(z.x - 6, y), Color(INK, 0.16), 2.0)
+			c.draw_line(Vector2(6, y + 2.0), Vector2(z.x - 6, y + 2.0), Color(1, 1, 1, 0.28), 1.5)
+		var dots: Texture2D = UI.tex("ui_dots.png")
+		if dots:
+			var s := Vector2(z.x * 0.5, z.x * 0.5 * dots.get_height() / dots.get_width())
+			c.draw_texture_rect(dots, Rect2(z - s - Vector2(4, 4), s), false, Color(INK, 0.20))
+		var line := edge.duplicate()
+		line.append(edge[0])
+		c.draw_polyline(line, Color(INK, 0.55), 2.0, true)
+		_postmark(c, Vector2(z.x - 138, 92), iso))
+	return c
+
+
+## A round stamp with the date in it, and its wavy lines, printed a little crooked.
+func _postmark(c: Control, mid: Vector2, iso: String) -> void:
+	var ink := Color(0.22, 0.16, 0.34, 0.62)
+	var when := _local(iso)
+	c.draw_set_transform(mid, -0.16)
+	c.draw_arc(Vector2.ZERO, 62.0, 0.0, TAU, 72, ink, 3.0, true)
+	c.draw_arc(Vector2.ZERO, 44.0, 0.0, TAU, 60, ink, 1.6, true)
+	for k in 4:
+		var wave := PackedVector2Array()
+		for i in 25:
+			wave.append(Vector2(-66.0 - i * 6.0, -27.0 + k * 18.0 + sin(i * 0.72) * 4.0))
+		c.draw_polyline(wave, Color(ink, 0.42), 2.4, true)
+	var f := UI.font_of("heading")
+	if not when.is_empty():
+		var day := "%d %s" % [int(when.day), MONTHS[int(when.month) - 1]]
+		c.draw_string(f, Vector2(-44, 2), day, HORIZONTAL_ALIGNMENT_CENTER, 88, 24, ink)
+		c.draw_string(f, Vector2(-44, 24), str(int(when.year)), HORIZONTAL_ALIGNMENT_CENTER, 88, 18, ink)
+	var round_ := "ALLEYWAY POST"
+	for i in round_.length():   # (its name round the ring)
+		var a := -PI / 2.0 + (i - (round_.length() - 1) / 2.0) * 0.235
+		c.draw_set_transform(mid + Vector2.from_angle(a - 0.16) * 47.5, a + PI / 2.0 - 0.16)
+		c.draw_string(f, Vector2(-6, 0), round_[i], HORIZONTAL_ALIGNMENT_CENTER, 12, 14, ink)
+	c.draw_set_transform(Vector2.ZERO)
+
+
+## Red wax with what it's about pressed into it.
 func _seal(about: String) -> Control:
 	var c := Control.new()
-	c.custom_minimum_size = Vector2(76, 76)
-	c.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	c.size = Vector2(124, 124)
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	c.rotation = -0.12
+	c.pivot_offset = c.size / 2.0
 	c.draw.connect(func():
 		var mid := c.size / 2.0
-		c.draw_circle(mid, 36.0, Color(0.05, 0.06, 0.14, 0.95))
-		c.draw_arc(mid, 36.0, 0.0, TAU, 48, UI.GOLD, 2.5, true)
-		c.draw_arc(mid, 30.0, 0.0, TAU, 48, Color(UI.GOLD, 0.3), 1.0, true))
-	var pic := UI.icon(about, 48)
+		var blob := func(r: float, at: Vector2) -> PackedVector2Array:   # (it ran a little as it was pressed)
+			var pts := PackedVector2Array()
+			for i in 64:
+				var a := TAU * i / 64.0
+				pts.append(at + Vector2.from_angle(a) * (r + sin(a * 5.0 + 0.6) * 2.6 + sin(a * 3.0) * 2.2 + sin(a * 8.0 + 2.0) * 1.1))
+			return pts
+		c.draw_colored_polygon(blob.call(57.0, mid + Vector2(4, 6)), Color(0, 0, 0, 0.35))
+		c.draw_colored_polygon(blob.call(57.0, mid), WAX.darkened(0.45))
+		c.draw_colored_polygon(blob.call(54.0, mid - Vector2(1.5, 2)), WAX)
+		c.draw_arc(mid - Vector2(1.5, 2), 48.0, PI * 0.9, PI * 1.75, 28, Color(WAX.lightened(0.45), 0.75), 3.0, true)
+		c.draw_circle(mid, 42.0, WAX.darkened(0.30))
+		c.draw_circle(mid + Vector2(1, 1.5), 40.5, WAX.darkened(0.12))
+		c.draw_arc(mid, 41.0, PI * 0.05, PI * 0.8, 28, Color(WAX.lightened(0.5), 0.5), 2.0, true))
+	var pic := UI.icon(about, 60)
 	if pic:
-		pic.position = Vector2(14, 14)
+		pic.position = Vector2(32, 32)
 		c.add_child(pic)
 	return c
 
@@ -185,15 +281,20 @@ func _empty(text: String) -> void:
 	_body.add_child(UI.label(text, 26, UI.MUTED))
 
 
-## ISO timestamp → "HH:MM" today / "YYYY-MM-DD", or the full local date and time.
-static func _date(iso: String, full: bool) -> String:
+## ISO timestamp → the player's own date and time ({}: none).
+static func _local(iso: String) -> Dictionary:
 	if iso.length() < 16:
-		return ""
+		return {}
 	var unix := Time.get_unix_time_from_datetime_string(iso.left(19))
-	var local := Time.get_datetime_dict_from_unix_time(int(unix) + Time.get_time_zone_from_system().bias * 60)
-	var stamp := "%04d-%02d-%02d" % [local.year, local.month, local.day]
-	var clock := "%02d:%02d" % [local.hour, local.minute]
-	if full:
-		return "%s %s" % [stamp, clock]
+	return Time.get_datetime_dict_from_unix_time(int(unix) + Time.get_time_zone_from_system().bias * 60)
+
+
+## In the list: "HH:MM" today, else "26 DEC" (and its year, once it's another one).
+static func _date(iso: String) -> String:
+	var local := _local(iso)
+	if local.is_empty():
+		return ""
 	var now := Time.get_datetime_dict_from_system()
-	return clock if now.year == local.year and now.month == local.month and now.day == local.day else stamp
+	if now.year == local.year and now.month == local.month and now.day == local.day:
+		return "%02d:%02d" % [local.hour, local.minute]
+	return "%d %s%s" % [local.day, MONTHS[int(local.month) - 1], "" if now.year == local.year else " %d" % local.year]

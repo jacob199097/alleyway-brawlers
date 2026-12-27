@@ -13,7 +13,8 @@ const ROOM_K := 1.9                  # the picture is this many packs across (sp
 const CAM_Z := 6.0
 const STRIP := 0.105                 # (pack_opening.gd STRIP)
 
-var turn := Vector2.ZERO             # degrees, on top of the leaning (the entrance's spin)
+var turn := Vector2.ZERO             # degrees, on top of the leaning (the entrance's spin; y: laid back on a table)
+var spin := 0.0                      # degrees, about its own middle (lying there, it turns like a coin)
 var _view: SubViewport
 var _pivot: Node3D
 var _strip: MeshInstance3D
@@ -69,7 +70,8 @@ func _build(scene: PackedScene, tex: Texture2D, tint: Color, inside: Color, heig
 	var we := WorldEnvironment.new()
 	we.environment = env
 	_view.add_child(we)
-	for l in [[Vector3(-2.0, 3.0, 4.0), Color(1.0, 0.97, 0.92), 0.9], [Vector3(3.0, 0.5, 2.0), tint.lightened(0.4), 0.7]]:
+	for l in [[Vector3(-2.0, 3.0, 4.0), Color(1.0, 0.97, 0.92), 0.9], [Vector3(3.0, 0.5, 2.0), tint.lightened(0.4), 0.7],
+			[Vector3(0.4, 4.0, 0.6), Color(1.0, 0.86, 0.68), 0.45]]:   # (the last from right over the table: it shows on what lies there)
 		var d := DirectionalLight3D.new()
 		d.light_color = l[1]
 		d.light_energy = l[2]
@@ -114,7 +116,7 @@ func _set_all(key: String, v: Variant) -> void:
 
 ## Leaning toward the mouse: degrees, the way pack_opening.gd gives them to its cards.
 func lean(deg: Vector2) -> void:
-	_pivot.rotation_degrees = Vector3(-deg.y * 1.3 + turn.y, -deg.x * 1.8 + turn.x, 0)
+	_pivot.rotation_degrees = Vector3(-deg.y * 1.3 + turn.y, -deg.x * 1.8 + turn.x, spin)
 
 
 ## It comes in spinning, and settles facing you.
@@ -131,7 +133,7 @@ func tear(v: float, dir: float) -> void:
 	_set_all("light", 0.2 + 1.3 * v)
 	_lamp.light_energy = 2.5 * v
 	_lamp.position.x = dir * 0.54 * (v * 2.0 - 1.0)
-	_pivot.rotation_degrees = Vector3(-7.0 * v, dir * 9.0 * (0.5 - v), 0)
+	_pivot.rotation_degrees = Vector3(-7.0 * v + turn.y, dir * 9.0 * (0.5 - v), spin)
 
 
 ## Torn right off: the strip tumbles away.

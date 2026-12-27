@@ -119,6 +119,7 @@ func _ready() -> void:
 	_text.bbcode_enabled = true
 	_text.fit_content = true
 	_text.custom_minimum_size = Vector2(1000, 0)
+	_text.size.x = 1000.0   # (known before it's laid out: _lay_cards asks how high the words are)
 	_text.add_theme_font_size_override("normal_font_size", UI.text_size(24))
 	_text.add_theme_font_size_override("bold_font_size", UI.text_size(24))
 	var body := VBoxContainer.new()
@@ -240,7 +241,7 @@ func _open_page(p: Dictionary) -> void:
 	var picks: Array = ranked.slice(0, 3).map(func(r): return [r[2], str(r[2].get("name", "")).to_upper(), 0.0, false])
 	if picks.is_empty():
 		_text.text += "\n\n[color=#8a8494]No card has it yet.[/color]"
-	_lay_cards(picks, Vector2(200, 283))
+	_lay_cards(picks)
 
 
 ## Every card that can be shown, your clan's first (tokens too, when asked).
@@ -308,9 +309,19 @@ func _show_cards(tab: String) -> void:
 
 
 ## Cards under the text: [card, caption, degrees turned, dimmed]
-func _lay_cards(picks: Array, card := Vector2(190, 268)) -> void:
+## as big as the room the words leave.
+func _lay_cards(picks: Array) -> void:
 	for c in _cards.get_children():
 		c.queue_free()
+	if picks.is_empty():
+		return
+	var room := _panel.custom_minimum_size.y - 190.0 - _text.get_content_height() - (68.0 if _back.visible else 0.0)   # (under the heading, and over their captions)
+	var across := 1000.0 - 28.0 * (picks.size() - 1)
+	var widths := 0.0   # (all of them side by side, for each px of height: one lying down takes its height)
+	for p in picks:
+		widths += 1.0 if p[2] != 0.0 else 190.0 / 268.0
+	var tall := clampf(minf(room, across / widths), 240.0, 440.0)
+	var card := Vector2(roundf(tall * 190.0 / 268.0), roundf(tall))
 	for p in picks:
 		var box := VBoxContainer.new()
 		box.add_theme_constant_override("separation", 10)

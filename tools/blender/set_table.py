@@ -852,15 +852,109 @@ def sacks(s, pts, tint="a08c68"):
         sack(s, S("canvas", tint), T(x, y, z[0] if z else 0) @ RZ(a), 0.80, 0.48, 0.30, i * 3 + x, len(pts) < 8)
 
 
-def chain(s, a, b, sag=0.3, m=None, k=1.0):
-    a, b = Vector(a), Vector(b)
-    m = m or S("plates", "6c6864")
-    n = max(2, int((b - a).length / (0.13 * k)))
+def links(s, m, path, thick=0.016, sides=6, steps=5, roll=0.0):
+    """A chain along these points: long links, each through the next and turned a quarter from it. thick: how thick its iron is."""
+    pts = [Vector(p) for p in path]
+    at = [0.0]
+    for p, q in zip(pts, pts[1:]):
+        at.append(at[-1] + (q - p).length)
+
+    def where(d):
+        d = max(0.0, min(at[-1], d))
+        for i in range(len(pts) - 1):
+            if d <= at[i + 1] or i == len(pts) - 2:
+                return pts[i].lerp(pts[i + 1], (d - at[i]) / max(1e-6, at[i + 1] - at[i]))
+
+    # A link: two straight sides and two round ends. Its inside is `pitch` long, so the next one's iron lies against its end.
+    pitch = thick * 6.4
+    n = max(2, round(at[-1] / pitch))
+    pitch = at[-1] / n
+    bend = thick * 1.75                                    # (how round its ends are: half its width)
+    half = max(0.0, pitch / 2 + thick - bend)              # (and half its straight sides)
+    b = bmesh.new()
+    old = None
     for i in range(n):
-        t = (i + 0.5) / n
+        p, q = where(pitch * i), where(pitch * (i + 1))
+        x = (q - p).normalized()
+        up = old if old is not None else (Vector((0, 0, 1)) if abs(x.z) < 0.9 else Vector((0, 1, 0)))
+        up = (up - x * up.dot(x)).normalized()             # (carried on from link to link, so a bend never twists it)
+        old = up
+        a = HALF * (i % 2) + roll
+        side = x.cross(up)
+        y = up * math.cos(a) + side * math.sin(a)
+        z = x.cross(y)
+        mid = (p + q) / 2
+        loop = []
+        for e in (1, -1):
+            for j in range(steps + 1):
+                t = -HALF + math.pi * j / steps
+                loop.append((e * (half + bend * math.cos(t)), e * bend * math.sin(t), e * math.cos(t), e * math.sin(t)))
+        rows = []
+        for u, v, cu, cv in loop:
+            out = x * cu + y * cv
+            rows.append([b.verts.new(mid + x * u + y * v + (out * math.cos(TAU * g / sides) + z * math.sin(TAU * g / sides)) * thick) for g in range(sides)])
+        for j in range(len(rows)):
+            c, d = rows[j], rows[(j + 1) % len(rows)]
+            for g in range(sides):
+                b.faces.new((c[g], c[(g + 1) % sides], d[(g + 1) % sides], d[g]))
+    s.pour(b, m, None, True)
+
+
+def chain(s, a, b, sag=0.3, m=None, k=1.0):
+    """One from a to b, hanging `sag` lower in the middle (never under the floor)."""
+    a, b = Vector(a), Vector(b)
+    n = 24 if sag else 1
+    path = []
+    for i in range(n + 1):
+        t = i / n
         p = a.lerp(b, t) - Vector((0, 0, sag * 4 * t * (1 - t)))
-        d = (b - a).normalized()
-        s.ring(m, p.x, p.y, max(p.z, 0.03), 0.055 * k, 0.014 * k, RZ(math.atan2(d.y, d.x)) @ RX(HALF * (i % 2)), 10)
+        path.append(Vector((p.x, p.y, max(p.z, 0.03 * k) if a.z >= 0 <= b.z else p.z)))
+    links(s, m or S("plates", "6c6864"), path, 0.0155 * k)
+
+
+def hook(s, q, k=1.0, m=None, block=None, latch=True):
+    """A lifting hook hung from a chain's end (q: where the chain ends, down is -z): its block, the swivel, the hook itself with its point turned up and
+    the spring latch across its mouth."""
+    m, block = m or S("plates", "8c8a88"), block or S("plates", "b8862c")
+    K = Matrix.Scale(k, 4)
+    # The block: two round cheeks with the chain's end between them, a pin through
+    for y in (-0.030, 0.030):
+        s.turned(block, 0, 0, 0, [(0, -0.010), (0.066, -0.010), (0.074, -0.004), (0.074, 0.004), (0.066, 0.010), (0, 0.010)], 24, q @ K @ T(0, y, -0.055) @ RX(HALF), False)
+    s.turned(m, 0, 0, 0, [(0, -0.052), (0.016, -0.052), (0.020, -0.046), (0.020, 0.046), (0.016, 0.052), (0, 0.052)], 12, q @ K @ T(0, 0, -0.035) @ RX(HALF), False)
+    s.turned(m, 0, 0, 0, [(0, 0.0), (0.030, 0.0), (0.036, -0.012), (0.036, -0.030), (0.024, -0.040), (0.018, -0.075), (0, -0.075)], 16, q @ K @ T(0, 0, -0.105))
+    # The hook: down from the swivel, round, and up to a point; thickest at the bottom, where it carries
+    pts, rr = [], []
+    for i in range(23):
+        t = i / 22
+        a = HALF - 0.12 - t * 4.25
+        r = 0.082 + 0.010 * math.sin(t * math.pi)
+        pts.append(q @ K @ Vector((r * math.cos(a), 0, -0.265 + r * math.sin(a))))
+        rr.append(k * (0.017 + 0.014 * math.sin(math.pi * min(1.0, t * 1.12) ** 1.1) * (1 if t < 0.9 else 0.8)) * (1.0 if t < 0.93 else 1.0 - (t - 0.93) * 8))
+    s.tube(m, [q @ K @ Vector((0, 0, -0.165)), q @ K @ Vector((0.002, 0, -0.176))] + pts, [0.018 * k, 0.018 * k] + rr, 12)
+    if latch:
+        s.tube(S("plates", "b0b0b4"), [q @ K @ Vector(p) for p in ((-0.008, 0, -0.186), (-0.046, 0, -0.232), (-0.073, 0, -0.284))], [0.010 * k, 0.008 * k, 0.007 * k], 6)
+
+
+def hoist(s, x, y, z, top, k=1.0, turn=0.0, hand=True, tint="b8862c"):
+    """A chain hoist: bolted to a beam at `top`, its housing, the lifting chain down to a hook at z, and the hand chain's loop beside it."""
+    q = T(x, y, top) @ RZ(turn)
+    iron, body = S("plates", "7c7a78"), S("plates", tint)
+    s.turned(iron, 0, 0, 0, [(0, 0), (0.10, 0), (0.10, -0.016), (0.03, -0.022), (0.022, -0.09), (0, -0.09)], 20, q @ Matrix.Scale(k, 4), False)
+    s.turned(body, 0, 0, 0, [(0, -0.105), (0.055, -0.105), (0.070, -0.094), (0.142, -0.080), (0.150, -0.066), (0.150, 0.066), (0.142, 0.080), (0.070, 0.094), (0.055, 0.105), (0, 0.105)],
+        32, q @ Matrix.Scale(k, 4) @ T(0, 0, -0.215) @ RX(HALF), False)
+    for y_ in (-0.112, 0.112):
+        s.turned(iron, 0, 0, 0, [(0, -0.008), (0.042, -0.008), (0.046, 0), (0.042, 0.008), (0, 0.008)], 6, q @ Matrix.Scale(k, 4) @ T(0, y_, -0.215) @ RX(HALF), False)
+    if hand:                                               # (the wheel it's pulled round by, and the thin loop that hangs from it)
+        s.ring(iron, *(q @ Vector((0, 0.150 * k, -0.215 * k))), 0.118 * k, 0.014 * k, RZ(turn) @ RX(HALF), 28)
+        s.tube(iron, [q @ Vector((-0.11 * k, 0.150 * k, -0.215 * k)), q @ Vector((0.11 * k, 0.150 * k, -0.215 * k))], 0.010 * k, 6)
+        s.tube(iron, [q @ Vector((0, 0.09 * k, -0.215 * k)), q @ Vector((0, 0.158 * k, -0.215 * k))], 0.018 * k, 8)
+        low = max(z - 0.05, top - 1.9) - top
+        loop = [Vector((-0.120 * k, 0.150 * k, -0.215 * k)), Vector((-0.116 * k, 0.150 * k, low + 0.10 * k))]
+        loop += [Vector((-0.116 * k * math.cos(math.pi * i / 8), 0.150 * k, low + 0.10 * k - 0.10 * k * math.sin(math.pi * i / 8))) for i in range(1, 8)]
+        loop += [Vector((0.116 * k, 0.150 * k, low + 0.10 * k)), Vector((0.120 * k, 0.150 * k, -0.215 * k))]
+        links(s, S("plates", "908c84"), [q @ p for p in loop], 0.0062 * k, 5, 4)
+    links(s, iron, [q @ Vector((0, 0, -0.34 * k)), Vector((x, y, z + 0.03 * k))], 0.0145 * k)
+    hook(s, T(x, y, z) @ RZ(turn), k, S("plates", "8c8a88"), body)
 
 
 def bike(s, x, y, turn, tint, k=1.0, colour="ffd8a0"):

@@ -8,7 +8,7 @@ extends Node
 ##   Back button  Esc (back, cancel, the duel's menu)
 ## A finger going down only moves the pointer there (hover: the duel's card panel shows that card);
 ## what it does is decided once it lifts (a tap), moves (a drag, pressed where it went down) or is
-## held (a right-click, and no left click at all). Godot's own touch-to-mouse is off while this
+## held (a right-click, and no left click at all; on a control with the meta "finger_holds", it takes hold of it: a drag). Godot's own touch-to-mouse is off while this
 ## runs: it presses at once, so holding a finger couldn't zoom without clicking too.
 ## The mouse and key events made here are marked with DEVICE.
 
@@ -122,6 +122,11 @@ func _process(delta: float) -> void:
 		return
 	_held += delta
 	if _held >= HOLD_SECS:
+		var under := get_viewport().gui_get_hovered_control()
+		if under and under.has_meta("finger_holds"):
+			_state = "drag"
+			_button(MOUSE_BUTTON_LEFT, true, _down_at)
+			return
 		_state = "done"
 		_button(MOUSE_BUTTON_RIGHT, true, _at)
 		_button(MOUSE_BUTTON_RIGHT, false, _at)

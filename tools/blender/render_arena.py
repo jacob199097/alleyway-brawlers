@@ -528,6 +528,16 @@ def fill(a, solid, reach):
     return best / np.maximum(total, 1e-5) * np.clip(total * 1.0, 0, 1)
 
 
+def faces(path, n, last=None):
+    """assets/film/<name>_n.webp: which way what's in the picture faces, half as big (film3d.gdshader, room.gdshader: what lights up in the game lights it from
+    its own side). last: something else to be told in its b."""
+    h, w = n.shape[0] // 2, n.shape[1] // 2
+    n = n / np.maximum(np.linalg.norm(n, axis=-1), 1e-3)[..., None] * 0.5 + 0.5
+    if last is not None:
+        n[..., 2] = last
+    develop.write(path, n[:h * 2, :w * 2].reshape(h, 2, w, 2, 3).mean((1, 3)), 88)
+
+
 def fires(got, table, over, w, h):
     """Where the flames are in a picture this big (develop.burn)."""
     camera(table, w, h, over)
@@ -709,6 +719,7 @@ def arena(name, about, names, out, k, only):
     z = np.clip(np.log(np.clip(a["Depth"], 2.0, 60.0) / 2.0) / math.log(30.0), 0, 1)
     half = lambda c: np.clip(c[:h // 2 * 2, :w // 2 * 2].reshape(h // 2, 2, w // 2, 2).mean((1, 3)), 0, 1)     # noqa: E731
     develop.write(pic(name + "_z.png"), np.stack([z[::2, ::2], half(a["wet"]), half(a["hot"])], -1))
+    faces(pic(name + "_n.webp"), a["Normal"] @ np.array(((1, 0, 0), (0, 0, -1), (0, 1, 0)), np.float32))     # (which way everything faces, in the game's axes)
     near = a["Depth"][::2, ::2]
     lamps = develop.film_curve(np.maximum(0, develop.blur(a["Combined_lamps"], 6 * k)[::4, ::4] * np.array(look.get("white", (1, 1, 1)))))
     develop.write(pic(name + "_l.webp"), lamps, 80)

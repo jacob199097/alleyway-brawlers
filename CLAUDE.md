@@ -72,7 +72,8 @@
   are live, and it's clickable (`arena_touch.gd`). The set: `tools/blender/set_places.py`, `set_table.py`, `set_rim.py`; the filming: `render_arena.py`
   (each arena's light and floor: its line in `LOOKS`), `film.py`, `develop.py`; the small things lying about everywhere, menu rooms' too, `set_fine.py` (a list per place), and the cities' people, cars, boats and stalls `set_life.py`. Nothing loud or written goes under the cards. The same film seen flat is
   `assets/arena_1v1_<id>.jpg`, for phones and "3D Arenas" off (its lights: `tools/arena_spots.mjs` → `arenas.json` `fx`). Steps to film one again:
-  `godot/README.md`, "3D models". The turf map is a 3D city, filmed too (`ui/turf_3d.gd`; its boats, smoke, volcano, gulls and helicopter `ui/turf_life.gd`, `make_turf_life.py`; `set_turf.py`, `render_turf.py`, `tools/turf_places.mjs`). A new arena: its set, its `LOOKS` line,
+  `godot/README.md`, "3D models". Which way everything filmed faces is kept beside it (`_n.webp`; `_pn`, `_qn` for the people), so the game's own lights (fires, hits, the
+  mouse's in a menu) fall on the side of things that's toward them: `caught.gdshaderinc`, in the rooms and arenas both. The turf map is a 3D city, filmed too (`ui/turf_3d.gd`; its boats, smoke, volcano, gulls and helicopter `ui/turf_life.gd`, `make_turf_life.py`; `set_turf.py`, `render_turf.py`, `tools/turf_places.mjs`). A new arena: its set, its `LOOKS` line,
   filmed, and a district in `set_turf.py` + `stage.json` `turf.districts` (until then the turf map falls back to its painting).
   `tests/arena_preview.tscn` photographs them (`throw`: the loose things).
 - People in the arenas (a crowd that reacts to the match and to Crowd Hype, some at work, some passing, cars at the FFA crossroads): `godot/scripts/duel/arena_folk.gd`, a line each in
@@ -129,6 +130,9 @@
   `arena_lobby`, too), with the game's own cards, packs and card backs in them (`set_cards.py`, by listing `assets`; people's portraits by `comic.json`'s
   faces). A painting standing in for one gets its depth from `tools/live_art/make_rooms.py`. The TURF MAP sign's city: `tools/make_turf_sign.py` (a new district: run it again). Icons: `assets/icons` (`render_icons.py`), shown for
   the emoji in `UI.SIGNS` at the start of a button or heading, or with `UI.icon` / `sign_line` / `purse`: don't put bare emoji in the interface.
+- The pack opening (`ui/pack_opening.gd`, `pack_3d.gd`, `pack_stage.gdshader`): sat at a table, the pack put down on the mat, picked up, torn by hand (the strip goes as far as it's
+  pulled), its cards face down on the mat, an edge lifted for a peek. The table is filmed twice from the same set (`render_rooms.py` `stall`: `pack`, lit where the pack is, for the game to
+  colour; `pack_lamp`, by its own lamps): film both together. Pictures: `tests/screens_tour.tscn -- <folder> <server> --hands`. Nothing in it decides what's in a pack.
 - UI conventions: big panels carry the comic's dots in a corner (`Plate.dots`, `assets/ui_dots.png` from `tools/make_dots.py`; glass draws its own); a row of
   tabs is made with `UI.tab`; `UI.about(words)` picks the picture for a message, a note or an achievement; What's New is `ui/whats_new.gd`. Panels open/close with `UI.pop_open` / `UI.pop_close`; wait for an animation with `await UI.ended(tween)`, never
   `await tween.finished` (it froze matches: a tween that's over already, or cut short, never says so); text sizes snap to `UI.TYPE_SCALE` (two faces:

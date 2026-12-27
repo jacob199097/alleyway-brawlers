@@ -4,7 +4,7 @@ Underworld has 69 cards in the game now (Veyr and the Skeleton token counted). T
 was free, and 071 to 100. With them the clan has 12 Strivers (36 cards), 28 Brawlers, 9 Heavies, 15 Hustles and 10 Ambushes.
 
 All 31 have already been played in the rules without art, by CPUs: every effect works, and the numbers are tuned once. They may
-still move a little when the finished cards are made.
+still move a little when the finished cards are made (their rules, ready to use: `docs/card_designs/underworld.json`).
 
 | Code | Card | Type | Auth | Rarity | ATK / DEF | Why it's needed |
 |---|---|---|---|---|---|---|
