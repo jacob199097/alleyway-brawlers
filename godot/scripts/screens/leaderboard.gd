@@ -91,11 +91,10 @@ func _podium(three: Array) -> void:
 		name.clip_text = true
 		v.add_child(name)
 		v.add_child(_rank_line(p, 20, true))
-		var rec := UI.label("Lv %d  ·  %d W / %d L" % [int(p.get("level", 1)), int(p.get("wins", 0)), int(p.get("losses", 0))], 17, UI.MUTED)
+		var mine := str(p.get("id", "")) == _me_id   # (said on its last line: one more would push the third card into the list)
+		var rec := UI.label("Lv %d  ·  %d W / %d L%s" % [int(p.get("level", 1)), int(p.get("wins", 0)), int(p.get("losses", 0)), "  ·  YOU" if mine else ""], 17, UI.GOLD if mine else UI.MUTED, mine)
 		rec.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		v.add_child(rec)
-		if str(p.get("id", "")) == _me_id:
-			v.add_child(_you_tag())
 		# Up from below, in podium order (the winner last, for the drum roll)
 		var to := card.position
 		card.position.y += 120
@@ -190,7 +189,3 @@ func _rank_line(p: Dictionary, size: int, centred: bool) -> HBoxContainer:
 	return line
 
 
-func _you_tag() -> Label:
-	var l := UI.label("THAT'S YOU", 16, UI.GOLD, true)
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	return l

@@ -218,7 +218,8 @@ of its own keeps the whole city's.
 
 A menu screen's backdrop is `assets/bg_<screen>.jpg` if there is one (`UI.background`), and it has depth if `assets/film/bg_<screen>_z.png`
 says how far off everything in it is. `render_rooms.py` makes both for a filmed room (`-- <folder> 1 full <screen>`: about a minute; `0.5 look` for a small one first, `1 map` for the second file alone);
-and `assets/film/bg_<screen>_n.webp`, which way everything in it faces (its fires light the side toward them, and a soft light goes with the mouse);
+and `assets/film/bg_<screen>_n.webp`, which way everything in it faces (its fires light the side toward them, and a soft light goes with the mouse).
+With the two in `assets`, `python tools/live_art/make_under.py bg_<screen>` paints what's behind the thin things in it, wires, railings and bulbs (`_u.webp`), so nothing tears round them as the room leans;
 they show whatever cards and packs are in `assets` that day. `tools/live_art/make_rooms.py <picture>` reads the second from a painting, should one stand in for a room. The pack opening's table is one of them, filmed twice: `pack` (`bg_pack.jpg`), lit where the
 pack is, and `pack_lamp` (`bg_pack_lamp.jpg`), by its own lamps; the game mixes them (`shaders/pack_stage.gdshader`), so after changing it film both, and `stay pack` for its cat. Three have names of their own, not `bg_`: `alley` makes `menu_background`, `rooftop` `arena_rooftop`, `yard` `arena_lobby`
 (shared by several screens). `tests/room_preview.tscn` photographs them, leaning (`MAPS=<folder>`: with the depth maps there, to judge new ones by).

@@ -1284,10 +1284,10 @@ func _relay(lay: Callable) -> void:
 func _build_log() -> void:
 	var b := UI.button("LOG", _toggle_log, Vector2(100, 48))
 	b.position = Vector2(440, 1004)   # left of the hand, even when it's full
-	if Game.mobile():   # (a thumb's size, grown to the left: the hand stays clear)
-		b.custom_minimum_size = Vector2(136, 64)
+	if Game.mobile():   # (a thumb's size, grown to the left: the hand stays clear, and so does your plate)
+		b.custom_minimum_size = Vector2(130, 64)
 		b.size = b.custom_minimum_size
-		b.position = Vector2(404, 992)
+		b.position = Vector2(412, 992)
 	b.tooltip_text = "Battle log (L)"
 	ui.add_child(b)
 	ui.move_child(b, overlay.get_index())   # (dimmed with the rest behind a panel's veil)
@@ -9399,6 +9399,7 @@ func _build_detail() -> void:
 	_ui.detail_kind = kind
 	_ui.detail_stats = stats
 	_ui.detail_text = text
+	_ui.detail_gap = text.position.y - stats.position.y
 	_show_detail({})
 
 
@@ -9414,11 +9415,18 @@ func _detail_below(top: float) -> void:
 	for x in [["title", 0.0], ["kind", 40.0], ["stats", 66.0], ["text", 100.0]]:
 		_ui["detail_" + x[0]].position.y = y + x[1]
 	_ui.detail_text.size.y = p.size.y - y - 100.0 - 14.0
+	_ui.detail_gap = 34.0
 	_detail_key = ""
 
 
-## The card panel's picture is the same size for every card: a long text scrolls under it, from its top.
+## The card panel's picture is the same size for every card: a long text scrolls under it, from its top. A Hustle or an Ambush has
+## no ATK and DEF: its text starts where they'd be.
 func _fit_detail() -> void:
+	var text: Control = _ui.detail_text
+	var foot := text.position.y + text.size.y
+	var none: bool = _ui.detail_stats.text == "" and _ui.detail_title.text != ""
+	text.position.y = _ui.detail_stats.position.y + (4.0 if none else float(_ui.detail_gap))
+	text.size.y = foot - text.position.y
 	_ui.detail_text.scroll_to_line(0)
 
 
@@ -11838,7 +11846,7 @@ func _background(p: Panel, prof: Dictionary, accent: Color, tall: float) -> void
 		return
 	var how: Dictionary = PlatePicker.IN_MATCH.duplicate()
 	if tall < 100.0:
-		how.merge({"corner": 8.0, "dots": 5.0}, true)
+		how.merge({"corner": 8.0, "dots": 5.0, "face": 0.62, "near": 1.0, "head": 0.52, "fade": 0.62}, true)   # (a slim plate: the face between the name and the Morale, and not cut at the brow)
 	var art := PlayerBanner.make(prof, PlayerBanner.ink(prof, accent), Vector2(p.size.x - 4.0, tall), how)
 	art.position = Vector2(2, 2)   # (inside the plate's edge)
 	p.add_child(art)

@@ -186,7 +186,12 @@ static func describe(kw: String) -> String:
 		return "[b][color=#%s]%s[/color][/b]\n%s" % [color(kw).to_html(false), "CAN'T ATTACK YET" if kw == "RESTING" else kw, STATUS_HELP[kw][1]]
 	if not LIST.has(kw):
 		return ""
-	return "[b][color=#%s]%s[/color][/b]\n%s" % [color(kw).to_html(false), full_name(kw), LIST[kw][1]]
+	# (each starts with its own name, "BLEED X: after every brawl...": that's the heading, not said twice)
+	var text: String = LIST[kw][1]
+	var at := text.find(": ")
+	if at > 0 and at < 40 and text.begins_with(kw):
+		return "[b][color=#%s]%s[/color][/b]\n%s" % [color(kw).to_html(false), text.left(at), text.substr(at + 2, 1).to_upper() + text.substr(at + 3)]
+	return "[b][color=#%s]%s[/color][/b]\n%s" % [color(kw).to_html(false), full_name(kw), text]
 
 
 ## A keyword's whole name ("LOADED" -> "LOADED DICE").

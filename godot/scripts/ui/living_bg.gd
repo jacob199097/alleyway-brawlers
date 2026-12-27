@@ -14,7 +14,7 @@ const ClipList := preload("res://scripts/ui/clip_list.gd")
 const Holiday := preload("res://scripts/holiday.gd")
 const PARALLAX := 22.0   # px the art shifts toward the mouse at the screen edge
 const OVERSCAN := 1.07   # art is drawn slightly larger so the drift never shows an edge
-const MANY := 34         # (as many as room.gdshader has room for)
+const MANY := 44         # (as many as room.gdshader has room for)
 const TORCH := 0.34      # how bright the pointer's light is
 const LEAN := Vector2(0.030, 0.018)   # how far the nearest things slide against the farthest, the mouse at an edge (of the picture)
 
@@ -68,6 +68,10 @@ func setup(texture: Texture2D, dim: float, rain := true) -> Control:
 		_room.set_shader_parameter("deep", _deep)
 		if map:
 			_room.set_shader_parameter("map", map)
+			var under: Texture2D = UI.tex(film + "_u.webp")   # what its thin things hide (tools/live_art/make_under.py)
+			if under:
+				_room.set_shader_parameter("under", under)
+				_room.set_shader_parameter("has_under", true)
 			var sides: Texture2D = UI.tex(film + "_n.webp") if not Game.mobile() else null
 			if sides:
 				_faced = true

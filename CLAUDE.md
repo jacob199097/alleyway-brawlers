@@ -124,7 +124,8 @@
   `duel.gd WEATHER` draws them. Big moments leave marks on the board for a few turns (`duel.gd _scar`); card faces
   sit behind their frame's window (card.gdshader `parallax`, `UI.card_material(..., face)`). The 1v1 board has a slight table
   perspective (`duel.gd _depth`: the far rows smaller and closer together; cards size to their home slot, `CardView.depth_at`).
-- Menu backdrops: `assets/bg_<screen>.jpg` (+ `assets/film/bg_<screen>_z.png`, its depth) by `UI.background` / `living_bg.gd` / `room.gdshader`; every one is
+- Menu backdrops: `assets/bg_<screen>.jpg` (+ `assets/film/bg_<screen>_z.png`, its depth) by `UI.background` / `living_bg.gd` / `room.gdshader` (what's behind its wires and railings as it
+  leans: `_u.webp`, `tools/live_art/make_under.py`, after every new film of a room); every one is
   filmed by `tools/blender/render_rooms.py` (people go about and work in them, fires and steam move: `tools/blender/clips.py` `CLIPS`, `STAY`, `STEAM`, `data/clips.json`; what sways, in the arenas too: `sways.py`, `assets/film/*_s.png`,
   `sway.gdshaderinc`; see "People in the rooms" in `godot/README.md`) (the main menu's alley, `menu_background`; the battle modes' rooftop, `arena_rooftop`; the waiting rooms' yard,
   `arena_lobby`, too), with the game's own cards, packs and card backs in them (`set_cards.py`, by listing `assets`; people's portraits by `comic.json`'s
@@ -133,6 +134,8 @@
 - The pack opening (`ui/pack_opening.gd`, `pack_3d.gd`, `pack_stage.gdshader`): sat at a table, the pack put down on the mat, picked up, torn by hand (the strip goes as far as it's
   pulled), its cards face down on the mat, an edge lifted for a peek. The table is filmed twice from the same set (`render_rooms.py` `stall`: `pack`, lit where the pack is, for the game to
   colour; `pack_lamp`, by its own lamps): film both together. Pictures: `tests/screens_tour.tscn -- <folder> <server> --hands`. Nothing in it decides what's in a pack.
+- The picture the window opens with (`godot/boot_splash.png`, the same as `screens/boot.gd` lays it out) and Android's layered icon (`godot/icon_fg.png`, `_bg`,
+  `_mono`) are made by `tools/make_boot.py` out of the alley, the title and `icon.png`: run it again when one of them changes. Only a full build changes them.
 - UI conventions: big panels carry the comic's dots in a corner (`Plate.dots`, `assets/ui_dots.png` from `tools/make_dots.py`; glass draws its own); a row of
   tabs is made with `UI.tab`; `UI.about(words)` picks the picture for a message, a note or an achievement; What's New is `ui/whats_new.gd`. Panels open/close with `UI.pop_open` / `UI.pop_close`; wait for an animation with `await UI.ended(tween)`, never
   `await tween.finished` (it froze matches: a tween that's over already, or cut short, never says so); text sizes snap to `UI.TYPE_SCALE` (two faces:

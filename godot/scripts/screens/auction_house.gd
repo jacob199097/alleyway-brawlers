@@ -142,14 +142,14 @@ func _build_header() -> void:
 	_neon_flicker(title)
 	var live := HBoxContainer.new()
 	live.add_theme_constant_override("separation", 10)
-	live.position = Vector2(44, UI.low(98, 70))
+	live.position = Vector2(44, 98) if UI.cut() <= 0.0 else Vector2(430, 30)   # (a phone: beside the name, as the ticker comes right under it)
 	add_child(live)
 	_live_dot = ColorRect.new()
 	_live_dot.color = UI.RED
 	_live_dot.custom_minimum_size = Vector2(12, 12)
 	_live_dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	live.add_child(_live_dot)
-	live.add_child(UI.label("LIVE  ·  BLACK MARKET TRADING", 18, Color(1, 0.75, 0.75), true))
+	live.add_child(UI.label("LIVE  ·  BLACK MARKET TRADING" if UI.cut() <= 0.0 else "BLACK MARKET", 18, Color(1, 0.75, 0.75), true))
 	# Tabs, with a gold line that slides to the one open
 	var tabs := HBoxContainer.new()
 	tabs.add_theme_constant_override("separation", 6)
@@ -747,38 +747,52 @@ func _update_lot(a: Dictionary, changed: bool) -> void:
 		Sfx.play("karat", 1.3, -10.0)
 
 
-## A diagonal ribbon across a lot's top-right corner, with a light running along it.
+## A ribbon round the side of a lot's card, with a light running along it.
 func _ribbon(root: Control, text: String) -> Control:
-	var clip := Control.new()
-	clip.clip_contents = true
-	clip.position = Vector2(LOT.x - 110, 0)
-	clip.size = Vector2(110, 110)
-	clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	clip.z_index = 3
-	root.add_child(clip)
-	var band := PanelContainer.new()
-	var sb := UI.box(Color("16a34a"), Color("7dffa8"), 1, 0)
-	sb.content_margin_top = 3
-	sb.content_margin_bottom = 3
-	band.add_theme_stylebox_override("panel", sb)
-	band.custom_minimum_size = Vector2(170, 0)
-	band.rotation_degrees = 45
-	band.position = Vector2(14, -12)
+	# (beside its quote: across the corner it hid a Striver's stars and the crest, and any higher, somebody's face)
+	const LONG := 88.0
+	const HIGH := 25.0
+	var band := Control.new()
+	band.position = Vector2(LOT.x - LONG + 5, 212)
+	band.size = Vector2(LONG, HIGH)
+	band.clip_contents = false
 	band.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	band.z_index = 3
+	root.add_child(band)
+	var fold := Polygon2D.new()   # (where it goes round behind)
+	fold.polygon = PackedVector2Array([Vector2(LONG, HIGH), Vector2(LONG - 5, HIGH + 6), Vector2(LONG - 5, HIGH)])
+	fold.color = Color("0b5227")
+	band.add_child(fold)
+	var cloth := PackedVector2Array([Vector2(0, 0), Vector2(LONG, 0), Vector2(LONG, HIGH), Vector2(0, HIGH), Vector2(9, HIGH / 2)])
+	var body := Polygon2D.new()
+	body.polygon = cloth
+	body.color = Color("16a34a")
+	band.add_child(body)
+	var edge := Line2D.new()
+	edge.points = cloth
+	edge.closed = true
+	edge.width = 1.4
+	edge.antialiased = true
+	edge.default_color = Color("7dffa8")
+	band.add_child(edge)
 	var l := UI.label(text, 15, Color.WHITE, true)
+	l.position = Vector2(9, 0)
+	l.size = Vector2(LONG - 11, HIGH)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	band.add_child(l)
-	clip.add_child(band)
 	var shine := ColorRect.new()
-	shine.color = Color(1, 1, 1, 0.45)
-	shine.size = Vector2(18, 40)
-	shine.position = Vector2(-30, -8)
+	shine.color = Color(1, 1, 1, 0.0)
+	shine.size = Vector2(12, HIGH - 2)
+	shine.position = Vector2(10, 1)
 	shine.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	band.add_child(shine)
 	var t := shine.create_tween().set_loops()
-	t.tween_property(shine, "position:x", 200.0, 0.7).from(-30.0)
+	t.tween_property(shine, "color:a", 0.45, 0.12)
+	t.parallel().tween_property(shine, "position:x", LONG - 14.0, 0.6).from(10.0)
+	t.tween_property(shine, "color:a", 0.0, 0.12)
 	t.tween_interval(1.8)
-	return clip
+	return band
 
 
 func _find(id) -> Dictionary:

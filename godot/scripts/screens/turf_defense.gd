@@ -177,7 +177,7 @@ func _build_list() -> void:
 	# The list scrolls (mouse wheel or its bar) once there are more bosses than fit
 	var scroll := ScrollContainer.new()
 	scroll.position = Vector2(50, UI.low(150, 116))
-	scroll.size = Vector2(ENTRY.x + 50, UI.low(840, 656))
+	scroll.size = Vector2(ENTRY.x + 50, UI.low(792, 656))   # (four of them, down to where the panel beside them ends)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	add_child(scroll)
 	var inner := Control.new()
@@ -203,10 +203,11 @@ func _build_list() -> void:
 		name_l.size = Vector2(326, 60)
 		root.add_child(name_l)
 		var title := UI.label(str(b.get("title", "")), 16, col.lightened(0.2))
-		title.position = Vector2(182, 78)
+		var short := name_l.get_line_count() < 2   # (a name on one line: what's under it moves up)
+		title.position = Vector2(182, 52 if short else 78)
 		root.add_child(title)
 		var stars := UI.label(_stars(b), 26, UI.GOLD, true)
-		stars.position = Vector2(180, 102)
+		stars.position = Vector2(180, 88 if short else 102)
 		root.add_child(stars)
 		var prize := UI.label("PRIZE WON  ✓" if b.get("prize_won", false) else "PRIZE: %s" % str(CardDB.get_card(str(b.get("prize", ""))).get("name", "?")).to_upper(), 14, UI.GREEN if b.get("prize_won", false) else UI.MUTED, true)
 		prize.position = Vector2(182, 142)

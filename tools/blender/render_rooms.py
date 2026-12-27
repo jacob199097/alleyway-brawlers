@@ -1270,7 +1270,7 @@ def stall(s, lit=False):
         s.turned(S("planks", "4c4038"), x, y, top, [(r - 0.006, 0.0006), (r - 0.004, 0.0012), (r + 0.003, 0.0012), (r + 0.005, 0.0006)], 40)
     mat_on(s, 0, -3.28, top, 1.98, 1.16)
     # What's been left round it: the packs still to open, what others got, what they paid with
-    kit.packs_in(s, T(-0.30, -2.46, top) @ RZ(0.10), None, 3, 3, 0.36, False, "5c5860", 0.05)
+    kit.packs_in(s, T(-0.30, -2.46, top) @ RZ(0.10), "mixed", 3, 3, 0.36, False, "5c5860", 0.05)       # (whichever pack is being opened, it could be out of this one)
     kit.packs_in(s, T(-1.82, -2.56, top) @ RZ(0.42), None, 3, 1, 0.36, False, "5c5860", 0.05)
     kit.pile(s, T(0.44, -2.50, top) @ RZ(-0.16), 22, 0.28, None, 0.02, False)
     slab(s, S("canvas", "a04040"), T(0.44, -2.50, top) @ RZ(-0.16), 0.202, 0.010, 0.107, (0, 0.03, 0.0535))
@@ -1927,11 +1927,11 @@ def yard(s):
         d = 4.35 + s.r.uniform(-0.15, 0.35) + (i % 2) * 0.75
         ring_.append((d * 1.10 * math.cos(a), 3.4 + d * math.sin(a), 0, a - HALF))
     away(s, ring_, 0.30, dark=True)                                          # (who's round it, and on the gallery's rail: clips.py ringside())
-    crowd(s, [(s.r.uniform(-5.6, 5.6), s.r.uniform(9.4, 11.0), 0, 0.0) for _ in range(12)], 0.3, dark=True)
-    for y, stays in ((-0.9, False), (-0.1, False), (1.5, False), (2.4, True), (3.1, False), (4.9, False), (6.0, True), (7.2, True)):
-        (crowd if stays else away)(s, [(7.0 + s.r.uniform(-0.15, 0.5), y, 3.07, -HALF)], 0.4, dark=True)
-    for y, stays in ((0.2, False), (1.1, False), (2.6, True), (4.4, False), (5.2, False), (7.3, True)):
-        (crowd if stays else away)(s, [(-7.2, y, 0, HALF)], 0.2, dark=True)
+    away(s, [(s.r.uniform(-5.6, 5.6), s.r.uniform(9.4, 11.0), 0, 0.0) for _ in range(12)], 0.3, dark=True)
+    for y in (-0.9, -0.1, 1.5, 2.4, 3.1, 4.9, 6.0, 7.2):
+        away(s, [(7.0 + s.r.uniform(-0.15, 0.5), y, 3.07, -HALF)], 0.4, dark=True)
+    for y in (0.2, 1.1, 2.6, 4.4, 5.2, 7.3):
+        away(s, [(-7.2, y, 0, HALF)], 0.2, dark=True)
     away(s, [(-5.3, -0.7, 0, HALF), (5.05, -0.5, 0, -HALF)], 0.12, (0.98, 1.06), dark=True)
     # Fires, signs, what they've brought
     drum_fire(s, -5.55, 1.3, 1.15, 1.15, 210)
@@ -2002,6 +2002,22 @@ def cased(s, n=5, h=0.34):
         for i in range(n):
             kit.card(s, q @ T((i - (n - 1) / 2) * h * 0.48, 0.02 + 0.012 * i, 0.33) @ RX(-0.45) @ RY((i - (n - 1) / 2) * 0.07), h, None, 0.16)
     return put
+
+
+def carton(s, q, h, name):
+    """A carton of packs nobody has unpacked yet: taped shut, its label on the front. q: the middle of its bottom."""
+    w, d, c, dark = 0.48, 0.50, S("canvas", "74563a"), S("canvas", "4c3826")
+    slab(s, c, q, w, d, h, (0, 0, h / 2))
+    for sx in (-1, 1):                                                       # its flaps, not quite shut
+        slab(s, c, q @ T(sx * w / 4, 0, h + 0.006) @ RY(sx * 0.03), w / 2 - 0.004, d + 0.004, 0.008)
+    tape = S("plaster", "8c7850")
+    slab(s, tape, q, 0.07, d + 0.010, 0.003, (0, 0, h + 0.013))
+    slab(s, tape, q, 0.07, 0.004, h * 0.26, (0, -d / 2 - 0.003, h * 0.88))
+    slab(s, dark, q, w * 1.004, 0.004, 0.014, (0, -d / 2 - 0.001, 0.012))
+    slab(s, S("plaster", "a8a094"), q, w * 0.72, 0.003, h * 0.50, (0, -d / 2 - 0.004, h * 0.42))
+    kit.pic(s, q @ T(-w * 0.10, -d / 2 - 0.008, h * 0.42), w * 0.44, h * 0.44, name, 0.06, "card", (0.18, 0.36, 0.83, 0.79))
+    for i in range(5):                                                       # what's in it, for whoever reads those
+        slab(s, dark, q, w * (0.16 if i % 2 else 0.20), 0.003, h * 0.030, (w * 0.235, -d / 2 - 0.0065, h * (0.58 - 0.08 * i)))
 
 
 @room(sky=0.10, lamps=3.0, fill=("7078c8", 85), wet=0.9, sheen=0.0, nook=1.4, exposure=1.42, glow=1.8, rich=1.24, edge=0.25, window=(1.0, 1.65), front=0.10, lit=2.4, haze=(0.070, 0.024, 0.105), clear_to=14.0, thick=0.018, rims=("8a40ff", "28a0ff", 110))
@@ -2082,7 +2098,8 @@ def shop(s):
         p, l = s.r.choice(edge[8:-8]), s.r.uniform(0.03, 0.22)
         x, y, z = p.x + s.r.uniform(-0.08, 0.08), p.y + 0.02, p.z - 0.14
         s.tube(Glow("a8c0ff", 0.85), [(x, y, z), (x, y, z - l)], [0.006, 0.003], 5)
-        s.turned(Glow("a8c0ff", 1.0), x, y, z - l - s.r.choice([0.0, 0.0, 0.25, 0.7, 1.4]), [(0, -0.024), (0.013, -0.010), (0.009, 0.010), (0, 0.034)], 8)
+        if s.r.choice([0.0, 0.0, 0.25, 0.7, 1.4]) == 0:                       # (none on its way down: in a picture it would hang there)
+            s.turned(Glow("a8c0ff", 1.0), x, y, z - l, [(0, -0.024), (0.013, -0.010), (0.009, 0.010), (0, 0.034)], 8)
     pole = S("planks", "6c5444")
     for x in (-4.95, 4.95):
         s.tube(pole, [(x, -0.72, 0), (x * 0.995, -0.72, 4.25)], 0.062, 10)
@@ -2162,7 +2179,7 @@ def shop(s):
                 kit.deck_box(s, e @ T(0.20, -0.08, 0) @ RZ(-0.08), None, 0.38)
                 at += 0.62
             else:
-                s.box(S("plaster", s.r.choice(["a88c68", "987c5c"])), *(e @ Vector((0, 0, 0))), 0.48, 0.5, s.r.uniform(0.24, 0.44), -0.44 + s.r.uniform(-0.12, 0.12), 0.01)
+                carton(s, e @ RZ(s.r.uniform(-0.12, 0.12)), s.r.uniform(0.30, 0.42), kit.PACKS[int(j * 2 + at * 2 + 3) % len(kit.PACKS)])
                 at += 0.58
         for a in (-0.8, 0.0, 0.8):
             p = q @ Vector((a, -0.62, z + 0.56))

@@ -14,7 +14,7 @@ In order of how much they'd add:
 
 | # | What | File | Size | Where it shows |
 |---|---|---|---|---|
-| 1 | Game icon | `godot/icon.png` (+ `.ico`) | 1024 × 1024 | the .exe, taskbar and window (now Godot's robot) |
+| 1 | Game icon | `godot/icon.png` (+ `.ico`) | 1024 × 1024 | the .exe, taskbar and window; Android's layers and the start-up picture are made from it (`tools/make_boot.py`) |
 | 2 | Clan emblems | `assets/emblems/<clan>.png` | 512 × 512, transparent | clan mastery on the results screen |
 | 3 | Achievement icons | `assets/achievement_trophy.png`, `assets/achievement_locked.png` | 256 × 256, transparent | achievements list and unlock banners (now 🏆 / 🔒) |
 | 4 | Screen backgrounds | `assets/bg_<screen>.png` | 2816 × 1536 (16:9) | that screen instead of the alley |

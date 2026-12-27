@@ -541,6 +541,25 @@ def figure(s, q, mats, arms=(0.0, 0.0), wide=1.0, coat=0.024, long=0.9, which=No
     b.free()
 
 
+def jacket(s, q, m, r, wide=1.0, long=False):
+    """A jacket or (long) a coat hanging off the shoulders of a figure at q: folds down it, a hem that stands off. r: its own dice."""
+    hem, sd = r.uniform(0.46, 0.64) if long else r.uniform(0.80, 0.90), r.uniform(0, 50)
+    rows = []
+    for j in range(13):
+        v = j / 12
+        z = 1.44 + (hem - 1.44) * v
+        rad = wide * (0.118 + 0.112 * min(1.0, v / 0.14) ** 0.6 + 0.004 * math.sin(v * 9) + (0.045 if long else 0.014) * v)
+        row = []
+        for i in range(28):
+            a = TAU * i / 28
+            f = 1 + 0.085 * v * math.sin(a * 7 + 2.4 * noise.noise(Vector((a, v * 2, sd)))) + 0.10 * noise.noise(Vector((math.cos(a) * 1.6, math.sin(a) * 1.6 + v * 2.2, sd)))
+            row.append(q @ Vector((rad * f * math.cos(a), rad * f * math.sin(a) * 0.86 - 0.006, z)))
+        rows.append(row + row[:1])
+    grid(s, m, rows)
+    for z in ((1.36, 1.41) if long else (hem + 0.035, 1.41)):                # its waistband or its shoulders' seam, and its collar
+        s.ring(m, *(q @ Vector((0, -0.004, z))), 0.096 if z > 1.4 else wide * 0.232, 0.020, RX(0), 22)
+
+
 def watcher(s, x, y, z):
     """Somebody in the crowd."""
     r = s.r
@@ -549,7 +568,10 @@ def watcher(s, x, y, z):
             "legs": S("canvas", r.choice(["24242c", "2c2824", "2c3444"])), "shoes": S("canvas", "18161a"), "hair": S("canvas", r.choice(["18120e", "2a1c12", "0e0c0c", "5a4028", "6a6660"]))}
     k = r.uniform(0.93, 1.06)
     q = T(x, y, z - 0.04) @ RZ(math.atan2(-x, y + 1.5) * -0.8 + r.uniform(-0.3, 0.3)) @ Matrix.Scale(k, 4)
-    figure(s, q, tint.get, up, r.uniform(1.0, 1.2), 0.026)
+    wide = r.uniform(1.0, 1.2)
+    figure(s, q, tint.get, up, wide, 0.026)
+    own = random.Random(x * 31.7 + y * 7.3)                              # (dice of its own: nothing built after them moves)
+    jacket(s, q, S("canvas", own.choice(["7c2c2c", "2c4a7c", "6a5030", "3c3c48", "2c5a48", "7a6844", "503868", "8c4c28", "28282e"])), own, 0.94 * wide, own.random() < 0.25)
     hat = r.random()
     m = S("canvas", r.choice(["5a2424", "24304a", "2c2c30", "4a4a30", "7a6a48"]))
     c = q @ T(0, -0.035, 1.60)

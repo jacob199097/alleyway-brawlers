@@ -23,7 +23,7 @@ uniform vec4 clip_from = vec4(0.0);   // and where it is on the sheet
 uniform float clip_much = 0.0;        // 0: nobody there
 uniform int clip_order = 0;           // which of those who stay (below) they go behind
 // Who's there all the time (the farthest first), every frame of them on a sheet of their own
-const int MANY = 34;
+const int MANY = 44;
 uniform sampler2D stay : filter_linear, repeat_disable;
 uniform vec4 stay_at[MANY];
 uniform vec4 stay_from[MANY];
@@ -40,7 +40,36 @@ uniform int fire_n = 0;
 const int STEAMS = 4;
 uniform vec4 steam_at[STEAMS];
 uniform int steam_n = 0;
+uniform sampler2D under : filter_linear, repeat_disable;        // the picture without its thin things (wires, railings, bulbs): what's behind them
+uniform bool has_under = false;
 #include "res://shaders/slide.gdshaderinc"
+
+// What's there. shift: how it's moved by itself (water, wind)
+vec3 look(sampler2D picture, vec2 p, vec2 shift, bool below) {
+	vec4 u = has_under ? textureLod(under, p, 0.0) : vec4(0.0);
+	if (below) {
+		return u.rgb;
+	}
+	vec3 c = textureLod(picture, p + shift, 0.0).rgb;
+	if (u.a > 0.52) {                             // (right beside something thin: the wall, without its ink)
+		vec4 m = textureLod(map, p, 0.0);
+		c = mix(c, u.rgb, (u.a * 2.0 - 1.0) * (1.0 - smoothstep(0.006, 0.014, (m.a - 0.1) / 0.9 - m.r)));
+	}
+	return c;
+}
+
+// Where in the picture what's seen here is; below: it's behind something thin, so in the picture without them
+vec2 seen_at(vec2 uv, vec2 px, out bool below) {
+	vec2 at = slid_by(uv, px, 40.0, true, below);
+	below = below && has_under;
+	if (below) {
+		bool hid;
+		at = slid_by(uv, px, 40.0, false, hid);
+		vec4 m = textureLod(map, at, 0.0);
+		below = (m.a - 0.1) / 0.9 - m.r > 0.006;     // (nothing thin just there: it's in the picture itself, and sharper)
+	}
+	return at;
+}
 
 float hash(vec2 p) {
 	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
@@ -104,20 +133,24 @@ void vertex() {
 void fragment() {
 	vec2 at = UV;
 	vec2 right = dFdx(UV), down = dFdy(UV);
+	bool below = false;
 	bool slides = deep && abs(lean.x) + abs(lean.y) > 1e-5;
 	if (slides) {
-		at = slid(UV, lean * vec2(textureSize(TEXTURE, 0)), 40.0);
+		at = seen_at(UV, lean * vec2(textureSize(TEXTURE, 0)), below);
 	}
-	vec3 what = deep ? texture(map, at).rgb : vec3(0.0);
+	vec4 what = deep ? textureLod(map, at, 0.0) : vec4(0.0);
+	if (below) {
+		what.r = (what.a - 0.1) / 0.9;
+	}
 	float t = TIME;
 	vec2 there = at;
 	// Water on the floor: what's in it wavers, more up and down than across
 	float wave = smooth_noise(at * vec2(70.0, 190.0) + vec2(t * 0.35, -t * 0.9)) - 0.5;
 	at += vec2(0.0006, 0.0034) * wave * what.g * alive;
-	if (swaying) {
+	if (swaying && !below) {
 		at -= sway(sways, sway_kinds, at, t, 0.0, 16.0 / 9.0) * alive;
 	}
-	vec3 c = textureLod(TEXTURE, at, 0.0).rgb;
+	vec3 c = slides ? look(TEXTURE, there, at - there, below) : textureLod(TEXTURE, at, 0.0).rgb;
 	if (slides) {                                // (along the edge of something nearer, three looks for one: no steps in it)
 		vec2 dot_ = 3.0 / vec2(textureSize(TEXTURE, 0));
 		float here = what.r, off = 0.0;
@@ -127,7 +160,9 @@ void fragment() {
 		if (off > 0.02) {
 			vec2 px = lean * vec2(textureSize(TEXTURE, 0));
 			for (int i = 0; i < 2; i++) {
-				c += textureLod(TEXTURE, slid(UV + (right + down * 0.45) * (i == 0 ? 0.36 : -0.36), px, 40.0) + at - there, 0.0).rgb;
+				bool below_;
+				vec2 p = seen_at(UV + (right + down * 0.45) * (i == 0 ? 0.36 : -0.36), px, below_);
+				c += look(TEXTURE, p, at - there, below_);
 			}
 			c /= 3.0;
 		}

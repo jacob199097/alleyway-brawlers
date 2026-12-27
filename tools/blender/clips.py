@@ -461,6 +461,10 @@ ARENAS = {
         who(-4.95, 3.4, 52, "clap clap", 401, crew=RING), who(-4.65, 2.1, 62, "stand fist", 402, crew=RING), who(-4.85, 0.7, 72, "fold fist", 403, crew=RING), who(-4.55, -1.4, 78, "box 48", 404, bare=True, carry="gloves", legs="a02028", tint="a81c24"),
         who(4.95, 3.2, -52, "hips left", 405, crew=RING), who(4.70, 2.0, -62, "clap clap", 406, crew=RING), who(4.95, 0.6, -72, "stand up", 407, crew=RING), who(4.55, -1.4, -78, "box 48", 408, late=20, bare=True, carry="gloves", legs="2444a0", tint="2048b0"),
         who(-4.95, 5.2, 40, "cup drink", 409, {"R": "bottle"}, crew=RING), who(5.05, 5.1, -40, "fold left", 410, top="a89c90", legs="16161c", hat="cap", hat_tint="24242c", shirt="24242c"),
+        # (behind the wire, the front row of the stands)
+        who(-6.95, 6.3, 48, "clap up", 1401, crew=RING, z=0.0), who(-7.05, 4.6, 56, "stand fist", 1402, crew=COAT, z=0.0), who(-6.90, 2.9, 64, "stand up", 1403, crew=RUST, z=0.0), who(-7.10, 1.1, 74, "clap fist", 1404, crew=RING, z=0.0),
+        who(-6.95, -0.7, 82, "fold up", 1405, crew=DOCK, z=0.0), who(6.95, 6.2, -48, "stand up", 1406, crew=DOCK, z=0.0), who(7.05, 4.5, -56, "clap clap", 1407, crew=RING, z=0.0), who(6.90, 2.7, -64, "fold fist", 1408, crew=CLOCK, z=0.0),
+        who(7.10, 1.0, -74, "stand fist", 1409, crew=RING, z=0.0), who(6.95, -0.8, -82, "clap up", 1410, crew=COAT, z=0.0),
     ],
     "koi": [
         who(-4.62, 3.05, 56, "behind bow", 421, top="24303c", **SILK), who(-4.48, 5.95, 40, "stand clap", 422, {"R": "fan"}, top="8c2c3c", sex=1, cut="bun", **SILK),
@@ -614,6 +618,10 @@ def ringside():
         out.append({**who(d * 1.10 * math.cos(t), 3.4 + d * math.sin(t), math.degrees(t) - 90 + r.uniform(-14, 14), "%s %s" % (s, "hold" if s in ("cup", "phone") else c), 860 + i, {"cup": {"R": r.choice(("cup", "bottle"))}, "phone": {"R": "phone"}}.get(s), crew=r.choice((RING, COAT, RUST, DOCK, CLOCK, PINK, CYAN)), z=0.0)})
     for i, (x, y, z, f, w) in enumerate(((-5.3, -0.7, 0, 90, "fold fist"), (5.05, -0.5, 0, -90, "hips up"), (7.15, -0.4, 3.07, -90, "lean fist"), (7.1, 1.9, 3.07, -90, "lean up"), (7.2, 3.3, 3.07, -90, "lean clap"), (7.15, 5.4, 3.07, -90, "lean fist"), (-7.2, 0.7, 0, 90, "stand up"), (-7.2, 4.8, 0, 90, "fold left"))):
         out.append(who(x, y, f, w, 890 + i, crew=RING if i % 2 else COAT, z=z))
+    # Behind them: two at the fire, some by the cars and along the wall (never right in front of a headlamp: it burns them white), more on the rail and the wire
+    for i, (x, y, z, f, w) in enumerate(((3.62, 10.35, 0, 0, "warm 40"), (4.42, 9.95, 0, -68, "warm 40"), (-0.65, 13.9, 0, 6, "fold up"), (0.55, 14.3, 0, -8, "clap fist"), (-4.55, 13.3, 0, 26, "hips clap"),
+                                         (7.15, 2.65, 3.07, -90, "lean up"), (7.20, 6.35, 3.07, -90, "lean clap"), (7.10, 7.45, 3.07, -90, "lean fist"), (-7.2, 2.6, 0, 90, "fold up"), (-7.2, 7.2, 0, 90, "stand fist"))):
+        out.append(who(x, y, f, w, 911 + i, late=17 * (i % 2), crew=r.choice((RING, COAT, RUST, DOCK, CLOCK)), z=z))
     return out
 
 

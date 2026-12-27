@@ -43,8 +43,8 @@ func _ready() -> void:
 	veil.size = size
 	add_child(veil)
 	var p := UI.panel(UI.BLUE, Color(0.05, 0.05, 0.12, 0.98))
-	p.position = Vector2(360, UI.low(115, 8))
-	p.custom_minimum_size = Vector2(1200, UI.low(850, 846))
+	p.position = Vector2(360, UI.low(84, 8))
+	p.custom_minimum_size = Vector2(1200, UI.low(912, 846))
 	add_child(p)
 	_panel = p
 	var pad := MarginContainer.new()   # (the rows keep clear of the panel's edge)
@@ -83,7 +83,7 @@ func _ready() -> void:
 		_body.custom_minimum_size = Vector2(1080, 0)
 		room.add_child(_body)
 	else:
-		_body.custom_minimum_size = Vector2(1100, 580)   # (room for the longest tab, so the panel and CLOSE stay put between tabs)
+		_body.custom_minimum_size = Vector2(1100, 640)   # (room for the longest tab, DISPLAY, so the panel and CLOSE stay put between tabs)
 		col.add_child(_body)
 	var bottom := HBoxContainer.new()
 	bottom.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -115,6 +115,7 @@ func _show(tab: String) -> void:
 		UI.tint_button(_tabs[k], UI.BLUE, k == tab)   # (the open tab lit)
 	for c in _body.get_children():
 		c.queue_free()
+	_body.add_theme_constant_override("separation", 12 if tab == "display" and UI.cut() <= 0.0 else 22)   # (ten rows of it: closer together, or CLOSE goes off the screen)
 	match tab:
 		"audio":
 			_slider("Music Volume", "music_volume")

@@ -8,7 +8,7 @@ import bmesh
 import bpy
 from mathutils import Matrix, Vector, noise
 
-from make_sets import Glow, RX, RY, RZ, S, T, TAU, paint
+from make_sets import Glow, RX, RY, RZ, S, Set, T, TAU, paint
 from set_dress import (HALF, angel, bags, bottle, cable, cans, cartons, cloth, figure, fish, folk, fusebox, grass, grid, leaves, pallet, paper, poster,
                        screen, shop_door, shopfront, slab, spots, tarp, text, tyres, vent, watcher, wreck, FONTS)
 import set_table as st
@@ -419,11 +419,10 @@ def base(s):
         tent(s, x, y, a, 2.4 * k, 2.0 * k, 1.3 * k, s.r.choice(["5c6840", "66704a", "545e40"]), "5c5c48")
         carpet(s, ["5c6c38", "6c7844", "4c5830"], 260, x - 1.3, y - 1.2, x + 1.3, y + 1.2, 0.09, 1.55 * k)
     mats = {"skin": S("plaster", "8c6248"), "top": S("canvas", "4c5838"), "legs": S("canvas", "4a5034"), "shoes": blk, "hair": S("plates", "4c5838")}
+    gone = Set("away", 1)                                                    # (still figures stood here before clips.py's soldiers did: only their dice are thrown)
+    gone.r = s.r
     for x, y, a in ((-7.6, 4.4, 0.9), (7.9, 5.2, -1.0), (-7.2, -0.6, 1.4), (6.9, 0.6, -1.5), (-3.2, 8.6, 0.1), (4.4, 8.8, -0.2)):
-        figure(s, T(x, y, 0) @ RZ(a), mats.get, (0.12, 0.12), 1.15, 0.03)
-        g = T(x, y, 1.12) @ RZ(a) @ T(0.02, -0.28, 0) @ RY(0.5)
-        slab(s, blk, g, 0.62, 0.05, 0.09)
-        slab(s, blk, g, 0.06, 0.05, 0.2, (0.02, 0, -0.12))
+        figure(gone, T(x, y, 0) @ RZ(a), mats.get, (0.12, 0.12), 1.15, 0.03)
     for x, y, a in ((-5.0, 8.3, 0.0), (5.6, 8.2, 0.1)):
         s.box(od, x, y, 0, 1.5, 0.7, 0.8, a, 0.03)
         screen(s, T(x - 0.3, y - 0.1, 1.05) @ RZ(a), 0.6, 0.42, "80ff60", 0)
@@ -744,14 +743,16 @@ def casino(s):
 @own
 def pit(s):
     st_ = S("plates", "6c6864")
-    # The crowd's right up against the wire; lamps hung at the corners, swinging
+    # The crowd's right up against the wire; lamps hung at the corners, swinging. The front row is clips.py's, who move (their dice are thrown all the same)
+    front = Set("away", 1)
+    front.r = s.r
     for sx in (-1, 1):
         for row in range(3):
             for i in range(13):
                 y = -4.4 + 1.05 * i + r_(s, -0.2, 0.2)
                 x = max(st.side(y, 1), 5.6) + 0.6 if sx > 0 else min(st.side(y, -1), -5.6) - 0.6
                 if s.r.random() < 0.9:
-                    watcher(s, x + sx * (0.7 + 0.85 * row) + r_(s, -0.15, 0.15), y, 0.0 + 0.42 * row)
+                    watcher(s if row else front, x + sx * (0.7 + 0.85 * row) + r_(s, -0.15, 0.15), y, 0.0 + 0.42 * row)
             slab(s, S("planks", "6a5440"), T(sx * (7.6 + 0.85 * row), 2, 0.2 + 0.42 * row - 0.42), 0.85, 16, 0.42) if row else None
     for x, y in ((-5.4, -3.6), (4.7, -3.5), (-6.2, 6.9), (6.2, 7.0)):
         s.tube(S("canvas", "18181a"), [(x, y, 7), (x, y, 2.9)], 0.02, 5)

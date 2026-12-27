@@ -18,6 +18,7 @@ ASSETS = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.ab
 FLAT = RX(-HALF)
 WIDE = 0.7064                                 # (a card's width, its height being 1)
 SCENE = (0.075, 0.525, 0.925, 0.895)          # (where a card's picture is on it: left, bottom, right, top)
+TITLE = (0.153, 0.209, 0.861, 0.797, 2.21)     # (where the words are on title_alleyway.png, and how much wider than high)
 
 
 def named(folder, what):
@@ -119,8 +120,10 @@ def pack(s, q, name=None, h=0.46, fat=0.17, lit=0.06):
 
 
 def packs_in(s, q, name=None, n=6, cols=2, h=0.42, lid=True, tint="2c2832", lit=0.06):
-    """A shop's box of them: they stand in it one behind another, its lid up behind them. q: the middle of its bottom."""
-    name = name or s.r.choice(PACKS)
+    """A shop's box of them: they stand in it one behind another, its lid up behind them. q: the middle of its bottom. name: whose packs
+    (None: anybody's; "mixed": a row of one clan's, a row of another's, and the game's own name on the box)."""
+    mixed, name = name == "mixed", s.r.choice(PACKS) if name in (None, "mixed") else name
+    rows = [PACKS[(k * 2 + 1) % len(PACKS)] if mixed else name for k in range(cols)]
     step, pw = h * 0.155, h * 0.60
     w, d, c = pw * cols + 0.05, step * n + 0.05, S("plaster", tint)
     slab(s, c, q, w, d, 0.012, (0, 0, 0.006))
@@ -128,11 +131,17 @@ def packs_in(s, q, name=None, n=6, cols=2, h=0.42, lid=True, tint="2c2832", lit=
     slab(s, c, q, w, 0.012, h * 0.62, (0, d / 2, h * 0.31))
     for sx in (-1, 1):
         slab(s, c, q, 0.012, d, h * 0.46, (sx * w / 2, 0, h * 0.23))
-    pic(s, q @ T(0, -d / 2 - 0.008, h * 0.20), w * 0.97, h * 0.36, name, lit, "card", (0.18, 0.115, 0.83, 0.30))
+    if mixed:
+        slab(s, S("plaster", "1a1622"), q, w * 0.96, 0.004, h * 0.35, (0, -d / 2 - 0.007, h * 0.20))
+        pic(s, q @ T(0, -d / 2 - 0.010, h * 0.20), h * 0.30 * TITLE[4], h * 0.30, "title_alleyway", lit, "card", TITLE[:4])
+        for sx, whose in ((-1, rows[0]), (1, rows[-1])):
+            pic(s, q @ T(sx * (w / 2 - h * 0.21), -d / 2 - 0.010, h * 0.20), h * 0.30, h * 0.30, whose.replace("_booster", ""), lit)
+    else:
+        pic(s, q @ T(0, -d / 2 - 0.008, h * 0.20), w * 0.97, h * 0.36, name, lit, "card", (0.18, 0.115, 0.83, 0.30))
     for k in range(cols):
         for i in range(n):
             if i or s.r.random() < 0.8:                                      # (some have gone)
-                pack(s, q @ T(pw * (k - (cols - 1) / 2) + s.r.uniform(-0.006, 0.006), -d / 2 + 0.03 + step * (i + 0.4), h * 0.51 + s.r.uniform(-0.012, 0.012)) @ RX(-0.14) @ RY(s.r.uniform(-0.035, 0.035)), name, h, 0.15, lit)
+                pack(s, q @ T(pw * (k - (cols - 1) / 2) + s.r.uniform(-0.006, 0.006), -d / 2 + 0.03 + step * (i + 0.4), h * 0.51 + s.r.uniform(-0.012, 0.012)) @ RX(-0.14) @ RY(s.r.uniform(-0.035, 0.035)), rows[k], h, 0.15, lit)
     if lid:
         l_ = q @ T(0, d / 2 + 0.01, h * 0.60) @ RX(-0.20)
         slab(s, c, l_, w, 0.012, h * 0.95, (0, 0, h * 0.475))

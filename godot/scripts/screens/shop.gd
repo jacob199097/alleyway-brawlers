@@ -482,6 +482,8 @@ func _cover_offer(f: Dictionary) -> Control:
 			[str(look.get("about", "")), 16, Color(1, 1, 1, 0.65), 602, 24]]:
 		var l := UI.label(r[0], r[1], r[2], r[1] >= 20)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		while l.get_minimum_size().x > 396.0 and l.label_settings.font_size > 13:   # (a long one stays on its band)
+			l.label_settings.font_size -= 1
 		l.size = Vector2(400, r[4])
 		l.position = Vector2(0, r[3] + up)
 		holder.add_child(l)
@@ -649,6 +651,10 @@ func _contract_note(on: bool) -> void:
 		add_child(_contract_info)
 	_contract_info.visible = on or _tab in ["animated", "covers"]
 	_contract_band.visible = _contract_info.visible
+	var low: bool = _tab == "covers" and UI.cut() > 100.0   # (a phone's covers: one line, below their buttons)
+	_contract_band.position.y = 721.0 if low else UI.low(903, 701)
+	_contract_band.size.y = 38.0 if low else UI.low(62, 61)
+	_contract_info.position.y = 727.0 if low else UI.low(910, 705)
 	if _tab == "covers":
 		var left := int(Game.variants.get("resetsIn", 0))
 		var when := "NEW ONES IN %dH %02dM" % [left / 3600, (left % 3600) / 60]

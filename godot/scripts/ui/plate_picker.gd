@@ -9,7 +9,7 @@ const PLATE := Vector2(380, 232)    # your panel in a match (scenes/duel.tscn)
 const STRIP := Vector2(236, 104)    # a background to choose
 
 ## How a background sits on a match's panel (duel.gd _build_panel uses the same).
-const IN_MATCH := {"corner": 10.0, "fade": 0.40, "dots": 7.0, "face": 0.76, "near": 1.35, "head": 0.40, "shade": 0.62}
+const IN_MATCH := {"corner": 10.0, "fade": 0.40, "dots": 7.0, "face": 0.81, "near": 1.2, "head": 0.40, "shade": 0.66, "reach": true}
 
 
 ## Over `screen`; done: called when something was saved.
