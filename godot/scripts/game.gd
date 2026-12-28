@@ -32,6 +32,9 @@ const SCREENS := {
 	"leaderboard": "res://scenes/leaderboard.tscn",
 	"territory": "res://scenes/territory.tscn",
 }
+## The rooms that aren't called bg_<screen>.jpg
+const ROOMS := {"main_menu": "menu_background.jpg", "fight_mode": "arena_rooftop.jpg", "matchmaking": "arena_lobby.jpg", "rps": "arena_lobby.jpg",
+	"ffa_lobby": "arena_lobby.jpg", "nearby": "arena_lobby.jpg", "territory": "turf_city.jpg"}
 const DEFAULT_SETTINGS := {
 	"music_volume": 0.5,
 	"sfx_volume": 0.8,
@@ -218,6 +221,10 @@ func go(screen: String) -> void:
 	if _going:
 		return
 	_going = true
+	var room: String = ROOMS.get(screen, "bg_%s.jpg" % screen)   # (its room starts loading while the wipe goes over)
+	UI.prefetch_room(load("res://scripts/holiday.gd").picture(room) if screen == "main_menu" else room)
+	if screen in ["story", "fight_mode"]:   # (both look out over the city)
+		load("res://scripts/ui/city_view.gd").prefetch()
 	_touched_msec = Time.get_ticks_msec()   # (a phone idling at IDLE_FPS: a match found while it waited opens smoothly)
 	Engine.max_fps = fps_target()
 	# A slanted panel sweeps across, the scene changes behind it, and it sweeps on off
@@ -247,6 +254,15 @@ func go(screen: String) -> void:
 func _exit_tree() -> void:
 	if _errors:
 		_errors.end_session()
+
+
+func _notification(what: int) -> void:
+	if _errors == null:
+		return
+	if what == NOTIFICATION_APPLICATION_PAUSED:
+		_errors.end_session()
+	elif what == NOTIFICATION_APPLICATION_RESUMED:
+		_errors.mark_open()
 
 
 ## A new version came out while the game is open: in the menus (never mid-match), tell the

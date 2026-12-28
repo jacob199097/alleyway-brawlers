@@ -563,6 +563,8 @@ func _ready() -> void:
 			setup.hideouts.opponent = chosen.rival.hideout
 			setup.leaders.opponent = chosen.rival.leader
 		duel = DuelState.new(setup.decks, setup.hideouts, setup.leaders, str(chosen.get("first", "player")))
+		for side in ["opponent", "player"]:   # (yours last: those are kept the longest)
+			CardDB.bring(setup.decks[side])
 		_plan_weather()   # (offline: its weather goes in the rules before the first turn)
 		_start_match_session(chosen.get("ranked", false))
 	_make_leader_views()
@@ -739,6 +741,8 @@ func _match_intro(effect_title := "") -> void:
 			gap.custom_minimum_size = Vector2(0, 6)
 			box.add_child(gap)
 			box.add_child(tiles)
+		else:
+			tiles.free()
 		box.modulate.a = 0.0
 		layer.add_child(box)
 		words.append(box)

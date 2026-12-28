@@ -271,7 +271,7 @@ godot --headless --path godot res://tests/coach_test.tscn                     # 
 godot --headless --path godot res://tests/foe_talk_test.tscn                  # what Story Mode's foes and the bosses say: every line fits, and comes when it should
 godot --headless --path godot res://tests/holiday_test.tscn              # the seasonal arenas: everyday until their pack is here, dressed once it is
 godot --headless --fixed-fps 60 --path godot res://tests/looks_test.tscn # a card's veteran border, cover and animated version: on the table, its preview, the big card
-godot --headless --fixed-fps 60 --path godot res://tests/hover_test.tscn # the Card Library's big card, as a mouse crosses other cards on its way to it
+godot --headless --fixed-fps 60 --path godot res://tests/hover_test.tscn # the Card Library's big card, as a mouse crosses other cards on its way to it; and that only cards near the view have their pictures
 godot --headless --fixed-fps 60 --path godot res://tests/toast_test.tscn # the pop-ups in the corner: clicked, flicked away, waiting under the mouse
 godot --headless --path godot res://tests/login_test.tscn                # the saved login: made new, kept when the server can't be reached, asked for again once it has run out
 godot --headless --path godot res://tests/play_test.tscn                 # both players' games pick the same Play of the Match
@@ -287,7 +287,8 @@ node godot/tests/mock_server.mjs
 godot --path godot res://tests/screens_tour.tscn -- <folder for screenshots>
 ```
 The tour takes only a part of it with `--puzzle` (the Daily Puzzle; the fake server's `PUZZLE_DAY=2026-12-27` picks the day), `--forecast`,
-`--hud`, `--newcomer`, `--menus`, `--covers`, `--crewbattle`...; `--hitches` takes no pictures but lists every frame of two matches that took too long. After each picture it prints a "FIT" line for any words that run out of
+`--hud`, `--newcomer`, `--menus`, `--covers`, `--crewbattle`...; `--hitches` takes no pictures but lists every frame of two matches that took too long; `--round-menus` how long each
+screen stands still as it opens and what's in memory after it (`--rounds=2`, `--only=shop,crew`, `--pictures`: which), `--soak=60 --memory` the same for matches (and any node left behind: ORPHAN). After each picture it prints a "FIT" line for any words that run out of
 their box, over other words or off the screen (`tests/fit_check.gd`); `--tight` gives the matches the longest names and titles there can be.
 
 The fake server also runs the real online-match service. Two test players can queue and play

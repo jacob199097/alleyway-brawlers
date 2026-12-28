@@ -355,7 +355,7 @@ jobs:
         run: timeout 300 ~/godot/godot --headless --fixed-fps 60 --path godot res://tests/leader_marks_test.tscn
       - name: A card's looks (veteran borders, covers, animated) on the table, its preview and the big card
         run: timeout 300 ~/godot/godot --headless --fixed-fps 60 --path godot res://tests/looks_test.tscn
-      - name: The Card Library's big card stays while the mouse is on its way to it
+      - name: The Card Library's big card stays while the mouse is on its way to it, and only cards in view have their pictures
         run: timeout 120 ~/godot/godot --headless --fixed-fps 60 --path godot res://tests/hover_test.tscn
       - name: The pop-ups in the corner (clicked, flicked away, waiting under the mouse)
         run: timeout 120 ~/godot/godot --headless --fixed-fps 60 --path godot res://tests/toast_test.tscn

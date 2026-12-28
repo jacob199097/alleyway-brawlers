@@ -743,8 +743,9 @@ func _render_bar() -> void:
 		return
 	for c in _bar.get_children():
 		c.queue_free()
-	if UI.icon("dust", 46):
-		_bar.add_child(UI.icon("dust", 46))
+	var pile := UI.icon("dust", 46)
+	if pile:
+		_bar.add_child(pile)
 	var dust := UI.label("%d DUST" % int(_craft.get("dust", 0)), 26, UI.PURPLE, true)
 	if _dust_was >= 0 and _dust_was != int(_craft.get("dust", 0)):   # (it runs to the new amount)
 		UI.count_up(dust, _dust_was, int(_craft.get("dust", 0)), 0.8, "%d DUST", "click")

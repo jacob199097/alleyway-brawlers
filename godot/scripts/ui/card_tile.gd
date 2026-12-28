@@ -4,7 +4,9 @@ extends Control
 ## Left-click → pressed, right-click → zoomed. Lifts slightly on hover with a glow in its rarity's
 ## colour, and the art tilts in 3D toward the mouse (Epic and Legendary cards shimmer with foil);
 ## a light runs round the border of Rare and better cards. CardTile.cascade() deals a grid in.
+## In a scroll box it has its picture only while it's in view or nearly (tile_watch.gd).
 
+const TileWatch := preload("res://scripts/ui/tile_watch.gd")
 const LOUD := preload("res://fonts/Bangers-Regular.ttf")
 
 signal pressed(tile: CardTile)
@@ -19,6 +21,7 @@ var selected := false: set = set_selected   # outlined in gold (the Card Library
 var rest_rotation := 0.0: set = set_rest_rotation   # degrees: laid by hand on a table; it straightens on hover
 var kos := -1            # its knockouts, on a veteran's tag (ui/ko_tag.gd); -1: yours (Game.veterans)
 var veteran := 0         # its veteran tier (Game.veterans; UI.veteran_fx): set before it's added
+var dressed := false     # its picture is on it (dress, undress)
 var fresh := false       # one you haven't looked at since you got it (Game.is_fresh): NEW! on it, until it's hovered (set before it's added)
 
 var _art: TextureRect
@@ -84,24 +87,10 @@ func _ready() -> void:
 	var box := get_parent() as Container
 	if box and rest_rotation != 0.0:
 		box.sort_children.connect(func(): if not _hover: rotation_degrees = rest_rotation)
-	var art_tex := UI.card_art(card)
-	_art = UI.texture_rect(art_tex, size - Vector2(8, 8))
+	_art = UI.texture_rect(null, size - Vector2(8, 8))
 	_art.position = Vector2(4, 4)
 	add_child(_art)
-	if art_tex:
-		_mat = UI.card_material(_art.size, int(card.get("rarity", 1)), Game.anim_card(card), true)
-		UI.veteran_fx(_mat, veteran, card)
-		UI.cover_fx(_mat, Game.cover_of(card), card)
-		_art.material = _mat
 	set_process(false)
-	if art_tex == null:
-		_name = UI.label(str(card.get("name", "?")), 18, Color.WHITE, true)
-		_name.autowrap_mode = TextServer.AUTOWRAP_WORD
-		_name.size = size - Vector2(16, 16)
-		_name.position = Vector2(8, 8)
-		_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		_name.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		add_child(_name)
 	_overlay = Control.new()
 	_overlay.size = size
 	_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -112,9 +101,15 @@ func _ready() -> void:
 		_sweep.size = size
 		_sweep.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_sweep.draw.connect(_draw_sweep)
+		_sweep.visible = false
 		add_child(_sweep)
-		# (redrawn once a frame; asking for a redraw from inside its own draw would never end)
-		get_tree().process_frame.connect(_sweep.queue_redraw)
+	var scroll: Node = get_parent()
+	while scroll and not scroll is ScrollContainer:
+		scroll = scroll.get_parent()
+	if scroll:
+		TileWatch.of(scroll).add(self)
+	else:
+		dress()
 	if fresh:
 		_mark_new()
 	mouse_entered.connect(func():
@@ -138,6 +133,59 @@ func _ready() -> void:
 		t.tween_property(self, "_glow", 0.0, 0.2)
 		t.tween_callback(func(): z_index = 0))
 	set_dimmed(dimmed)
+
+
+## Which picture that is (tile_watch.gd has it brought in first).
+func picture_id() -> String:
+	for key in ["art_url", "cardId", "id"]:
+		if card.get(key) is String and card[key] != "":
+			return card[key]
+	return ""
+
+
+## Its picture goes on, with what its owner has made of it (its animated version, its cover, its metal).
+func dress(softly := false) -> void:
+	if dressed:
+		return
+	dressed = true
+	queue_redraw()
+	var tex := UI.card_art(card)
+	_art.texture = tex
+	if tex:
+		_mat = UI.card_material(_art.size, int(card.get("rarity", 1)), Game.anim_card(card), true)
+		UI.veteran_fx(_mat, veteran, card)
+		UI.cover_fx(_mat, Game.cover_of(card), card)
+		_art.material = _mat
+		if softly:
+			_art.modulate.a = 0.0
+			_art.create_tween().tween_property(_art, "modulate:a", 1.0, 0.14)
+	elif _name == null:
+		_name = UI.label(str(card.get("name", "?")), 18, Color.WHITE, true)
+		_name.autowrap_mode = TextServer.AUTOWRAP_WORD
+		_name.size = size - Vector2(16, 16)
+		_name.position = Vector2(8, 8)
+		_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_name.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		add_child(_name)
+		move_child(_name, _art.get_index() + 1)
+	if _sweep:
+		_sweep.visible = true
+		# (redrawn once a frame; asking for a redraw from inside its own draw would never end)
+		get_tree().process_frame.connect(_sweep.queue_redraw)
+
+
+## ... and comes off again, a long way out of view: only its border's left.
+func undress() -> void:
+	if not dressed:
+		return
+	dressed = false
+	queue_redraw()
+	_art.texture = null
+	_art.material = null
+	_mat = null
+	if _sweep:
+		_sweep.visible = false
+		get_tree().process_frame.disconnect(_sweep.queue_redraw)
 
 
 func _process(delta: float) -> void:
@@ -295,6 +343,9 @@ func _draw() -> void:
 	draw_rect(Rect2(r.position + Vector2(4, 6 + 4 * _glow), r.size), Color(0, 0, 0, 0.4 + 0.2 * _glow))
 	draw_rect(r, Color("0d1020"))
 	var col := UI.rarity_color(card.get("rarity"))
+	if not dressed and size.x >= 90.0:   # (its picture's on its way: which one it'll be)
+		var pt := UI.text_size(clampi(int(size.x / 8.0), 14, 24))
+		draw_multiline_string(UI.font(), Vector2(10, size.y * 0.36), str(card.get("name", "")), HORIZONTAL_ALIGNMENT_CENTER, size.x - 20.0, pt, 4, Color(col.lightened(0.3), 0.75))
 	if veteran > 0 and not selected:   # (its metal's its border: its rarity shines out from behind it)
 		for k in 4:
 			draw_rect(r.grow(1.0 + k * 2.0), Color(UI.GOLD if _hover else col, 0.34 * (1.0 - k / 4.0)), false, 2.5)

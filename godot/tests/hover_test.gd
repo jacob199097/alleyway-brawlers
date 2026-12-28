@@ -1,6 +1,7 @@
 extends Control
 ## The Card Library's big card follows the mouse, but not over every card it crosses on its way to it (scripts/ui/hover_aim.gd): a real
-## pointer, moved over the real screen, with no server.
+## pointer, moved over the real screen, with no server. And its cards have their pictures while they're in view, or nearly, and not
+## when they're a long way off (scripts/ui/tile_watch.gd).
 ##   godot --headless --fixed-fps 60 --path godot res://tests/hover_test.tscn
 
 var _bad := 0
@@ -46,6 +47,24 @@ func _middle(c: Control) -> Vector2:
 	return c.get_global_rect().get_center()
 
 
+## In view without its picture, a long way off with it, and with it altogether.
+func _dressed() -> Array:
+	var view: Rect2 = _lib._grid.get_parent().get_parent().get_global_rect()
+	var bare := 0
+	var far := 0
+	var all := 0
+	for t in _lib._grid.get_children():
+		if not t is CardTile or t.is_queued_for_deletion():
+			continue
+		all += int(t.dressed)
+		var r: Rect2 = t.get_global_rect()
+		if r.intersects(view):
+			bare += int(not t.dressed)
+		elif t.dressed and maxf(r.position.y - view.end.y, view.position.y - r.end.y) > 1100.0:
+			far += 1
+	return [bare, far, all]
+
+
 func _ready() -> void:
 	Game.offline = true
 	_in = SubViewport.new()
@@ -85,5 +104,27 @@ func _ready() -> void:
 	await _to(_middle(left), 0.2)
 	await get_tree().process_frame
 	_ok("away from it: at once", _lib._detail_id == str(left.card.id))
+	# Only what's in view, or nearly, has its picture: through all of it and back, in jumps and in one go
+	var scroll: ScrollContainer = _lib._grid.get_parent().get_parent()
+	var end := int(scroll.get_v_scroll_bar().max_value - scroll.size.y)
+	var got := _dressed()
+	_ok("the cards in view have their pictures (%d of %d have)" % [got[2], _lib._grid.get_child_count()], got[0] == 0 and got[2] < 150 and end > 3000)
+	for part in [0.3, 0.32, 0.8, 1.0, 0.0]:
+		scroll.scroll_vertical = int(end * part)
+		await _rest(0.9)
+		got = _dressed()
+		_ok("... and at %d%% of the way down (%d without, %d far off with, %d in all)" % [part * 100, got[0], got[1], got[2]], got[0] == 0 and got[1] == 0 and got[2] < 150)
+	for i in 40:   # (flicked through: none left behind when it stops)
+		scroll.scroll_vertical = int(end * i / 39.0)
+		await get_tree().process_frame
+	await _rest(1.2)
+	got = _dressed()
+	_ok("... and after a flick to the end", got[0] == 0 and got[1] == 0)
+	_ok("no more pictures are kept than there's room for (%d)" % CardDB._art.size(), CardDB._art.size() <= CardDB.KEPT)
+	_lib._query = "the"
+	_lib._render()
+	await _rest(1.2)
+	got = _dressed()
+	_ok("... and once a search has changed what's there", got[0] == 0 and got[2] > 0)
 	print("hover: all good" if _bad == 0 else "%d wrong" % _bad)
 	get_tree().quit(0 if _bad == 0 else 1)

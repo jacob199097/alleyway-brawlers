@@ -35,6 +35,9 @@ static var _font: Font
 static var _fonts := {}
 static var _theme: Theme
 static var _tex := {}
+static var _big := {}   # a room's or an arena's picture (its path) -> how much memory it takes, in MB; the one used last at the end (tex)
+const KEEP_MB := 230.0
+const KEEP_MB_PHONE := 60.0
 ## The big backdrops (arenas, turf map) are .jpg upscales, drawn in their pictures' original pixels
 ## (1536 wide): arena fx, slots and turf markers are placed in those
 const BACKDROP_W := 1536
@@ -555,22 +558,41 @@ static func panel(accent := Color(1, 1, 1, 0.12), bg := INK) -> PanelContainer:
 
 ## A texture from res://assets, or null if it isn't synced yet. A .jpg backdrop is drawn with all its
 ## detail (4K, with its mipmaps), and placed by its picture pixels: tex_size.
+## The big ones (a room or an arena, and what's filmed with it: about 75 MB together on a PC) aren't all kept: the
+## ones used last are, and the main menu's, which everybody goes back to.
 static func tex(path: String) -> Texture2D:
 	if not path.begins_with("res://"):
 		path = "res://assets/%s" % path
 	if _tex.has(path):
+		if _big.has(path):   # (to the end: the most recently used)
+			var mb: float = _big[path]
+			_big.erase(path)
+			_big[path] = mb
 		return _tex[path]
-	var t: Texture2D = null
-	if ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-		t = ResourceLoader.load_threaded_get(path)   # (prefetched: ready, or nearly)
-	if t == null and ResourceLoader.exists(path):
-		t = load(path)
+	var t: Texture2D = fetch(path) if ResourceLoader.exists(path) else null
 	_tex[path] = t
-	if path.begins_with("res://assets/arena_1v1"):   # (a match's arena, ~40 MB each: only the last two stay kept)
-		var kept: Array = _tex.keys().filter(func(k: String) -> bool: return k.begins_with("res://assets/arena_1v1"))
-		for k in kept.slice(0, maxi(0, kept.size() - 2)):
+	if t and t.get_width() * t.get_height() > 640000 and not path.get_file().begins_with("menu_background") \
+			and (path.ends_with(".jpg") or path.begins_with("res://assets/film/")):
+		_big[path] = t.get_width() * t.get_height() * 4.0 * 1.33 / 1048576.0
+		var all := 0.0
+		for k in _big:
+			all += _big[k]
+		for k in _big.keys():
+			if all <= (KEEP_MB_PHONE if Game.mobile() else KEEP_MB):
+				break
+			all -= _big[k]
+			_big.erase(k)
 			_tex.erase(k)
 	return t
+
+
+## load(), for something that may have been prefetched: ready then, or nearly. (load() alone would leave the prefetched one
+## with the loader, in memory for good.)
+static func fetch(path: String) -> Resource:
+	var r: Resource = null
+	if ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+		r = ResourceLoader.load_threaded_get(path)
+	return r if r else load(path)
 
 
 ## Starts loading a picture in the background (ResourceLoader's threads) that a screen is about to need:
@@ -583,6 +605,16 @@ static func prefetch(path: String) -> void:
 			or ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
 		return
 	ResourceLoader.load_threaded_request(path)
+
+
+## The same for a room and what's filmed with it (living_bg.gd): its depth, what's behind its thin things, which way
+## it all faces, what sways.
+static func prefetch_room(picture: String) -> void:
+	prefetch(picture)
+	if Game.battery_saver():
+		return
+	for part in ["_z.png", "_u.webp", "_n.webp", "_s.png"]:
+		prefetch("film/" + picture.get_file().get_basename() + part)
 
 
 ## A texture's size for placing things on it. A .jpg backdrop's is in its picture pixels, BACKDROP_W wide
@@ -620,6 +652,8 @@ static func active_deck_plate(parent: Control, at: Vector2) -> void:
 	var dr := await Api.request("GET", "/api/deck/%s" % d.id)
 	if dr.ok and dr.data is Dictionary and dr.data.get("leader") is Dictionary:
 		leader_id = str(dr.data.leader.get("art_url", ""))
+	if dr.ok and dr.data is Dictionary and dr.data.get("cards") is Array:
+		CardDB.bring(dr.data.cards)   # (while you wait: ready for the match)
 	if not is_instance_valid(parent):
 		return
 	var p := glass(panel(GOLD, Color(0.04, 0.04, 0.1, 0.92)), Color(0.02, 0.03, 0.1, 0.6))

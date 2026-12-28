@@ -39,12 +39,18 @@ func _log_message(_message: String, _error: bool) -> void:
 func start_session() -> void:
 	if FileAccess.file_exists(RUNNING):
 		_add("crash", "The game didn't close properly last time", "", _last_log_tail(40))
+	mark_open()
+
+
+## The game is on the screen (again): from now on, stopping without a word is a crash.
+func mark_open() -> void:
 	var f := FileAccess.open(RUNNING, FileAccess.WRITE)
 	if f:
 		f.store_string(Time.get_datetime_string_from_system())
 
 
-## Call when the game closes normally.
+## Call when the game closes normally, and when a phone minimizes it (what's swiped away, or cleared by
+## the phone to make room, from there was closed properly).
 func end_session() -> void:
 	if FileAccess.file_exists(RUNNING):
 		DirAccess.remove_absolute(RUNNING)

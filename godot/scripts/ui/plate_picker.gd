@@ -86,13 +86,17 @@ static func open(screen: Control, done: Callable) -> void:
 		scroll.add_child(pad)
 		pages[k] = {"pad": pad, "flow": flow, "tiles": {}}
 
-	# (a background's picture is made when it's scrolled to: there can be hundreds)
+	# (a background's picture is made when it's scrolled to, and goes when it's a long way off: there can be hundreds)
 	var fill := func():
 		if not is_instance_valid(scroll) or not pages.banner.pad.visible:
 			return
 		var seen := scroll.get_global_rect().grow(260.0)
+		var near := seen.grow(1400.0)
 		for key in pages.banner.tiles:
 			var b: Button = pages.banner.tiles[key]
+			if b.has_meta("made") and not near.intersects(b.get_global_rect()):
+				b.get_child(0).free()
+				b.remove_meta("made")
 			if b.visible and not b.has_meta("made") and seen.intersects(b.get_global_rect()):
 				b.set_meta("made", true)
 				var strip := Banner.make({"avatar_url": me.avatar_url, "banner": key if key != "" else null, "chosen_clan": me.chosen_clan}, col, STRIP, {"corner": 8.0, "fade": 0.62, "dots": 6.0, "head": 0.42})

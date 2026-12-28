@@ -34,6 +34,15 @@ static func ready_to_show() -> bool:
 	return DisplayServer.get_name() != "headless" and ResourceLoader.exists(PICTURE % [FAR, ".webp"]) and FileAccess.file_exists(PLACES)
 
 
+## Its first view's pictures start loading in the background: a screen that shows it is about to open.
+static func prefetch() -> void:
+	if not ready_to_show():
+		return
+	for end in PARTS:
+		UI.prefetch(PICTURE % [FAR, end])
+	UI.prefetch(Life.LOOKS)
+
+
 ## The city filling a frame (none given: the screen, a wide phone's edges too), or null when its pictures aren't there.
 static func make(frame := Rect2()) -> Control:
 	if not ready_to_show():
@@ -62,7 +71,7 @@ func _build(frame: Rect2) -> void:
 
 func _picture(id: String) -> TextureRect:
 	var r := TextureRect.new()
-	r.texture = load(PICTURE % [id, ".webp"])
+	r.texture = UI.fetch(PICTURE % [id, ".webp"])
 	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	r.stretch_mode = TextureRect.STRETCH_SCALE
 	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -73,9 +82,10 @@ func _picture(id: String) -> TextureRect:
 	r.position = (size - r.size) * 0.5
 	var m := ShaderMaterial.new()
 	m.shader = preload("res://shaders/city.gdshader")
-	m.set_shader_parameter("dark", load(PICTURE % [id, "_d.webp"]))
-	m.set_shader_parameter("whose", load(PICTURE % [id, "_w.webp"]))
-	m.set_shader_parameter("map", load(PICTURE % [id, "_z.png"]))
+	m.set_shader_parameter("dark", UI.fetch(PICTURE % [id, "_d.webp"]))
+	m.set_shader_parameter("whose", UI.fetch(PICTURE % [id, "_w.webp"]))
+	var map: Texture2D = UI.fetch(PICTURE % [id, "_z.png"])
+	m.set_shader_parameter("map", map)
 	var still: bool = Game.settings.get("photosensitive", false)
 	m.set_shader_parameter("alive", 0.0 if still else 1.0)
 	r.material = m
@@ -84,13 +94,13 @@ func _picture(id: String) -> TextureRect:
 		return r
 	var about: Dictionary = _places.views.get(id, {})
 	if ResourceLoader.exists(PICTURE % [id, "_s.png"]):
-		var stir: Texture2D = load(PICTURE % [id, "_s.png"])
+		var stir: Texture2D = UI.fetch(PICTURE % [id, "_s.png"])
 		m.set_shader_parameter("stir", stir)
 		m.set_shader_parameter("stir_kind", stir)
 		m.set_shader_parameter("stirs", 1.0)
 	if about.has("wheel") and ResourceLoader.exists(PICTURE % [id, "_p.webp"]):
 		var w: Dictionary = about.wheel
-		m.set_shader_parameter("wheel", load(PICTURE % [id, "_p.webp"]))
+		m.set_shader_parameter("wheel", UI.fetch(PICTURE % [id, "_p.webp"]))
 		m.set_shader_parameter("wheel_box", Vector4(w.box[0], w.box[1], w.box[2], w.box[3]))
 		m.set_shader_parameter("wheel_cell", Vector4(w.cell[0], w.cell[1], w.cells[0], w.cells[1]))
 		r.set_meta("wheel", float(w.cells[1]))
@@ -99,7 +109,7 @@ func _picture(id: String) -> TextureRect:
 		r.set_meta("disc", true)
 	var life := Life.new()   # (over the picture, and moving with it)
 	life.level = func(who: String) -> float: return float(_on.get(who, 1.0))
-	life.setup(_places, about, r.size, load(PICTURE % [id, "_z.png"]), 0.4 if Game.mobile() or Game.battery_saver() else 1.0)
+	life.setup(_places, about, r.size, map, 0.4 if Game.mobile() or Game.battery_saver() else 1.0)
 	r.add_child(life)
 	return r
 

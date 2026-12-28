@@ -1,5 +1,14 @@
 [
     {
+        "version": "0.9.223",
+        "notes": [
+            "Screens open faster. The Card Library used to freeze for up to a second the first time, and Story Mode and the battle modes for half a second every time.",
+            "The game uses about half the memory it did after a look round the menus, and no longer grows with every card you've seen. That helps most on phones and on laptops without a graphics card of their own.",
+            "Long lists of cards scroll more smoothly: only the cards you're looking at are kept ready.",
+            "Your deck's cards are read before the match starts, not as each one is drawn."
+        ]
+    },
+    {
         "version": "0.9.222",
         "notes": [
             "You stay logged in for as long as you keep playing. Before, everybody had to type their password again every seven days.",

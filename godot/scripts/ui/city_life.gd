@@ -60,7 +60,7 @@ func setup(live: Dictionary, view: Dictionary, on: Vector2, map: Texture2D, much
 	var movers: Dictionary = live.get("movers", {})
 	if movers.is_empty() or not ResourceLoader.exists(LOOKS):
 		return
-	_sheet = load(LOOKS)
+	_sheet = UI.fetch(LOOKS)
 	var small := _sheet.get_size() / Vector2(movers.sheet[0], movers.sheet[1])   # (phones have it smaller)
 	for f in movers.frames:
 		_region.append(Rect2(Vector2(f[0], f[1]) * small, Vector2(f[2], f[3]) * small))

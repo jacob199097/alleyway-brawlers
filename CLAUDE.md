@@ -158,7 +158,10 @@
 - The attack forecast (`duel/forecast.gd`, its tags `forecast_tag.gd`): what an attack would do, worked out apart from the rules, so change it with
   `duel_state.gd`'s attack code; `tests/forecast_test.gd` plays every sure one out.
 - Shaders and sounds are readied at start-up, so nothing hitches mid-match: a new 2D shader goes in `ui/warm_up.gd`'s `SHADERS`, a duel sound in
-  `duel.gd SOUNDS`. Slow frames: `tests/screens_tour.tscn -- <folder> <server> --hitches`. Delays that touch a node: `UI.later(node, seconds, callable)`.
+  `duel.gd SOUNDS`. Slow frames: `tests/screens_tour.tscn -- <folder> <server> --hitches`. What's in memory and how long each screen takes to
+  open: `--round-menus` (`--pictures`: what's kept), `--soak=<secs> --memory` for matches. Pictures aren't kept for good: `UI.tex` lets go of the rooms and arenas used longest ago (`KEEP_MB`), `CardDB.art` of
+  cards (`KEPT`), and a card tile in a scroll box has its picture only while it's near the view (`ui/tile_watch.gd`; `tests/hover_test.tscn`). A screen's room
+  starts loading as the wipe begins (`Game.go`, `Game.ROOMS`, `UI.prefetch_room`); take a prefetched file with `UI.fetch`, never `load`. Delays that touch a node: `UI.later(node, seconds, callable)`.
   The tour also prints "FIT" for words out of their box, over others or off the screen (`tests/fit_check.gd`; `--tight`: the longest names). `tests/scripts_compile.tscn` compiles
   every script and shader. Where a card's face is (`comic.json` `faces`, for new characters: `tools/live_art/find_faces.py`) frames it on comic pages, entrances and Play of the Match.
 - Crowd Hype (the D to S meter in 1v1): one count kept by both sides, `godot/scripts/duel/hype_count.gd` and `backend/economy/hype.js` (change them

@@ -11,7 +11,7 @@ config_version=5
 [application]
 
 config/name="Alleyway Brawlers"
-config/version="0.9.222"
+config/version="0.9.223"
 config/description="Godot desktop client: menus and duel (see godot/README.md)."
 run/main_scene="res://scenes/boot.tscn"
 boot_splash/bg_color=Color(0.02, 0.02, 0.05, 1)
@@ -24,6 +24,7 @@ config/features=PackedStringArray("4.7", "GL Compatibility")
 [debug]
 
 settings/gdscript/always_track_call_stacks=true
+file_logging/enable_file_logging.mobile=true
 
 [autoload]
 

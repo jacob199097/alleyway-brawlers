@@ -482,6 +482,7 @@ def patch(s, q):
 patch.floats = True
 
 
+@airy
 def big_web(s, q):
     m = S("snow", "c8ccd8")
     k, n = s.r.uniform(0.55, 1.05), 11
@@ -514,6 +515,7 @@ def spider_down(s, q):
     spider(s, q, s.r.uniform(0.8, 1.5))
 
 
+@airy
 def bats(s, a, b, sag):
     """Cut out of black paper, on a string."""
     at = lambda t: a.lerp(b, t) - Vector((0, 0, sag * 4 * t * (1 - t)))      # noqa: E731

@@ -8,7 +8,11 @@ const CONTENT_DIR := "user://content"
 const MOBILE_ART_HEIGHT := 1024   # card art on a phone (tools/build_android.mjs makes the APK's this size)
 
 static var _cards: Dictionary = {}
-static var _art: Dictionary = {}
+static var _art: Dictionary = {}      # card id -> its picture: the ones asked for last (art); about 2 MB each on a PC, 4 on a phone (its build has them as .webp, which only the file is small in)
+static var _about: Dictionary = {}    # card id -> a weak reference to it, for one that's let go here but still shown somewhere
+static var _coming: Dictionary = {}   # the ones being read in the background (ready)
+const KEPT := 120
+const KEPT_PHONE := 70
 
 
 static func all() -> Dictionary:
@@ -58,6 +62,7 @@ static func clan(id: String) -> Dictionary:
 static func reload() -> void:
 	_cards = {}
 	_art = {}
+	_about = {}
 	_backs = {}
 
 
@@ -151,9 +156,55 @@ static func art_for(c: Dictionary, id := "") -> Texture2D:
 	return art(id)
 
 
+## A card's picture, kept at hand for the next time. Only the ones asked for last are (a look through the
+## whole Card Library held on to all of them, close to a gigabyte): the others go once nothing shows them.
 static func art(id: String) -> Texture2D:
 	if _art.has(id):
-		return _art[id]
+		var had: Texture2D = _art[id]
+		_art.erase(id)   # (to the end: the most recently used)
+		_art[id] = had
+		return had
+	var tex: Texture2D = null
+	if _about.has(id):
+		tex = (_about[id] as WeakRef).get_ref()
+	if tex == null:
+		tex = _read(id)
+	_art[id] = tex
+	if tex:
+		_about[id] = weakref(tex)
+	while _art.size() > (KEPT_PHONE if OS.has_feature("mobile") else KEPT):
+		_art.erase(_art.keys()[0])
+	return tex
+
+
+## Has a card's picture read in the background: true once art() needn't wait for it.
+static func ready(id: String) -> bool:
+	for other in _coming.keys():   # (each is taken in once it's there, wanted still or not)
+		if ResourceLoader.load_threaded_get_status("res://assets/cards/%s.png" % other) != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			_coming.erase(other)
+			art(other)
+	if _coming.has(id):
+		return false
+	var path := "res://assets/cards/%s.png" % id
+	if _art.has(id) or (_about.has(id) and (_about[id] as WeakRef).get_ref() != null) or ResourceLoader.has_cached(path) \
+			or FileAccess.file_exists(CONTENT_DIR + "/cards/%s.png" % id) or not ResourceLoader.exists(path):
+		return true
+	if ResourceLoader.load_threaded_request(path) != OK:
+		return true
+	_coming[id] = true
+	return false
+
+
+## The same for a deck's cards ([{id}] or [{art_url}]) as a match is about to start: none has to be read as it's drawn.
+static func bring(cards: Array) -> void:
+	for c in cards:
+		if c is Dictionary:
+			var id := str(c.get("art_url", c.get("id", "")))
+			if id != "":
+				ready(id)
+
+
+static func _read(id: String) -> Texture2D:
 	var tex: Texture2D = null
 	var downloaded := CONTENT_DIR + "/cards/%s.png" % id
 	if FileAccess.file_exists(downloaded):
@@ -165,8 +216,11 @@ static func art(id: String) -> Texture2D:
 			tex = ImageTexture.create_from_image(img)
 	if tex == null:
 		var path := "res://assets/cards/%s.png" % id
-		tex = load(path) if ResourceLoader.exists(path) else null
-	_art[id] = tex
+		if ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+			_coming.erase(id)
+			tex = ResourceLoader.load_threaded_get(path)
+		if tex == null:
+			tex = load(path) if ResourceLoader.exists(path) else null
 	return tex
 
 

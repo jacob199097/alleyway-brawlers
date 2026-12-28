@@ -1325,6 +1325,63 @@ func _hitches() -> void:
 		print("MATCH %d: %d frames, %d slow, %.0f s, turn %d" % [round + 1, frames, slow, (Time.get_ticks_msec() - start) / 1000.0, scr.duel.turn if is_instance_valid(scr) else 0])
 
 
+## What's in memory, back on the main menu: it should settle after a time or two round, not grow.
+func _memory(what: String) -> void:
+	Game.go("main_menu")
+	await get_tree().create_timer(3.0, true, false, true).timeout
+	var mb := func(m: int) -> float: return Performance.get_monitor(m) / 1048576.0
+	print("MEMORY %-28s  own %5.0f MB  pictures %5.0f MB  shapes %4.0f MB  objects %6d  resources %5d  nodes %5d  orphans %4d" % [what,
+		mb.call(Performance.MEMORY_STATIC), mb.call(Performance.RENDER_TEXTURE_MEM_USED), mb.call(Performance.RENDER_BUFFER_MEM_USED),
+		int(Performance.get_monitor(Performance.OBJECT_COUNT)), int(Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT)),
+		int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)), int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))])
+	for id in Node.get_orphan_node_ids():   # (made, and neither shown nor let go)
+		var o: Node = instance_from_id(id)
+		if o.get_parent() == null:
+			var parts: Array = o.get_children().slice(0, 5).map(func(c): return c.get_class())
+			print("   ORPHAN %s '%s' %s %s %s %s %s" % [o.get_class(), o.name, (o.get_script() as Script).resource_path if o.get_script() else "", parts, str(o.get("text")).left(60) if "text" in o else "",
+				str(o.get_rect()) + str(o.custom_minimum_size) if o is Control else "", (o.texture.resource_path if o.texture else "no picture") if o is TextureRect else ""])
+	if "--pictures" in OS.get_cmdline_user_args():   # (which the game is holding on to, and the biggest)
+		var by := {}
+		var all: Array = []
+		for holder in [UI._tex, CardDB._art, CardDB._backs]:
+			for k in holder:
+				var t: Texture2D = holder[k]
+				if t == null:
+					continue
+				var bits: int = {Image.FORMAT_DXT1: 4, Image.FORMAT_DXT5: 8, Image.FORMAT_BPTC_RGBA: 8, Image.FORMAT_RGTC_RG: 8, Image.FORMAT_RGTC_R: 4, Image.FORMAT_RGB8: 24, Image.FORMAT_L8: 8, Image.FORMAT_LA8: 16}.get(RenderingServer.texture_get_format(t.get_rid()), 32)
+				var size := t.get_width() * t.get_height() * bits / 8.0 / 1048576.0
+				var kind := "cards" if holder == CardDB._art else ("backs" if holder == CardDB._backs else str(k).get_base_dir().trim_prefix("res://assets"))
+				by[kind] = by.get(kind, Vector2()) + Vector2(1, size)
+				all.append([size, "%6.1f MB (+ a third with smaller copies)  %dx%d  format %d  %s" % [size, t.get_width(), t.get_height(), RenderingServer.texture_get_format(t.get_rid()), k]])
+		for k in by:
+			print("   %-30s %4d  %6.0f MB" % [k, int(by[k].x), by[k].y])
+		all.sort_custom(func(a, b): return a[0] > b[0])
+		for t in all.slice(0, 60):
+			print("     ", t[1])
+
+
+## Round and round the menus: each screen in turn, what's in memory after it (--memory; then --soak=<secs> for matches).
+func _round_menus(times: int) -> void:
+	await _memory("at first")
+	for i in times:
+		for id in _arg("--only=", "").split(",") if _arg("--only=", "") != "" else ["card_library", "deck_builder", "shop", "auction_house", "profile", "achievements", "leaderboard", "social", "mailbox", "crew", "territory", "story", "fight_mode"]:
+			Game.go(id)
+			var was := Time.get_ticks_usec()
+			var until := was + 3500000
+			var worst := 0.0        # (the longest the picture stood still on the way in)
+			var held := 0.0         # (... and all of it that was over a 30th of a second)
+			var frames := 0
+			while was < until:
+				await get_tree().process_frame
+				var ms := (Time.get_ticks_usec() - was) / 1000.0
+				was = Time.get_ticks_usec()
+				worst = maxf(worst, ms)
+				held += ms if ms > 33.4 else 0.0
+				frames += 1
+			print("OPENING %d %-14s  longest frame %4.0f ms, slow ones together %4.0f ms, %d frames" % [i + 1, id, worst, held, frames])
+			await _memory("%d %s" % [i + 1, id])
+
+
 ## Matches one after another until the time's up; one that stops moving is said so.
 func _soak(secs: float, first: int) -> void:
 	seed(first * 7919 + 1)
@@ -1366,6 +1423,8 @@ func _soak(secs: float, first: int) -> void:
 				break
 		print("SOAK: %s in %s, turn %d, winner '%s', %.0f s" % [clan, arena, turn, scr.duel.winner if is_instance_valid(scr) else "?", (Time.get_ticks_msec() - began) / 1000.0])
 		await get_tree().create_timer(1.0, true, false, true).timeout
+		if "--memory" in OS.get_cmdline_user_args():
+			await _memory("%s in %s" % [clan, arena])
 
 
 ## A first match with the coach's tips on (a picture of each), then what goes with them.
@@ -1682,6 +1741,10 @@ func _run() -> void:
 		await _hitches()
 		get_tree().quit()
 		return
+	if "--round-menus" in OS.get_cmdline_user_args():   # (what's in memory after each screen, three times round)
+		await _round_menus(int(_arg("--rounds=", "3")))
+		get_tree().quit()
+		return
 	if "--forecast" in OS.get_cmdline_user_args():   # (what an attack would do, on its targets)
 		await _forecasts()
 		get_tree().quit()
@@ -1705,6 +1768,20 @@ func _run() -> void:
 					_screen()._show_detail(_screen()._tiles[id].card)
 					break
 				await _shot("lib_%s_%s" % [look if look != "" else "cards", show], 1.0)
+		_screen()._look = ""
+		_screen()._show = "all"
+		_screen()._render()
+		await _shot("lib_scroll_0", 0.5)
+		var bar: ScrollContainer = _screen()._grid.get_parent().get_parent()
+		for i in 12:   # (scrolled as a wheel does, and what it looks like on the way)
+			bar.scroll_vertical += 240
+			await get_tree().create_timer(0.05).timeout
+			if i == 5:
+				await _shot("lib_scroll_1", 0.0)
+		await _shot("lib_scroll_2", 0.0)
+		bar.scroll_vertical = 7000   # (the bar dragged a long way: at once, and a moment after)
+		await _shot("lib_scroll_3", 0.02)
+		await _shot("lib_scroll_4", 0.25)
 		Game.animated = {}
 		_screen()._look = "anim"
 		_screen()._show = "owned"
