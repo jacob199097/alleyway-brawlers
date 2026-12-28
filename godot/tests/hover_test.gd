@@ -14,6 +14,8 @@ func _ok(what: String, right: bool) -> void:
 	print("ok   " if right else "FAIL ", what)
 	if not right:
 		_bad += 1
+		if OS.has_environment("GITHUB_ACTIONS"):   # (where the run's own page shows it)
+			print("::error title=Card Library::", what)
 
 
 func _tile(col: int, row: int) -> Control:
@@ -65,6 +67,16 @@ func _dressed() -> Array:
 	return [bare, far, all]
 
 
+## The same once the pictures have had their time: a real one, up to 15 seconds of it. They're read in the background, and
+## with --fixed-fps the game's own second is over in a few hundredths: too few for a slow disk (GitHub's).
+func _settled() -> Array:
+	await _rest(0.4)
+	var began := Time.get_ticks_msec()
+	while _dressed()[0] > 0 and Time.get_ticks_msec() - began < 15000:
+		await get_tree().process_frame
+	return _dressed()
+
+
 func _ready() -> void:
 	Game.offline = true
 	_in = SubViewport.new()
@@ -107,24 +119,21 @@ func _ready() -> void:
 	# Only what's in view, or nearly, has its picture: through all of it and back, in jumps and in one go
 	var scroll: ScrollContainer = _lib._grid.get_parent().get_parent()
 	var end := int(scroll.get_v_scroll_bar().max_value - scroll.size.y)
-	var got := _dressed()
+	var got := await _settled()
 	_ok("the cards in view have their pictures (%d of %d have)" % [got[2], _lib._grid.get_child_count()], got[0] == 0 and got[2] < 150 and end > 3000)
 	for part in [0.3, 0.32, 0.8, 1.0, 0.0]:
 		scroll.scroll_vertical = int(end * part)
-		await _rest(0.9)
-		got = _dressed()
+		got = await _settled()
 		_ok("... and at %d%% of the way down (%d without, %d far off with, %d in all)" % [part * 100, got[0], got[1], got[2]], got[0] == 0 and got[1] == 0 and got[2] < 150)
 	for i in 40:   # (flicked through: none left behind when it stops)
 		scroll.scroll_vertical = int(end * i / 39.0)
 		await get_tree().process_frame
-	await _rest(1.2)
-	got = _dressed()
+	got = await _settled()
 	_ok("... and after a flick to the end", got[0] == 0 and got[1] == 0)
 	_ok("no more pictures are kept than there's room for (%d)" % CardDB._art.size(), CardDB._art.size() <= CardDB.KEPT)
 	_lib._query = "the"
 	_lib._render()
-	await _rest(1.2)
-	got = _dressed()
+	got = await _settled()
 	_ok("... and once a search has changed what's there", got[0] == 0 and got[2] > 0)
 	print("hover: all good" if _bad == 0 else "%d wrong" % _bad)
 	get_tree().quit(0 if _bad == 0 else 1)
