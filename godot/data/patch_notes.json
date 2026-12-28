@@ -1,5 +1,13 @@
 [
     {
+        "version": "0.9.224",
+        "notes": [
+            "A card keeps its cover in the Gutter. A leader knocked out in its cover went back to its everyday picture there.",
+            "Covers and veteran borders now show everywhere else a match shows a card too: looking through a Gutter or your Hideout, choosing a card, your opening hand's redraw, an ability's announcement and the Play of the Match.",
+            "Pointing at the top of a Gutter shows that card as its owner has it, no longer sometimes in another card's look."
+        ]
+    },
+    {
         "version": "0.9.223",
         "notes": [
             "Screens open faster. The Card Library used to freeze for up to a second the first time, and Story Mode and the battle modes for half a second every time.",

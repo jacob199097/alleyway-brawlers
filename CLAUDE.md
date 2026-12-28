@@ -179,7 +179,8 @@
 - Variant covers (a card's picture printed another way: a comic book, noir, stained glass...): styles, prices and which mastery level gives one in
   `godot/data/variants.json`, read by both sides; `backend/economy/variants.js` (bought for Contraband, or a free cover from a mastery level or an achievement's
   `reward.cover`), the printing `card_cover.gdshaderinc`, the look `ui/cover_look.gd`, choosing one `ui/cover_picker.gd` (the Card Library). A new style: its
-  line in the data and its look in the shader (`face`: true when it needs to know where the card's face is); every card has it at once; pictures: `tests/cover_preview.tscn`. In a match both players see them (the profiles' `covers`).
+  line in the data and its look in the shader (`face`: true when it needs to know where the card's face is); every card has it at once; pictures: `tests/cover_preview.tscn`. In a match both players see them (the profiles' `covers`);
+  a card that's only a picture there (a Gutter's top, cards to choose from) is dressed by `duel.gd _look_of` / `_dress`, never drawn bare (`tests/looks_test.tscn`).
   A Striver's cover is its whole line's: got, worn, sold and priced (by the rarest level) as one (`variants.js coverable`'s `line`, `cover_picker.gd line_of`).
   A bought cover can be sold with a copy of its card in the auction house (`auctions.cover`): the buyer gets it, the seller hasn't it any more (they can
   get it again); one that's only earned (`buy`: false) can't.

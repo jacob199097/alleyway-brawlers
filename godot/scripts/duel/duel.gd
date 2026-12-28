@@ -167,7 +167,7 @@ const PHASE_NAMES := {"deployment": "DEPLOYMENT", "brawl": "BRAWL", "regroup": "
 var ai_sides := ["opponent"]
 
 @onready var cards_layer: Node2D = $Cards
-var _pile_backs := {}       # "side:pile" (deck, hideout) -> the moving back on top of it (_update_pile_backs)
+var _pile_backs := {}       # "side:pile" -> what lies on top of it: a moving back (deck, hideout: _update_pile_backs), the Gutter's top card (_update_gutter_tops)
 var _pile_ink: Node2D       # their counts and names, drawn over them
 @onready var fx: Node2D = $FX
 @onready var camera: Camera2D = $Camera
@@ -1939,6 +1939,7 @@ func _process(delta: float) -> void:
 	_update_post()
 	_update_aim()
 	_update_pile_backs(delta)
+	_update_gutter_tops()
 	_update_tip(delta)
 	if _tutorial:
 		_tutorial.update()
@@ -2698,7 +2699,8 @@ func _draw_pile(side: String, pile: String) -> void:
 		return
 	var layers := mini(4, ceili(n / 8.0))
 	var back := _back_for(side)
-	for i in layers:
+	var topped: bool = pile == "gutter" and _pile_backs.has(side + ":gutter")   # (its top card lies on it: _update_gutter_tops)
+	for i in layers - int(topped):
 		var off := Vector2(-i * 2.0, -i * 3.0) * k
 		var r := Rect2(p - size / 2 + off, size)
 		var tex := back
@@ -2742,6 +2744,7 @@ func _update_pile_backs(delta: float) -> void:
 			r.visible = n > 0
 			r.position = pile_pos(side, pile) - size / 2 + Vector2(-(layers - 1) * 2.0, -(layers - 1) * 3.0) * k
 			r.size = size
+			r.modulate = PILE_OUT if _out.has(side) else Color.WHITE
 			var want: float = b.hover if r.visible and Rect2(r.position, size).has_point(m) else b.idle
 			b.speed = lerpf(b.speed, want, 1.0 - exp(-4.0 * delta))
 			b.angle = fmod(b.angle + b.speed * delta, TAU)
@@ -2751,14 +2754,88 @@ func _update_pile_backs(delta: float) -> void:
 		_pile_ink.queue_redraw()
 
 
+const PILE_OUT := Color(0.29, 0.29, 0.32)   # (FFA: a player who's out has their board darkened, and what lies on their piles with it)
+
+
+## The last card in a Gutter lies on top of it as its owner has it: in its cover, with its veteran's border.
+func _update_gutter_tops() -> void:
+	for side in _sides:
+		var key: String = side + ":gutter"
+		var n: int = counts.get(side, {}).get("gutter", 0)
+		var id := str(counts.get(side, {}).get("gutter_top", ""))
+		if n <= 0 or id == "":
+			if _pile_backs.has(key):
+				_pile_backs[key].rect.visible = false
+			continue
+		if not _pile_backs.has(key):
+			_pile_backs[key] = _new_pile_rect(side)
+			_pile_backs[key].top = ""
+			queue_redraw()
+		var b: Dictionary = _pile_backs[key]
+		var r: TextureRect = b.rect
+		var k := _sc(side) * _depth(pile_pos(side, "gutter"))
+		var layers := mini(4, ceili(n / 8.0))
+		r.visible = true
+		r.size = CARD * k
+		r.position = pile_pos(side, "gutter") - r.size / 2 + Vector2(-(layers - 1) * 2.0, -(layers - 1) * 3.0) * k
+		r.modulate = PILE_OUT if _out.has(side) else Color.WHITE
+		var c := _gutter_top(side)
+		var look := _look_of(c, side)
+		var top := "%s %s" % [id, look]
+		if top != b.top:
+			b.top = top
+			r.texture = CardDB.art_for(c)
+			_dress(r, c, look, r.size)
+
+
+## The card on top of a Gutter, as the board shows it (its rules may be a few moves ahead).
+func _gutter_top(side: String) -> Dictionary:
+	var id := str(counts.get(side, {}).get("gutter_top", ""))
+	var pile: Array = duel.sides.get(side, {}).get("gutter", []) if duel != null else []
+	for i in range(pile.size() - 1, -1, -1):
+		if pile[i] is Dictionary and str(pile[i].get("id", "")) == id:
+			return pile[i]
+	return CardDB.get_card(id)
+
+
+## How a card looks in its owner's hands: {cover, vet, anim}. One that has been on the table is known by its uid (it stays its
+## owner's, whoever has it now); any other goes by what the profile of the side it's on says.
+func _look_of(c: Dictionary, side := "") -> Dictionary:
+	if c.get("look") is Dictionary:
+		return c.look
+	var uid := int(c.uid) if c.get("uid") is int or c.get("uid") is float else -1
+	if CardView.cover_uids.has(uid):
+		return {"cover": CardView.cover_uids[uid], "vet": int(CardView.vet_uids.get(uid, 0)), "anim": bool(CardView.anim_uids.get(uid, false))}
+	var id := str(c.get("id", ""))
+	if id == "" or c.get("token", false):
+		return {"cover": "", "vet": 0, "anim": false}
+	return {"cover": str(_covers.get(side, {}).get(id, "")), "vet": int(_vets.get(side, {}).get(id, 0)), "anim": _anims.get(side, {}).has(id)}
+
+
+## Puts that look on a card that's only a picture (a Gutter's top card, the cards to choose from), size as it's drawn. It lies still.
+func _dress(on: CanvasItem, c: Dictionary, look: Dictionary, size: Vector2) -> void:
+	if not on.material is ShaderMaterial:
+		on.material = UI.card_material(size)
+	UI.cover_fx(on.material, str(look.cover), c)
+	UI.veteran_fx(on.material, int(look.vet), c)
+
+
 func _new_pile_back(side: String, style: String) -> Dictionary:
+	var b := _new_pile_rect(side)
+	var speeds: Array = CardView.BACK_SPEEDS[style]
+	b.mat.set_shader_parameter(style, 1.0)
+	b.rect.texture = _back_for(side)
+	return b.merged({"angle": randf() * TAU, "speed": speeds[0], "idle": speeds[0], "hover": speeds[1]})
+
+
+## What lies on top of a pile: under the cards, over the board, with the pile's count and name over it.
+func _new_pile_rect(side: String) -> Dictionary:
 	var r := TextureRect.new()
-	r.texture = _back_for(side)
 	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	r.stretch_mode = TextureRect.STRETCH_SCALE
 	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	r.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	var mat := UI.card_material(CARD * _sc(side))
-	mat.set_shader_parameter(style, 1.0)
 	r.material = mat
 	add_child(r)
 	move_child(r, cards_layer.get_index())   # (under the cards, over the board)
@@ -2771,8 +2848,7 @@ func _new_pile_back(side: String, style: String) -> Dictionary:
 					_draw_pile_text(_pile_ink, part[0], part[1]))
 		add_child(_pile_ink)
 	move_child(_pile_ink, cards_layer.get_index())
-	var speeds: Array = CardView.BACK_SPEEDS[style]
-	return {"rect": r, "mat": mat, "angle": randf() * TAU, "speed": speeds[0], "idle": speeds[0], "hover": speeds[1]}
+	return {"rect": r, "mat": mat}
 
 
 ## A pile's count and name (on: the board, or the layer over the moving backs).
@@ -9187,7 +9263,12 @@ func _callout(c: Dictionary, text: String, side: String) -> void:
 	band.cap = 9.0
 	box.add_child(band)
 	if tex:
-		box.add_child(_art_slice(tex, Vector2(9.0, 2.0), Vector2(art_w, h - 4.0), lean * (h - 4.0) / h, 96.0))
+		var slice := _art_slice(tex, Vector2(9.0, 2.0), Vector2(art_w, h - 4.0), lean * (h - 4.0) / h, 96.0)
+		var look := _look_of(c, side)
+		if str(look.cover) != "":   # (in its cover)
+			_dress(slice, c, {"cover": look.cover, "vet": 0}, CARD)
+			slice.material.set_shader_parameter("margin", 0.0)   # (a cut-out, not the whole card: nothing round it)
+		box.add_child(slice)
 	# (each line starts on the plate's lean)
 	var at := func(y: float) -> Vector2: return Vector2(text_x + lean * (0.5 - y / h), y)
 	var kind := _label(15, col.lightened(0.35), true)
@@ -9555,9 +9636,10 @@ func _show_detail(c: Dictionary, live_stats := [], live_status := []) -> void:
 	var back: Texture2D = _back_for(str(c.back_side)) if c.has("back_side") else CardDB.back()
 	_ui.detail_art.texture = tex if tex else back
 	var dm: ShaderMaterial = _ui.detail_art.material
-	UI.rarity_fx(dm, int(c.get("rarity", 1)) if tex else 1, 0.37, c if tex and CardView.anim_uids.get(int(c.get("uid", -1)), false) else {})
-	UI.cover_fx(dm, str(CardView.cover_uids.get(int(c.get("uid", -1)), "")) if tex else "", c)
-	UI.veteran_fx(dm, int(CardView.vet_uids.get(int(c.get("uid", -1)), 0)) if tex else 0, c)   # (its metal, as on the field)
+	var look := _look_of(c)
+	UI.rarity_fx(dm, int(c.get("rarity", 1)) if tex else 1, 0.37, c if tex and look.anim else {})
+	UI.cover_fx(dm, look.cover if tex else "", c)
+	UI.veteran_fx(dm, look.vet if tex else 0, c)   # (its metal, as on the field)
 	# A clan back moves here too, like on the field (the Nebula galaxy turns, the Militia radar sweeps)
 	_detail_spin = CardDB.back_style(_back_clan(str(c.back_side))) if not tex and c.has("back_side") else ""
 	for style in CardDB.BACK_STYLES.values():
@@ -9605,9 +9687,10 @@ func _show_idle() -> void:
 	var side: String = _last_played.side
 	var tex := CardDB.art_for(c)
 	_ui.detail_art.texture = tex if tex else _back_for(side)
-	UI.rarity_fx(_ui.detail_art.material, int(c.get("rarity", 1)) if tex else 1, 0.37, c if tex and CardView.anim_uids.get(int(c.get("uid", -1)), false) else {})
-	UI.cover_fx(_ui.detail_art.material, str(CardView.cover_uids.get(int(c.get("uid", -1)), "")) if tex else "", c)
-	UI.veteran_fx(_ui.detail_art.material, int(CardView.vet_uids.get(int(c.get("uid", -1)), 0)) if tex else 0, c)
+	var look := _look_of(c, side)
+	UI.rarity_fx(_ui.detail_art.material, int(c.get("rarity", 1)) if tex else 1, 0.37, c if tex and look.anim else {})
+	UI.cover_fx(_ui.detail_art.material, look.cover if tex else "", c)
+	UI.veteran_fx(_ui.detail_art.material, look.vet if tex else 0, c)
 	_detail_spin = ""
 	for style in CardDB.BACK_STYLES.values():
 		_ui.detail_art.material.set_shader_parameter(style, 0.0)
@@ -10442,6 +10525,8 @@ func _show_choice(p: Dictionary) -> void:
 	var c: Dictionary = p.get("card", {})
 	art.texture = CardDB.art(str(c.get("art_url", c.get("id", "")))) if not c.is_empty() else null
 	art.visible = art.texture != null   # no art slot when the prompt is not about a card
+	if art.visible:
+		_dress(art, c, _look_of(c, "player"), art.custom_minimum_size)
 	row.add_child(art)
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 8)
@@ -10518,6 +10603,7 @@ func _show_mulligan(p: Dictionary) -> void:
 			continue
 		var b := TextureButton.new()
 		b.texture_normal = CardDB.art_for(c)
+		_dress(b, c, _look_of(c, "player"), size)
 		b.ignore_texture_size = true
 		b.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
 		b.custom_minimum_size = size
@@ -10630,13 +10716,15 @@ func _show_card_choice(p: Dictionary) -> void:
 		var c: Dictionary = o.card
 		var b := TextureButton.new()
 		b.texture_normal = CardDB.art(str(c.get("art_url", c.get("id", ""))))
+		var look := _look_of(c, "player")
+		_dress(b, c, look, size)
 		b.ignore_texture_size = true
 		b.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
 		b.custom_minimum_size = size
 		b.pivot_offset = size / 2
 		b.tooltip_text = str(o.get("label", ""))
 		b.mouse_entered.connect(func():
-			_show_detail(c)
+			_show_detail(c.merged({"look": look}))
 			Sfx.play("click", 1.4, -12.0)
 			b.create_tween().tween_property(b, "scale", Vector2.ONE * 1.08, 0.1))
 		b.mouse_exited.connect(func(): b.create_tween().tween_property(b, "scale", Vector2.ONE, 0.1))
@@ -11025,6 +11113,7 @@ func _update_hover() -> void:
 			var top: String = counts.get(side, {}).get("gutter_top", "")
 			if top != "":
 				var shown: Dictionary = CardDB.get_card(top).duplicate()
+				shown.look = _look_of(_gutter_top(side), side)
 				shown.note = UI.touch_words("Top of the Gutter · click to see every card in it")
 				if side == "player" and _gutter_glow:
 					shown.note = UI.touch_words("A Gutter ability is ready · click your Gutter to use it")
@@ -11630,14 +11719,22 @@ func _show_pile(side: String, pile: String) -> void:
 		col.add_child(none)
 	else:
 		var scroll := ScrollContainer.new()
-		scroll.custom_minimum_size = Vector2(6 * 132, minf(2.0, ceilf(cards.size() / 6.0)) * 183)
+		var gap_x := 14.0   # (room for a veteran's border, which stands out round its card)
+		var gap_y := 20.0
+		scroll.custom_minimum_size = Vector2(6 * (CARD.x + gap_x) + gap_x, minf(2.0, ceilf(cards.size() / 6.0)) * (CARD.y + gap_y) + gap_y)
 		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 		col.add_child(scroll)
 		var grid := GridContainer.new()
 		grid.columns = 6
-		grid.add_theme_constant_override("h_separation", 8)
-		grid.add_theme_constant_override("v_separation", 8)
-		scroll.add_child(grid)
+		grid.add_theme_constant_override("h_separation", int(gap_x))
+		grid.add_theme_constant_override("v_separation", int(gap_y))
+		var pad := MarginContainer.new()
+		for side_ in ["left", "right"]:
+			pad.add_theme_constant_override("margin_" + side_, int(gap_x))
+		for side_ in ["top", "bottom"]:
+			pad.add_theme_constant_override("margin_" + side_, int(gap_y))
+		pad.add_child(grid)
+		scroll.add_child(pad)
 		var ready: Array = _gutter_ready() if pile == "gutter" and side == "player" else []
 		if not ready.is_empty():   # (the cards that can act come first)
 			var first: Array = []
@@ -11645,7 +11742,7 @@ func _show_pile(side: String, pile: String) -> void:
 				if not first.has(r[0]):
 					first.append(r[0])
 			cards = first + cards.filter(func(c): return not first.has(c))
-			scroll.custom_minimum_size.y = minf(2.0, ceilf(cards.size() / 6.0)) * (183 + 44)
+			scroll.custom_minimum_size.y = minf(2.0, ceilf(cards.size() / 6.0)) * (CARD.y + gap_y + 40) + gap_y
 		for c in cards:
 			var cell := VBoxContainer.new()
 			cell.add_theme_constant_override("separation", 4)
@@ -11657,7 +11754,9 @@ func _show_pile(side: String, pile: String) -> void:
 			t.mouse_filter = Control.MOUSE_FILTER_PASS
 			t.tooltip_text = str(c.get("name", ""))
 			var card: Dictionary = c
-			t.mouse_entered.connect(func(): _show_detail(card))
+			var look := _look_of(c, side)
+			_dress(t, c, look, CARD)
+			t.mouse_entered.connect(func(): _show_detail(card.merged({"look": look})))
 			cell.add_child(t)
 			var mine := ready.filter(func(r): return r[0] == card)
 			for r in mine:   # this card's Gutter abilities, ready now

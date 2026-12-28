@@ -267,7 +267,7 @@ func set_card(c: Dictionary) -> void:
 	veteran = int(vets.get(str(c.get("id", "")), 0)) if not c.get("token", false) else 0
 	animated = not c.get("token", false) and anims.has(str(c.get("id", "")))
 	cover = str(covers.get(str(c.get("id", "")), "")) if not c.get("token", false) else ""
-	if uid >= 0:
+	if uid >= 0 and c.has("id"):   # (a card that isn't known yet says nothing of how it looks)
 		anim_uids[uid] = animated
 		cover_uids[uid] = cover
 		vet_uids[uid] = veteran

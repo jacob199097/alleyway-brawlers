@@ -305,7 +305,13 @@ func _scene_of(sheet: Node2D, col: Color) -> void:
 
 
 func _card(c: Dictionary, side: String) -> CardView:
-	var v := CardView.new().setup(c, side, true)
+	var v := CardView.new()
+	var id := str(c.get("id", ""))   # (as its owner has it: its cover, its veteran's border, its animated version)
+	var uid := int(c.get("uid", -1))
+	v.covers = {id: CardView.cover_uids.get(uid, "")}
+	v.vets = {id: CardView.vet_uids.get(uid, 0)}
+	v.anims = {id: true} if CardView.anim_uids.get(uid, false) else {}
+	v.setup(c, side, true)
 	v.set_process(false)   # (posed by hand here: no breathing, no arena light)
 	return v
 
