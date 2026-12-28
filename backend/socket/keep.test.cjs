@@ -88,10 +88,16 @@ const quiet = { log: () => {} };
         await until(() => last(ys, 'mp:start'));
         return { [x]: xs, [y]: ys };
     }
-    let svc = online();
-    let socks = await pair(svc, 'ann', 'ben');
-    let m = [...svc._matches.values()][0];
-    await play(m, socks, 'mp:action', 60);
+    let svc, socks, m;
+    for (let tries = 0; tries < 20; tries++) {   // (now and then one is over sooner than that: another, then)
+        svc = online();
+        paid.length = recorded.length = 0;
+        socks = await pair(svc, 'ann', 'ben');
+        m = [...svc._matches.values()][0];
+        await play(m, socks, 'mp:action', 60);
+        if (!m.over && !m.state.winner) break;
+        await wait(100);   // (what the one that's over pays comes in a moment later: not into the next one's count)
+    }
     const was = { turn: m.state.turn, kos: m.seats.player.kos, played: [...m.seats.player.played], hype: JSON.stringify(m.seats.player.hype), vet: JSON.stringify(m.seats.player.vet), n: m.record.actions.length };
     const db = fakePool();
     check(await keep.save(db, { online: svc }) === 1 && db.rows().length === 1, 'the server stops: the match is written down');
@@ -230,15 +236,20 @@ const quiet = { log: () => {} };
         if (names[out.option]) out.option = names[out.option];
         return out;
     };
-    let ffa = ffaService();
+    let ffa;
     const four = ['ann', 'ben', 'cat', 'dan'];
-    socks = Object.fromEntries(four.map(id => [id, join(ffa, id)]));
-    for (const id of four) await socks[id].handlers['ffa:queue']();
-    for (const id of four) socks[id].handlers['ffa:ready']({ ready: true });
-    await until(() => ffa._matches.size);
-    m = [...ffa._matches.values()][0];
-    paid.length = 0;
-    await play(m, socks, 'ffa:action', 40, inTheirNames);
+    for (let tries = 0; tries < 20; tries++) {
+        ffa = ffaService();
+        socks = Object.fromEntries(four.map(id => [id, join(ffa, id)]));
+        for (const id of four) await socks[id].handlers['ffa:queue']();
+        for (const id of four) socks[id].handlers['ffa:ready']({ ready: true });
+        await until(() => ffa._matches.size);
+        m = [...ffa._matches.values()][0];
+        paid.length = 0;
+        await play(m, socks, 'ffa:action', 40, inTheirNames);
+        if (!m.over && !paid.some(p => p.playerId === 'dan') && paid.length < 2) break;   // (nobody's won it yet, and it isn't one player short of it)
+        await wait(100);
+    }
     socks.dan.handlers['ffa:concede']({ matchId: m.id });
     await until(() => last(socks.dan, 'ffa:out'));
     await keep.save(db, { ffa });
@@ -257,12 +268,7 @@ const quiet = { log: () => {} };
     check(paid.map(p => p.playerId).sort().join() === 'ann,ben,cat,dan', 'everyone is paid once');
 
     // ── 6. Turf Defense ──
-    let coop = coopService();
-    socks = { ann: join(coop, 'ann'), ben: join(coop, 'ben') };
-    await socks.ann.handlers['coop:queue']({ boss: 'archon', level: 1 });
-    await socks.ben.handlers['coop:queue']({ boss: 'archon', level: 1 });
-    await until(() => coop._matches.size);
-    m = [...coop._matches.values()][0];
+    let coop;
     const { namesFor: coopNames } = require('./coopMatch');
     const inCoopNames = (act, match, seat) => {
         const names = coopNames(seat), out = { ...act };
@@ -270,8 +276,17 @@ const quiet = { log: () => {} };
         if (names[out.option]) out.option = names[out.option];
         return out;
     };
-    await play(m, socks, 'coop:action', 40, inCoopNames);
-    await until(() => m.over || !m.seats[toAct(m.state)].bot);
+    for (let tries = 0; tries < 20; tries++) {
+        coop = coopService();
+        socks = { ann: join(coop, 'ann'), ben: join(coop, 'ben') };
+        await socks.ann.handlers['coop:queue']({ boss: 'archon', level: 1 });
+        await socks.ben.handlers['coop:queue']({ boss: 'archon', level: 1 });
+        await until(() => coop._matches.size);
+        m = [...coop._matches.values()][0];
+        await play(m, socks, 'coop:action', 40, inCoopNames);
+        await until(() => m.over || !m.seats[toAct(m.state)].bot);
+        if (!m.over) break;
+    }
     paid.length = 0;
     await keep.save(db, { coop });
     coop = coopService({ turnSecs: 0.03, awaySecs: 0.03 });   // (whoever doesn't move is soon out)
