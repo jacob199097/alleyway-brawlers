@@ -41,6 +41,19 @@ when it ships, or delete it if it's dropped.
 - [x] **Ranked seasons.** Season 0 runs until launch: rewards by the highest rank reached, a prize
   card for Kingpin and Legend, every rank dropping two when a new season starts (`backend/economy/seasons.js`,
   `godot/scripts/ui/seasons.gd`). The seasonal news emails went out with 0.9.153 (under Accounts & email).
+- [ ] **A seventh clan: The Capes (superheroes).** Agreed 2026-12-28, for the first big season after launch, once
+  the six clans have their 100 cards. Every clan so far is crooks, raiders or monsters, so heroes stand out, and they suit the
+  comic-book look. Street vigilantes, not shiny ones: home-made costumes, bruises, day jobs. "The Capes" is what the
+  other gangs call them.
+  - **SECRET IDENTITY** (new rule, both engines): a hero is played face-down as an ordinary civilian, and suits up when it's
+    attacked or when its player chooses, which sets off its effect. Today only Hustles and Ambushes can be set face-down.
+  - **TEAM-UP** (new rule, both engines): a hero and their sidekick are stronger next to each other.
+  - **Strivers:** the civilian, then the home-made costume, then the full hero. One line is a hero who goes bad by level 3.
+  - **Villains** are their campaign's foes and their Turf Defense boss, not a clan of their own.
+  - **Colour:** electric blue and white (no clan has blue).
+  - Every character our own: nothing close to Marvel's or DC's.
+  - What a clan needs besides its cards: a starter deck, pack and card back, a Turf Defense boss, a Story campaign, an arena with
+    its turf district, its knockout, entrance and veteran look, and CPU decks.
 
 ## Accounts & email
 
