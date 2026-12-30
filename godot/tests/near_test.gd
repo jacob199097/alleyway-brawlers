@@ -137,6 +137,7 @@ func _whole_match(n: int) -> void:
 	var from := 0
 	var bad := 0
 	var last := {}       # pid -> the last view they were sent
+	var gone := 0        # how many were out before the last move (whoever goes out with it hears the end instead)
 	for i in 6000:
 		for k in range(from, _said.size()):
 			var msg: Array = _said[k]
@@ -153,6 +154,7 @@ func _whole_match(n: int) -> void:
 		var a := DuelAI.choose(m.duel, seat, "normal")
 		var mine := View.rename(a, View.names_for(m.duel.seats, seat)) as Dictionary
 		var was: int = _said.size()
+		gone = m.duel.sides.values().filter(func(s): return int(s.get("out", 0)) > 0).size()
 		m.handle(pid, m._msg("action"), {"matchId": m.id, "action": Net.normalize(JSON.parse_string(JSON.stringify(mine)))})
 		if _said.slice(was).any(func(x): return x[1].ends_with(":error")):
 			bad += 1
@@ -170,7 +172,7 @@ func _whole_match(n: int) -> void:
 		var places: Array = overs.map(func(x): return x[2].place)
 		places.sort()
 		_ok("everyone has their own place: %s" % [places], places == range(1, n + 1))
-		_ok("those who go out hear it at once", _said.filter(func(x): return x[1] == "ffa:out").size() == n - 2 or n == 2)
+		_ok("those who go out hear it at once", _said.filter(func(x): return x[1] == "ffa:out").size() == gone)
 	_ok("no rewards", overs.all(func(x): return x[2].rewards == null))
 	print("  %d players: over on turn %d, %d messages" % [n, m.duel.turn, _said.size()])
 

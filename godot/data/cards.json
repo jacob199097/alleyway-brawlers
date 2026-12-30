@@ -17724,5 +17724,407 @@
    "partsColor": "#d4a8ff"
   },
   "forge": "forge2"
+ },
+ "card_unde_071": {
+  "id": "card_unde_071",
+  "name": "Stitch, the Patchwork Boxer",
+  "clan": "underworld",
+  "cardType": "gang_member",
+  "authority": 1,
+  "tributeCost": 0,
+  "rarity": 1,
+  "clanTag": "underworld",
+  "effectKey": "",
+  "art_url": "card_unde_071",
+  "code": "UNDE-071",
+  "flavourText": "Go on, then. Hit me. Everyone else has.",
+  "effectText": "When this card is attacked: PROMOTE this card.",
+  "effects": [
+   {
+    "when": "defend",
+    "do": "promote"
+   }
+  ],
+  "clanName": "Underworld",
+  "clanColor": "#4f1c5e",
+  "attack": 500,
+  "defense": 800,
+  "level": 1,
+  "subtype": "striver",
+  "promotesTo": "card_unde_072",
+  "artFx": {
+   "kind": "neon",
+   "amp": 1,
+   "speed": 0.7,
+   "tint": "#ff5a4a",
+   "parts": "motes",
+   "partsAmt": 0.4,
+   "partsColor": "#b46bff"
+  },
+  "forge": "forge2"
+ },
+ "card_unde_072": {
+  "id": "card_unde_072",
+  "name": "Stitch, the Patchwork Boxer",
+  "clan": "underworld",
+  "cardType": "gang_member",
+  "authority": 4,
+  "tributeCost": 0,
+  "rarity": 1,
+  "clanTag": "underworld",
+  "effectKey": "",
+  "art_url": "card_unde_072",
+  "code": "UNDE-072",
+  "flavourText": "They keep knocking bits off me. I keep better bits.",
+  "effectText": "When this card is attacked: It gains +300 ATK and +300 DEF for this Brawl.\nWhen this card KOs a character: PROMOTE this card.",
+  "effects": [
+   {
+    "when": "defend",
+    "do": "buff",
+    "target": "self",
+    "atk": 300,
+    "def": 300
+   },
+   {
+    "when": "ko",
+    "do": "promote"
+   }
+  ],
+  "clanName": "Underworld",
+  "clanColor": "#4f1c5e",
+  "attack": 1600,
+  "defense": 1700,
+  "level": 2,
+  "subtype": "striver",
+  "promotesTo": "card_unde_073",
+  "artFx": {
+   "kind": "energy",
+   "amp": 1.35,
+   "speed": 1,
+   "tint": "#b46bff",
+   "parts": "embers",
+   "partsAmt": 0.5,
+   "partsColor": "#b46bff"
+  },
+  "forge": "forge2"
+ },
+ "card_unde_073": {
+  "id": "card_unde_073",
+  "name": "Stitch, the Patchwork Boxer",
+  "clan": "underworld",
+  "cardType": "gang_member",
+  "authority": 7,
+  "tributeCost": 0,
+  "rarity": 1,
+  "clanTag": "underworld",
+  "effectKey": "",
+  "art_url": "card_unde_073",
+  "code": "UNDE-073",
+  "flavourText": "Four hands. No waiting.",
+  "effectText": "This card can attack twice each turn.",
+  "effects": [
+   {
+    "when": "passive",
+    "do": "double_attack"
+   }
+  ],
+  "clanName": "Underworld",
+  "clanColor": "#4f1c5e",
+  "attack": 2600,
+  "defense": 2600,
+  "level": 3,
+  "subtype": "striver",
+  "promotesTo": null,
+  "artFx": {
+   "kind": "storm",
+   "amp": 1.35,
+   "speed": 1,
+   "tint": "#b46bff",
+   "parts": "rain",
+   "partsAmt": 0.6,
+   "partsColor": "#a8a0c8"
+  },
+  "forge": "forge2"
+ },
+ "card_unde_085": {
+  "id": "card_unde_085",
+  "name": "Old Ivory, the Piano Man",
+  "clan": "underworld",
+  "cardType": "gang_member",
+  "authority": 2,
+  "tributeCost": 0,
+  "rarity": 2,
+  "clanTag": "underworld",
+  "effectKey": "",
+  "art_url": "card_unde_085",
+  "code": "UNDE-085",
+  "flavourText": "I only take requests from the departed.",
+  "effectText": "IN YOUR GUTTER (once per turn, EXILE this card): Draw 1 card.",
+  "effects": [
+   {
+    "when": "gutter",
+    "do": "draw",
+    "cost": "exile_self",
+    "amount": 1
+   }
+  ],
+  "clanName": "Underworld",
+  "clanColor": "#4f1c5e",
+  "attack": 900,
+  "defense": 800,
+  "level": 1,
+  "subtype": "brawler",
+  "promotesTo": null,
+  "artFx": {
+   "kind": "wisps",
+   "amp": 1.2,
+   "speed": 0.7,
+   "tint": "#b46bff",
+   "parts": "motes",
+   "partsAmt": 0.45,
+   "partsColor": "#b46bff"
+  },
+  "forge": "forge2"
+ },
+ "card_unde_087": {
+  "id": "card_unde_087",
+  "name": "The Auditor",
+  "clan": "underworld",
+  "cardType": "gang_member",
+  "authority": 5,
+  "tributeCost": 0,
+  "rarity": 4,
+  "clanTag": "underworld",
+  "effectKey": "",
+  "art_url": "card_unde_087",
+  "code": "UNDE-087",
+  "flavourText": "You appear to have been alive without a permit.",
+  "effectText": "When deployed: EXILE the 3 newest cards in your opponent's Gutter.\nAt the start of your turn: DEBT 1.",
+  "effects": [
+   {
+    "when": "deploy",
+    "do": "exile_gutter",
+    "amount": 3
+   },
+   {
+    "when": "turn_start",
+    "do": "debt",
+    "amount": 1
+   }
+  ],
+  "clanName": "Underworld",
+  "clanColor": "#4f1c5e",
+  "attack": 2000,
+  "defense": 1900,
+  "level": 1,
+  "subtype": "brawler",
+  "promotesTo": null,
+  "artFx": {
+   "kind": "fog",
+   "amp": 1.15,
+   "speed": 0.6,
+   "tint": "#b46bff",
+   "parts": "ash",
+   "partsAmt": 0.45,
+   "partsColor": "#e2dcd0"
+  },
+  "forge": "forge2"
+ },
+ "card_unde_088": {
+  "id": "card_unde_088",
+  "name": "Hush, the Night Librarian",
+  "clan": "underworld",
+  "cardType": "gang_member",
+  "authority": 3,
+  "tributeCost": 0,
+  "rarity": 3,
+  "clanTag": "underworld",
+  "effectKey": "",
+  "art_url": "card_unde_088",
+  "code": "UNDE-088",
+  "flavourText": "Shhh.",
+  "effectText": "When this card is attacked: SILENCE the attacker until the end of your next turn.",
+  "effects": [
+   {
+    "when": "defend",
+    "do": "silence",
+    "target": "attacker",
+    "until": "next_turn"
+   }
+  ],
+  "clanName": "Underworld",
+  "clanColor": "#4f1c5e",
+  "attack": 1000,
+  "defense": 1900,
+  "level": 1,
+  "subtype": "brawler",
+  "promotesTo": null,
+  "artFx": {
+   "kind": "wisps",
+   "amp": 1.2,
+   "speed": 0.6,
+   "tint": "#b46bff",
+   "parts": "motes",
+   "partsAmt": 0.5,
+   "partsColor": "#b46bff"
+  },
+  "forge": "forge2"
+ },
+ "card_unde_090": {
+  "id": "card_unde_090",
+  "name": "Gutterjaw, the Drain Beast",
+  "clan": "underworld",
+  "cardType": "gang_member",
+  "authority": 7,
+  "tributeCost": 1,
+  "rarity": 3,
+  "clanTag": "underworld",
+  "effectKey": "",
+  "art_url": "card_unde_090",
+  "code": "UNDE-090",
+  "flavourText": "Mind the gap. The gap has teeth.",
+  "effectText": "When deployed: Send the top 3 cards of your deck to your Gutter.\nThis card has PIERCE.",
+  "effects": [
+   {
+    "when": "deploy",
+    "do": "mill_self",
+    "amount": 3
+   },
+   {
+    "when": "passive",
+    "do": "pierce"
+   }
+  ],
+  "clanName": "Underworld",
+  "clanColor": "#4f1c5e",
+  "attack": 2800,
+  "defense": 2200,
+  "level": 1,
+  "subtype": "heavy",
+  "promotesTo": null,
+  "artFx": {
+   "kind": "fog",
+   "amp": 1.3,
+   "speed": 0.9,
+   "tint": "#b46bff",
+   "parts": "ash",
+   "partsAmt": 0.5,
+   "partsColor": "#e2dcd0"
+  },
+  "forge": "forge2"
+ },
+ "card_unde_091": {
+  "id": "card_unde_091",
+  "name": "The Reaper of Seventh Avenue",
+  "clan": "underworld",
+  "cardType": "gang_member",
+  "authority": 10,
+  "tributeCost": 2,
+  "rarity": 5,
+  "clanTag": "underworld",
+  "effectKey": "",
+  "art_url": "card_unde_091",
+  "code": "UNDE-091",
+  "flavourText": "Nothing personal. You were on my way.",
+  "effectText": "This card can't be targeted by your opponent's effects.\nCOLLATERAL: Once per turn, when this card KOs a character, KO the characters next to the one it KO'd.",
+  "effects": [
+   {
+    "when": "passive",
+    "do": "untargetable"
+   },
+   {
+    "when": "ko",
+    "do": "ko",
+    "target": "collateral",
+    "once": true
+   }
+  ],
+  "clanName": "Underworld",
+  "clanColor": "#4f1c5e",
+  "attack": 3800,
+  "defense": 2600,
+  "level": 1,
+  "subtype": "heavy",
+  "promotesTo": null,
+  "artFx": {
+   "kind": "fog",
+   "amp": 1.5,
+   "speed": 0.7,
+   "tint": "#b46bff",
+   "parts": "ash",
+   "partsAmt": 0.6,
+   "partsColor": "#e2dcd0"
+  },
+  "forge": "forge2"
+ },
+ "card_unde_094": {
+  "id": "card_unde_094",
+  "name": "Skeleton Crew",
+  "clan": "underworld",
+  "cardType": "hustle",
+  "authority": 4,
+  "tributeCost": 0,
+  "rarity": 2,
+  "clanTag": "underworld",
+  "effectKey": "",
+  "art_url": "card_unde_094",
+  "code": "UNDE-094",
+  "flavourText": "We're a bit short-staffed. Also just short.",
+  "effectText": "Deploy 3 Skeleton tokens in ATK position.",
+  "effects": [
+   {
+    "when": "deploy",
+    "do": "token",
+    "token": "card_unde_002",
+    "amount": 3
+   }
+  ],
+  "clanName": "Underworld",
+  "clanColor": "#4f1c5e",
+  "artFx": {
+   "kind": "neon",
+   "amp": 1.1,
+   "speed": 0.8,
+   "tint": "#ff5a4a",
+   "parts": "motes",
+   "partsAmt": 0.4,
+   "partsColor": "#b46bff"
+  },
+  "forge": "forge2"
+ },
+ "card_unde_100": {
+  "id": "card_unde_100",
+  "name": "Buried Alive",
+  "clan": "underworld",
+  "cardType": "ambush",
+  "authority": 2,
+  "tributeCost": 0,
+  "rarity": 2,
+  "clanTag": "underworld",
+  "effectKey": "",
+  "art_url": "card_unde_100",
+  "code": "UNDE-100",
+  "flavourText": "Knock all you like.",
+  "effectText": "When an enemy attacks one of your characters: STUN the attacker and negate the attack.",
+  "effects": [
+   {
+    "when": "defend",
+    "do": "stun",
+    "target": "attacker",
+    "negate": true
+   }
+  ],
+  "clanName": "Underworld",
+  "clanColor": "#4f1c5e",
+  "artFx": {
+   "kind": "fog",
+   "amp": 1.2,
+   "speed": 0.8,
+   "tint": "#b46bff",
+   "parts": "ash",
+   "partsAmt": 0.5,
+   "partsColor": "#e2dcd0"
+  },
+  "forge": "forge2"
  }
 }

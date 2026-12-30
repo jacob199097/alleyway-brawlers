@@ -1,6 +1,9 @@
 # Underworld to 100: the last 31 cards, and their art prompts
 
-Underworld has 69 cards in the game now (Veyr and the Skeleton token counted). These 31 take it to **100**: numbers 018, which
+**Done: ten are in the game (0.9.228)**: 071 to 073, 085, 087, 088, 090, 091, 094 and 100. Their pictures were painted on the home PC,
+not by ChatGPT, so their prompts below are only for doing one again. 21 are still to make: 018, 074 to 084, 086, 089, 092, 093 and 095 to 099.
+
+Underworld had 69 cards in the game (Veyr and the Skeleton token counted). These 31 take it to **100**: numbers 018, which
 was free, and 071 to 100. With them the clan has 12 Strivers (36 cards), 28 Brawlers, 9 Heavies, 15 Hustles and 10 Ambushes.
 
 All 31 have already been played in the rules without art, by CPUs: every effect works, and the numbers are tuned once. They may
