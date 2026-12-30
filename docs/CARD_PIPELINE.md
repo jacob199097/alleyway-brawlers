@@ -87,8 +87,10 @@ falls back on (a new card, until the steps below have been done for it):
   never touching a face or anyone in front. make_layers.py says when there's no painted fire at a place: take it out of the line (or
   use `lamp`, only light, or `fire`, a drawn one, in a picture that has none). Changing a card's flames means its layers made again.
 - **Effects** (`assets/live/fx.webp`, `props.webp`): fire and smoke simulated in Blender (`tools/blender/make_live_fx.py`),
-  water, lightning and sparks drawn by `tools/live_art/pack_fx.py`, and 17 tumbling things modelled there too (cards, chips, coins,
+  water, lightning and sparks drawn by `tools/live_art/pack_fx.py`, and 18 tumbling things modelled there too (cards, chips, coins,
   casings, bones...; `PROPS=15` makes just that one again), which keep off the face `comic.json` gives.
+  An explosion (`burst x y size`) goes off every five seconds, its flash 0.35 of its size above the place given: for one at y, write
+  y + 0.35 x size, and seldom over .5, or it hides who's there. `tests/live_preview.tscn` at one moment misses it: photograph a whole cycle.
   They burn at their own depth: behind a shoulder, in front of a hand, out over the frame. Explosions, shots, energy balls and shock
   waves are only light, worked out in the shader (an explosion's wave pushes the painting behind it too): what's painted always shows through.
 - **Directions** (`godot/data/live_art.json`): one line per card saying what happens where in its own picture, in a small language
