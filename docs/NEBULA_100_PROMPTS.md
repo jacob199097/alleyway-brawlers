@@ -1,6 +1,7 @@
 # Nebula to 100: the last 16 cards, and their art prompts
 
-Nebula has 84 cards in the game now (the Archon counted). These 16 take it to **100**: numbers 085 to 100. With them the clan has
+**Done: all 16 are in the game (0.9.226).** Their pictures were painted on the home PC, not by ChatGPT, so the prompts below are only for
+doing one again. Nebula had 84 cards (the Archon counted). These 16 take it to **100**: numbers 085 to 100. With them the clan has
 13 Strivers (39 cards), 26 Brawlers, 9 Heavies, 15 Hustles and 10 Ambushes, the same as every other clan.
 
 What the clan was missing, and gets here: Ambushes, REWIND, BLIND, a "choose one" card, cheap FLYING, and small, odd, funny

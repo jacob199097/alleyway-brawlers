@@ -24,7 +24,7 @@ CARDS, OUT = os.path.join(ROOT, 'assets', 'cards'), os.path.join(ROOT, 'assets',
 MODEL = os.path.join(ROOT, 'builds', 'models', 'depth_anything_v2_small.onnx')
 URL = 'https://huggingface.co/onnx-community/depth-anything-v2-small/resolve/main/onnx/model.onnx'
 RECT = (-0.455, -0.374, 0.455, 0.07)   # card.gdshader's art_rect: the art window, from the card's middle
-VERSION = 4                            # raise it to make every card again
+VERSION = 4                            # raise it to make every card again (worth doing with the next full build: `carried` came after most of them)
 
 
 def window(path):
@@ -108,13 +108,23 @@ def clean(art, depth, boxes):
     return out, d
 
 
+def carried(a, known):
+    """What isn't known, from the nearest known pixel: dark stays dark and light stays light (an average of the two was a grey
+    smear); softer the further in, so the seams between two edges' colours don't show."""
+    d, (iy, ix) = nd.distance_transform_edt(~known, return_indices=True)
+    f, h = a[iy, ix], a.shape[0]
+    near, far = (np.dstack([nd.gaussian_filter(f[..., k], h * s) for k in range(3)]) for s in (.004, .014))
+    t = np.clip(d / (h * .05), 0, 1)[..., None]
+    return near * (1 - t) + far * t
+
+
 def behind(a, d):
     h, w = d.shape
     lo = gray(d, (w // 4, h // 4), Image.BILINEAR).filter(ImageFilter.MinFilter(19)).filter(ImageFilter.GaussianBlur(5))
     near = d > arr(lo.resize((w, h), Image.BICUBIC)) + .13
     near = arr(gray(near.astype(np.float32)).filter(ImageFilter.MaxFilter(13))) > .5   # (its lit rim too)
     soft = arr(gray(near.astype(np.float32)).filter(ImageFilter.GaussianBlur(2)))[..., None]
-    return a * (1 - soft) + filled(a, ~near) * soft
+    return a * (1 - soft) + (carried(a, ~near) if not near.all() else a) * soft
 
 
 def rigid(d, face):

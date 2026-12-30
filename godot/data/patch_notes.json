@@ -1,5 +1,16 @@
 [
     {
+        "version": "0.9.226",
+        "notes": [
+            "16 new Nebula cards: the clan has 100 now, the first to get there.",
+            "A new Striver, Pip, the Baby Star: small enough for a jam jar at LV1, a whole sun at LV3.",
+            "A new Legendary: Somnus, the Planet That Woke. Your opponents can't target it, and it puts every enemy in DEF position in STASIS.",
+            "Ambushes for Nebula: Déjà Vu, Force Field, Frozen Moment and Solar Flare.",
+            "Every one of them has an animated version, and can wear every cover.",
+            "Foes in Story Mode, bosses in Turf Defense and the CPU opponents play them too. A few fights that got harder or easier for it are back where they should be."
+        ]
+    },
+    {
         "version": "0.9.225",
         "notes": [
             "30 new Neutral cards: there are 50 now. They go in any clan's deck, and turn up in every clan's packs.",

@@ -18940,5 +18940,680 @@
    "partsColor": "#b8c8d8"
   },
   "forge": "forge2"
+ },
+ "card_nebu_085": {
+  "id": "card_nebu_085",
+  "name": "Pip, the Baby Star",
+  "clan": "nebula",
+  "cardType": "gang_member",
+  "authority": 1,
+  "tributeCost": 0,
+  "rarity": 4,
+  "clanTag": "nebula",
+  "effectKey": "",
+  "art_url": "card_nebu_085",
+  "code": "NEBU-085",
+  "flavourText": "Shh. It only just stopped crying gamma rays.",
+  "effectText": "At the start of your turn: HEAL 100.\nAt the end of your turn: If this card has been on the field for 3 or more of your turns, PROMOTE this card.",
+  "effects": [
+   {
+    "when": "turn_start",
+    "do": "heal",
+    "amount": 100
+   },
+   {
+    "when": "turn_end",
+    "do": "promote",
+    "if": "field_turns_ge",
+    "n": 3
+   }
+  ],
+  "clanName": "Nebula",
+  "clanColor": "#9b7bff",
+  "attack": 200,
+  "defense": 800,
+  "level": 1,
+  "subtype": "striver",
+  "promotesTo": "card_nebu_086",
+  "artFx": {
+   "kind": "neon",
+   "amp": 1.05,
+   "speed": 0.7,
+   "tint": "#ffd27a",
+   "parts": "motes",
+   "partsAmt": 0.5,
+   "partsColor": "#ffd27a"
+  },
+  "forge": "forge2"
+ },
+ "card_nebu_086": {
+  "id": "card_nebu_086",
+  "name": "Pip, the Baby Star",
+  "clan": "nebula",
+  "cardType": "gang_member",
+  "authority": 4,
+  "tributeCost": 0,
+  "rarity": 4,
+  "clanTag": "nebula",
+  "effectKey": "",
+  "art_url": "card_nebu_086",
+  "code": "NEBU-086",
+  "flavourText": "It wants to be called Philippa now. It wants a LOT of things.",
+  "effectText": "When deployed: BARRICADE 600.\nWhen an enemy character is KO'd: PROMOTE this card.",
+  "effects": [
+   {
+    "when": "deploy",
+    "do": "barricade",
+    "amount": 600
+   },
+   {
+    "when": "foe_ko",
+    "do": "promote"
+   }
+  ],
+  "clanName": "Nebula",
+  "clanColor": "#9b7bff",
+  "attack": 1500,
+  "defense": 1800,
+  "level": 2,
+  "subtype": "striver",
+  "promotesTo": "card_nebu_087",
+  "artFx": {
+   "kind": "energy",
+   "amp": 1.25,
+   "speed": 1,
+   "tint": "#ffd27a",
+   "parts": "embers",
+   "partsAmt": 0.5,
+   "partsColor": "#ffd27a"
+  },
+  "forge": "forge2"
+ },
+ "card_nebu_087": {
+  "id": "card_nebu_087",
+  "name": "Pip, the Baby Star",
+  "clan": "nebula",
+  "cardType": "gang_member",
+  "authority": 8,
+  "tributeCost": 0,
+  "rarity": 4,
+  "clanTag": "nebula",
+  "effectKey": "",
+  "art_url": "card_nebu_087",
+  "code": "NEBU-087",
+  "flavourText": "GOOD NIGHT, EVERYBODY.",
+  "effectText": "When deployed: SHOCK all enemy characters for 1000.\nWhen this card is KO'd: DOWN all enemy characters.",
+  "effects": [
+   {
+    "when": "deploy",
+    "do": "shock",
+    "target": "enemies",
+    "amount": 1000
+   },
+   {
+    "when": "self_ko",
+    "do": "down",
+    "target": "enemies"
+   }
+  ],
+  "clanName": "Nebula",
+  "clanColor": "#9b7bff",
+  "attack": 2900,
+  "defense": 3000,
+  "level": 3,
+  "subtype": "striver",
+  "promotesTo": null,
+  "artFx": {
+   "kind": "energy",
+   "amp": 1.55,
+   "speed": 1.1,
+   "tint": "#ffd27a",
+   "parts": "embers",
+   "partsAmt": 0.75,
+   "partsColor": "#ffd27a"
+  },
+  "forge": "forge2"
+ },
+ "card_nebu_088": {
+  "id": "card_nebu_088",
+  "name": "Major Whiskers",
+  "clan": "nebula",
+  "cardType": "gang_member",
+  "authority": 2,
+  "tributeCost": 0,
+  "rarity": 2,
+  "clanTag": "nebula",
+  "effectKey": "",
+  "art_url": "card_nebu_088",
+  "code": "NEBU-088",
+  "flavourText": "He pushed a satellite off a table. There isn't even a table up there.",
+  "effectText": "This card has FLYING.",
+  "effects": [
+   {
+    "when": "passive",
+    "do": "flying"
+   }
+  ],
+  "clanName": "Nebula",
+  "clanColor": "#9b7bff",
+  "attack": 900,
+  "defense": 700,
+  "level": 1,
+  "subtype": "brawler",
+  "promotesTo": null,
+  "artFx": {
+   "kind": "stars",
+   "amp": 1.25,
+   "speed": 0.7,
+   "tint": "#e2ccff",
+   "parts": "motes",
+   "partsAmt": 0.45,
+   "partsColor": "#5fd8ff"
+  },
+  "forge": "forge2"
+ },
+ "card_nebu_089": {
+  "id": "card_nebu_089",
+  "name": "Old Man Moon",
+  "clan": "nebula",
+  "cardType": "gang_member",
+  "authority": 3,
+  "tributeCost": 0,
+  "rarity": 3,
+  "clanTag": "nebula",
+  "effectKey": "",
+  "art_url": "card_nebu_089",
+  "code": "NEBU-089",
+  "flavourText": "I remember you when you were dust, young man.",
+  "effectText": "When deployed: REWIND all enemy characters.",
+  "effects": [
+   {
+    "when": "deploy",
+    "do": "rewind",
+    "target": "enemies"
+   }
+  ],
+  "clanName": "Nebula",
+  "clanColor": "#9b7bff",
+  "attack": 900,
+  "defense": 2000,
+  "level": 1,
+  "subtype": "brawler",
+  "promotesTo": null,
+  "artFx": {
+   "kind": "stars",
+   "amp": 1.35,
+   "speed": 0.6,
+   "tint": "#e2ccff",
+   "parts": "motes",
+   "partsAmt": 0.5,
+   "partsColor": "#e2ccff"
+  },
+  "forge": "forge2"
+ },
+ "card_nebu_090": {
+  "id": "card_nebu_090",
+  "name": "Gatekeeper Unit 9",
+  "clan": "nebula",
+  "cardType": "gang_member",
+  "authority": 4,
+  "tributeCost": 0,
+  "rarity": 2,
+  "clanTag": "nebula",
+  "effectKey": "",
+  "art_url": "card_nebu_090",
+  "code": "NEBU-090",
+  "flavourText": "WELCOME TO THIS PLANET. PLEASE HOLD THE WIRE.",
+  "effectText": "When your opponent deploys a character: SHOCK that character for 500.",
+  "effects": [
+   {
+    "when": "foe_deployed",
+    "do": "shock",
+    "target": "deployed",
+    "amount": 500
+   }
+  ],
+  "clanName": "Nebula",
+  "clanColor": "#9b7bff",
+  "attack": 1400,
+  "defense": 2200,
+  "level": 1,
+  "subtype": "brawler",
+  "promotesTo": null,
+  "artFx": {
+   "kind": "storm",
+   "amp": 1.2,
+   "speed": 0.9,
+   "tint": "#5fd8ff",
+   "parts": "motes",
+   "partsAmt": 0.45,
+   "partsColor": "#5fd8ff"
+  },
+  "forge": "forge2"
+ },
+ "card_nebu_091": {
+  "id": "card_nebu_091",
+  "name": "Cosmo, the Space Janitor",
+  "clan": "nebula",
+  "cardType": "gang_member",
+  "authority": 2,
+  "tributeCost": 0,
+  "rarity": 1,
+  "clanTag": "nebula",
+  "effectKey": "",
+  "art_url": "card_nebu_091",
+  "code": "NEBU-091",
+  "flavourText": "Somebody left a galaxy out again.",
+  "effectText": "When deployed: EXILE the 2 newest cards in your opponent's Gutter. If you do, HEAL 200.",
+  "effects": [
+   {
+    "when": "deploy",
+    "do": "exile_gutter",
+    "amount": 2
+   },
+   {
+    "when": "deploy",
+    "do": "heal",
+    "amount": 200,
+    "if_done": true
+   }
+  ],
+  "clanName": "Nebula",
+  "clanColor": "#9b7bff",
+  "attack": 700,
+  "defense": 1300,
+  "level": 1,
+  "subtype": "brawler",
+  "promotesTo": null,
+  "artFx": {
+   "kind": "stars",
+   "amp": 1.2,
+   "speed": 0.8,
+   "tint": "#b46bff",
+   "parts": "motes",
+   "partsAmt": 0.55,
+   "partsColor": "#b46bff"
+  },
+  "forge": "forge2"
+ },
+ "card_nebu_092": {
+  "id": "card_nebu_092",
+  "name": "Zara Zero-G",
+  "clan": "nebula",
+  "cardType": "gang_member",
+  "authority": 3,
+  "tributeCost": 0,
+  "rarity": 2,
+  "clanTag": "nebula",
+  "effectKey": "",
+  "art_url": "card_nebu_092",
+  "code": "NEBU-092",
+  "flavourText": "Thirty light years or it's free.",
+  "effectText": "When this card hits your opponent directly: Draw 1 card.",
+  "effects": [
+   {
+    "when": "direct",
+    "do": "draw",
+    "amount": 1
+   }
+  ],
+  "clanName": "Nebula",
+  "clanColor": "#9b7bff",
+  "attack": 1400,
+  "defense": 700,
+  "level": 1,
+  "subtype": "brawler",
+  "promotesTo": null,
+  "artFx": {
+   "kind": "neon",
+   "amp": 1.25,
+   "speed": 1.1,
+   "tint": "#ff5ae0",
+   "parts": "motes",
+   "partsAmt": 0.5,
+   "partsColor": "#ff5ae0"
+  },
+  "forge": "forge2"
+ },
+ "card_nebu_093": {
+  "id": "card_nebu_093",
+  "name": "Ambassador Yes-and-No",
+  "clan": "nebula",
+  "cardType": "gang_member",
+  "authority": 4,
+  "tributeCost": 0,
+  "rarity": 4,
+  "clanTag": "nebula",
+  "effectKey": "",
+  "art_url": "card_nebu_093",
+  "code": "NEBU-093",
+  "flavourText": "We come in peace. / WE DO NOT.",
+  "effectText": "When deployed: Choose one: Draw 2 cards; or return one enemy character to its owner's hand.",
+  "effects": [
+   {
+    "when": "deploy",
+    "do": "draw",
+    "label": "Draw 2 cards",
+    "amount": 2,
+    "or": true
+   },
+   {
+    "when": "deploy",
+    "do": "bounce",
+    "target": "enemy",
+    "label": "Return one enemy character to its owner's hand"
+   }
+  ],
+  "clanName": "Nebula",
+  "clanColor": "#9b7bff",
+  "attack": 1700,
+  "defense": 1900,
+  "level": 1,
+  "subtype": "brawler",
+  "promotesTo": null,
+  "artFx": {
+   "kind": "neon",
+   "amp": 1.2,
+   "speed": 0.8,
+   "tint": "#b46bff",
+   "parts": "motes",
+   "partsAmt": 0.45,
+   "partsColor": "#5fd8ff"
+  },
+  "forge": "forge2"
+ },
+ "card_nebu_094": {
+  "id": "card_nebu_094",
+  "name": "Granny Paradox",
+  "clan": "nebula",
+  "cardType": "gang_member",
+  "authority": 5,
+  "tributeCost": 0,
+  "rarity": 4,
+  "clanTag": "nebula",
+  "effectKey": "",
+  "art_url": "card_nebu_094",
+  "code": "NEBU-094",
+  "flavourText": "You're late, dear. You were on time yesterday, tomorrow.",
+  "effectText": "Once per turn, when another of your characters is KO'd: Return the most recent NEBULA character from your Gutter to your hand.",
+  "effects": [
+   {
+    "when": "ally_ko",
+    "do": "recover",
+    "clan": "nebula",
+    "kind": "gang_member",
+    "amount": 1,
+    "once": true
+   }
+  ],
+  "clanName": "Nebula",
+  "clanColor": "#9b7bff",
+  "attack": 1800,
+  "defense": 2200,
+  "level": 1,
+  "subtype": "brawler",
+  "promotesTo": null,
+  "artFx": {
+   "kind": "energy",
+   "amp": 1.25,
+   "speed": 0.8,
+   "tint": "#5fd8ff",
+   "parts": "motes",
+   "partsAmt": 0.55,
+   "partsColor": "#ffd27a"
+  },
+  "forge": "forge2"
+ },
+ "card_nebu_095": {
+  "id": "card_nebu_095",
+  "name": "The Abductors",
+  "clan": "nebula",
+  "cardType": "gang_member",
+  "authority": 5,
+  "tributeCost": 0,
+  "rarity": 3,
+  "clanTag": "nebula",
+  "effectKey": "",
+  "art_url": "card_nebu_095",
+  "code": "NEBU-095",
+  "flavourText": "We only want to borrow him. And the cow.",
+  "effectText": "This card has FLYING.\nWhen this card hits your opponent directly: Return one enemy character to its owner's hand.",
+  "effects": [
+   {
+    "when": "passive",
+    "do": "flying"
+   },
+   {
+    "when": "direct",
+    "do": "bounce",
+    "target": "enemy"
+   }
+  ],
+  "clanName": "Nebula",
+  "clanColor": "#9b7bff",
+  "attack": 1900,
+  "defense": 1600,
+  "level": 1,
+  "subtype": "brawler",
+  "promotesTo": null,
+  "artFx": {
+   "kind": "neon",
+   "amp": 1.3,
+   "speed": 0.8,
+   "tint": "#5fd8ff",
+   "parts": "motes",
+   "partsAmt": 0.6,
+   "partsColor": "#5fd8ff"
+  },
+  "forge": "forge2"
+ },
+ "card_nebu_096": {
+  "id": "card_nebu_096",
+  "name": "Somnus, the Planet That Woke",
+  "clan": "nebula",
+  "cardType": "gang_member",
+  "authority": 9,
+  "tributeCost": 2,
+  "rarity": 5,
+  "clanTag": "nebula",
+  "effectKey": "",
+  "art_url": "card_nebu_096",
+  "code": "NEBU-096",
+  "flavourText": "Who. Built. A city. On my nose.",
+  "effectText": "When deployed: Put all enemy characters in DEF position in STASIS.\nWhen deployed: Destroy up to 3 of your opponent's Hustle or Ambush cards, face-up or face-down.\nThis card can't be targeted by your opponent's effects.",
+  "effects": [
+   {
+    "when": "deploy",
+    "do": "stasis",
+    "target": "enemies",
+    "only": "def"
+   },
+   {
+    "when": "deploy",
+    "do": "wreck",
+    "amount": 3
+   },
+   {
+    "when": "passive",
+    "do": "untargetable"
+   }
+  ],
+  "clanName": "Nebula",
+  "clanColor": "#9b7bff",
+  "attack": 3500,
+  "defense": 4300,
+  "level": 1,
+  "subtype": "heavy",
+  "promotesTo": null,
+  "artFx": {
+   "kind": "stars",
+   "amp": 1.55,
+   "speed": 0.7,
+   "tint": "#e2ccff",
+   "parts": "embers",
+   "partsAmt": 0.5,
+   "partsColor": "#ffd27a"
+  },
+  "forge": "forge2"
+ },
+ "card_nebu_097": {
+  "id": "card_nebu_097",
+  "name": "Solar Flare",
+  "clan": "nebula",
+  "cardType": "ambush",
+  "authority": 2,
+  "tributeCost": 0,
+  "rarity": 2,
+  "clanTag": "nebula",
+  "effectKey": "",
+  "art_url": "card_nebu_097",
+  "code": "NEBU-097",
+  "flavourText": "You were told not to look directly at it.",
+  "effectText": "When an enemy attacks one of your characters: BLIND all enemy characters.\nWhen an enemy attacks one of your characters: SHOCK all enemy characters for 300.",
+  "effects": [
+   {
+    "when": "defend",
+    "do": "blind",
+    "target": "enemies"
+   },
+   {
+    "when": "defend",
+    "do": "shock",
+    "target": "enemies",
+    "amount": 300
+   }
+  ],
+  "clanName": "Nebula",
+  "clanColor": "#9b7bff",
+  "artFx": {
+   "kind": "energy",
+   "amp": 1.5,
+   "speed": 1.2,
+   "tint": "#ffd27a",
+   "parts": "embers",
+   "partsAmt": 0.7,
+   "partsColor": "#ffd27a"
+  },
+  "forge": "forge2"
+ },
+ "card_nebu_098": {
+  "id": "card_nebu_098",
+  "name": "Déjà Vu",
+  "clan": "nebula",
+  "cardType": "ambush",
+  "authority": 1,
+  "tributeCost": 0,
+  "rarity": 2,
+  "clanTag": "nebula",
+  "effectKey": "",
+  "art_url": "card_nebu_098",
+  "code": "NEBU-098",
+  "flavourText": "You were about to... You were about to... You were about to...",
+  "effectText": "When an enemy attacks one of your characters: REWIND one enemy character.\nWhen an enemy attacks one of your characters: Switch the attacker to DEF position and negate the attack.",
+  "effects": [
+   {
+    "when": "defend",
+    "do": "rewind",
+    "target": "enemy"
+   },
+   {
+    "when": "defend",
+    "do": "force_def",
+    "target": "attacker",
+    "negate": true
+   }
+  ],
+  "clanName": "Nebula",
+  "clanColor": "#9b7bff",
+  "artFx": {
+   "kind": "wisps",
+   "amp": 1.3,
+   "speed": 0.9,
+   "tint": "#b46bff",
+   "parts": "motes",
+   "partsAmt": 0.5,
+   "partsColor": "#b46bff"
+  },
+  "forge": "forge2"
+ },
+ "card_nebu_099": {
+  "id": "card_nebu_099",
+  "name": "Force Field",
+  "clan": "nebula",
+  "cardType": "ambush",
+  "authority": 2,
+  "tributeCost": 0,
+  "rarity": 1,
+  "clanTag": "nebula",
+  "effectKey": "",
+  "art_url": "card_nebu_099",
+  "code": "NEBU-099",
+  "flavourText": "Knock, knock.",
+  "effectText": "When an enemy attacks one of your characters: The attacked character gains SHIELD.\nWhen an enemy attacks one of your characters: BARRICADE 500.",
+  "effects": [
+   {
+    "when": "defend",
+    "do": "shield",
+    "target": "attacked"
+   },
+   {
+    "when": "defend",
+    "do": "barricade",
+    "amount": 500
+   }
+  ],
+  "clanName": "Nebula",
+  "clanColor": "#9b7bff",
+  "artFx": {
+   "kind": "energy",
+   "amp": 1.4,
+   "speed": 1,
+   "tint": "#5fd8ff",
+   "parts": "motes",
+   "partsAmt": 0.5,
+   "partsColor": "#5fd8ff"
+  },
+  "forge": "forge2"
+ },
+ "card_nebu_100": {
+  "id": "card_nebu_100",
+  "name": "Frozen Moment",
+  "clan": "nebula",
+  "cardType": "ambush",
+  "authority": 4,
+  "tributeCost": 0,
+  "rarity": 4,
+  "clanTag": "nebula",
+  "effectKey": "",
+  "art_url": "card_nebu_100",
+  "code": "NEBU-100",
+  "flavourText": "Take your time. I've taken theirs.",
+  "effectText": "When an enemy attacks one of your characters: Put the attacker in STASIS and negate the attack. If you do, put the characters next to it in STASIS (COLLATERAL).",
+  "effects": [
+   {
+    "when": "defend",
+    "do": "stasis",
+    "target": "attacker",
+    "negate": true
+   },
+   {
+    "when": "defend",
+    "do": "stasis",
+    "target": "collateral",
+    "if_done": true
+   }
+  ],
+  "clanName": "Nebula",
+  "clanColor": "#9b7bff",
+  "artFx": {
+   "kind": "stars",
+   "amp": 1.2,
+   "speed": 0.6,
+   "tint": "#5fd8ff",
+   "parts": "motes",
+   "partsAmt": 0.5,
+   "partsColor": "#d8f0ff"
+  },
+  "forge": "forge2"
  }
 }
