@@ -10,6 +10,7 @@ Tick items off as you go. The steps that need a decision are marked **Decide**.
   - On the server, in `backend/.env`: `STEAM_APP_ID`, `STEAM_PUBLISHER_KEY`, and `STEAM_MTX_SANDBOX=true`
     for now.
   - Achievements uploaded (`node tools/steam_achievements.mjs --csv`), and Microtransactions switched on.
+  - The content survey's question on AI: say that the card pictures (and some other art) were made with AI image generators.
 - [ ] **Store page** up as "Coming Soon" at least two weeks before release: capsule images, screenshots,
   the description and tags. Put its address in `STORES` in `backend/site/pages.js`: the website's Steam
   badge then links to it (the same for Google Play once that page is up).

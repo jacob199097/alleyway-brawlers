@@ -38,7 +38,7 @@ From a picture to the game, everything there is to do (the sections below say mo
 2. **Make the card** in the Forge: its picture in the frame, stats, text, effects, and an `artFx` (without one it has no animated version to own).
    A Striver is three cards, each with its own picture of the same character.
 3. **Export** (section 1) and **import** (section 2). The import also writes the CPU opponents' decks again (`tools/make_cpu_decks.mjs` →
-   `godot/data/cpu_decks.json`): between them a clan's decks hold every one of its cards. Booster packs, crafting and covers need nothing.
+   `godot/data/cpu_decks.json`): between them a clan's decks hold every one of its cards, and all the clans' decks together every Neutral one. Booster packs, crafting and covers need nothing.
 4. **Living art**: `set_lines.py`, `find_faces.py`, `make_layers.py` ("Living art" below).
 5. **Campaign and boss decks**: put the new cards in some foes' decks (`godot/data/story.json` `decks`, `bosses.json` `levels`) where they suit them. A card
    a foe has a line about stays in their deck (`node shared/story.test.mjs` says which). Then `node tools/foe_odds.mjs 160 all` and, for those marked

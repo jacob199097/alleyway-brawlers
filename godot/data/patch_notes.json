@@ -1,5 +1,16 @@
 [
     {
+        "version": "0.9.225",
+        "notes": [
+            "30 new Neutral cards: there are 50 now. They go in any clan's deck, and turn up in every clan's packs.",
+            "Neutral's first Strivers, for any deck: Boots, the Alley Cat, Josie Six-Strings, the Busker, and Norman Nobody.",
+            "A new Legendary any deck can play: The Alley, Awake.",
+            "Lottie Suds, the Launderette Lady CLEANSES your whole team, Coach Duggan draws you a card when you PROMOTE a Striver, and Lost and Found gets any card back from your Gutter.",
+            "Every one of them has an animated version, and can wear every cover.",
+            "Foes in Story Mode and bosses in Turf Defense play some of the new cards. The everyday CPU opponents use Neutral cards now too: before, they never did."
+        ]
+    },
+    {
         "version": "0.9.224",
         "notes": [
             "A card keeps its cover in the Gutter. A leader knocked out in its cover went back to its everyday picture there.",

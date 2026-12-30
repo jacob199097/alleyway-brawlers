@@ -17724,5 +17724,1221 @@
    "partsColor": "#d4a8ff"
   },
   "forge": "forge2"
+ },
+ "card_neut_021": {
+  "id": "card_neut_021",
+  "name": "Boots, the Alley Cat",
+  "clan": "neutral",
+  "cardType": "gang_member",
+  "authority": 1,
+  "tributeCost": 0,
+  "rarity": 3,
+  "clanTag": "neutral",
+  "effectKey": "",
+  "art_url": "card_neut_021",
+  "code": "NEUT-021",
+  "flavourText": "It followed me home. Then it charged rent.",
+  "effectText": "This card can't be attacked while you control another character that can be.\nWhen this card hits your opponent directly: PROMOTE this card.",
+  "effects": [
+   {
+    "when": "passive",
+    "do": "elusive"
+   },
+   {
+    "when": "direct",
+    "do": "promote"
+   }
+  ],
+  "clanName": "Neutral",
+  "clanColor": "#9aa4b1",
+  "attack": 300,
+  "defense": 400,
+  "level": 1,
+  "subtype": "striver",
+  "promotesTo": "card_neut_022",
+  "artFx": {
+   "kind": "neon",
+   "amp": 1,
+   "speed": 0.8,
+   "tint": "#ffb060",
+   "parts": "motes",
+   "partsAmt": 0.35,
+   "partsColor": "#ffb060"
+  },
+  "forge": "forge2"
+ },
+ "card_neut_022": {
+  "id": "card_neut_022",
+  "name": "Boots, the Alley Cat",
+  "clan": "neutral",
+  "cardType": "gang_member",
+  "authority": 4,
+  "tributeCost": 0,
+  "rarity": 3,
+  "clanTag": "neutral",
+  "effectKey": "",
+  "art_url": "card_neut_022",
+  "code": "NEUT-022",
+  "flavourText": "Nine lives. Spent two on Tuesday.",
+  "effectText": "When deployed: This card gains SHIELD.\nWhen this card KOs a character: PROMOTE this card.",
+  "effects": [
+   {
+    "when": "deploy",
+    "do": "shield",
+    "target": "self"
+   },
+   {
+    "when": "ko",
+    "do": "promote"
+   }
+  ],
+  "clanName": "Neutral",
+  "clanColor": "#9aa4b1",
+  "attack": 1500,
+  "defense": 1200,
+  "level": 2,
+  "subtype": "striver",
+  "promotesTo": "card_neut_023",
+  "artFx": {
+   "kind": "storm",
+   "amp": 1,
+   "speed": 0.8,
+   "tint": "#7ad8e0",
+   "parts": "rain",
+   "partsAmt": 0.6,
+   "partsColor": "#b8c8d8"
+  },
+  "forge": "forge2"
+ },
+ "card_neut_023": {
+  "id": "card_neut_023",
+  "name": "Boots, the Alley Cat",
+  "clan": "neutral",
+  "cardType": "gang_member",
+  "authority": 8,
+  "tributeCost": 0,
+  "rarity": 3,
+  "clanTag": "neutral",
+  "effectKey": "",
+  "art_url": "card_neut_023",
+  "code": "NEUT-023",
+  "flavourText": "There is one law in this alley, and it is asleep on the bonnet of your car.",
+  "effectText": "At the start of your turn: This card gains SHIELD.\nThis card can't be targeted by your opponent's effects.",
+  "effects": [
+   {
+    "when": "turn_start",
+    "do": "shield",
+    "target": "self"
+   },
+   {
+    "when": "passive",
+    "do": "untargetable"
+   }
+  ],
+  "clanName": "Neutral",
+  "clanColor": "#9aa4b1",
+  "attack": 2600,
+  "defense": 2300,
+  "level": 3,
+  "subtype": "striver",
+  "promotesTo": null,
+  "artFx": {
+   "kind": "neon",
+   "amp": 1.25,
+   "speed": 0.8,
+   "tint": "#ff7a5a",
+   "parts": "motes",
+   "partsAmt": 0.4,
+   "partsColor": "#ffb060"
+  },
+  "forge": "forge2"
+ },
+ "card_neut_024": {
+  "id": "card_neut_024",
+  "name": "Josie Six-Strings, the Busker",
+  "clan": "neutral",
+  "cardType": "gang_member",
+  "authority": 1,
+  "tributeCost": 0,
+  "rarity": 2,
+  "clanTag": "neutral",
+  "effectKey": "",
+  "art_url": "card_neut_024",
+  "code": "NEUT-024",
+  "flavourText": "Two coins and a button. Best night yet.",
+  "effectText": "At the end of your turn: If you control 2 or more other characters, PROMOTE this card.\nWhen you deploy another character: HEAL 100.",
+  "effects": [
+   {
+    "when": "turn_end",
+    "do": "promote",
+    "if": "allies",
+    "n": 2,
+    "if_clan": ""
+   },
+   {
+    "when": "ally_deployed",
+    "do": "heal",
+    "amount": 100,
+    "when_clan": ""
+   }
+  ],
+  "clanName": "Neutral",
+  "clanColor": "#9aa4b1",
+  "attack": 200,
+  "defense": 700,
+  "level": 1,
+  "subtype": "striver",
+  "promotesTo": "card_neut_025",
+  "artFx": {
+   "kind": "neon",
+   "amp": 1,
+   "speed": 0.8,
+   "tint": "#ffb060",
+   "parts": "motes",
+   "partsAmt": 0.35,
+   "partsColor": "#ffb060"
+  },
+  "forge": "forge2"
+ },
+ "card_neut_025": {
+  "id": "card_neut_025",
+  "name": "Josie Six-Strings, the Busker",
+  "clan": "neutral",
+  "cardType": "gang_member",
+  "authority": 4,
+  "tributeCost": 0,
+  "rarity": 2,
+  "clanTag": "neutral",
+  "effectKey": "",
+  "art_url": "card_neut_025",
+  "code": "NEUT-025",
+  "flavourText": "Turn it up. The neighbours already hate us.",
+  "effectText": "At the start of your turn: RALLY 200.\nWhen you play a Hustle: PROMOTE this card.",
+  "effects": [
+   {
+    "when": "turn_start",
+    "do": "rally",
+    "amount": 200
+   },
+   {
+    "when": "hustle_played",
+    "do": "promote"
+   }
+  ],
+  "clanName": "Neutral",
+  "clanColor": "#9aa4b1",
+  "attack": 1300,
+  "defense": 1600,
+  "level": 2,
+  "subtype": "striver",
+  "promotesTo": "card_neut_026",
+  "artFx": {
+   "kind": "neon",
+   "amp": 1.3,
+   "speed": 1.1,
+   "tint": "#ffb060",
+   "parts": "embers",
+   "partsAmt": 0.45,
+   "partsColor": "#ffb060"
+  },
+  "forge": "forge2"
+ },
+ "card_neut_026": {
+  "id": "card_neut_026",
+  "name": "Josie Six-Strings, the Busker",
+  "clan": "neutral",
+  "cardType": "gang_member",
+  "authority": 7,
+  "tributeCost": 0,
+  "rarity": 2,
+  "clanTag": "neutral",
+  "effectKey": "",
+  "art_url": "card_neut_026",
+  "code": "NEUT-026",
+  "flavourText": "THIS ONE GOES OUT TO THE PIGEON.",
+  "effectText": "When deployed: HEAL 800.\nAt the start of your turn: RALLY 400.",
+  "effects": [
+   {
+    "when": "deploy",
+    "do": "heal",
+    "amount": 800
+   },
+   {
+    "when": "turn_start",
+    "do": "rally",
+    "amount": 400
+   }
+  ],
+  "clanName": "Neutral",
+  "clanColor": "#9aa4b1",
+  "attack": 2400,
+  "defense": 2400,
+  "level": 3,
+  "subtype": "striver",
+  "promotesTo": null,
+  "artFx": {
+   "kind": "neon",
+   "amp": 1.35,
+   "speed": 1,
+   "tint": "#ff70c0",
+   "parts": "embers",
+   "partsAmt": 0.5,
+   "partsColor": "#ffb060"
+  },
+  "forge": "forge2"
+ },
+ "card_neut_027": {
+  "id": "card_neut_027",
+  "name": "Norman Nobody",
+  "clan": "neutral",
+  "cardType": "gang_member",
+  "authority": 2,
+  "tributeCost": 0,
+  "rarity": 4,
+  "clanTag": "neutral",
+  "effectKey": "",
+  "art_url": "card_neut_027",
+  "code": "NEUT-027",
+  "flavourText": "Excuse me. I believe that was my hat.",
+  "effectText": "When this card is Downed: PROMOTE this card.",
+  "effects": [
+   {
+    "when": "self_downed",
+    "do": "promote"
+   }
+  ],
+  "clanName": "Neutral",
+  "clanColor": "#9aa4b1",
+  "attack": 300,
+  "defense": 400,
+  "level": 1,
+  "subtype": "striver",
+  "promotesTo": "card_neut_028",
+  "artFx": {
+   "kind": "fog",
+   "amp": 1.1,
+   "speed": 0.9,
+   "tint": "#7ad8e0",
+   "parts": "rain",
+   "partsAmt": 0.5,
+   "partsColor": "#b8c8d8"
+  },
+  "forge": "forge2"
+ },
+ "card_neut_028": {
+  "id": "card_neut_028",
+  "name": "Norman Nobody",
+  "clan": "neutral",
+  "cardType": "gang_member",
+  "authority": 4,
+  "tributeCost": 0,
+  "rarity": 4,
+  "clanTag": "neutral",
+  "effectKey": "",
+  "art_url": "card_neut_028",
+  "code": "NEUT-028",
+  "flavourText": "I have taken an evening class.",
+  "effectText": "Once per turn, when this card is Downed: It stands back up.\nWhen this card KOs a character: PROMOTE this card.",
+  "effects": [
+   {
+    "when": "self_downed",
+    "do": "stand",
+    "target": "self",
+    "once": true
+   },
+   {
+    "when": "ko",
+    "do": "promote"
+   }
+  ],
+  "clanName": "Neutral",
+  "clanColor": "#9aa4b1",
+  "attack": 1200,
+  "defense": 1300,
+  "level": 2,
+  "subtype": "striver",
+  "promotesTo": "card_neut_029",
+  "artFx": {
+   "kind": "neon",
+   "amp": 1.15,
+   "speed": 0.8,
+   "tint": "#ffb060",
+   "parts": "motes",
+   "partsAmt": 0.45,
+   "partsColor": "#ffb060"
+  },
+  "forge": "forge2"
+ },
+ "card_neut_029": {
+  "id": "card_neut_029",
+  "name": "Norman Nobody",
+  "clan": "neutral",
+  "cardType": "gang_member",
+  "authority": 8,
+  "tributeCost": 0,
+  "rarity": 4,
+  "clanTag": "neutral",
+  "effectKey": "",
+  "art_url": "card_neut_029",
+  "code": "NEUT-029",
+  "flavourText": "Nobody beat them. All forty of them.",
+  "effectText": "This card has BRACE 300.\nWhen this card attacks: It gains +200 ATK for each enemy character (up to 5) for this Brawl.",
+  "effects": [
+   {
+    "when": "passive",
+    "do": "brace",
+    "amount": 300
+   },
+   {
+    "when": "attack",
+    "do": "buff",
+    "target": "self",
+    "per": "enemies",
+    "atk": 200,
+    "per_max": 5
+   }
+  ],
+  "clanName": "Neutral",
+  "clanColor": "#9aa4b1",
+  "attack": 2700,
+  "defense": 2300,
+  "level": 3,
+  "subtype": "striver",
+  "promotesTo": null,
+  "artFx": {
+   "kind": "storm",
+   "amp": 1.15,
+   "speed": 0.9,
+   "tint": "#7ad8e0",
+   "parts": "rain",
+   "partsAmt": 0.8,
+   "partsColor": "#b8c8d8"
+  },
+  "forge": "forge2"
+ },
+ "card_neut_030": {
+  "id": "card_neut_030",
+  "name": "Big Vern, the Vending Machine",
+  "clan": "neutral",
+  "cardType": "gang_member",
+  "authority": 1,
+  "tributeCost": 0,
+  "rarity": 1,
+  "clanTag": "neutral",
+  "effectKey": "",
+  "art_url": "card_neut_030",
+  "code": "NEUT-030",
+  "flavourText": "Kick it on the left. No. The other left.",
+  "effectText": "When this card is attacked: HEAL 200.",
+  "effects": [
+   {
+    "when": "defend",
+    "do": "heal",
+    "amount": 200
+   }
+  ],
+  "clanName": "Neutral",
+  "clanColor": "#9aa4b1",
+  "attack": 0,
+  "defense": 1100,
+  "level": 1,
+  "subtype": "brawler",
+  "promotesTo": null,
+  "artFx": {
+   "kind": "neon",
+   "amp": 1.3,
+   "speed": 0.9,
+   "tint": "#8affb0",
+   "parts": "motes",
+   "partsAmt": 0.35,
+   "partsColor": "#8affb0"
+  },
+  "forge": "forge2"
+ },
+ "card_neut_031": {
+  "id": "card_neut_031",
+  "name": "Lottie Suds, the Launderette Lady",
+  "clan": "neutral",
+  "cardType": "gang_member",
+  "authority": 2,
+  "tributeCost": 0,
+  "rarity": 2,
+  "clanTag": "neutral",
+  "effectKey": "",
+  "art_url": "card_neut_031",
+  "code": "NEUT-031",
+  "flavourText": "Blood, ink or curse, dear? It's a different programme.",
+  "effectText": "When deployed: CLEANSE your other characters.\nWhen deployed: HEAL 300.",
+  "effects": [
+   {
+    "when": "deploy",
+    "do": "cleanse",
+    "target": "allies"
+   },
+   {
+    "when": "deploy",
+    "do": "heal",
+    "amount": 300
+   }
+  ],
+  "clanName": "Neutral",
+  "clanColor": "#9aa4b1",
+  "attack": 800,
+  "defense": 1300,
+  "level": 1,
+  "subtype": "brawler",
+  "promotesTo": null,
+  "artFx": {
+   "kind": "neon",
+   "amp": 1.1,
+   "speed": 0.8,
+   "tint": "#c89aff",
+   "parts": "bubbles",
+   "partsAmt": 0.6,
+   "partsColor": "#ece8e0"
+  },
+  "forge": "forge2"
+ },
+ "card_neut_032": {
+  "id": "card_neut_032",
+  "name": "Spray, the Graffiti Kid",
+  "clan": "neutral",
+  "cardType": "gang_member",
+  "authority": 3,
+  "tributeCost": 0,
+  "rarity": 2,
+  "clanTag": "neutral",
+  "effectKey": "",
+  "art_url": "card_neut_032",
+  "code": "NEUT-032",
+  "flavourText": "Found your trap. Signed it.",
+  "effectText": "When deployed: Destroy one of your opponent's face-down cards. If you do, draw 1 card.",
+  "effects": [
+   {
+    "when": "deploy",
+    "do": "break_ambush",
+    "amount": 1
+   },
+   {
+    "when": "deploy",
+    "do": "draw",
+    "amount": 1,
+    "if_done": true
+   }
+  ],
+  "clanName": "Neutral",
+  "clanColor": "#9aa4b1",
+  "attack": 1300,
+  "defense": 800,
+  "level": 1,
+  "subtype": "brawler",
+  "promotesTo": null,
+  "artFx": {
+   "kind": "neon",
+   "amp": 1.25,
+   "speed": 1,
+   "tint": "#ff70c0",
+   "parts": "motes",
+   "partsAmt": 0.5,
+   "partsColor": "#a8ff60"
+  },
+  "forge": "forge2"
+ },
+ "card_neut_033": {
+  "id": "card_neut_033",
+  "name": "Coach Duggan",
+  "clan": "neutral",
+  "cardType": "gang_member",
+  "authority": 3,
+  "tributeCost": 0,
+  "rarity": 3,
+  "clanTag": "neutral",
+  "effectKey": "",
+  "art_url": "card_neut_033",
+  "code": "NEUT-033",
+  "flavourText": "Again. Again. Again. ...Lovely. Again.",
+  "effectText": "Once per turn, when you PROMOTE a Striver: Draw 1 card.\nWhen deployed: One of your other characters gains +300 ATK and +300 DEF permanently.",
+  "effects": [
+   {
+    "when": "ally_promoted",
+    "do": "draw",
+    "amount": 1,
+    "once": true
+   },
+   {
+    "when": "deploy",
+    "do": "buff",
+    "target": "ally",
+    "until": "forever",
+    "atk": 300,
+    "def": 300
+   }
+  ],
+  "clanName": "Neutral",
+  "clanColor": "#9aa4b1",
+  "attack": 1000,
+  "defense": 1400,
+  "level": 1,
+  "subtype": "brawler",
+  "promotesTo": null,
+  "artFx": {
+   "kind": "neon",
+   "amp": 1,
+   "speed": 0.7,
+   "tint": "#ffb060",
+   "parts": "motes",
+   "partsAmt": 0.45,
+   "partsColor": "#ffb060"
+  },
+  "forge": "forge2"
+ },
+ "card_neut_034": {
+  "id": "card_neut_034",
+  "name": "Mabel and Her Pigeons",
+  "clan": "neutral",
+  "cardType": "gang_member",
+  "authority": 3,
+  "tributeCost": 0,
+  "rarity": 1,
+  "clanTag": "neutral",
+  "effectKey": "",
+  "art_url": "card_neut_034",
+  "code": "NEUT-034",
+  "flavourText": "They remember faces, you know. They remember yours.",
+  "effectText": "When deployed: BLIND one enemy character.",
+  "effects": [
+   {
+    "when": "deploy",
+    "do": "blind",
+    "target": "enemy"
+   }
+  ],
+  "clanName": "Neutral",
+  "clanColor": "#9aa4b1",
+  "attack": 1000,
+  "defense": 1500,
+  "level": 1,
+  "subtype": "brawler",
+  "promotesTo": null,
+  "artFx": {
+   "kind": "fog",
+   "amp": 1.1,
+   "speed": 0.8,
+   "tint": "#ffb060",
+   "parts": "motes",
+   "partsAmt": 0.45,
+   "partsColor": "#ece8e0"
+  },
+  "forge": "forge2"
+ },
+ "card_neut_035": {
+  "id": "card_neut_035",
+  "name": "Mo, the Night Cabbie",
+  "clan": "neutral",
+  "cardType": "gang_member",
+  "authority": 4,
+  "tributeCost": 0,
+  "rarity": 3,
+  "clanTag": "neutral",
+  "effectKey": "",
+  "art_url": "card_neut_035",
+  "code": "NEUT-035",
+  "flavourText": "I know a short cut.",
+  "effectText": "When deployed: Put a character with 2 or less Authority of your choice from your deck onto the field in ATK position.",
+  "effects": [
+   {
+    "when": "deploy",
+    "do": "call",
+    "amount": 1,
+    "max_auth": 2,
+    "choose": true
+   }
+  ],
+  "clanName": "Neutral",
+  "clanColor": "#9aa4b1",
+  "attack": 1100,
+  "defense": 1100,
+  "level": 1,
+  "subtype": "brawler",
+  "promotesTo": null,
+  "artFx": {
+   "kind": "fire",
+   "amp": 1.25,
+   "speed": 1,
+   "tint": "#ff8a3a",
+   "parts": "embers",
+   "partsAmt": 0.6,
+   "partsColor": "#ffb060"
+  },
+  "forge": "forge2"
+ },
+ "card_neut_036": {
+  "id": "card_neut_036",
+  "name": "The Landlord",
+  "clan": "neutral",
+  "cardType": "gang_member",
+  "authority": 5,
+  "tributeCost": 0,
+  "rarity": 3,
+  "clanTag": "neutral",
+  "effectKey": "",
+  "art_url": "card_neut_036",
+  "code": "NEUT-036",
+  "flavourText": "The hole in the wall is extra. It's a window now.",
+  "effectText": "At the end of your turn: DEBT 1.",
+  "effects": [
+   {
+    "when": "turn_end",
+    "do": "debt",
+    "amount": 1
+   }
+  ],
+  "clanName": "Neutral",
+  "clanColor": "#9aa4b1",
+  "attack": 1600,
+  "defense": 2000,
+  "level": 1,
+  "subtype": "brawler",
+  "promotesTo": null,
+  "artFx": {
+   "kind": "fog",
+   "amp": 1.15,
+   "speed": 0.8,
+   "tint": "#a0e0a0",
+   "parts": "motes",
+   "partsAmt": 0.35,
+   "partsColor": "#ffb060"
+  },
+  "forge": "forge2"
+ },
+ "card_neut_037": {
+  "id": "card_neut_037",
+  "name": "Tow-Truck Tina",
+  "clan": "neutral",
+  "cardType": "gang_member",
+  "authority": 6,
+  "tributeCost": 0,
+  "rarity": 3,
+  "clanTag": "neutral",
+  "effectKey": "",
+  "art_url": "card_neut_037",
+  "code": "NEUT-037",
+  "flavourText": "You can't park there.",
+  "effectText": "When deployed: Put one enemy character in DEF position on top of its owner's deck.",
+  "effects": [
+   {
+    "when": "deploy",
+    "do": "topdeck",
+    "target": "enemy",
+    "only": "def"
+   }
+  ],
+  "clanName": "Neutral",
+  "clanColor": "#9aa4b1",
+  "attack": 2200,
+  "defense": 1600,
+  "level": 1,
+  "subtype": "brawler",
+  "promotesTo": null,
+  "artFx": {
+   "kind": "storm",
+   "amp": 1.1,
+   "speed": 0.9,
+   "tint": "#ffb060",
+   "parts": "rain",
+   "partsAmt": 0.75,
+   "partsColor": "#b8c8d8"
+  },
+  "forge": "forge2"
+ },
+ "card_neut_038": {
+  "id": "card_neut_038",
+  "name": "Wrecking Ball Wanda",
+  "clan": "neutral",
+  "cardType": "gang_member",
+  "authority": 7,
+  "tributeCost": 1,
+  "rarity": 4,
+  "clanTag": "neutral",
+  "effectKey": "",
+  "art_url": "card_neut_038",
+  "code": "NEUT-038",
+  "flavourText": "Mind your heads. Mind your house.",
+  "effectText": "This card has PIERCE.\nWhen deployed: Destroy up to 2 of your opponent's Hustle or Ambush cards, face-up or face-down.",
+  "effects": [
+   {
+    "when": "passive",
+    "do": "pierce"
+   },
+   {
+    "when": "deploy",
+    "do": "wreck",
+    "amount": 2
+   }
+  ],
+  "clanName": "Neutral",
+  "clanColor": "#9aa4b1",
+  "attack": 2700,
+  "defense": 2200,
+  "level": 1,
+  "subtype": "heavy",
+  "promotesTo": null,
+  "artFx": {
+   "kind": "fire",
+   "amp": 1.2,
+   "speed": 0.9,
+   "tint": "#ffb060",
+   "parts": "embers",
+   "partsAmt": 0.65,
+   "partsColor": "#ffb060"
+  },
+  "forge": "forge2"
+ },
+ "card_neut_039": {
+  "id": "card_neut_039",
+  "name": "The Alley, Awake",
+  "clan": "neutral",
+  "cardType": "gang_member",
+  "authority": 9,
+  "tributeCost": 2,
+  "rarity": 5,
+  "clanTag": "neutral",
+  "effectKey": "",
+  "art_url": "card_neut_039",
+  "code": "NEUT-039",
+  "flavourText": "You fought in it. You bled in it. You never once said hello.",
+  "effectText": "Your opponent must attack this card first if it is standing.\nWhen deployed: Switch all enemy characters to DEF position.\nAt the start of your turn: RALLY 300.",
+  "effects": [
+   {
+    "when": "passive",
+    "do": "guard"
+   },
+   {
+    "when": "deploy",
+    "do": "force_def",
+    "target": "enemies"
+   },
+   {
+    "when": "turn_start",
+    "do": "rally",
+    "amount": 300
+   }
+  ],
+  "clanName": "Neutral",
+  "clanColor": "#9aa4b1",
+  "attack": 3200,
+  "defense": 3800,
+  "level": 1,
+  "subtype": "heavy",
+  "promotesTo": null,
+  "artFx": {
+   "kind": "storm",
+   "amp": 1.4,
+   "speed": 0.9,
+   "tint": "#60e8d8",
+   "parts": "rain",
+   "partsAmt": 0.7,
+   "partsColor": "#a0e0dc"
+  },
+  "forge": "forge2"
+ },
+ "card_neut_040": {
+  "id": "card_neut_040",
+  "name": "Block Party",
+  "clan": "neutral",
+  "cardType": "hustle",
+  "authority": 2,
+  "tributeCost": 0,
+  "rarity": 2,
+  "clanTag": "neutral",
+  "effectKey": "",
+  "art_url": "card_neut_040",
+  "code": "NEUT-040",
+  "flavourText": "Everyone's invited. Even Gary.",
+  "effectText": "HEAL 300 for each character you control (up to 5).\nRALLY 300.",
+  "effects": [
+   {
+    "when": "deploy",
+    "do": "heal",
+    "per": "allies",
+    "amount": 300,
+    "per_max": 5
+   },
+   {
+    "when": "deploy",
+    "do": "rally",
+    "amount": 300
+   }
+  ],
+  "clanName": "Neutral",
+  "clanColor": "#9aa4b1",
+  "artFx": {
+   "kind": "neon",
+   "amp": 1.25,
+   "speed": 1,
+   "tint": "#ffb060",
+   "parts": "embers",
+   "partsAmt": 0.45,
+   "partsColor": "#ffb060"
+  },
+  "forge": "forge2"
+ },
+ "card_neut_041": {
+  "id": "card_neut_041",
+  "name": "Garage Sale",
+  "clan": "neutral",
+  "cardType": "hustle",
+  "authority": 1,
+  "tributeCost": 0,
+  "rarity": 1,
+  "clanTag": "neutral",
+  "effectKey": "",
+  "art_url": "card_neut_041",
+  "code": "NEUT-041",
+  "flavourText": "One careful owner. Eleven careless ones.",
+  "effectText": "Draw 3 cards, then discard 2 cards.",
+  "effects": [
+   {
+    "when": "deploy",
+    "do": "loot",
+    "amount": 3,
+    "discard_n": 2
+   }
+  ],
+  "clanName": "Neutral",
+  "clanColor": "#9aa4b1",
+  "artFx": {
+   "kind": "neon",
+   "amp": 1.1,
+   "speed": 0.8,
+   "tint": "#ffd27a",
+   "parts": "motes",
+   "partsAmt": 0.5,
+   "partsColor": "#ffd27a"
+  },
+  "forge": "forge2"
+ },
+ "card_neut_042": {
+  "id": "card_neut_042",
+  "name": "Second Wind",
+  "clan": "neutral",
+  "cardType": "hustle",
+  "authority": 3,
+  "tributeCost": 0,
+  "rarity": 3,
+  "clanTag": "neutral",
+  "effectKey": "",
+  "art_url": "card_neut_042",
+  "code": "NEUT-042",
+  "flavourText": "He counted to nine. She was only listening.",
+  "effectText": "One of your characters that already attacked this turn may attack again.",
+  "effects": [
+   {
+    "when": "deploy",
+    "do": "ready",
+    "target": "ally"
+   }
+  ],
+  "clanName": "Neutral",
+  "clanColor": "#9aa4b1",
+  "artFx": {
+   "kind": "storm",
+   "amp": 1.35,
+   "speed": 1.1,
+   "tint": "#ece8e0",
+   "parts": "rain",
+   "partsAmt": 0.5,
+   "partsColor": "#b8c8d8"
+  },
+  "forge": "forge2"
+ },
+ "card_neut_043": {
+  "id": "card_neut_043",
+  "name": "Lost and Found",
+  "clan": "neutral",
+  "cardType": "hustle",
+  "authority": 2,
+  "tributeCost": 0,
+  "rarity": 3,
+  "clanTag": "neutral",
+  "effectKey": "",
+  "art_url": "card_neut_043",
+  "code": "NEUT-043",
+  "flavourText": "One umbrella, one tooth, one cousin.",
+  "effectText": "Return a card of your choice from your Gutter to your hand.",
+  "effects": [
+   {
+    "when": "deploy",
+    "do": "recover",
+    "amount": 1,
+    "choose": true
+   }
+  ],
+  "clanName": "Neutral",
+  "clanColor": "#9aa4b1",
+  "artFx": {
+   "kind": "neon",
+   "amp": 1,
+   "speed": 0.7,
+   "tint": "#ffb060",
+   "parts": "motes",
+   "partsAmt": 0.45,
+   "partsColor": "#ffb060"
+  },
+  "forge": "forge2"
+ },
+ "card_neut_044": {
+  "id": "card_neut_044",
+  "name": "Steel-Toe Boots",
+  "clan": "neutral",
+  "cardType": "hustle",
+  "authority": 2,
+  "tributeCost": 0,
+  "rarity": 2,
+  "clanTag": "neutral",
+  "effectKey": "",
+  "art_url": "card_neut_044",
+  "code": "NEUT-044",
+  "flavourText": "Size nine. Fits any door.",
+  "effectText": "The equipped character gains +300 ATK.\nThe equipped character has PIERCE.",
+  "effects": [
+   {
+    "when": "passive",
+    "do": "buff",
+    "target": "self",
+    "atk": 300
+   },
+   {
+    "when": "passive",
+    "do": "pierce"
+   }
+  ],
+  "clanName": "Neutral",
+  "clanColor": "#9aa4b1",
+  "subtype": "equip",
+  "artFx": {
+   "kind": "fire",
+   "amp": 1.15,
+   "speed": 1,
+   "tint": "#ffb060",
+   "parts": "embers",
+   "partsAmt": 0.6,
+   "partsColor": "#ffb060"
+  },
+  "forge": "forge2"
+ },
+ "card_neut_045": {
+  "id": "card_neut_045",
+  "name": "Road Works",
+  "clan": "neutral",
+  "cardType": "hustle",
+  "authority": 3,
+  "tributeCost": 0,
+  "rarity": 3,
+  "clanTag": "neutral",
+  "effectKey": "",
+  "art_url": "card_neut_045",
+  "code": "NEUT-045",
+  "flavourText": "Expected completion: yes.",
+  "effectText": "Once per turn, when your opponent deploys a character: Switch that character to DEF position.",
+  "effects": [
+   {
+    "when": "foe_deployed",
+    "do": "force_def",
+    "target": "deployed",
+    "once": true
+   }
+  ],
+  "clanName": "Neutral",
+  "clanColor": "#9aa4b1",
+  "subtype": "continuous",
+  "artFx": {
+   "kind": "neon",
+   "amp": 1.2,
+   "speed": 0.8,
+   "tint": "#ff6a5a",
+   "parts": "rain",
+   "partsAmt": 0.4,
+   "partsColor": "#b8c8d8"
+  },
+  "forge": "forge2"
+ },
+ "card_neut_046": {
+  "id": "card_neut_046",
+  "name": "Trash Can Lid",
+  "clan": "neutral",
+  "cardType": "ambush",
+  "authority": 1,
+  "tributeCost": 0,
+  "rarity": 1,
+  "clanTag": "neutral",
+  "effectKey": "",
+  "art_url": "card_neut_046",
+  "code": "NEUT-046",
+  "flavourText": "Dent number four hundred and six.",
+  "effectText": "When an enemy attacks one of your characters: The attacked character gains SHIELD.",
+  "effects": [
+   {
+    "when": "defend",
+    "do": "shield",
+    "target": "attacked"
+   }
+  ],
+  "clanName": "Neutral",
+  "clanColor": "#9aa4b1",
+  "artFx": {
+   "kind": "energy",
+   "amp": 1.2,
+   "speed": 1.1,
+   "tint": "#ffd27a",
+   "parts": "embers",
+   "partsAmt": 0.6,
+   "partsColor": "#ffd27a"
+  },
+  "forge": "forge2"
+ },
+ "card_neut_047": {
+  "id": "card_neut_047",
+  "name": "Banana Peel",
+  "clan": "neutral",
+  "cardType": "ambush",
+  "authority": 2,
+  "tributeCost": 0,
+  "rarity": 1,
+  "clanTag": "neutral",
+  "effectKey": "",
+  "art_url": "card_neut_047",
+  "code": "NEUT-047",
+  "flavourText": "Forty years of training. One piece of fruit.",
+  "effectText": "When an enemy attacks one of your characters: Switch the attacker to DEF position and negate the attack.",
+  "effects": [
+   {
+    "when": "defend",
+    "do": "force_def",
+    "target": "attacker",
+    "negate": true
+   }
+  ],
+  "clanName": "Neutral",
+  "clanColor": "#9aa4b1",
+  "artFx": {
+   "kind": "neon",
+   "amp": 1.1,
+   "speed": 0.9,
+   "tint": "#ffb060",
+   "parts": "motes",
+   "partsAmt": 0.35,
+   "partsColor": "#ffb060"
+  },
+  "forge": "forge2"
+ },
+ "card_neut_048": {
+  "id": "card_neut_048",
+  "name": "Car Alarm",
+  "clan": "neutral",
+  "cardType": "ambush",
+  "authority": 2,
+  "tributeCost": 0,
+  "rarity": 2,
+  "clanTag": "neutral",
+  "effectKey": "",
+  "art_url": "card_neut_048",
+  "code": "NEUT-048",
+  "flavourText": "WEE-OO WEE-OO WEE-OO WEE-OO",
+  "effectText": "When an enemy attacks one of your characters: Your Downed characters stand back up.\nWhen an enemy attacks one of your characters: The attacker loses 300 ATK for this Brawl.",
+  "effects": [
+   {
+    "when": "defend",
+    "do": "stand",
+    "target": "allies"
+   },
+   {
+    "when": "defend",
+    "do": "buff",
+    "target": "attacker",
+    "atk": -300
+   }
+  ],
+  "clanName": "Neutral",
+  "clanColor": "#9aa4b1",
+  "artFx": {
+   "kind": "neon",
+   "amp": 1.35,
+   "speed": 1.1,
+   "tint": "#ece8e0",
+   "parts": "motes",
+   "partsAmt": 0.35,
+   "partsColor": "#ece8e0"
+  },
+  "forge": "forge2"
+ },
+ "card_neut_049": {
+  "id": "card_neut_049",
+  "name": "Open Manhole",
+  "clan": "neutral",
+  "cardType": "ambush",
+  "authority": 4,
+  "tributeCost": 0,
+  "rarity": 3,
+  "clanTag": "neutral",
+  "effectKey": "",
+  "art_url": "card_neut_049",
+  "code": "NEUT-049",
+  "flavourText": "Watch your st—",
+  "effectText": "When an enemy attacks one of your characters: Return the attacker to its owner's hand.",
+  "effects": [
+   {
+    "when": "defend",
+    "do": "bounce",
+    "target": "attacker"
+   }
+  ],
+  "clanName": "Neutral",
+  "clanColor": "#9aa4b1",
+  "artFx": {
+   "kind": "fog",
+   "amp": 1.25,
+   "speed": 0.8,
+   "tint": "#d080ff",
+   "parts": "motes",
+   "partsAmt": 0.4,
+   "partsColor": "#a0ff90"
+  },
+  "forge": "forge2"
+ },
+ "card_neut_050": {
+  "id": "card_neut_050",
+  "name": "Noise Complaint",
+  "clan": "neutral",
+  "cardType": "ambush",
+  "authority": 3,
+  "tributeCost": 0,
+  "rarity": 3,
+  "clanTag": "neutral",
+  "effectKey": "",
+  "art_url": "card_neut_050",
+  "code": "NEUT-050",
+  "flavourText": "It is THREE in the MORNING.",
+  "effectText": "When an enemy attacks one of your characters: SILENCE all enemy characters until the end of this turn.",
+  "effects": [
+   {
+    "when": "defend",
+    "do": "silence",
+    "target": "enemies",
+    "until": "turn"
+   }
+  ],
+  "clanName": "Neutral",
+  "clanColor": "#9aa4b1",
+  "artFx": {
+   "kind": "storm",
+   "amp": 1.05,
+   "speed": 0.8,
+   "tint": "#ffb060",
+   "parts": "rain",
+   "partsAmt": 0.6,
+   "partsColor": "#b8c8d8"
+  },
+  "forge": "forge2"
  }
 }
