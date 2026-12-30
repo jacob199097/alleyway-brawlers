@@ -6,13 +6,13 @@
 // (backend/socket/onlineMatch.js, soloRules), together as Turf Defense does (backend/socket/coopMatch.js, turfRules).
 // Progress and rewards: backend/economy/story.js.
 
-import fs from 'fs';
 import { CARD_CATALOG } from './cards.js';
 import { clanList, starterRecipe } from './clans.js';
 import { cpuSetup } from './duel/DuelAI.js';
+import { STORY, storyPrize } from './storyData.js';
 import { twistRules } from './turf.js';
 
-export const STORY = JSON.parse(fs.readFileSync(new URL('../godot/data/story.json', import.meta.url), 'utf8'));
+export { STORY, storyPrize };
 // (a campaign needs its clan and every foe's clan to have a starter deck)
 export const CAMPAIGNS = STORY.campaigns.filter(c => [c.clan, ...c.chapters.map(x => x.foe.clan)].every(id => starterRecipe(id)));
 const PREFIX = 'story-';

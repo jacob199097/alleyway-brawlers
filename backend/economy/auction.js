@@ -5,7 +5,7 @@
  * Players sell cards to each other for Karat. The numbers are in economy/auction_settings.js.
  *
  *   List a card:  it leaves your collection at once (copies your saved decks use can't be listed, nor a
- *                 boss's prize), you pay the listing fee, and the auction runs DURATION_HOURS. The seller
+ *                 prize card), you pay the listing fee, and the auction runs DURATION_HOURS. The seller
  *                 sets a reserve (the lowest bid it takes: start_price) and may set a Buy Now price.
  *   Buy Now:      anyone may buy it outright at the Buy Now price until the first bid; after that it's
  *                 a bidding war to the end.
@@ -155,7 +155,7 @@ async function list(playerId, gameId, startPrice, ip = null, buyNow = null, cove
         throw new AuctionError(STYLES[cover] && Object.hasOwn(STYLES, cover) ? `${STYLES[cover].name} covers are never sold: they're earned.` : "There's no such cover.");
     }
     if ((await import('../../shared/turf.js')).prizeCardIds().has(gameId)) {
-        throw new AuctionError("A prize card can't be sold: only beating a Turf Defense boss, or reaching a ranked season's top ranks, gives it.");
+        throw new AuctionError("A prize card can't be sold: only beating a Turf Defense boss, finishing a Story Mode campaign, or reaching a ranked season's top ranks, gives it.");
     }
     const client = await pool.connect();
     try {

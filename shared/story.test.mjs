@@ -9,7 +9,7 @@ import { CARD_CATALOG } from './cards.js';
 import { clanList } from './clans.js';
 import { BOSSES, bossSetup, prizeCardIds, turfRules } from './turf.js';
 import { DuelState, choose } from './duel/DuelAI.js';
-import { STORY, CAMPAIGNS, STEPS, chapterFight, soloRules, storyDeck, isStory, storyId, isOpen, isLast, leadsTo, wayTo, percent, choices } from './story.js';
+import { STORY, CAMPAIGNS, STEPS, chapterFight, soloRules, storyDeck, isStory, storyId, storyPrize, isOpen, isLast, leadsTo, wayTo, percent, choices } from './story.js';
 
 function play(clan, n, mode, seed, level = 'hard') {
     const { boss, lv } = chapterFight(clan, n, mode);
@@ -91,10 +91,16 @@ for (const c of CAMPAIGNS) {
         }
     }
 }
+// Its prize card: a Legendary of the campaign's own clan, that only finishing it gives (as the bosses' and the seasons')
+for (const c of CAMPAIGNS) {
+    const p = CARD_CATALOG[c.prize];
+    assert.ok(p && p.clan === c.clan && p.rarity === 5 && p.cardType !== 'leader', `${c.clan}: its prize card`);
+    assert.ok(storyPrize(c.clan) === c.prize && prizeCardIds().has(c.prize) && !BOSSES.some(b => b.prize === c.prize), `${c.clan}: its prize is only its own`);
+}
 // The foes' decks: 40 cards of their own clan (and Neutral), as anyone could build them; together, 20 more
 const prizes = prizeCardIds(), known = {};
 const count = d => d.reduce((n, [, k]) => n + k, 0);
-function legal(at, clan, deck, more = []) {
+function legal(at, clan, deck, more = [], own = '') {     // own: the campaign's prize, for its last foe to play before it's won
     assert.equal(count(deck), 40, `${at}: 40 cards`);
     if (more.length) assert.equal(count(more), 20, `${at}: 20 more together`);
     for (const list of [deck, more]) for (const [id, n] of list) {
@@ -103,7 +109,7 @@ function legal(at, clan, deck, more = []) {
         assert.ok(c.clan === clan || c.clan === 'neutral', `${at}: ${c.name} is ${clan}'s or Neutral`);
         assert.ok(c.cardType !== 'leader' && (c.level || 1) === 1 && !c.token, `${at}: ${c.name} goes in a deck`);
         assert.ok(n >= 1 && n <= 3 && list.filter(x => x[0] === id).length === 1, `${at}: up to 3 of ${c.name}`);
-        assert.ok(list === more || !prizes.has(id) || STORY.cast[at]?.[0] === id, `${at}: ${c.name} is a boss's prize`);   // (but their own card; together they bring everything)
+        assert.ok(list === more || !prizes.has(id) || STORY.cast[at]?.[0] === id || id === own, `${at}: ${c.name} is a prize`);   // (but their own card; together they bring everything)
     }
     known[at] = Object.fromEntries(deck);
 }
@@ -120,7 +126,7 @@ function talks(at, chat, cards) {
 for (const c of CAMPAIGNS) for (const [i, ch] of c.chapters.entries()) {
     const at = `${c.clan} ${i + 1}`, key = ch.foe.deck || ch.foe.who, d = STORY.decks[key];
     assert.ok(d?.style && !known[key], `${at}: a deck of its own (${key}), and a line on how it plays`);
-    legal(key, ch.foe.clan, d.deck, d.more);
+    legal(key, ch.foe.clan, d.deck, d.more, ch.step === 5 ? c.prize : '');
     assert.ok(ch.twist?.name && ch.twist.text && !twists.has(ch.twist.name) && ch.twist.name !== ch.title, `${at}: a twist of its own`);
     assert.ok(ch.twist.events?.length || ch.twist.bonus || ch.twist.rules, `${at}: its twist does something`);
     twists.add(ch.twist.name);
@@ -134,7 +140,7 @@ for (const c of CAMPAIGNS) for (const [i, ch] of c.chapters.entries()) {
 for (const b of BOSSES) {
     const cards = new Set();
     for (const l of b.levels) {
-        legal(`${b.id}${l.level}`, b.clan, l.deck);
+        legal(`${b.id}${l.level}`, b.clan, l.deck, [], l.level === 3 ? storyPrize(b.clan) : '');     // (a Nightmare boss brings their clan's Story Mode prize)
         assert.ok(l.style, `${b.id} ${l.level}: a line on how it plays`);
         const s = bossSetup(b, l);
         for (const id of [...s.deck, ...s.hideout, s.leader]) cards.add(id);

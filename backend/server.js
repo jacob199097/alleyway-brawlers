@@ -346,6 +346,8 @@ Promise.race([ready, new Promise(done => setTimeout(done, 60 * 1000).unref())])
         const auction = require('./economy/auction');
         const dealers = require('./economy/dealers');
         const restock = () => dealers.restock().catch(err => console.error('[Auction] dealers:', err.message));
+        // Campaigns finished before they had a prize card (economy/story.js)
+        upToDate.then(() => require('./economy/story').settlePrizes()).catch(err => console.error('[Story] prizes:', err.message));
         // What was won in a time of the year and never taken, once it's over (economy/events.js)
         const events = require('./economy/events');
         const settleEvents = () => events.settleOver().catch(err => console.error('[Events] settling:', err.message));

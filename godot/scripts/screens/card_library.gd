@@ -7,6 +7,7 @@ extends Screen
 const Keywords := preload("res://scripts/keywords.gd")
 const CoverPicker := preload("res://scripts/ui/cover_picker.gd")   # (variant covers: its picture printed another way)
 const HoverAim := preload("res://scripts/ui/hover_aim.gd")
+const Cutscene := preload("res://scripts/ui/cutscene.gd")   # (which campaign gives a prize card)
 
 const TILE := Vector2(150, 212)
 
@@ -575,7 +576,7 @@ func _fit_detail(below: Control) -> void:
 	_detail_panel.size = Vector2(520, _tall())   # (the panel had grown with the text)
 
 
-## "HOW TO GET IT": a prize card's one way (its boss, or its ranked season's prize ranks), or the packs it
+## "HOW TO GET IT": a prize card's one way (its boss, its Story Mode campaign, or its ranked season's prize ranks), or the packs it
 ## drops from, its Dust price and the Auction House (backend/economy: packOpener, crafting, auction).
 func _obtain(c: Dictionary) -> Control:
 	var box := VBoxContainer.new()
@@ -584,9 +585,13 @@ func _obtain(c: Dictionary) -> Control:
 	var id := str(c.get("id", ""))
 	var boss := _prize_of(id)
 	var season := _season_of(id)
+	var told := Cutscene.campaign_of(id)
 	var lines: Array = []
 	if boss != "":
 		lines = ["Beat %s in Turf Defense: its prize, for the first Street clear." % boss,
+			"Not in packs, crafting or the Auction House."]
+	elif not told.is_empty():
+		lines = ["Finish %s, the %s campaign in Story Mode: its prize, the first time." % [str(told.title).to_upper(), str(CardDB.clan(str(told.clan)).get("name", told.clan))],
 			"Not in packs, crafting or the Auction House."]
 	elif season >= 0:
 		lines = ["Reach %s in Ranked Season %d: the season's prize card." % [" or ".join(_craft.get("seasonPrizeRanks", ["Legend"])), season],
@@ -771,13 +776,15 @@ func _render_bar() -> void:
 		info.add_theme_color_override("font_color", UI.rarity_color(_pick.get("rarity")))
 		var boss := _prize_of(str(_pick.get("id", "")))
 		var season := _season_of(str(_pick.get("id", "")))
+		var told := Cutscene.campaign_of(str(_pick.get("id", "")))
 		var prize := "BOSS PRIZE  ·  BEAT %s" % boss.to_upper() if boss != "" \
+			else "STORY PRIZE  ·  FINISH %s" % str(told.title).to_upper() if not told.is_empty() \
 			else ("SEASON PRIZE  ·  RANKED SEASON %d" % season if season >= 0 else "")
 		var scrap := UI.button("SCRAP  +%d" % int(v.get("scrap", 0)), _scrap, Vector2(200, 56), UI.RED)
 		scrap.disabled = have <= 0 or prize != ""
 		scrap.tooltip_text = "A prize card can't be scrapped." if prize != "" else ("Turn one copy into Dust." if have > 0 else "You don't own this card.")
 		_bar.add_child(scrap)
-		if prize != "":   # (a prize: only beating its boss, or reaching its season's prize ranks, gives it)
+		if prize != "":   # (a prize: only beating its boss, finishing its campaign, or reaching its season's prize ranks, gives it)
 			var only := UI.label(prize, 20, UI.GOLD, true)
 			only.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			_bar.add_child(only)

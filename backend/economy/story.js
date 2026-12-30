@@ -14,7 +14,8 @@
  * they chose at each question (choose); story_endings the endings they've seen. Missions and endings together make
  * the campaign's percentage.
  * A finished campaign makes the player its clan's champion: that clan's finisher turns gold (championsOf, in the
- * match profiles). Counters for the achievements: story_chapters, story_campaigns, story_done_<clan>, story_full (100%).
+ * match profiles), and gives them its prize card (the campaign's `prize`; givePrize), once: a card that's in no pack.
+ * Those who finished it before it had one get it when the server starts (settlePrizes). Counters for the achievements: story_chapters, story_campaigns, story_done_<clan>, story_full (100%).
  */
 
 const { pool } = require('../db/pool');
@@ -59,12 +60,13 @@ async function championsOf(playerId) {
  *  this time through went, the endings seen, and how much of it is done.
  *  (Its words and pictures are in the game's own copy of story.json.) */
 async function status(playerId) {
-    const { STORY, CAMPAIGNS, chapterFight, isOpen, isLast, percent } = await story;
+    const { STORY, CAMPAIGNS, chapterFight, isOpen, isLast, percent, storyPrize } = await story;
     const [progress, endings, runs] = await Promise.all([progressOf(pool, playerId), endingsOf(pool, playerId), runsOf(pool, playerId)]);
     const campaigns = CAMPAIGNS.map(c => {
         const cleared = clearedIn(progress, c.clan), seen = endings[c.clan] || new Set();
         return {
             clan: c.clan, night: c.night, finished: [...cleared].some(n => isLast(c.clan, n)), percent: percent(c.clan, cleared, seen),
+            prize: storyPrize(c.clan),
             endings: Object.entries(c.endings).map(([id, title]) => ({ id, title, seen: seen.has(id) })),
             run: runs[c.clan] || { path: [], next: null, ending: null, runs: 0 },
             chapters: c.chapters.map((ch, i) => {
@@ -128,11 +130,62 @@ async function choose(playerId, clan, chapter, pick) {
 
 /**
  * A finished chapter, as the server saw it → the player's rewards, like economy/turf.js resolve:
- *   { won, story: clan, chapter, first, finished (this win ended the campaign), percent, karatEarned, xpEarned, packs, ... }
+ *   { won, story: clan, chapter, first, finished (this win ended the campaign), percent, prize (the campaign's card, if this win
+ *     gave it, or null), karatEarned, xpEarned, packs, ... }
  */
 async function resolve({ playerId, clan, chapter, won, turns = 0, difficulty = 'normal' }) {
     const { about, paid } = await record({ playerId, clan, chapter, won });
     return { ...(paid || await resolveCpuMatch({ playerId, outcome: won ? 'win' : 'loss', difficulty })), ...about, turns };
+}
+
+/** The card for finishing a campaign (its last mission, n, is won), if they haven't had it. → its game ID or null */
+async function givePrize(client, playerId, clan, n) {
+    const id = (await story).storyPrize(clan);
+    if (!id) return null;
+    const { rows: [card] } = await client.query('SELECT id FROM cards WHERE art_url = $1', [id]);
+    if (!card) {   // (they get it once it's there: settlePrizes)
+        console.error(`[Story] Prize card ${id} isn't in the cards table`);
+        return null;
+    }
+    const { rowCount } = await client.query(
+        `UPDATE story_progress SET prize_at = NOW() WHERE player_id = $1 AND clan = $2 AND chapter = $3 AND clears > 0 AND prize_at IS NULL`, [playerId, clan, n]);
+    if (!rowCount) return null;
+    await client.query(
+        `INSERT INTO player_inventory (player_id, card_id, quantity) VALUES ($1, $2, 1)
+         ON CONFLICT (player_id, card_id) DO UPDATE SET quantity = player_inventory.quantity + 1`, [playerId, card.id]);
+    return id;
+}
+
+/** When the server starts: the prize cards of campaigns finished before they had one, each with a mail. → how many */
+async function settlePrizes() {
+    const { CAMPAIGNS, isLast, storyPrize } = await story;
+    const { CARD_CATALOG } = await import('../../shared/cards.js');
+    let given = 0;
+    for (const c of CAMPAIGNS.filter(x => storyPrize(x.clan))) {
+        const n = c.chapters.findIndex((_, i) => isLast(c.clan, i + 1)) + 1;
+        const { rows } = await pool.query('SELECT player_id FROM story_progress WHERE clan = $1 AND chapter = $2 AND clears > 0 AND prize_at IS NULL', [c.clan, n]);
+        for (const { player_id: id } of rows) {
+            const client = await pool.connect();
+            try {
+                await client.query('BEGIN');
+                const card = await givePrize(client, id, c.clan, n);
+                if (card) {
+                    await client.query(`INSERT INTO player_mail (player_id, sender, subject, body) VALUES ($1, 'AlleyWay Brawlers', $2, $3)`, [id,
+                        `Your prize for finishing ${c.title}`,
+                        `Every Story Mode campaign now has a prize card of its own, and you've finished ${c.title} already. ${CARD_CATALOG[card].name}, a Legendary card, is in your collection.`]);
+                    given++;
+                }
+                await client.query('COMMIT');
+            } catch (err) {
+                await client.query('ROLLBACK').catch(() => {});
+                throw err;
+            } finally {
+                client.release();
+            }
+        }
+    }
+    if (given) console.log(`[Story] ${given} prize card${given === 1 ? '' : 's'} given for campaigns finished before.`);
+    return given;
 }
 
 /** Count the attempt (and the clear), and pay a first clear: { about, paid: its rewards or null }. */
@@ -142,7 +195,7 @@ async function record({ playerId, clan, chapter, won }) {
     if (!findChapter(clan, n)) throw new Error(`No story chapter ${clan} ${chapter}`);
     const last = isLast(clan, n);
     const client = await pool.connect();
-    let paid = null;
+    let paid = null, prize = null;
     try {
         await client.query('BEGIN');
         const { rows: [p] } = await client.query('SELECT karat, xp, level FROM players WHERE id = $1 FOR UPDATE', [playerId]);
@@ -181,8 +234,9 @@ async function record({ playerId, clan, chapter, won }) {
             paid = { outcome: 'win', karatEarned: karat, xpEarned: xp, packs, newKarat: after.karat, newXp, newLevel,
                 leveledUp: newLevel > p.level, ...lvUp };
         }
+        if (won && last) prize = await givePrize(client, playerId, clan, n);
         await client.query('COMMIT');
-        return { paid, about: { won, story: clan, chapter: n, first, finished: first && last, percent: now } };
+        return { paid, about: { won, story: clan, chapter: n, first, finished: first && last, percent: now, prize } };
     } catch (err) {
         await client.query('ROLLBACK');
         throw err;
@@ -191,4 +245,4 @@ async function record({ playerId, clan, chapter, won }) {
     }
 }
 
-module.exports = { status, entry, choose, resolve, progressOf, championsOf };
+module.exports = { status, entry, choose, resolve, progressOf, championsOf, settlePrizes };

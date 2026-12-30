@@ -1893,7 +1893,7 @@ func _run() -> void:
 		get_tree().quit()
 		return
 	if "--obtain" in OS.get_cmdline_user_args():   # (the Card Library's HOW TO GET IT: a clan card, a Neutral one, a
-		# ranked season's prize, a boss's prize, a Striver's LV2, and the wordiest card at the largest Text Size)
+		# ranked season's prize, a boss's prize, a Story Mode campaign's, a Striver's LV2, and the wordiest card at the largest Text Size)
 		Game.go("card_library")
 		await get_tree().create_timer(3.0).timeout
 		var neutral := ""
@@ -1907,7 +1907,7 @@ func _run() -> void:
 				lv2 = id
 			if not oc.get("token", false) and (wordiest == "" or str(oc.get("effectText", "")).length() > str(CardDB.get_card(wordiest).get("effectText", "")).length()):
 				wordiest = id
-		for id in ["card_pira_034", neutral, "card_pira_038", "card_pira_033", lv2, wordiest]:
+		for id in ["card_pira_034", neutral, "card_pira_038", "card_pira_033", "card_wild_101", lv2, wordiest]:
 			_screen()._show_detail(CardDB.get_card(id))
 			await _shot("obtain_%s" % id, 0.8)
 		Game.settings.text_size = 2

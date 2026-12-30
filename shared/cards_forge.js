@@ -27748,5 +27748,308 @@ export const FORGE_CARDS = {
             "partsColor": "#b46bff"
         },
         "forge": "forge2"
+    },
+    "card_arso_101": {
+        "id": "card_arso_101",
+        "name": "Old Wicker, the Last Light",
+        "clan": "arsonists",
+        "cardType": "gang_member",
+        "authority": 9,
+        "tributeCost": 2,
+        "rarity": 5,
+        "clanTag": "arsonists",
+        "effectKey": "",
+        "art_url": "card_arso_101",
+        "code": "ARSO-101",
+        "flavourText": "Feed him something you love, and he will see you through till morning.",
+        "effectText": "ACTIVATE (once per turn, sacrifice another of your characters): Give all enemy characters BURN 300. If you do, this card gains +500 ATK permanently.\nWhen this card is KO'd: Put an ARSONISTS character with 5 or less Authority of your choice from your Gutter onto the field in ATK position.",
+        "effects": [
+            {
+                "when": "activate",
+                "do": "burn",
+                "target": "enemies",
+                "cost": "sacrifice",
+                "amount": 300
+            },
+            {
+                "when": "activate",
+                "do": "buff",
+                "target": "self",
+                "until": "forever",
+                "atk": 500,
+                "if_done": true
+            },
+            {
+                "when": "self_ko",
+                "do": "revive",
+                "clan": "arsonists",
+                "amount": 1,
+                "max_auth": 5,
+                "choose": true
+            }
+        ],
+        "clanName": "Arsonists",
+        "clanColor": "#f45815",
+        "attack": 3600,
+        "defense": 3200,
+        "level": 1,
+        "subtype": "heavy",
+        "promotesTo": null,
+        "artFx": {
+            "kind": "fire",
+            "amp": 1.55,
+            "speed": 1,
+            "tint": "#ff9a3c",
+            "parts": "embers",
+            "partsAmt": 0.85,
+            "partsColor": "#ff9a3c"
+        },
+        "forge": "forge2"
+    },
+    "card_mili_101": {
+        "id": "card_mili_101",
+        "name": "The Unknown Soldier",
+        "clan": "militia",
+        "cardType": "gang_member",
+        "authority": 8,
+        "tributeCost": 2,
+        "rarity": 5,
+        "clanTag": "militia",
+        "effectKey": "",
+        "art_url": "card_mili_101",
+        "code": "MILI-101",
+        "flavourText": "He carries every name but his own.",
+        "effectText": "At the start of your turn: Return the most recent MILITIA character from your Gutter to your hand.\nWhen another of your characters is KO'd: This card gains +400 ATK and +400 DEF permanently.",
+        "effects": [
+            {
+                "when": "turn_start",
+                "do": "recover",
+                "clan": "militia",
+                "kind": "gang_member",
+                "amount": 1
+            },
+            {
+                "when": "ally_ko",
+                "do": "buff",
+                "target": "self",
+                "until": "forever",
+                "atk": 400,
+                "def": 400
+            }
+        ],
+        "clanName": "Militia",
+        "clanColor": "#a3e635",
+        "attack": 2800,
+        "defense": 3400,
+        "level": 1,
+        "subtype": "heavy",
+        "promotesTo": null,
+        "artFx": {
+            "kind": "fog",
+            "amp": 1.5,
+            "speed": 0.8,
+            "tint": "#8dff6a",
+            "parts": "rain",
+            "partsAmt": 0.8,
+            "partsColor": "#b8d0c0"
+        },
+        "forge": "forge2"
+    },
+    "card_wild_101": {
+        "id": "card_wild_101",
+        "name": "The Seventh Player",
+        "clan": "wildcard",
+        "cardType": "gang_member",
+        "authority": 9,
+        "tributeCost": 2,
+        "rarity": 5,
+        "clanTag": "wildcard",
+        "effectKey": "",
+        "art_url": "card_wild_101",
+        "code": "WILD-101",
+        "flavourText": "The chair was empty. The chair was winning.",
+        "effectText": "When deployed: KO one enemy character. DOUBLE OR NOTHING.\nACTIVATE (once per turn, pay 500 Morale): Your opponent loses 800 Morale. DOUBLE OR NOTHING.",
+        "effects": [
+            {
+                "when": "deploy",
+                "do": "ko",
+                "target": "enemy",
+                "luck": "double"
+            },
+            {
+                "when": "activate",
+                "do": "damage",
+                "cost": "morale",
+                "luck": "double",
+                "amount": 800,
+                "cost_n": 500
+            }
+        ],
+        "clanName": "Wildcard",
+        "clanColor": "#e8ba11",
+        "attack": 3300,
+        "defense": 2900,
+        "level": 1,
+        "subtype": "heavy",
+        "promotesTo": null,
+        "artFx": {
+            "kind": "energy",
+            "amp": 1.5,
+            "speed": 0.9,
+            "tint": "#ffd27a",
+            "parts": "motes",
+            "partsAmt": 0.75,
+            "partsColor": "#ffd27a"
+        },
+        "forge": "forge2"
+    },
+    "card_pira_101": {
+        "id": "card_pira_101",
+        "name": "Mother Tide, the Lantern Whale",
+        "clan": "pirates",
+        "cardType": "gang_member",
+        "authority": 9,
+        "tributeCost": 2,
+        "rarity": 5,
+        "clanTag": "pirates",
+        "effectKey": "",
+        "art_url": "card_pira_101",
+        "code": "PIRA-101",
+        "flavourText": "The sea never left. It was only waiting for her.",
+        "effectText": "When deployed: Return one enemy character to its owner's hand. ECHO.\nOnce per turn, when this card KOs a character: Put the most recent character from your opponent's Gutter onto your side of the field in DEF position.",
+        "effects": [
+            {
+                "when": "deploy",
+                "do": "bounce",
+                "target": "enemy",
+                "echo": true
+            },
+            {
+                "when": "ko",
+                "do": "revive",
+                "from": "foe",
+                "position": "def",
+                "amount": 1,
+                "once": true
+            }
+        ],
+        "clanName": "Pirates",
+        "clanColor": "#2ec4b6",
+        "attack": 3500,
+        "defense": 3700,
+        "level": 1,
+        "subtype": "heavy",
+        "promotesTo": null,
+        "artFx": {
+            "kind": "storm",
+            "amp": 1.5,
+            "speed": 0.8,
+            "tint": "#5fe0d0",
+            "parts": "rain",
+            "partsAmt": 0.8,
+            "partsColor": "#a8c8d8"
+        },
+        "forge": "forge2"
+    },
+    "card_unde_102": {
+        "id": "card_unde_102",
+        "name": "Requiem, the Gate of Souls",
+        "clan": "underworld",
+        "cardType": "gang_member",
+        "authority": 9,
+        "tributeCost": 2,
+        "rarity": 5,
+        "clanTag": "underworld",
+        "effectKey": "",
+        "art_url": "card_unde_102",
+        "code": "UNDE-102",
+        "flavourText": "Nobody was missing. They were waiting for him to open.",
+        "effectText": "When an enemy character is KO'd: Deploy a Skeleton token in ATK position.\nAt the end of your turn: If your Gutter has 8 or more cards, put an UNDERWORLD character of your choice from your Gutter onto the field in DEF position.",
+        "effects": [
+            {
+                "when": "foe_ko",
+                "do": "token",
+                "token": "card_unde_002",
+                "amount": 1
+            },
+            {
+                "when": "turn_end",
+                "do": "revive",
+                "clan": "underworld",
+                "if": "gutter_ge",
+                "position": "def",
+                "amount": 1,
+                "n": 8,
+                "choose": true
+            }
+        ],
+        "clanName": "Underworld",
+        "clanColor": "#4f1c5e",
+        "attack": 3100,
+        "defense": 3900,
+        "level": 1,
+        "subtype": "heavy",
+        "promotesTo": null,
+        "artFx": {
+            "kind": "wisps",
+            "amp": 1.55,
+            "speed": 0.8,
+            "tint": "#b46bff",
+            "parts": "ash",
+            "partsAmt": 0.6,
+            "partsColor": "#e2dcd0"
+        },
+        "forge": "forge2"
+    },
+    "card_nebu_101": {
+        "id": "card_nebu_101",
+        "name": "Asterion, the Stag of Stars",
+        "clan": "nebula",
+        "cardType": "gang_member",
+        "authority": 9,
+        "tributeCost": 2,
+        "rarity": 5,
+        "clanTag": "nebula",
+        "effectKey": "",
+        "art_url": "card_nebu_101",
+        "code": "NEBU-101",
+        "flavourText": "Count them again. There is one more tonight.",
+        "effectText": "When deployed: Put the 2 most recent NEBULA characters with 4 or less Authority from your Gutter onto the field in ATK position.\nYour other NEBULA characters gain +200 ATK and +200 DEF for each other NEBULA character you control.",
+        "effects": [
+            {
+                "when": "deploy",
+                "do": "revive",
+                "clan": "nebula",
+                "amount": 2,
+                "max_auth": 4
+            },
+            {
+                "when": "passive",
+                "do": "buff",
+                "target": "allies",
+                "clan": "nebula",
+                "per": "allies",
+                "per_clan": "nebula",
+                "atk": 200,
+                "def": 200
+            }
+        ],
+        "clanName": "Nebula",
+        "clanColor": "#9b7bff",
+        "attack": 3200,
+        "defense": 3200,
+        "level": 1,
+        "subtype": "heavy",
+        "promotesTo": null,
+        "artFx": {
+            "kind": "stars",
+            "amp": 1.55,
+            "speed": 0.8,
+            "tint": "#e2ccff",
+            "parts": "motes",
+            "partsAmt": 0.75,
+            "partsColor": "#5fd8ff"
+        },
+        "forge": "forge2"
     }
 };

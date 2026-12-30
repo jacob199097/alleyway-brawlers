@@ -646,7 +646,7 @@ for (const x of (process.env.STORY_CLEARED || '').split(',').filter(Boolean)) {
 }
 const storyPercent = (clan) => STORY.percent(clan, storyOf[clan].cleared, storyOf[clan].seen);
 const storyStatus = () => ({ waiting: {}, percent: Math.floor(STORY.CAMPAIGNS.reduce((s, c) => s + storyPercent(c.clan), 0) / STORY.CAMPAIGNS.length),
-    campaigns: STORY.CAMPAIGNS.map(c => { const me = storyOf[c.clan]; return { clan: c.clan, night: c.night, percent: storyPercent(c.clan), run: me.run,
+    campaigns: STORY.CAMPAIGNS.map(c => { const me = storyOf[c.clan]; return { clan: c.clan, night: c.night, percent: storyPercent(c.clan), run: me.run, prize: STORY.storyPrize(c.clan),
         finished: [...me.cleared].some(n => STORY.isLast(c.clan, n)), endings: Object.entries(c.endings).map(([id, title]) => ({ id, title, seen: me.seen.has(id) })),
         chapters: c.chapters.map((ch, i) => {
             const f = (mode) => { const { lv } = STORY.chapterFight(c.clan, i + 1, mode); return { morale: lv.morale, authority: lv.authority || 0, draw: lv.draw || 0, ai: lv.ai }; };
@@ -673,7 +673,7 @@ const storyDeps = {
         const pay = first ? { ...STORY.STORY.rewards[STORY.stepOf(clan, chapter) - 1], ...(last ? STORY.STORY.finish : {}) } : { karat: won ? 50 : 10, xp: won ? 100 : 20 };
         p.xp += pay.xp; p.karat += pay.karat;
         console.log(`STORY OVER ${p.username} ${clan} ${chapter} ${won ? 'won' : 'lost'}${first ? ' (first clear)' : ''}`);
-        return { outcome: won ? 'win' : 'loss', won, story: clan, chapter, first, finished: first && last, percent: storyPercent(clan), karatEarned: pay.karat, xpEarned: pay.xp,
+        return { outcome: won ? 'win' : 'loss', won, story: clan, chapter, first, finished: first && last, percent: storyPercent(clan), prize: first && last ? STORY.storyPrize(clan) : null, karatEarned: pay.karat, xpEarned: pay.xp,
             packs: pay.packs || 0, newKarat: p.karat, newXp: p.xp, newLevel: p.level, leveledUp: false, packsEarned: 0, avatarsUnlocked: [] };
     },
 };

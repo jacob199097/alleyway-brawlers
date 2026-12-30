@@ -460,6 +460,10 @@ func _build(fresh: bool) -> void:
 	var bar := _bar(Vector2(600, 18), much, UI.GOLD if much >= 100 else col)
 	bar.custom_minimum_size = Vector2(600, 18)
 	left.add_child(bar)
+	var prize := Cutscene.prize_of(_clan)
+	if prize != "":
+		left.add_child(_gap(UI.low(10, 4)))
+		left.add_child(_prize(prize, bool(state.get("finished", false))))
 	var run: Dictionary = state.get("run", {}) if state.get("run") is Dictionary else {}
 	if not (run.get("path", []) as Array).is_empty() and (run.get("ending") != null or state.get("finished", false)):
 		left.add_child(_gap(8))
@@ -588,12 +592,13 @@ func _build(fresh: bool) -> void:
 	foot.position = Vector2(36, UI.low(832, 704))
 	foot.size = Vector2(490 if cleared else 1010, 0)
 	p.add_child(foot)
+	var last := int(now.get("step", 0)) == (Cutscene.story().get("rewards", []) as Array).size()
 	var tries := int(now.get("attempts", 0))
 	var rec := "Not fought yet" if tries == 0 else "%d win%s in %d fight%s" % [int(now.get("clears", 0)), "" if int(now.get("clears", 0)) == 1 else "s", tries, "" if tries == 1 else "s"]
-	foot.add_child(_line("CLEARED  ✓" if cleared else "FIRST CLEAR:  %d XP  ·  %s" % [int(pay.get("xp", 0)), UI.reward_text(pay.merged({"free_packs": int(pay.get("packs", 0))}))], 22, UI.GREEN if cleared else UI.GOLD))
+	foot.add_child(_line("CLEARED  ✓" if cleared else "FIRST CLEAR:  %d XP  ·  %s%s" % [int(pay.get("xp", 0)), UI.reward_text(pay.merged({"free_packs": int(pay.get("packs", 0))})), "  ·  THE PRIZE CARD" if last and prize != "" else ""], 22, UI.GREEN if cleared else UI.GOLD))
 	if cleared:
 		rec += "  ·  wins from here pay like a CPU match"
-	elif int(now.get("step", 0)) == (Cutscene.story().get("rewards", []) as Array).size():
+	elif last:
 		rec += "  ·  winning this one makes their finisher gold when you win a match with them"
 	foot.add_child(_line(rec, 16, UI.MUTED, false))
 	if cleared:
@@ -614,6 +619,36 @@ func _build(fresh: bool) -> void:
 			var t: Tween = n.create_tween().set_parallel()
 			t.tween_property(n, "modulate:a", 1.0, 0.3).set_delay(0.15)
 			t.tween_property(n, "position:x", to, 0.45).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT).set_delay(0.15)
+
+
+## The card the campaign gives when it's finished, moving, to look at: a right-click (or a click) shows it big.
+func _prize(id: String, won: bool) -> Control:
+	var c: Dictionary = CardDB.get_card(id).duplicate()
+	c.id = id
+	c.anim = true
+	var col := UI.rarity_color(c.get("rarity"))
+	var row := HBoxContainer.new()
+	row.name = "Prize"
+	row.add_theme_constant_override("separation", 22)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var tile := CardTile.make(c, (Vector2(150, 212) * UI.low(1.0, 0.8)).round())
+	tile.rest_rotation = -3.0
+	tile.pressed.connect(func(t): UI.card_zoom(self, t.card))
+	tile.zoomed.connect(func(t): UI.card_zoom(self, t.card))
+	row.add_child(tile)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 2)
+	v.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(v)
+	for l in [["PRIZE CARD  ✓  YOURS" if won else "PRIZE CARD", 20, UI.GREEN if won else UI.GOLD, true], [str(c.get("name", "?")).to_upper(), 30, col.lightened(0.25), true],
+			["%s  ·  %s" % [str(UI.RARITY_LABEL.get(int(c.get("rarity", 1)), "")).to_upper(), "won by finishing this campaign" if won else "finish this campaign to win it. It comes from nowhere else."], 18, Color(0.9, 0.9, 1.0), false]]:
+		var t := _line(l[0], l[1], l[2], l[3])
+		t.custom_minimum_size.x = 420
+		t.label_settings.outline_color = Color(0, 0, 0, 0.85)
+		t.label_settings.outline_size = 8
+		v.add_child(t)
+	return row
 
 
 ## How a mission's foe plays: the line on their deck (data/story.json "decks").

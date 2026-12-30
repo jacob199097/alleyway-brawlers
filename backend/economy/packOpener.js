@@ -32,8 +32,8 @@ async function gameCardIds() {
 }
 
 let _packIds = null;
-/** The cards packs and crafting can give: every card in the game but the Turf Defense prizes
- *  (shared/turf.js prizeCardIds), which only a boss gives. */
+/** The cards packs and crafting can give: every card in the game but the prizes of Turf Defense's bosses, Story Mode's
+ *  campaigns and the ranked seasons (shared/turf.js prizeCardIds), which only those give. */
 async function packCardIds() {
     if (!_packIds) {
         const { prizeCardIds } = await import('../../shared/turf.js');

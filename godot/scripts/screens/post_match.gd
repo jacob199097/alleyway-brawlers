@@ -99,7 +99,7 @@ func _ready() -> void:
 		var again_ := UI.button("▶ PLAY OF THE MATCH", func(): PlayOfMatch.open(self, play, str(d.get("arena", "")), true), Vector2(320, 52), UI.GOLD)
 		again_.position = Vector2(1560, 40)
 		add_child(again_)
-	# Turf Defense's first clear of Street: the boss's prize card, where the MVP usually goes
+	# Turf Defense's first clear of Street, or a campaign finished: its prize card, where the MVP usually goes
 	var prize := str(d.get("rewards", {}).get("prize", "")) if d.get("rewards") is Dictionary and d.rewards.get("prize") is String else ""
 	var side_panel: Control = _prize_panel(prize) if prize != "" else _mvp_panel(d.get("mvp", {}) if d.get("mvp") is Dictionary else {})
 	var panels: Array[Control] = [_stats_strip(d, _won), _progress_panel(_won), side_panel]
@@ -607,7 +607,7 @@ func _stats_strip(d: Dictionary, won: bool) -> Control:
 	return v
 
 
-## Turf Defense: the boss's prize card, won on the first clear of Street. It rises out of the dark
+## The boss's prize card (Turf Defense's first clear of Street), or a finished campaign's. It rises out of the dark
 ## on a burst of light in its rarity's colour, flips over, and lands in your collection.
 func _prize_panel(id: String) -> Control:
 	var card: Dictionary = CardDB.get_card(id).duplicate()
@@ -652,7 +652,9 @@ func _prize_panel(id: String) -> Control:
 	info.add_child(n)
 	info.add_child(UI.label(str(UI.RARITY_LABEL.get(rarity, "")).to_upper(), 18, col, true))
 	info.add_child(_gap_box(10))
-	var note := UI.label("Added to your collection%s.\nOnly bosses drop it." % (",\nwith every level it promotes to" if card.get("promotesTo") is String else ""), 17, UI.MUTED)
+	var told := Cutscene.campaign_of(id)
+	var note := UI.label("Added to your collection%s.\n%s" % [",\nwith every level it promotes to" if card.get("promotesTo") is String else "",
+		"Only bosses drop it." if told.is_empty() else "Only finishing %s\ngives it." % str(told.title).to_upper()], 17, UI.MUTED)
 	info.add_child(note)
 	# Face down first; it shakes, flips over in a flash, and the light behind it comes up
 	tile.modulate.a = 0.0
@@ -1102,7 +1104,7 @@ func _show_rewards(rw: Dictionary) -> void:
 		var clan_name := str(CardDB.clan(str(rw.story)).get("name", "their clan"))
 		if rw.get("finished", false):
 			lines.push_front("★ CAMPAIGN FINISHED! ★")
-			lines.append("You're %s's champion: their finisher turns gold" % clan_name)
+			lines.append("You're the %s champion: their finisher turns gold" % clan_name)
 		elif rw.get("first", false):
 			lines.push_front("★ MISSION CLEARED! ★")
 		var part := maxi(int(rw.get("percent", -1)), int((Game.match_result.get("story", {}) as Dictionary).get("percent", -1)))   # (an ending chosen since counts too)

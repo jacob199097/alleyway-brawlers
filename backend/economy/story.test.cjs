@@ -3,7 +3,7 @@
 /**
  * Story Mode progress and rewards (economy/story.js) against a real Postgres: missions opening along the
  * roads that lead to them, the way a player goes, their choices and endings, the campaign's percentage, the first clear's pay, repeats and defeats paid like a CPU match (with its daily limit), joining a friend's mission ahead of your own
- * story (it counts), finishing a campaign (its pack, title, and the clan's finisher in gold). Builds a scratch database like
+ * story (it counts), finishing a campaign (its pack, title, prize card, given once, and the clan's finisher in gold). Builds a scratch database like
  * economy/progression.test.cjs:
  *
  *   DB_HOST=localhost DB_PORT=5432 DB_USER=postgres DB_PASS=... node backend/economy/story.test.cjs
@@ -31,6 +31,7 @@ const conn = (database) => new Client({
     await c.connect();
     await c.query(fs.readFileSync(path.join(DB, 'schema.sql'), 'utf8'));
     await c.query(`ALTER TYPE pack_type ADD VALUE IF NOT EXISTS 'nebula'`);
+    await c.query(`ALTER TYPE pack_type ADD VALUE IF NOT EXISTS 'pirates'`);
     await c.end();
 
     const { pool } = require('../db/pool');
@@ -93,10 +94,16 @@ const conn = (database) => new Client({
     assert.deepEqual(await story.championsOf(me), []);
     for (const n of [2, 3, 4]) assert.ok((await fight(n, true)).first);
     const packs = (await player()).free_packs;
+    const card = STORY.campaigns.find(x => x.clan === 'pirates').prize;
+    await pool.query(`INSERT INTO cards (name, clan, card_type, rarity, art_url) VALUES ('The prize', 'pirates', 'gang_member', 5, $1)`, [card]);
+    const owned = async (id = me) => Number((await pool.query('SELECT quantity FROM player_inventory i JOIN cards c ON c.id = i.card_id WHERE i.player_id = $1 AND c.art_url = $2', [id, card])).rows[0]?.quantity || 0);
+    r = await fight(5, false);
+    assert.ok(!r.prize && await owned() === 0, 'a defeat gives no prize');
     r = await fight(5, true);
-    assert.ok(r.first && r.finished);
+    assert.ok(r.first && r.finished && r.prize === card && await owned() === 1, "the campaign's prize card");
     assert.equal((await player()).free_packs, packs + STORY.finish.packs + r.packsEarned);
     assert.deepEqual(await story.championsOf(me), ['pirates']);
+    assert.ok(!(await fight(5, true)).prize && await owned() === 1, 'the prize only once');
     assert.deepEqual((await loadProfileFromDb(pool, me)).champion, ['pirates'], 'in the match profile');
     const got = await achievements.check(me);
     assert.ok(got.some(a => a.id === 'story_pirates' && a.reward.title === 'Pirates Champion'), "the campaign's title");
@@ -121,6 +128,15 @@ const conn = (database) => new Client({
     assert.ok(c1.full && c1.percent === 100 && (await pirates()).endings.every(e => e.seen));
     assert.equal((await achievements.check(me)).some(a => a.id === 'story_roads'), true, 'every road: its achievement');
     assert.equal((await story.status(me)).percent, 16);
+
+    // Someone who finished it before there was a prize gets it when the server starts, once, with a mail; nobody else does
+    await pool.query(`INSERT INTO story_progress (player_id, clan, chapter, clears, attempts) VALUES ($1, 'pirates', 5, 1, 1)`, [pal]);
+    const mails = async () => (await pool.query('SELECT player_id, subject FROM player_mail WHERE subject LIKE $1', ['%prize%'])).rows;
+    assert.equal(await story.settlePrizes(), 1);
+    assert.ok(await owned(pal) === 1 && await owned() === 1);
+    assert.deepEqual((await mails()).map(m => m.player_id), [pal]);
+    assert.equal(await story.settlePrizes(), 0, 'and not again');
+    assert.ok(!(await fight(5, true, pal)).prize && await owned(pal) === 1);
 
     // The daily limit on CPU pay holds for repeats, and never for a first clear
     for (let i = 0; i < 15; i++) await fight(1, true);

@@ -51,7 +51,8 @@
   `godot/data/story.json` (its `_about` explains the format; the server reads it via `shared/story.js`). A campaign is eight missions
   (number = `chapter` everywhere, `level` in co-op) and two endings: `step` 1-5 is how far in, `from` what leads there; the questions
   ("ask") at the end of missions 1, 3 and 7 pick the road, mission 5's the ending. Progress, the way gone, endings, percent and rewards:
-  `backend/economy/story.js` (`story_progress`, `story_runs`, `story_endings`; choices come in by `POST /api/story/choice`). Matches
+  `backend/economy/story.js` (`story_progress`, `story_runs`, `story_endings`; choices come in by `POST /api/story/choice`). Finishing a campaign gives its prize card, once
+  (`prize` in the data, `shared/storyData.js`, `givePrize`; those who finished before there was one get it as the server starts): in no pack, never crafted, scrapped or sold, as a boss's. Matches
   `onlineMatch.js` alone / `coopMatch.js` with a partner (boss id `story-<clan>`); co-op has no phases, only far bigger numbers
   and 20 more cards in the foe's deck (`more`), and counts as each player's own clear, open to them yet or not. Every mission is a fight of its own:
   its foe's deck (`decks`), its `twist` (events both engines run, `_twist`; or an effect in the arena's place; shown by `turf_show.gd twist`), how

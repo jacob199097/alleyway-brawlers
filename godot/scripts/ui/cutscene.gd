@@ -101,6 +101,20 @@ static func chapter(clan: String, n: int) -> Dictionary:
 
 
 ## The clan's colour, light enough to read by.
+## The card a campaign gives for finishing it (its "prize"), or "" (none, or it isn't in the game yet).
+static func prize_of(clan: String) -> String:
+	var id := str(campaign(clan).get("prize", ""))
+	return "" if id == "" or CardDB.get_card(id).is_empty() else id
+
+
+## The campaign a card is the prize of, or {}.
+static func campaign_of(id: String) -> Dictionary:
+	for c in story().get("campaigns", []):
+		if id != "" and str(c.get("prize", "")) == id:
+			return c
+	return {}
+
+
 static func color_of(clan: String) -> Color:
 	var c: Color = CardDB.clan(clan).get("color", Color("b388ff"))
 	return Color.from_hsv(c.h, minf(c.s, 0.75), maxf(c.v, 0.95)) if c.get_luminance() < 0.3 else c
