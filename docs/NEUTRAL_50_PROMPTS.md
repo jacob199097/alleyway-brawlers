@@ -1,7 +1,6 @@
 # Neutral to 50: 30 more cards, and their art prompts
 
-**Done: all 30 are in the game (0.9.225).** Their pictures were painted on the home PC, not by ChatGPT, so the prompts below are only for
-doing one again. Neutral had 20 cards (`docs/NEUTRAL_PROMPTS.md`). These 30 take it to **50**: numbers 021 to 050. With them it has
+Neutral has 20 cards in the game now (`docs/NEUTRAL_PROMPTS.md`). These 30 take it to **50**: numbers 021 to 050. With them it has
 3 Strivers (9 cards), 19 Brawlers, 4 Heavies, 10 Hustles (two of them Equips, one Continuous) and 8 Ambushes, and still no leader,
 starter or pack of its own.
 

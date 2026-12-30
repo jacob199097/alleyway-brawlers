@@ -1,5 +1,12 @@
 [
     {
+        "version": "0.9.227",
+        "notes": [
+            "The 46 new cards from 0.9.225 and 0.9.226 (30 Neutral, 16 Nebula) are out of the game again: their pictures didn't fit with the other cards. Nobody had pulled one yet.",
+            "Foes in Story Mode, the bosses and the CPU opponents are back to the cards they played before."
+        ]
+    },
+    {
         "version": "0.9.226",
         "notes": [
             "16 new Nebula cards: the clan has 100 now, the first to get there.",
