@@ -15,7 +15,7 @@ const ZONES := {"flow": 1.0, "spin": 2.0, "scroll": 3.0, "sway": 4.0, "ripple": 
 const MASKS := {"all": 0.0, "hot": 1.0, "glow": 2.0, "smoky": 3.0, "key": 4.0, "pale": 5.0}
 const AIR := {"embers": 1.0, "ash": 2.0, "rain": 3.0, "bubbles": 4.0, "motes": 5.0, "snow": 6.0, "stars": 7.0}
 const PROPS := ["card", "spade", "chip", "coin", "die", "casing", "tag", "crystal", "rock", "bone", "leaf", "glass", "plank", "note",
-	"feather", "skull", "page"]
+	"feather", "skull", "page", "ice"]   # (ice: the crystal, in ice blue: card_core.gdshaderinc)
 const WAYS := {"down": Vector2(0.12, 1.0), "up": Vector2(0.1, -1.0), "left": Vector2(-1.0, 0.25), "right": Vector2(1.0, 0.25)}
 ## Outline, low, mid, high, core
 const PALETTES := {

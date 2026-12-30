@@ -614,8 +614,11 @@ void fragment() {
 					if (seen <= 0.0) continue;
 				}
 				float row = hash21(cell + 6.0) < 0.5 ? live_drop.x : live_drop.y;
+				float iced = step(16.5, row);   // (ice: the crystal's row, in ice blue)
+				row = mix(row, 7.0, iced);
 				float fr = floor(mod(t * (7.0 + 6.0 * hash21(cell + 1.0)) * (1.0 - 0.6 * calm) + r * 160.0, 16.0));
 				vec4 pc = textureLod(live_props, (vec2(fr, row) + clamp(u, vec2(0.01), vec2(0.99))) / vec2(16.0, 17.0), clamp(log2(px * wh * per / (2.0 * sz) * 128.0) - 0.4, 0.0, 3.0));
+				pc.rgb = mix(pc.rgb, mix(vec3(0.03, 0.20, 0.32), vec3(0.80, 1.0, 1.05), smoothstep(0.04, 0.72, dot(pc.rgb, vec3(0.40, 0.42, 0.18)) * 1.5)), iced);
 				vec3 amb = art_at(TEXTURE, clamp(q, vec2(0.0), vec2(1.0)), 6.0);   // (in the light of where it is)
 				pc.rgb *= mix(vec3(1.0), amb / max(0.25, dot(amb, vec3(0.333))), 0.55) * (L == 0 ? 0.5 : L == 1 ? 0.85 : 1.0);
 				col.rgb = mix(col.rgb, pc.rgb, pc.a * seen);
