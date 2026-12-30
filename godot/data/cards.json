@@ -27702,5 +27702,46 @@
    "partsColor": "#b0c0d0"
   },
   "forge": "forge2"
+ },
+ "card_unde_101": {
+  "id": "card_unde_101",
+  "name": "Lather, the Midnight Barber",
+  "clan": "underworld",
+  "cardType": "gang_member",
+  "authority": 3,
+  "tributeCost": 0,
+  "rarity": 2,
+  "clanTag": "underworld",
+  "effectKey": "",
+  "art_url": "card_unde_101",
+  "code": "UNDE-101",
+  "flavourText": "Just a little off the top.",
+  "effectText": "Once per turn, when another of your characters is KO'd: Give one enemy character BLEED 200.",
+  "effects": [
+   {
+    "when": "ally_ko",
+    "do": "bleed",
+    "target": "enemy",
+    "amount": 200,
+    "once": true
+   }
+  ],
+  "clanName": "Underworld",
+  "clanColor": "#4f1c5e",
+  "attack": 1400,
+  "defense": 1200,
+  "level": 1,
+  "subtype": "brawler",
+  "promotesTo": null,
+  "artFx": {
+   "kind": "neon",
+   "amp": 1.1,
+   "speed": 0.7,
+   "tint": "#b46bff",
+   "parts": "motes",
+   "partsAmt": 0.4,
+   "partsColor": "#b46bff"
+  },
+  "forge": "forge2"
  }
 }
