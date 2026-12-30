@@ -233,6 +233,10 @@ static func _doing(d: Node, stage: Node2D, panel: Node2D, kind: String, mid: Vec
 		"void":   # it's bent in toward a dark star that opens in it
 			var face: Rect2 = panel.face
 			var hole := mid if face.size.x <= 0.0 else Vector2(clampf(face.end.x + 215.0, mid.x, pts[2].x - 170.0), mid.y + 40.0)
+			if face.size.x > 0.0 and hole.x - 150.0 < face.end.x:   # (no room to the right of the face: to its left, where there's more)
+				var left := clampf(face.position.x - 215.0, pts[0].x + 170.0, mid.x)
+				if face.position.x - left > hole.x - face.end.x:
+					hole.x = left
 			var star := Node2D.new()
 			star.position = hole
 			stage.add_child(star)
