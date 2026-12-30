@@ -1,5 +1,9 @@
 # Underworld to 100: the last 31 cards, and their art prompts
 
+**Painted on the home PC since (2026-12-30), not by ChatGPT:** the prompts below are only for doing one again. What holds is `docs/card_designs/underworld.json`.
+Renamed, as their pictures became something else: "Rook, the Headless Courier" is now "Dash, the Headless Courier" (080, 081, 082).
+Given another ability, so no two cards do the same: Obit, the Paper Boy (018).
+
 **Done: ten are in the game (0.9.228)**: 071 to 073, 085, 087, 088, 090, 091, 094 and 100. Their pictures were painted on the home PC,
 not by ChatGPT, so their prompts below are only for doing one again. 21 are still to make: 018, 074 to 084, 086, 089, 092, 093 and 095 to 099.
 
@@ -21,9 +25,9 @@ still move a little when the finished cards are made (their rules, ready to use:
 | 077 | Mortello, the Vanishing Magician, LV1 | Striver | 2 | 3 | 700 / 900 | a Striver that rewards playing Hustles |
 | 078 | Mortello, the Vanishing Magician, LV2 | Striver | 4 | 3 | 1500 / 1400 |  |
 | 079 | Mortello, the Vanishing Magician, LV3 | Striver | 7 | 3 | 2400 / 2400 |  |
-| 080 | Rook, the Headless Courier, LV1 | Striver | 2 | 4 | 900 / 200 | fast, and hits the player directly |
-| 081 | Rook, the Headless Courier, LV2 | Striver | 5 | 4 | 2000 / 700 |  |
-| 082 | Rook, the Headless Courier, LV3 | Striver | 8 | 4 | 3200 / 1600 |  |
+| 080 | Dash, the Headless Courier, LV1 | Striver | 2 | 4 | 900 / 200 | fast, and hits the player directly |
+| 081 | Dash, the Headless Courier, LV2 | Striver | 5 | 4 | 2000 / 700 |  |
+| 082 | Dash, the Headless Courier, LV3 | Striver | 8 | 4 | 3200 / 1600 |  |
 | 083 | Rosa, the Last Call | Brawler | 3 | 2 | 900 / 1700 | keeps you alive while your Gutter fills |
 | 084 | Skeleton Key Sal | Brawler | 3 | 2 | 1400 / 900 | the clan's first answer to face-down cards |
 | 085 | Old Ivory, the Piano Man | Brawler | 2 | 2 | 900 / 800 | works from the Gutter: no Underworld card does that yet |
@@ -164,7 +168,7 @@ Attach the finished LV2.
 The same character, now a grand master of illusion: the same curled moustache and glowing violet eyes, his tailcoat splitting into dozens of ribbons that turn into bats and playing cards, his top hat held out upside down in one hand while an entire miniature city, bridges, towers, trains and all, pours up out of it in a whirl of violet light. He floats in mid-air above a dark harbour, cards spiralling around him in a great ring. Seen from slightly below. His face, the hat and the little city are in the middle of the picture. A completely new pose and background. Keep the same face, the same details and the same art style as the attached image. Colour scheme: deep violet and electric-purple light, blood-red harbour lights, bone white and charcoal black. Bold comic-book ink linework. Square card art, no text, no border.
 ```
 
-## 080. Rook, the Headless Courier, LV1 · Striver
+## 080. Dash, the Headless Courier, LV1 · Striver
 
 - When this card hits your opponent directly: PROMOTE this card.
 - Flavour: "Signed, sealed, and nobody's home upstairs."
@@ -173,7 +177,7 @@ The same character, now a grand master of illusion: the same curled moustache an
 Using the same art style as the reference image. Take only the art style: don't reuse the reference's character, pose, clothes or props. A headless bicycle courier in a scuffed leather jacket, a messenger bag and fingerless gloves, violet smoke pouring out of the empty collar where the head should be, a battered helmet with a cracked glowing visor tucked under one arm. The courier stands astride a skeletal black racing bike in the middle of a tram crossing, holding a sealed black envelope out to us. Rain, tram wires, blurred headlights behind. Eye level, three-quarter view. The smoking collar, helmet and envelope are in the middle of the picture. Colour scheme: deep violet and electric-purple light, blood-red tail lights, bone white and charcoal black. Bold comic-book ink linework. Square card art, no text, no border.
 ```
 
-## 081. Rook, the Headless Courier, LV2 · Striver
+## 081. Dash, the Headless Courier, LV2 · Striver
 
 - This card has SHROUD.
 - When this card attacks a leader: PROMOTE this card.
@@ -185,7 +189,7 @@ Attach the finished LV1.
 The same character, now on a roaring black motorbike with a ribcage for a fuel tank: the same scuffed leather jacket and messenger bag, the same violet smoke pouring from the empty collar, longer now and streaming back like a mane, the same helmet with the cracked glowing visor hung from the handlebar. The courier leaps the bike off the edge of an unfinished motorway bridge, black envelopes scattering behind like feathers, wheels burning with violet light. Dramatic side view from below with a tilted horizon. The rider and the front of the bike are in the middle of the picture. A completely new pose and background. Keep the same face, the same details and the same art style as the attached image. Colour scheme: deep violet and electric-purple light, blood-red warning lamps, bone white and charcoal black. Bold comic-book ink linework. Square card art, no text, no border.
 ```
 
-## 082. Rook, the Headless Courier, LV3 · Striver
+## 082. Dash, the Headless Courier, LV3 · Striver
 
 - This card has PIERCE.
 - When this card hits your opponent directly: Your opponent discards 1 card.

@@ -1,5 +1,9 @@
 # Neutral to 50: 30 more cards, and their art prompts
 
+**Painted on the home PC since (2026-12-30), not by ChatGPT:** the prompts below are only for doing one again. What holds is `docs/card_designs/neutral.json`.
+Renamed, as their pictures became something else: "Boots, the Alley Cat" is now "Bandit, the Alley Raccoon" (021, 022, 023).
+Given another ability, so no two cards do the same: Wrecking Ball Wanda (038).
+
 Neutral has 20 cards in the game now (`docs/NEUTRAL_PROMPTS.md`). These 30 take it to **50**: numbers 021 to 050. With them it has
 3 Strivers (9 cards), 19 Brawlers, 4 Heavies, 10 Hustles (two of them Equips, one Continuous) and 8 Ambushes, and still no leader,
 starter or pack of its own.

@@ -1,5 +1,9 @@
 # Pirates to 100: the last 34 cards, and their art prompts
 
+**Painted on the home PC since (2026-12-30), not by ChatGPT:** the prompts below are only for doing one again. What holds is `docs/card_designs/pirates.json`.
+Renamed, as their pictures became something else: "Spyglass Sadie, the Lookout" is now "Sadie Gull-Eye, the Lookout" (083).
+Given another ability, so no two cards do the same: Swabbie, the Deckhand (080); Captain Tiny (084); Man Overboard! (099).
+
 Pirates has 66 cards in the game now (Captain Marlow and the Reef King counted). These 34 take it to **100**: numbers 067 to 100.
 With them the clan has 13 Strivers (39 cards), 26 Brawlers, 2 leaders, 8 Heavies, 15 Hustles and 10 Ambushes.
 

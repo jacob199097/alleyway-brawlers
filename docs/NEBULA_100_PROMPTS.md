@@ -1,5 +1,9 @@
 # Nebula to 100: the last 16 cards, and their art prompts
 
+**Painted on the home PC since (2026-12-30), not by ChatGPT:** the prompts below are only for doing one again. What holds is `docs/card_designs/nebula.json`.
+Renamed, as their pictures became something else: "Pip, the Baby Star" is now "Helion, the Captive Star" (085, 086, 087); "Granny Paradox" is now "Tock, the Hour Thief" (094).
+Given another ability, so no two cards do the same: Major Whiskers (088).
+
 Nebula has 84 cards in the game now (the Archon counted). These 16 take it to **100**: numbers 085 to 100. With them the clan has
 13 Strivers (39 cards), 26 Brawlers, 9 Heavies, 15 Hustles and 10 Ambushes, the same as every other clan.
 

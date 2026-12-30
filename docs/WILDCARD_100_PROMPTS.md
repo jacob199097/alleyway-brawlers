@@ -1,5 +1,9 @@
 # Wildcard to 100: the last 41 cards, and their art prompts
 
+**Painted on the home PC since (2026-12-30), not by ChatGPT:** the prompts below are only for doing one again. What holds is `docs/card_designs/wildcard.json`.
+Renamed, as their pictures became something else: "Wilma Winn, the Bingo Queen" is now "Wilma Winn, the Lottery Queen" (073); "Balloon Benny, the Barker" is now "Benny, the Barker" (079).
+Given another ability, so no two cards do the same: Bait and Switch (094); Confetti Cannon (096).
+
 Wildcard has 59 cards in the game now (Vincent Vale counted). These 41 take it to **100**: number 020, which was free, and 061
 to 100. With them the clan has 13 Strivers (39 cards), 26 Brawlers, 9 Heavies, 15 Hustles and 10 Ambushes.
 

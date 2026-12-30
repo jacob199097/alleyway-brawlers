@@ -1,5 +1,9 @@
 # Militia to 100: the last 43 cards, and their art prompts
 
+**Painted on the home PC since (2026-12-30), not by ChatGPT:** the prompts below are only for doing one again. What holds is `docs/card_designs/militia.json`.
+Renamed, as their pictures became something else: "Cookie, the Field Cook" is now "Anvil, the Field Armourer" (071); "Hedge" is now "Wallflower" (075).
+Given another ability, so no two cards do the same: Rat Patrol (072); Wallflower (075); Ammo Annie (077); Parachute Joe (078); Old Guard Winston (079); Inflatable Tank (095).
+
 Militia has 57 cards in the game now (General Graves counted). These 43 take it to **100**: number 051, which was free, and 059
 to 100. With them the clan has 13 Strivers (39 cards), 26 Brawlers, 9 Heavies, 15 Hustles and 10 Ambushes.
 

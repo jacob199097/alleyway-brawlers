@@ -1,5 +1,9 @@
 # Arsonists to 100: the last 44 cards, and their art prompts
 
+**Painted on the home PC since (2026-12-30), not by ChatGPT:** the prompts below are only for doing one again. What holds is `docs/card_designs/arsonists.json`.
+Renamed, as their pictures became something else: "Sweep, the Chimney Man" is now "Snapper, the Night Photographer" (069); "Velvet Blaze, the Torch Singer" is now "Ruby Ember, the Torch Singer" (073).
+Given another ability, so no two cards do the same: Snapper, the Night Photographer (069); Chili Con Carnage (071); Beacon, the Lighthouse Keeper (072); Burnout, the Getaway Driver (074); Brandi Irons, the Tattooist (077); Out of the Ashes (093); Old Faithful (094); Fire Door (098).
+
 Arsonists has 56 cards in the game now (Cinder counted). These 44 take it to **100**: numbers 057 to 100. With them the clan has
 13 Strivers (39 cards), 30 Brawlers, 5 Heavies (it has one now), 15 Hustles and 10 Ambushes.
 
