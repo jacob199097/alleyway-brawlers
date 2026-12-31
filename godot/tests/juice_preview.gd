@@ -4,6 +4,8 @@ extends Node
 ##   godot --path godot res://tests/juice_preview.tscn -- <folder> land <arena>...   a light and a heavy card landing
 ##   godot --path godot res://tests/juice_preview.tscn -- <folder> enter <clan>...   a Legendary's entrance (or a card's: card_...)
 ##   godot --path godot res://tests/juice_preview.tscn -- <folder> drag              a card carried about
+##   godot --path godot res://tests/juice_preview.tscn -- <folder> climb <card>...   a Striver up its whole line, from this card, and each level seen close
+##   ... zoom <card>...   only the levels, each seen close
 ##   godot --path godot res://tests/juice_preview.tscn -- <folder> tag               veterans' KO tags on the table, one ticking over to a round number
 
 const COLORS := {"nebula": "#8b4dff", "militia": "#7a9a3a", "wildcard": "#ffcf4a", "underworld": "#9a4dff", "arsonists": "#ff6a2a", "pirates": "#2ac8c0", "neutral": "#c0c0c8"}
@@ -157,6 +159,40 @@ func _enter(clan: String) -> void:
 	v.home = d.slot_pos("player", 2)
 	d._legendary_entrance(v, v.card)
 	await _sheet("enter_" + clan, 24, 0.13, Rect2(0, 0, 1920, 1080), 6, 0.33)
+	d.queue_free()
+	await get_tree().process_frame
+
+
+
+func _zoom(id: String) -> void:
+	var line := CardDB.striver_line(id)
+	var room := Control.new()
+	add_child(room)
+	for i in line.size():
+		UI.card_zoom(room, CardDB.get_card(line[i]), true)
+		var z := room.get_child(room.get_child_count() - 1)
+		await get_tree().create_timer(0.9).timeout
+		await _sheet("zoom_%s_%d" % [id, i + 1], 1, 0.1, Rect2(0, 0, 1920, 1080), 1, 0.7)
+		z.queue_free()
+	room.queue_free()
+
+
+func _climb(id: String) -> void:
+	await _zoom(id)
+	var line := CardDB.striver_line(id)
+	var d := await _duel()
+	var v = d._new_view(CardDB.get_card(line[0]).duplicate(true), "player", true)
+	v.position = d.slot_pos("player", 2)
+	v.home = v.position
+	v.scale = Vector2.ONE * v.board_scale
+	v.show_badge = true
+	d.field.player[2] = v
+	for i in range(1, line.size()):
+		var c := CardDB.get_card(line[i]).duplicate(true)
+		c.merge({"position": "atk", "id": line[i]}, true)
+		d._ev_promote({"side": "player", "slot": 2, "card": c, "from": CardDB.get_card(line[i - 1]).duplicate(true)})
+		await _sheet("climb_%s_%d" % [id, i + 1], 12, 0.36, Rect2(0, 0, 1920, 1080), 4, 0.33)
+		await get_tree().create_timer(1.2).timeout
 	d.queue_free()
 	await get_tree().process_frame
 

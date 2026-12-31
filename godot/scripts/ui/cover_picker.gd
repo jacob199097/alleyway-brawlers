@@ -41,6 +41,11 @@ static func _id_of(c: Dictionary) -> String:
 	return str(c.get("art_url", c.get("cardId", c.get("id", ""))))
 
 
+## "both levels", "all 3 levels", "all 4 levels".
+static func all_of(levels: int) -> String:
+	return "both levels" if levels == 2 else "all %d levels" % levels
+
+
 ## The cards one cover of this one goes on: every level of a Striver's line, or just the card.
 static func line_of(c: Dictionary) -> Array:
 	var line := CardDB.striver_line(_id_of(c))
@@ -225,7 +230,7 @@ func _show(turn := true) -> void:
 	_about.text = str(look.get("about", "")) if _pick != "" else "The picture it came with."
 	var levels := line_of(card).size()
 	_how.text = _ways(_pick) if _pick != "" and not owns(id, _pick) else ("Every copy of the card wears its cover, in your collection and in your matches. Your opponents see it too." if levels == 1 \
-		else "All %d levels of the line wear it together, every copy of them, in your collection and in your matches. Your opponents see it too." % levels)
+		else "%s levels of the line wear it together, every copy of them, in your collection and in your matches. Your opponents see it too." % ("Both" if levels == 2 else "All %d" % levels))
 	_purse.text = "YOU HAVE %d CONTRABAND" % int(Game.player.get("contraband", 0))
 	for b in _acts.get_children():
 		b.queue_free()
@@ -263,7 +268,7 @@ func _ways(style: String) -> String:
 	if copies <= 0:
 		out.append("Find or craft this card first: a cover is for a card you have." if levels == 1 else "Find or craft one of its levels first: a cover is for a card you have.")
 	if levels > 1:
-		out.append("One cover does the whole line: all %d levels wear it." % levels)
+		out.append("One cover does the whole line: %s wear it." % all_of(levels))
 	var look := UI.CoverLook.style(style)
 	if look.get("buy", false):
 		var cost := price(card, style)
@@ -326,7 +331,7 @@ func _buy(cost: int) -> void:
 
 func _onto() -> String:
 	var levels := line_of(card).size()
-	return "the card" if levels == 1 else "all %d levels of the line" % levels
+	return "the card" if levels == 1 else "%s of the line" % all_of(levels)
 
 
 func _claim(token: Dictionary) -> void:

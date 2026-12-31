@@ -42842,5 +42842,2524 @@
    "partsColor": "#d8e8f0"
   },
   "forge": "forge2"
+ },
+ "card_arso_151": {
+  "id": "card_arso_151",
+  "name": "Antonia, the Fire Ant",
+  "clan": "arsonists",
+  "cardType": "gang_member",
+  "authority": 1,
+  "tributeCost": 0,
+  "rarity": 1,
+  "clanTag": "arsonists",
+  "effectKey": "",
+  "art_url": "card_arso_151",
+  "code": "ARSO-151",
+  "flavourText": "She can carry fifty times her own weight in petrol.",
+  "effectText": "When this card attacks: Give one enemy character BURN 100.\nWhen your opponent takes BURN damage: PROMOTE this card.",
+  "effects": [
+   {
+    "when": "attack",
+    "do": "burn",
+    "target": "enemy",
+    "amount": 100
+   },
+   {
+    "when": "foe_burned",
+    "do": "promote"
+   }
+  ],
+  "clanName": "Arsonists",
+  "clanColor": "#f45815",
+  "attack": 500,
+  "defense": 500,
+  "level": 1,
+  "subtype": "striver",
+  "promotesTo": "card_arso_152",
+  "artFx": {
+   "kind": "fire",
+   "amp": 1.2,
+   "speed": 1,
+   "tint": "#ff9a3c",
+   "parts": "embers",
+   "partsAmt": 0.55,
+   "partsColor": "#ffd27a"
+  },
+  "forge": "forge2"
+ },
+ "card_arso_152": {
+  "id": "card_arso_152",
+  "name": "Antonia, the Fire Ant",
+  "clan": "arsonists",
+  "cardType": "gang_member",
+  "authority": 5,
+  "tributeCost": 0,
+  "rarity": 1,
+  "clanTag": "arsonists",
+  "effectKey": "",
+  "art_url": "card_arso_152",
+  "code": "ARSO-152",
+  "flavourText": "There's a picnic. There was a picnic.",
+  "effectText": "When deployed: Give all enemy characters BURN 100.\nThis card gains +200 ATK for each other character you control.",
+  "effects": [
+   {
+    "when": "deploy",
+    "do": "burn",
+    "target": "enemies",
+    "amount": 100
+   },
+   {
+    "when": "passive",
+    "do": "buff",
+    "target": "self",
+    "per": "allies",
+    "atk": 200
+   }
+  ],
+  "clanName": "Arsonists",
+  "clanColor": "#f45815",
+  "attack": 2200,
+  "defense": 1800,
+  "level": 2,
+  "subtype": "striver",
+  "promotesTo": null,
+  "artFx": {
+   "kind": "fire",
+   "amp": 1.5,
+   "speed": 1,
+   "tint": "#ff5a2a",
+   "parts": "embers",
+   "partsAmt": 0.8,
+   "partsColor": "#ff9a3c"
+  },
+  "forge": "forge2"
+ },
+ "card_arso_153": {
+  "id": "card_arso_153",
+  "name": "Cole Hollis, the Fallen Firefighter",
+  "clan": "arsonists",
+  "cardType": "gang_member",
+  "authority": 2,
+  "tributeCost": 0,
+  "rarity": 4,
+  "clanTag": "arsonists",
+  "effectKey": "",
+  "art_url": "card_arso_153",
+  "code": "ARSO-153",
+  "flavourText": "Twenty years I put them out. Nobody ever asked me what they said.",
+  "effectText": "This card is immune to BURN.\nAfter your opponent has taken 400 BURN damage: PROMOTE this card.",
+  "effects": [
+   {
+    "when": "passive",
+    "do": "immune",
+    "statuses": [
+     "burn"
+    ]
+   },
+   {
+    "when": "foe_burned",
+    "do": "promote",
+    "total": 400
+   }
+  ],
+  "clanName": "Arsonists",
+  "clanColor": "#f45815",
+  "attack": 800,
+  "defense": 1200,
+  "level": 1,
+  "subtype": "striver",
+  "promotesTo": "card_arso_154",
+  "artFx": {
+   "kind": "fire",
+   "amp": 1.25,
+   "speed": 0.9,
+   "tint": "#ff9a3c",
+   "parts": "embers",
+   "partsAmt": 0.55,
+   "partsColor": "#ff9a3c"
+  },
+  "forge": "forge2"
+ },
+ "card_arso_154": {
+  "id": "card_arso_154",
+  "name": "Cole Hollis, the Fallen Firefighter",
+  "clan": "arsonists",
+  "cardType": "gang_member",
+  "authority": 6,
+  "tributeCost": 0,
+  "rarity": 4,
+  "clanTag": "arsonists",
+  "effectKey": "",
+  "art_url": "card_arso_154",
+  "code": "ARSO-154",
+  "flavourText": "It said thank you.",
+  "effectText": "When deployed: Give all enemy characters BURN 200.\nCOLLATERAL: When this card KOs a character, give the characters next to the one it KO'd BURN 400.\nThis card is immune to BURN, FREEZE and STUN.",
+  "effects": [
+   {
+    "when": "deploy",
+    "do": "burn",
+    "target": "enemies",
+    "amount": 200
+   },
+   {
+    "when": "ko",
+    "do": "burn",
+    "target": "collateral",
+    "amount": 400
+   },
+   {
+    "when": "passive",
+    "do": "immune",
+    "statuses": [
+     "burn",
+     "freeze",
+     "stun"
+    ]
+   }
+  ],
+  "clanName": "Arsonists",
+  "clanColor": "#f45815",
+  "attack": 2700,
+  "defense": 2300,
+  "level": 2,
+  "subtype": "striver",
+  "promotesTo": null,
+  "artFx": {
+   "kind": "fire",
+   "amp": 1.5,
+   "speed": 0.9,
+   "tint": "#ff5a2a",
+   "parts": "embers",
+   "partsAmt": 0.8,
+   "partsColor": "#ff9a3c"
+  },
+  "forge": "forge2"
+ },
+ "card_arso_155": {
+  "id": "card_arso_155",
+  "name": "Scintilla, the Spark",
+  "clan": "arsonists",
+  "cardType": "gang_member",
+  "authority": 1,
+  "tributeCost": 0,
+  "rarity": 3,
+  "clanTag": "arsonists",
+  "effectKey": "",
+  "art_url": "card_arso_155",
+  "code": "ARSO-155",
+  "flavourText": "Hello! Is that curtain new?",
+  "effectText": "When deployed: Give one enemy character BURN 100.\nAfter your opponent has taken 200 BURN damage: PROMOTE this card.",
+  "effects": [
+   {
+    "when": "deploy",
+    "do": "burn",
+    "target": "enemy",
+    "amount": 100
+   },
+   {
+    "when": "foe_burned",
+    "do": "promote",
+    "total": 200
+   }
+  ],
+  "clanName": "Arsonists",
+  "clanColor": "#f45815",
+  "attack": 400,
+  "defense": 200,
+  "level": 1,
+  "subtype": "striver",
+  "promotesTo": "card_arso_156",
+  "artFx": {
+   "kind": "fire",
+   "amp": 1.1,
+   "speed": 1.1,
+   "tint": "#ffd27a",
+   "parts": "embers",
+   "partsAmt": 0.4,
+   "partsColor": "#ffd27a"
+  },
+  "forge": "forge2"
+ },
+ "card_arso_156": {
+  "id": "card_arso_156",
+  "name": "Scintilla, the Spark",
+  "clan": "arsonists",
+  "cardType": "gang_member",
+  "authority": 4,
+  "tributeCost": 0,
+  "rarity": 3,
+  "clanTag": "arsonists",
+  "effectKey": "",
+  "art_url": "card_arso_156",
+  "code": "ARSO-156",
+  "flavourText": "I've had the curtain. What else is there?",
+  "effectText": "When this card attacks: Give one enemy character STOKE 200.\nAfter your opponent has taken 500 BURN damage: PROMOTE this card.",
+  "effects": [
+   {
+    "when": "attack",
+    "do": "stoke",
+    "target": "enemy",
+    "amount": 200
+   },
+   {
+    "when": "foe_burned",
+    "do": "promote",
+    "total": 500
+   }
+  ],
+  "clanName": "Arsonists",
+  "clanColor": "#f45815",
+  "attack": 1400,
+  "defense": 1100,
+  "level": 2,
+  "subtype": "striver",
+  "promotesTo": "card_arso_157",
+  "artFx": {
+   "kind": "fire",
+   "amp": 1.25,
+   "speed": 1.1,
+   "tint": "#ff9a3c",
+   "parts": "embers",
+   "partsAmt": 0.55,
+   "partsColor": "#ffd27a"
+  },
+  "forge": "forge2"
+ },
+ "card_arso_157": {
+  "id": "card_arso_157",
+  "name": "Scintilla, the Spark",
+  "clan": "arsonists",
+  "cardType": "gang_member",
+  "authority": 7,
+  "tributeCost": 0,
+  "rarity": 3,
+  "clanTag": "arsonists",
+  "effectKey": "",
+  "art_url": "card_arso_157",
+  "code": "ARSO-157",
+  "flavourText": "They sent forty firemen. I've kept the hats.",
+  "effectText": "At the start of your turn: Give one enemy character BURN 300.\nAfter your opponent has taken 1000 BURN damage: PROMOTE this card.",
+  "effects": [
+   {
+    "when": "turn_start",
+    "do": "burn",
+    "target": "enemy",
+    "amount": 300
+   },
+   {
+    "when": "foe_burned",
+    "do": "promote",
+    "total": 1000
+   }
+  ],
+  "clanName": "Arsonists",
+  "clanColor": "#f45815",
+  "attack": 2300,
+  "defense": 2000,
+  "level": 3,
+  "subtype": "striver",
+  "promotesTo": "card_arso_158",
+  "artFx": {
+   "kind": "fire",
+   "amp": 1.45,
+   "speed": 1,
+   "tint": "#ff9a3c",
+   "parts": "embers",
+   "partsAmt": 0.7,
+   "partsColor": "#ff9a3c"
+  },
+  "forge": "forge2"
+ },
+ "card_arso_158": {
+  "id": "card_arso_158",
+  "name": "Scintilla, the Spark",
+  "clan": "arsonists",
+  "cardType": "gang_member",
+  "authority": 10,
+  "tributeCost": 0,
+  "rarity": 3,
+  "clanTag": "arsonists",
+  "effectKey": "",
+  "art_url": "card_arso_158",
+  "code": "ARSO-158",
+  "flavourText": "Look at me, grandpa! Look how big I got!",
+  "effectText": "When deployed: Give all enemy characters BURN 500.\nAt the end of your turn: Your opponent loses 200 Morale for each BURNING enemy character.\nThis card is immune to BURN, FREEZE and STASIS.",
+  "effects": [
+   {
+    "when": "deploy",
+    "do": "burn",
+    "target": "enemies",
+    "amount": 500
+   },
+   {
+    "when": "turn_end",
+    "do": "damage",
+    "per": "burning",
+    "amount": 200
+   },
+   {
+    "when": "passive",
+    "do": "immune",
+    "statuses": [
+     "burn",
+     "freeze",
+     "stasis"
+    ]
+   }
+  ],
+  "clanName": "Arsonists",
+  "clanColor": "#f45815",
+  "attack": 3700,
+  "defense": 3000,
+  "level": 4,
+  "subtype": "striver",
+  "promotesTo": null,
+  "artFx": {
+   "kind": "fire",
+   "amp": 1.6,
+   "speed": 0.9,
+   "tint": "#ffd27a",
+   "parts": "embers",
+   "partsAmt": 0.9,
+   "partsColor": "#fff0d8"
+  },
+  "forge": "forge2"
+ },
+ "card_mili_151": {
+  "id": "card_mili_151",
+  "name": "Sherman, the Tank Tortoise",
+  "clan": "militia",
+  "cardType": "gang_member",
+  "authority": 1,
+  "tributeCost": 0,
+  "rarity": 1,
+  "clanTag": "militia",
+  "effectKey": "",
+  "art_url": "card_mili_151",
+  "code": "MILI-151",
+  "flavourText": "First to arrive, last to leave. Mostly because he set off on Tuesday.",
+  "effectText": "This card has BRACE 200.\nWhen another of your characters is attacked: PROMOTE this card.",
+  "effects": [
+   {
+    "when": "passive",
+    "do": "brace",
+    "amount": 200
+   },
+   {
+    "when": "ally_attacked",
+    "do": "promote"
+   }
+  ],
+  "clanName": "Militia",
+  "clanColor": "#a3e635",
+  "attack": 200,
+  "defense": 1100,
+  "level": 1,
+  "subtype": "striver",
+  "promotesTo": "card_mili_152",
+  "artFx": {
+   "kind": "fog",
+   "amp": 1.1,
+   "speed": 0.7,
+   "tint": "#8dff6a",
+   "parts": "motes",
+   "partsAmt": 0.45,
+   "partsColor": "#c8ff6a"
+  },
+  "forge": "forge2"
+ },
+ "card_mili_152": {
+  "id": "card_mili_152",
+  "name": "Sherman, the Tank Tortoise",
+  "clan": "militia",
+  "cardType": "gang_member",
+  "authority": 5,
+  "tributeCost": 0,
+  "rarity": 1,
+  "clanTag": "militia",
+  "effectKey": "",
+  "art_url": "card_mili_152",
+  "code": "MILI-152",
+  "flavourText": "He is still slow. You are simply running out of places to stand.",
+  "effectText": "Your opponent must attack this card first if it is standing.\nAt the start of your turn: SHOCK the enemy character across from this card for 400.",
+  "effects": [
+   {
+    "when": "passive",
+    "do": "guard"
+   },
+   {
+    "when": "turn_start",
+    "do": "shock",
+    "target": "opposite",
+    "amount": 400
+   }
+  ],
+  "clanName": "Militia",
+  "clanColor": "#a3e635",
+  "attack": 1700,
+  "defense": 2500,
+  "level": 2,
+  "subtype": "striver",
+  "promotesTo": null,
+  "artFx": {
+   "kind": "energy",
+   "amp": 1.45,
+   "speed": 1,
+   "tint": "#8dff6a",
+   "parts": "embers",
+   "partsAmt": 0.7,
+   "partsColor": "#ff9a3c"
+  },
+  "forge": "forge2"
+ },
+ "card_mili_153": {
+  "id": "card_mili_153",
+  "name": "Dorothy, the Sleeper Agent",
+  "clan": "militia",
+  "cardType": "gang_member",
+  "authority": 2,
+  "tributeCost": 0,
+  "rarity": 4,
+  "clanTag": "militia",
+  "effectKey": "",
+  "art_url": "card_mili_153",
+  "code": "MILI-153",
+  "flavourText": "Another slice, dear? ...Excuse me. The telephone.",
+  "effectText": "This card can't be targeted by your opponent's effects.\nWhen your opponent plays a Hustle: PROMOTE this card.\nAt the end of your opponent's turn: If your opponent has a face-down card, PROMOTE this card.",
+  "effects": [
+   {
+    "when": "passive",
+    "do": "untargetable"
+   },
+   {
+    "when": "foe_hustle",
+    "do": "promote"
+   },
+   {
+    "when": "foe_turn_end",
+    "do": "promote",
+    "if": "foe_ambush"
+   }
+  ],
+  "clanName": "Militia",
+  "clanColor": "#a3e635",
+  "attack": 500,
+  "defense": 900,
+  "level": 1,
+  "subtype": "striver",
+  "promotesTo": "card_mili_154",
+  "artFx": {
+   "kind": "neon",
+   "amp": 1.1,
+   "speed": 0.7,
+   "tint": "#8dff6a",
+   "parts": "rain",
+   "partsAmt": 0.45,
+   "partsColor": "#b8c8d0"
+  },
+  "forge": "forge2"
+ },
+ "card_mili_154": {
+  "id": "card_mili_154",
+  "name": "Dorothy, the Sleeper Agent",
+  "clan": "militia",
+  "cardType": "gang_member",
+  "authority": 6,
+  "tributeCost": 0,
+  "rarity": 4,
+  "clanTag": "militia",
+  "effectKey": "",
+  "art_url": "card_mili_154",
+  "code": "MILI-154",
+  "flavourText": "Thirty years of coffee mornings. I'd almost forgotten how good I was.",
+  "effectText": "When deployed: DOWN one enemy character.\nThis card has INFILTRATE.\nWhen this card hits your opponent directly: Your opponent discards 1 card.",
+  "effects": [
+   {
+    "when": "deploy",
+    "do": "down",
+    "target": "enemy"
+   },
+   {
+    "when": "passive",
+    "do": "infiltrate"
+   },
+   {
+    "when": "direct",
+    "do": "discard",
+    "amount": 1
+   }
+  ],
+  "clanName": "Militia",
+  "clanColor": "#a3e635",
+  "attack": 2300,
+  "defense": 2000,
+  "level": 2,
+  "subtype": "striver",
+  "promotesTo": null,
+  "artFx": {
+   "kind": "energy",
+   "amp": 1.4,
+   "speed": 1,
+   "tint": "#8dff6a",
+   "parts": "embers",
+   "partsAmt": 0.65,
+   "partsColor": "#ffd27a"
+  },
+  "forge": "forge2"
+ },
+ "card_mili_155": {
+  "id": "card_mili_155",
+  "name": "Joss Barlow, the Career Soldier",
+  "clan": "militia",
+  "cardType": "gang_member",
+  "authority": 1,
+  "tributeCost": 0,
+  "rarity": 3,
+  "clanTag": "militia",
+  "effectKey": "",
+  "art_url": "card_mili_155",
+  "code": "MILI-155",
+  "flavourText": "Day one. Potatoes. Nobody ever writes songs about the potatoes.",
+  "effectText": "When you deploy another character: This card gains +100 ATK permanently.\nAt the end of your turn: If you control 2 or more other MILITIA characters, PROMOTE this card.",
+  "effects": [
+   {
+    "when": "ally_deployed",
+    "do": "buff",
+    "target": "self",
+    "until": "forever",
+    "atk": 100,
+    "when_clan": ""
+   },
+   {
+    "when": "turn_end",
+    "do": "promote",
+    "if": "allies",
+    "n": 2,
+    "if_clan": "militia"
+   }
+  ],
+  "clanName": "Militia",
+  "clanColor": "#a3e635",
+  "attack": 300,
+  "defense": 500,
+  "level": 1,
+  "subtype": "striver",
+  "promotesTo": "card_mili_156",
+  "artFx": {
+   "kind": "fog",
+   "amp": 1.1,
+   "speed": 0.7,
+   "tint": "#8dff6a",
+   "parts": "rain",
+   "partsAmt": 0.45,
+   "partsColor": "#b8c8d0"
+  },
+  "forge": "forge2"
+ },
+ "card_mili_156": {
+  "id": "card_mili_156",
+  "name": "Joss Barlow, the Career Soldier",
+  "clan": "militia",
+  "cardType": "gang_member",
+  "authority": 4,
+  "tributeCost": 0,
+  "rarity": 3,
+  "clanTag": "militia",
+  "effectKey": "",
+  "art_url": "card_mili_156",
+  "code": "MILI-156",
+  "flavourText": "On your feet, all of you. I did not peel four thousand potatoes to die in a ditch.",
+  "effectText": "At the start of your turn: RALLY 200.\nWhen an enemy character is KO'd: PROMOTE this card.",
+  "effects": [
+   {
+    "when": "turn_start",
+    "do": "rally",
+    "amount": 200
+   },
+   {
+    "when": "foe_ko",
+    "do": "promote"
+   }
+  ],
+  "clanName": "Militia",
+  "clanColor": "#a3e635",
+  "attack": 1300,
+  "defense": 1300,
+  "level": 2,
+  "subtype": "striver",
+  "promotesTo": "card_mili_157",
+  "artFx": {
+   "kind": "fog",
+   "amp": 1.2,
+   "speed": 0.8,
+   "tint": "#8dff6a",
+   "parts": "embers",
+   "partsAmt": 0.5,
+   "partsColor": "#ff9a3c"
+  },
+  "forge": "forge2"
+ },
+ "card_mili_157": {
+  "id": "card_mili_157",
+  "name": "Joss Barlow, the Career Soldier",
+  "clan": "militia",
+  "cardType": "gang_member",
+  "authority": 7,
+  "tributeCost": 0,
+  "rarity": 3,
+  "clanTag": "militia",
+  "effectKey": "",
+  "art_url": "card_mili_157",
+  "code": "MILI-157",
+  "flavourText": "The bridge or the medal. You can keep the medal.",
+  "effectText": "At the start of your turn: SUPPRESS one enemy character for 400.\nAt the end of your turn: If 5 or more enemy characters have been KO'd this game, PROMOTE this card.",
+  "effects": [
+   {
+    "when": "turn_start",
+    "do": "suppress",
+    "target": "enemy",
+    "amount": 400
+   },
+   {
+    "when": "turn_end",
+    "do": "promote",
+    "if": "kos_ge",
+    "n": 5
+   }
+  ],
+  "clanName": "Militia",
+  "clanColor": "#a3e635",
+  "attack": 2200,
+  "defense": 2200,
+  "level": 3,
+  "subtype": "striver",
+  "promotesTo": "card_mili_158",
+  "artFx": {
+   "kind": "energy",
+   "amp": 1.4,
+   "speed": 1,
+   "tint": "#8dff6a",
+   "parts": "embers",
+   "partsAmt": 0.65,
+   "partsColor": "#ff9a3c"
+  },
+  "forge": "forge2"
+ },
+ "card_mili_158": {
+  "id": "card_mili_158",
+  "name": "Joss Barlow, the Career Soldier",
+  "clan": "militia",
+  "cardType": "gang_member",
+  "authority": 10,
+  "tributeCost": 0,
+  "rarity": 3,
+  "clanTag": "militia",
+  "effectKey": "",
+  "art_url": "card_mili_158",
+  "code": "MILI-158",
+  "flavourText": "I started with potatoes. I shall finish with you.",
+  "effectText": "When deployed: Put the first 2 MILITIA characters with 4 or less Authority from your deck onto the field in ATK position.\nYour other MILITIA characters gain +400 ATK and +400 DEF.\nAt the start of your turn: Your other Downed MILITIA characters stand back up.",
+  "effects": [
+   {
+    "when": "deploy",
+    "do": "call",
+    "clan": "militia",
+    "amount": 2,
+    "max_auth": 4
+   },
+   {
+    "when": "passive",
+    "do": "buff",
+    "target": "allies",
+    "clan": "militia",
+    "atk": 400,
+    "def": 400
+   },
+   {
+    "when": "turn_start",
+    "do": "stand",
+    "target": "allies",
+    "clan": "militia"
+   }
+  ],
+  "clanName": "Militia",
+  "clanColor": "#a3e635",
+  "attack": 3500,
+  "defense": 3500,
+  "level": 4,
+  "subtype": "striver",
+  "promotesTo": null,
+  "artFx": {
+   "kind": "energy",
+   "amp": 1.6,
+   "speed": 1,
+   "tint": "#8dff6a",
+   "parts": "embers",
+   "partsAmt": 0.85,
+   "partsColor": "#ffd27a"
+  },
+  "forge": "forge2"
+ },
+ "card_nebu_151": {
+  "id": "card_nebu_151",
+  "name": "Nox, the Cosmic Chameleon",
+  "clan": "nebula",
+  "cardType": "gang_member",
+  "authority": 1,
+  "tributeCost": 0,
+  "rarity": 1,
+  "clanTag": "nebula",
+  "effectKey": "",
+  "art_url": "card_nebu_151",
+  "code": "NEBU-151",
+  "flavourText": "The roof has two more eyes than it had yesterday.",
+  "effectText": "This card has SHROUD.\nWhen your opponent deploys a character: If your opponent controls 2 or more characters, PROMOTE this card.",
+  "effects": [
+   {
+    "when": "passive",
+    "do": "shroud"
+   },
+   {
+    "when": "foe_deployed",
+    "do": "promote",
+    "if": "enemies_ge",
+    "n": 2
+   }
+  ],
+  "clanName": "Nebula",
+  "clanColor": "#9b7bff",
+  "attack": 500,
+  "defense": 500,
+  "level": 1,
+  "subtype": "striver",
+  "promotesTo": "card_nebu_152",
+  "artFx": {
+   "kind": "stars",
+   "amp": 1.15,
+   "speed": 0.7,
+   "tint": "#b46bff",
+   "parts": "motes",
+   "partsAmt": 0.45,
+   "partsColor": "#5ad8ff"
+  },
+  "forge": "forge2"
+ },
+ "card_nebu_152": {
+  "id": "card_nebu_152",
+  "name": "Nox, the Cosmic Chameleon",
+  "clan": "nebula",
+  "cardType": "gang_member",
+  "authority": 5,
+  "tributeCost": 0,
+  "rarity": 1,
+  "clanTag": "nebula",
+  "effectKey": "",
+  "art_url": "card_nebu_152",
+  "code": "NEBU-152",
+  "flavourText": "Nobody saw it coming. That was rather the point.",
+  "effectText": "This card has SHROUD.\nCOLLATERAL: When this card KOs a character, put the characters next to the one it KO'd in STASIS.",
+  "effects": [
+   {
+    "when": "passive",
+    "do": "shroud"
+   },
+   {
+    "when": "ko",
+    "do": "stasis",
+    "target": "collateral"
+   }
+  ],
+  "clanName": "Nebula",
+  "clanColor": "#9b7bff",
+  "attack": 2000,
+  "defense": 1700,
+  "level": 2,
+  "subtype": "striver",
+  "promotesTo": null,
+  "artFx": {
+   "kind": "stars",
+   "amp": 1.45,
+   "speed": 0.8,
+   "tint": "#ff5ac8",
+   "parts": "motes",
+   "partsAmt": 0.7,
+   "partsColor": "#5ad8ff"
+  },
+  "forge": "forge2"
+ },
+ "card_nebu_153": {
+  "id": "card_nebu_153",
+  "name": "Polaris, the Living Magnet",
+  "clan": "nebula",
+  "cardType": "gang_member",
+  "authority": 2,
+  "tributeCost": 0,
+  "rarity": 4,
+  "clanTag": "nebula",
+  "effectKey": "",
+  "art_url": "card_nebu_153",
+  "code": "NEBU-153",
+  "flavourText": "I'd shake your hand, but you're wearing a watch.",
+  "effectText": "When deployed: Switch one enemy character to ATK position.\nAt the end of your turn: If your opponent controls 2 or more characters, PROMOTE this card.",
+  "effects": [
+   {
+    "when": "deploy",
+    "do": "force_atk",
+    "target": "enemy"
+   },
+   {
+    "when": "turn_end",
+    "do": "promote",
+    "if": "enemies_ge",
+    "n": 2
+   }
+  ],
+  "clanName": "Nebula",
+  "clanColor": "#9b7bff",
+  "attack": 800,
+  "defense": 900,
+  "level": 1,
+  "subtype": "striver",
+  "promotesTo": "card_nebu_154",
+  "artFx": {
+   "kind": "energy",
+   "amp": 1.2,
+   "speed": 0.9,
+   "tint": "#5ad8ff",
+   "parts": "motes",
+   "partsAmt": 0.5,
+   "partsColor": "#5ad8ff"
+  },
+  "forge": "forge2"
+ },
+ "card_nebu_154": {
+  "id": "card_nebu_154",
+  "name": "Polaris, the Living Magnet",
+  "clan": "nebula",
+  "cardType": "gang_member",
+  "authority": 6,
+  "tributeCost": 0,
+  "rarity": 4,
+  "clanTag": "nebula",
+  "effectKey": "",
+  "art_url": "card_nebu_154",
+  "code": "NEBU-154",
+  "flavourText": "Everything with iron in it comes when I call. You have iron in your blood.",
+  "effectText": "When deployed: Destroy up to 2 of your opponent's Hustle or Ambush cards, face-up or face-down.\nWhen your opponent deploys a character: Switch that character to DEF position.\nThis card has BRACE 400.",
+  "effects": [
+   {
+    "when": "deploy",
+    "do": "wreck",
+    "amount": 2
+   },
+   {
+    "when": "foe_deployed",
+    "do": "force_def",
+    "target": "deployed"
+   },
+   {
+    "when": "passive",
+    "do": "brace",
+    "amount": 400
+   }
+  ],
+  "clanName": "Nebula",
+  "clanColor": "#9b7bff",
+  "attack": 2500,
+  "defense": 2200,
+  "level": 2,
+  "subtype": "striver",
+  "promotesTo": null,
+  "artFx": {
+   "kind": "energy",
+   "amp": 1.5,
+   "speed": 1,
+   "tint": "#5ad8ff",
+   "parts": "motes",
+   "partsAmt": 0.75,
+   "partsColor": "#d8e8f0"
+  },
+  "forge": "forge2"
+ },
+ "card_nebu_155": {
+  "id": "card_nebu_155",
+  "name": "Luma, the Star Moth",
+  "clan": "nebula",
+  "cardType": "gang_member",
+  "authority": 1,
+  "tributeCost": 0,
+  "rarity": 3,
+  "clanTag": "nebula",
+  "effectKey": "",
+  "art_url": "card_nebu_155",
+  "code": "NEBU-155",
+  "flavourText": "It ate the porch light. Then it looked at the street lamp.",
+  "effectText": "This card can't be attacked while you control another character that can be.\nAt the end of your turn: If this card has been on the field for 2 or more of your turns, PROMOTE this card.",
+  "effects": [
+   {
+    "when": "passive",
+    "do": "elusive"
+   },
+   {
+    "when": "turn_end",
+    "do": "promote",
+    "if": "field_turns_ge",
+    "n": 2
+   }
+  ],
+  "clanName": "Nebula",
+  "clanColor": "#9b7bff",
+  "attack": 200,
+  "defense": 500,
+  "level": 1,
+  "subtype": "striver",
+  "promotesTo": "card_nebu_156",
+  "artFx": {
+   "kind": "stars",
+   "amp": 1.1,
+   "speed": 0.7,
+   "tint": "#5ad8ff",
+   "parts": "motes",
+   "partsAmt": 0.45,
+   "partsColor": "#d8e8f0"
+  },
+  "forge": "forge2"
+ },
+ "card_nebu_156": {
+  "id": "card_nebu_156",
+  "name": "Luma, the Star Moth",
+  "clan": "nebula",
+  "cardType": "gang_member",
+  "authority": 4,
+  "tributeCost": 0,
+  "rarity": 3,
+  "clanTag": "nebula",
+  "effectKey": "",
+  "art_url": "card_nebu_156",
+  "code": "NEBU-156",
+  "flavourText": "That's the whole of Ninth Street dark. It's still hungry.",
+  "effectText": "When this card KOs a character: This card gains +200 ATK and +200 DEF permanently.\nWhen an enemy character is KO'd: PROMOTE this card.",
+  "effects": [
+   {
+    "when": "ko",
+    "do": "buff",
+    "target": "self",
+    "until": "forever",
+    "atk": 200,
+    "def": 200
+   },
+   {
+    "when": "foe_ko",
+    "do": "promote"
+   }
+  ],
+  "clanName": "Nebula",
+  "clanColor": "#9b7bff",
+  "attack": 1200,
+  "defense": 1400,
+  "level": 2,
+  "subtype": "striver",
+  "promotesTo": "card_nebu_157",
+  "artFx": {
+   "kind": "stars",
+   "amp": 1.2,
+   "speed": 0.7,
+   "tint": "#b46bff",
+   "parts": "motes",
+   "partsAmt": 0.55,
+   "partsColor": "#5ad8ff"
+  },
+  "forge": "forge2"
+ },
+ "card_nebu_157": {
+  "id": "card_nebu_157",
+  "name": "Luma, the Star Moth",
+  "clan": "nebula",
+  "cardType": "gang_member",
+  "authority": 7,
+  "tributeCost": 0,
+  "rarity": 3,
+  "clanTag": "nebula",
+  "effectKey": "",
+  "art_url": "card_nebu_157",
+  "code": "NEBU-157",
+  "flavourText": "Don't touch it. Don't knock on it. And whatever you hear, don't answer.",
+  "effectText": "Once per turn, when this card is attacked: Put the attacker in STASIS.\nAt the end of your turn: If this card has been on the field for 2 or more of your turns, PROMOTE this card.",
+  "effects": [
+   {
+    "when": "defend",
+    "do": "stasis",
+    "target": "attacker",
+    "once": true
+   },
+   {
+    "when": "turn_end",
+    "do": "promote",
+    "if": "field_turns_ge",
+    "n": 2
+   }
+  ],
+  "clanName": "Nebula",
+  "clanColor": "#9b7bff",
+  "attack": 1200,
+  "defense": 3600,
+  "level": 3,
+  "subtype": "striver",
+  "promotesTo": "card_nebu_158",
+  "artFx": {
+   "kind": "stars",
+   "amp": 1.4,
+   "speed": 0.8,
+   "tint": "#b46bff",
+   "parts": "motes",
+   "partsAmt": 0.7,
+   "partsColor": "#ff5ac8"
+  },
+  "forge": "forge2"
+ },
+ "card_nebu_158": {
+  "id": "card_nebu_158",
+  "name": "Luma, the Star Moth",
+  "clan": "nebula",
+  "cardType": "gang_member",
+  "authority": 10,
+  "tributeCost": 0,
+  "rarity": 3,
+  "clanTag": "nebula",
+  "effectKey": "",
+  "art_url": "card_nebu_158",
+  "code": "NEBU-158",
+  "flavourText": "All that light has to go somewhere.",
+  "effectText": "This card has FLYING.\nWhen deployed: Put all enemy characters in STASIS.\nAt the start of your turn: Your other NEBULA characters gain +300 ATK until the end of your turn.",
+  "effects": [
+   {
+    "when": "passive",
+    "do": "flying"
+   },
+   {
+    "when": "deploy",
+    "do": "stasis",
+    "target": "enemies"
+   },
+   {
+    "when": "turn_start",
+    "do": "buff",
+    "target": "allies",
+    "until": "turn",
+    "clan": "nebula",
+    "atk": 300
+   }
+  ],
+  "clanName": "Nebula",
+  "clanColor": "#9b7bff",
+  "attack": 3600,
+  "defense": 3400,
+  "level": 4,
+  "subtype": "striver",
+  "promotesTo": null,
+  "artFx": {
+   "kind": "stars",
+   "amp": 1.6,
+   "speed": 0.8,
+   "tint": "#5ad8ff",
+   "parts": "motes",
+   "partsAmt": 0.9,
+   "partsColor": "#5ad8ff"
+  },
+  "forge": "forge2"
+ },
+ "card_neut_101": {
+  "id": "card_neut_101",
+  "name": "Nigel, the Last Straw",
+  "clan": "neutral",
+  "cardType": "gang_member",
+  "authority": 1,
+  "tributeCost": 0,
+  "rarity": 2,
+  "clanTag": "neutral",
+  "effectKey": "",
+  "art_url": "card_neut_101",
+  "code": "NEUT-101",
+  "flavourText": "Yes, Mr Crumb. Of course, Mr Crumb. By Monday, Mr Crumb.",
+  "effectText": "When your opponent deploys a character: This card gains +100 ATK permanently.\nAt the end of your opponent's turn: If your opponent controls 2 or more characters, PROMOTE this card.",
+  "effects": [
+   {
+    "when": "foe_deployed",
+    "do": "buff",
+    "target": "self",
+    "until": "forever",
+    "atk": 100
+   },
+   {
+    "when": "foe_turn_end",
+    "do": "promote",
+    "if": "enemies_ge",
+    "n": 2
+   }
+  ],
+  "clanName": "Neutral",
+  "clanColor": "#9aa4b1",
+  "attack": 300,
+  "defense": 500,
+  "level": 1,
+  "subtype": "striver",
+  "promotesTo": "card_neut_102",
+  "artFx": {
+   "kind": "neon",
+   "amp": 1.05,
+   "speed": 0.6,
+   "tint": "#ff9a3c",
+   "parts": "motes",
+   "partsAmt": 0.35,
+   "partsColor": "#e2dcd0"
+  },
+  "forge": "forge2"
+ },
+ "card_neut_102": {
+  "id": "card_neut_102",
+  "name": "Nigel, the Last Straw",
+  "clan": "neutral",
+  "cardType": "gang_member",
+  "authority": 5,
+  "tributeCost": 0,
+  "rarity": 2,
+  "clanTag": "neutral",
+  "effectKey": "",
+  "art_url": "card_neut_102",
+  "code": "NEUT-102",
+  "flavourText": "It was the printer. It was always going to be the printer.",
+  "effectText": "When deployed: Destroy one of your opponent's Hustle or Ambush cards, face-up or face-down.\nWhen this card attacks: Your opponent loses 200 Morale.",
+  "effects": [
+   {
+    "when": "deploy",
+    "do": "wreck",
+    "amount": 1
+   },
+   {
+    "when": "attack",
+    "do": "damage",
+    "amount": 200
+   }
+  ],
+  "clanName": "Neutral",
+  "clanColor": "#9aa4b1",
+  "attack": 2200,
+  "defense": 1800,
+  "level": 2,
+  "subtype": "striver",
+  "promotesTo": null,
+  "artFx": {
+   "kind": "energy",
+   "amp": 1.3,
+   "speed": 1.1,
+   "tint": "#ff9a3c",
+   "parts": "embers",
+   "partsAmt": 0.55,
+   "partsColor": "#ffd27a"
+  },
+  "forge": "forge2"
+ },
+ "card_neut_103": {
+  "id": "card_neut_103",
+  "name": "Sprout, the Weed in the Pavement",
+  "clan": "neutral",
+  "cardType": "gang_member",
+  "authority": 1,
+  "tributeCost": 0,
+  "rarity": 4,
+  "clanTag": "neutral",
+  "effectKey": "",
+  "art_url": "card_neut_103",
+  "code": "NEUT-103",
+  "flavourText": "They poured concrete on it in March. In April it said good morning.",
+  "effectText": "Once per turn, when this card is Downed: It stands back up.\nAt the end of your turn: If this card has been on the field for 2 or more of your turns, PROMOTE this card.",
+  "effects": [
+   {
+    "when": "self_downed",
+    "do": "stand",
+    "target": "self",
+    "once": true
+   },
+   {
+    "when": "turn_end",
+    "do": "promote",
+    "if": "field_turns_ge",
+    "n": 2
+   }
+  ],
+  "clanName": "Neutral",
+  "clanColor": "#9aa4b1",
+  "attack": 100,
+  "defense": 500,
+  "level": 1,
+  "subtype": "striver",
+  "promotesTo": "card_neut_104",
+  "artFx": {
+   "kind": "fog",
+   "amp": 1.05,
+   "speed": 0.7,
+   "tint": "#ffd27a",
+   "parts": "rain",
+   "partsAmt": 0.4,
+   "partsColor": "#a8a0c8"
+  },
+  "forge": "forge2"
+ },
+ "card_neut_104": {
+  "id": "card_neut_104",
+  "name": "Sprout, the Weed in the Pavement",
+  "clan": "neutral",
+  "cardType": "gang_member",
+  "authority": 4,
+  "tributeCost": 0,
+  "rarity": 4,
+  "clanTag": "neutral",
+  "effectKey": "",
+  "art_url": "card_neut_104",
+  "code": "NEUT-104",
+  "flavourText": "The council sent a man with a strimmer. It has the strimmer now.",
+  "effectText": "When this card is attacked: Give the attacker BLEED 200.\nAt the end of your turn: If this card has been on the field for 2 or more of your turns, PROMOTE this card.",
+  "effects": [
+   {
+    "when": "defend",
+    "do": "bleed",
+    "target": "attacker",
+    "amount": 200
+   },
+   {
+    "when": "turn_end",
+    "do": "promote",
+    "if": "field_turns_ge",
+    "n": 2
+   }
+  ],
+  "clanName": "Neutral",
+  "clanColor": "#9aa4b1",
+  "attack": 900,
+  "defense": 1800,
+  "level": 2,
+  "subtype": "striver",
+  "promotesTo": "card_neut_105",
+  "artFx": {
+   "kind": "fog",
+   "amp": 1.2,
+   "speed": 0.8,
+   "tint": "#c8ff6a",
+   "parts": "rain",
+   "partsAmt": 0.5,
+   "partsColor": "#a8a0c8"
+  },
+  "forge": "forge2"
+ },
+ "card_neut_105": {
+  "id": "card_neut_105",
+  "name": "Sprout, the Weed in the Pavement",
+  "clan": "neutral",
+  "cardType": "gang_member",
+  "authority": 7,
+  "tributeCost": 0,
+  "rarity": 4,
+  "clanTag": "neutral",
+  "effectKey": "",
+  "art_url": "card_neut_105",
+  "code": "NEUT-105",
+  "flavourText": "There used to be a car park here. It's in there somewhere.",
+  "effectText": "Your opponent must attack this card first if it is standing.\nAt the start of your turn: Switch one enemy character to DEF position.\nAt the end of your turn: If this card has been on the field for 2 or more of your turns, PROMOTE this card.",
+  "effects": [
+   {
+    "when": "passive",
+    "do": "guard"
+   },
+   {
+    "when": "turn_start",
+    "do": "force_def",
+    "target": "enemy"
+   },
+   {
+    "when": "turn_end",
+    "do": "promote",
+    "if": "field_turns_ge",
+    "n": 2
+   }
+  ],
+  "clanName": "Neutral",
+  "clanColor": "#9aa4b1",
+  "attack": 1900,
+  "defense": 2900,
+  "level": 3,
+  "subtype": "striver",
+  "promotesTo": "card_neut_106",
+  "artFx": {
+   "kind": "fog",
+   "amp": 1.35,
+   "speed": 0.8,
+   "tint": "#c8ff6a",
+   "parts": "rain",
+   "partsAmt": 0.6,
+   "partsColor": "#a8a0c8"
+  },
+  "forge": "forge2"
+ },
+ "card_neut_106": {
+  "id": "card_neut_106",
+  "name": "Sprout, the Weed in the Pavement",
+  "clan": "neutral",
+  "cardType": "gang_member",
+  "authority": 10,
+  "tributeCost": 0,
+  "rarity": 4,
+  "clanTag": "neutral",
+  "effectKey": "",
+  "art_url": "card_neut_106",
+  "code": "NEUT-106",
+  "flavourText": "The city was only ever borrowing the land.",
+  "effectText": "At the start of your turn: Switch all enemy characters to DEF position.\nThis card has PIERCE.\nAt the start of your turn: HEAL 500.",
+  "effects": [
+   {
+    "when": "turn_start",
+    "do": "force_def",
+    "target": "enemies"
+   },
+   {
+    "when": "passive",
+    "do": "pierce"
+   },
+   {
+    "when": "turn_start",
+    "do": "heal",
+    "amount": 500
+   }
+  ],
+  "clanName": "Neutral",
+  "clanColor": "#9aa4b1",
+  "attack": 3300,
+  "defense": 3900,
+  "level": 4,
+  "subtype": "striver",
+  "promotesTo": null,
+  "artFx": {
+   "kind": "stars",
+   "amp": 1.45,
+   "speed": 0.6,
+   "tint": "#ffd27a",
+   "parts": "motes",
+   "partsAmt": 0.8,
+   "partsColor": "#ffd27a"
+  },
+  "forge": "forge2"
+ },
+ "card_pira_151": {
+  "id": "card_pira_151",
+  "name": "Squirt, the Baby Kraken",
+  "clan": "pirates",
+  "cardType": "gang_member",
+  "authority": 1,
+  "tributeCost": 0,
+  "rarity": 1,
+  "clanTag": "pirates",
+  "effectKey": "",
+  "art_url": "card_pira_151",
+  "code": "PIRA-151",
+  "flavourText": "We can keep it as long as it fits in the bucket. That was Monday.",
+  "effectText": "Once per turn, when this card is attacked: BLIND the attacker.\nWhen this card attacks: If you have 3 or more cards in hand, PROMOTE this card.",
+  "effects": [
+   {
+    "when": "defend",
+    "do": "blind",
+    "target": "attacker",
+    "once": true
+   },
+   {
+    "when": "attack",
+    "do": "promote",
+    "if": "hand_ge",
+    "n": 3
+   }
+  ],
+  "clanName": "Pirates",
+  "clanColor": "#2ec4b6",
+  "attack": 500,
+  "defense": 600,
+  "level": 1,
+  "subtype": "striver",
+  "promotesTo": "card_pira_152",
+  "artFx": {
+   "kind": "water",
+   "amp": 1.15,
+   "speed": 0.8,
+   "parts": "bubbles",
+   "partsAmt": 0.5,
+   "partsColor": "#4fe0c0"
+  },
+  "forge": "forge2"
+ },
+ "card_pira_152": {
+  "id": "card_pira_152",
+  "name": "Squirt, the Baby Kraken",
+  "clan": "pirates",
+  "cardType": "gang_member",
+  "authority": 5,
+  "tributeCost": 0,
+  "rarity": 1,
+  "clanTag": "pirates",
+  "effectKey": "",
+  "art_url": "card_pira_152",
+  "code": "PIRA-152",
+  "flavourText": "It still thinks it's a puppy. It still thinks this is a bucket.",
+  "effectText": "Once per turn, when this card attacks: PLUNDER a random card from your opponent's hand.\nThis card has BRACE 300.",
+  "effects": [
+   {
+    "when": "attack",
+    "do": "plunder",
+    "from": "hand",
+    "amount": 1,
+    "once": true
+   },
+   {
+    "when": "passive",
+    "do": "brace",
+    "amount": 300
+   }
+  ],
+  "clanName": "Pirates",
+  "clanColor": "#2ec4b6",
+  "attack": 2200,
+  "defense": 2000,
+  "level": 2,
+  "subtype": "striver",
+  "promotesTo": null,
+  "artFx": {
+   "kind": "water",
+   "amp": 1.5,
+   "speed": 0.9,
+   "parts": "snow",
+   "partsAmt": 0.7,
+   "partsColor": "#d8e8f0"
+  },
+  "forge": "forge2"
+ },
+ "card_pira_153": {
+  "id": "card_pira_153",
+  "name": "Isla, the Selkie",
+  "clan": "pirates",
+  "cardType": "gang_member",
+  "authority": 2,
+  "tributeCost": 0,
+  "rarity": 4,
+  "clanTag": "pirates",
+  "effectKey": "",
+  "art_url": "card_pira_153",
+  "code": "PIRA-153",
+  "flavourText": "The seal on the pier has been crying since the fishermen came home.",
+  "effectText": "At the start of your turn: HEAL 200.\nACTIVATE (once per turn, pay 500 Morale): PROMOTE this card.",
+  "effects": [
+   {
+    "when": "turn_start",
+    "do": "heal",
+    "amount": 200
+   },
+   {
+    "when": "activate",
+    "do": "promote",
+    "cost": "morale",
+    "cost_n": 500
+   }
+  ],
+  "clanName": "Pirates",
+  "clanColor": "#2ec4b6",
+  "attack": 700,
+  "defense": 1000,
+  "level": 1,
+  "subtype": "striver",
+  "promotesTo": "card_pira_154",
+  "artFx": {
+   "kind": "water",
+   "amp": 1.15,
+   "speed": 0.7,
+   "parts": "bubbles",
+   "partsAmt": 0.5,
+   "partsColor": "#d8e8f0"
+  },
+  "forge": "forge2"
+ },
+ "card_pira_154": {
+  "id": "card_pira_154",
+  "name": "Isla, the Selkie",
+  "clan": "pirates",
+  "cardType": "gang_member",
+  "authority": 6,
+  "tributeCost": 0,
+  "rarity": 4,
+  "clanTag": "pirates",
+  "effectKey": "",
+  "art_url": "card_pira_154",
+  "code": "PIRA-154",
+  "flavourText": "You burned my sister's skin. I have come for yours.",
+  "effectText": "This card has INFILTRATE.\nWhen this card hits your opponent directly: Look at your opponent's hand and PLUNDER a card from it.\nAt the end of your opponent's turn: HEAL 300.",
+  "effects": [
+   {
+    "when": "passive",
+    "do": "infiltrate"
+   },
+   {
+    "when": "direct",
+    "do": "plunder",
+    "from": "hand",
+    "amount": 1,
+    "choose": true
+   },
+   {
+    "when": "foe_turn_end",
+    "do": "heal",
+    "amount": 300
+   }
+  ],
+  "clanName": "Pirates",
+  "clanColor": "#2ec4b6",
+  "attack": 2100,
+  "defense": 2200,
+  "level": 2,
+  "subtype": "striver",
+  "promotesTo": null,
+  "artFx": {
+   "kind": "water",
+   "amp": 1.45,
+   "speed": 0.9,
+   "parts": "snow",
+   "partsAmt": 0.7,
+   "partsColor": "#d8e8f0"
+  },
+  "forge": "forge2"
+ },
+ "card_pira_155": {
+  "id": "card_pira_155",
+  "name": "Squall, the Little Raincloud",
+  "clan": "pirates",
+  "cardType": "gang_member",
+  "authority": 1,
+  "tributeCost": 0,
+  "rarity": 3,
+  "clanTag": "pirates",
+  "effectKey": "",
+  "art_url": "card_pira_155",
+  "code": "PIRA-155",
+  "flavourText": "He's not angry. He's just at that age.",
+  "effectText": "This card can't be attacked while you control another character that can be.\nAt the end of your turn: If you've played 2 or more cards this turn, PROMOTE this card.",
+  "effects": [
+   {
+    "when": "passive",
+    "do": "elusive"
+   },
+   {
+    "when": "turn_end",
+    "do": "promote",
+    "if": "played_ge",
+    "n": 2
+   }
+  ],
+  "clanName": "Pirates",
+  "clanColor": "#2ec4b6",
+  "attack": 200,
+  "defense": 500,
+  "level": 1,
+  "subtype": "striver",
+  "promotesTo": "card_pira_156",
+  "artFx": {
+   "kind": "water",
+   "amp": 1.1,
+   "speed": 0.8,
+   "parts": "rain",
+   "partsAmt": 0.5,
+   "partsColor": "#b8c8d0"
+  },
+  "forge": "forge2"
+ },
+ "card_pira_156": {
+  "id": "card_pira_156",
+  "name": "Squall, the Little Raincloud",
+  "clan": "pirates",
+  "cardType": "gang_member",
+  "authority": 4,
+  "tributeCost": 0,
+  "rarity": 3,
+  "clanTag": "pirates",
+  "effectKey": "",
+  "art_url": "card_pira_156",
+  "code": "PIRA-156",
+  "flavourText": "Now he's angry.",
+  "effectText": "At the start of your turn: BLIND the enemy character across from this card.\nWhen an enemy character is KO'd: PROMOTE this card.",
+  "effects": [
+   {
+    "when": "turn_start",
+    "do": "blind",
+    "target": "opposite"
+   },
+   {
+    "when": "foe_ko",
+    "do": "promote"
+   }
+  ],
+  "clanName": "Pirates",
+  "clanColor": "#2ec4b6",
+  "attack": 1200,
+  "defense": 1400,
+  "level": 2,
+  "subtype": "striver",
+  "promotesTo": "card_pira_157",
+  "artFx": {
+   "kind": "storm",
+   "amp": 1.25,
+   "speed": 0.9,
+   "tint": "#4fe0c0",
+   "parts": "snow",
+   "partsAmt": 0.55,
+   "partsColor": "#d8e8f0"
+  },
+  "forge": "forge2"
+ },
+ "card_pira_157": {
+  "id": "card_pira_157",
+  "name": "Squall, the Little Raincloud",
+  "clan": "pirates",
+  "cardType": "gang_member",
+  "authority": 7,
+  "tributeCost": 0,
+  "rarity": 3,
+  "clanTag": "pirates",
+  "effectKey": "",
+  "art_url": "card_pira_157",
+  "code": "PIRA-157",
+  "flavourText": "The charts say land. The charts are out of date.",
+  "effectText": "When this card attacks: Switch all enemy characters to DEF position.\nWhen this card KOs a character: PROMOTE this card.",
+  "effects": [
+   {
+    "when": "attack",
+    "do": "force_def",
+    "target": "enemies"
+   },
+   {
+    "when": "ko",
+    "do": "promote"
+   }
+  ],
+  "clanName": "Pirates",
+  "clanColor": "#2ec4b6",
+  "attack": 2100,
+  "defense": 2300,
+  "level": 3,
+  "subtype": "striver",
+  "promotesTo": "card_pira_158",
+  "artFx": {
+   "kind": "storm",
+   "amp": 1.45,
+   "speed": 1,
+   "tint": "#4fe0c0",
+   "parts": "rain",
+   "partsAmt": 0.7,
+   "partsColor": "#d8e8f0"
+  },
+  "forge": "forge2"
+ },
+ "card_pira_158": {
+  "id": "card_pira_158",
+  "name": "Squall, the Little Raincloud",
+  "clan": "pirates",
+  "cardType": "gang_member",
+  "authority": 10,
+  "tributeCost": 0,
+  "rarity": 3,
+  "clanTag": "pirates",
+  "effectKey": "",
+  "art_url": "card_pira_158",
+  "code": "PIRA-158",
+  "flavourText": "And then, for the first time in his life, he smiled.",
+  "effectText": "When deployed: Return all enemy characters to their owners' hands.\nThis card has FLYING.\nWhen your opponent deploys a character: SHOCK that character for 500.",
+  "effects": [
+   {
+    "when": "deploy",
+    "do": "bounce",
+    "target": "enemies"
+   },
+   {
+    "when": "passive",
+    "do": "flying"
+   },
+   {
+    "when": "foe_deployed",
+    "do": "shock",
+    "target": "deployed",
+    "amount": 500
+   }
+  ],
+  "clanName": "Pirates",
+  "clanColor": "#2ec4b6",
+  "attack": 3400,
+  "defense": 3300,
+  "level": 4,
+  "subtype": "striver",
+  "promotesTo": null,
+  "artFx": {
+   "kind": "storm",
+   "amp": 1.6,
+   "speed": 1,
+   "tint": "#8dff6a",
+   "parts": "rain",
+   "partsAmt": 0.85,
+   "partsColor": "#d8e8f0"
+  },
+  "forge": "forge2"
+ },
+ "card_unde_152": {
+  "id": "card_unde_152",
+  "name": "Sir Clank, the Empty Armour",
+  "clan": "underworld",
+  "cardType": "gang_member",
+  "authority": 1,
+  "tributeCost": 0,
+  "rarity": 1,
+  "clanTag": "underworld",
+  "effectKey": "",
+  "art_url": "card_unde_152",
+  "code": "UNDE-152",
+  "flavourText": "The museum counts its armour every night. Every night there's one more, or one less.",
+  "effectText": "This card is immune to POISON, BURN and BLEED.\nAt the end of your opponent's turn: If your Gutter has 4 or more cards, PROMOTE this card.",
+  "effects": [
+   {
+    "when": "passive",
+    "do": "immune",
+    "statuses": [
+     "poison",
+     "burn",
+     "bleed"
+    ]
+   },
+   {
+    "when": "foe_turn_end",
+    "do": "promote",
+    "if": "gutter_ge",
+    "n": 4
+   }
+  ],
+  "clanName": "Underworld",
+  "clanColor": "#4f1c5e",
+  "attack": 300,
+  "defense": 900,
+  "level": 1,
+  "subtype": "striver",
+  "promotesTo": "card_unde_153",
+  "artFx": {
+   "kind": "wisps",
+   "amp": 1.15,
+   "speed": 0.7,
+   "tint": "#b46bff",
+   "parts": "motes",
+   "partsAmt": 0.45,
+   "partsColor": "#b46bff"
+  },
+  "forge": "forge2"
+ },
+ "card_unde_153": {
+  "id": "card_unde_153",
+  "name": "Sir Clank, the Empty Armour",
+  "clan": "underworld",
+  "cardType": "gang_member",
+  "authority": 5,
+  "tributeCost": 0,
+  "rarity": 1,
+  "clanTag": "underworld",
+  "effectKey": "",
+  "art_url": "card_unde_153",
+  "code": "UNDE-153",
+  "flavourText": "There is nobody in there to reason with. We looked.",
+  "effectText": "This card is UNDEAD.\nYour opponent must attack this card first if it is standing.",
+  "effects": [
+   {
+    "when": "passive",
+    "do": "undead"
+   },
+   {
+    "when": "passive",
+    "do": "guard"
+   }
+  ],
+  "clanName": "Underworld",
+  "clanColor": "#4f1c5e",
+  "attack": 1900,
+  "defense": 2400,
+  "level": 2,
+  "subtype": "striver",
+  "promotesTo": null,
+  "artFx": {
+   "kind": "energy",
+   "amp": 1.45,
+   "speed": 0.9,
+   "tint": "#b46bff",
+   "parts": "ash",
+   "partsAmt": 0.65,
+   "partsColor": "#e2dcd0"
+  },
+  "forge": "forge2"
+ },
+ "card_unde_154": {
+  "id": "card_unde_154",
+  "name": "Lord Adrian, the Living Portrait",
+  "clan": "underworld",
+  "cardType": "gang_member",
+  "authority": 2,
+  "tributeCost": 0,
+  "rarity": 4,
+  "clanTag": "underworld",
+  "effectKey": "",
+  "art_url": "card_unde_154",
+  "code": "UNDE-154",
+  "flavourText": "Two hundred years, and not one grey hair. Please don't look behind the curtain.",
+  "effectText": "When this card is Downed: Send the top 2 cards of your deck to your Gutter.\nWhen this card is Downed: PROMOTE this card.",
+  "effects": [
+   {
+    "when": "self_downed",
+    "do": "mill_self",
+    "amount": 2
+   },
+   {
+    "when": "self_downed",
+    "do": "promote"
+   }
+  ],
+  "clanName": "Underworld",
+  "clanColor": "#4f1c5e",
+  "attack": 900,
+  "defense": 900,
+  "level": 1,
+  "subtype": "striver",
+  "promotesTo": "card_unde_155",
+  "artFx": {
+   "kind": "fog",
+   "amp": 1.15,
+   "speed": 0.7,
+   "tint": "#b46bff",
+   "parts": "motes",
+   "partsAmt": 0.45,
+   "partsColor": "#b46bff"
+  },
+  "forge": "forge2"
+ },
+ "card_unde_155": {
+  "id": "card_unde_155",
+  "name": "Lord Adrian, the Living Portrait",
+  "clan": "underworld",
+  "cardType": "gang_member",
+  "authority": 6,
+  "tributeCost": 0,
+  "rarity": 4,
+  "clanTag": "underworld",
+  "effectKey": "",
+  "art_url": "card_unde_155",
+  "code": "UNDE-155",
+  "flavourText": "So. You have met the one who paid for it.",
+  "effectText": "When deployed: DRAIN 50 for each card in your Gutter.\nThis card is UNDEAD.\nThis card has LIFESTEAL.",
+  "effects": [
+   {
+    "when": "deploy",
+    "do": "drain",
+    "per": "gutter",
+    "amount": 50
+   },
+   {
+    "when": "passive",
+    "do": "undead"
+   },
+   {
+    "when": "passive",
+    "do": "lifesteal"
+   }
+  ],
+  "clanName": "Underworld",
+  "clanColor": "#4f1c5e",
+  "attack": 2400,
+  "defense": 2300,
+  "level": 2,
+  "subtype": "striver",
+  "promotesTo": null,
+  "artFx": {
+   "kind": "wisps",
+   "amp": 1.45,
+   "speed": 0.8,
+   "tint": "#8dff6a",
+   "parts": "ash",
+   "partsAmt": 0.65,
+   "partsColor": "#ffd27a"
+  },
+  "forge": "forge2"
+ },
+ "card_unde_156": {
+  "id": "card_unde_156",
+  "name": "Yorick, the Ambitious Skull",
+  "clan": "underworld",
+  "cardType": "gang_member",
+  "authority": 1,
+  "tributeCost": 0,
+  "rarity": 3,
+  "clanTag": "underworld",
+  "effectKey": "",
+  "art_url": "card_unde_156",
+  "code": "UNDE-156",
+  "flavourText": "No body, no money, no friends. You have to start somewhere.",
+  "effectText": "At the end of your turn: Send the top card of your deck to your Gutter.\nAt the end of your turn: If your Gutter has 3 or more cards, PROMOTE this card.",
+  "effects": [
+   {
+    "when": "turn_end",
+    "do": "mill_self",
+    "amount": 1
+   },
+   {
+    "when": "turn_end",
+    "do": "promote",
+    "if": "gutter_ge",
+    "n": 3
+   }
+  ],
+  "clanName": "Underworld",
+  "clanColor": "#4f1c5e",
+  "attack": 300,
+  "defense": 300,
+  "level": 1,
+  "subtype": "striver",
+  "promotesTo": "card_unde_157",
+  "artFx": {
+   "kind": "wisps",
+   "amp": 1.1,
+   "speed": 0.7,
+   "tint": "#b46bff",
+   "parts": "motes",
+   "partsAmt": 0.4,
+   "partsColor": "#b46bff"
+  },
+  "forge": "forge2"
+ },
+ "card_unde_157": {
+  "id": "card_unde_157",
+  "name": "Yorick, the Ambitious Skull",
+  "clan": "underworld",
+  "cardType": "gang_member",
+  "authority": 4,
+  "tributeCost": 0,
+  "rarity": 3,
+  "clanTag": "underworld",
+  "effectKey": "",
+  "art_url": "card_unde_157",
+  "code": "UNDE-157",
+  "flavourText": "Arms! Do you know how long it's been since I could point at people?",
+  "effectText": "When this card KOs a character: This card gains +200 ATK and +200 DEF permanently.\nAt the end of your turn: If your Gutter has 7 or more cards, PROMOTE this card.",
+  "effects": [
+   {
+    "when": "ko",
+    "do": "buff",
+    "target": "self",
+    "until": "forever",
+    "atk": 200,
+    "def": 200
+   },
+   {
+    "when": "turn_end",
+    "do": "promote",
+    "if": "gutter_ge",
+    "n": 7
+   }
+  ],
+  "clanName": "Underworld",
+  "clanColor": "#4f1c5e",
+  "attack": 1200,
+  "defense": 1200,
+  "level": 2,
+  "subtype": "striver",
+  "promotesTo": "card_unde_158",
+  "artFx": {
+   "kind": "wisps",
+   "amp": 1.25,
+   "speed": 0.8,
+   "tint": "#b46bff",
+   "parts": "motes",
+   "partsAmt": 0.5,
+   "partsColor": "#b46bff"
+  },
+  "forge": "forge2"
+ },
+ "card_unde_158": {
+  "id": "card_unde_158",
+  "name": "Yorick, the Ambitious Skull",
+  "clan": "underworld",
+  "cardType": "gang_member",
+  "authority": 7,
+  "tributeCost": 0,
+  "rarity": 3,
+  "clanTag": "underworld",
+  "effectKey": "",
+  "art_url": "card_unde_158",
+  "code": "UNDE-158",
+  "flavourText": "Legs. A sword. And somebody else's boots. We're nearly there.",
+  "effectText": "At the start of your turn: Deploy a Skeleton token in ATK position.\nAt the end of your turn: If your Gutter has 11 or more cards, PROMOTE this card.",
+  "effects": [
+   {
+    "when": "turn_start",
+    "do": "token",
+    "token": "card_unde_002",
+    "amount": 1
+   },
+   {
+    "when": "turn_end",
+    "do": "promote",
+    "if": "gutter_ge",
+    "n": 11
+   }
+  ],
+  "clanName": "Underworld",
+  "clanColor": "#4f1c5e",
+  "attack": 2100,
+  "defense": 2100,
+  "level": 3,
+  "subtype": "striver",
+  "promotesTo": "card_unde_159",
+  "artFx": {
+   "kind": "wisps",
+   "amp": 1.4,
+   "speed": 0.8,
+   "tint": "#b46bff",
+   "parts": "embers",
+   "partsAmt": 0.6,
+   "partsColor": "#b46bff"
+  },
+  "forge": "forge2"
+ },
+ "card_unde_159": {
+  "id": "card_unde_159",
+  "name": "Yorick, the Ambitious Skull",
+  "clan": "underworld",
+  "cardType": "gang_member",
+  "authority": 10,
+  "tributeCost": 0,
+  "rarity": 3,
+  "clanTag": "underworld",
+  "effectKey": "",
+  "art_url": "card_unde_159",
+  "code": "UNDE-159",
+  "flavourText": "I had nothing. Then I had everything of yours.",
+  "effectText": "When deployed: Deploy 2 Skeleton tokens in ATK position.\nThis card gains +100 ATK and +100 DEF for each character in your Gutter (up to 8).\nThis card is UNDEAD.",
+  "effects": [
+   {
+    "when": "deploy",
+    "do": "token",
+    "token": "card_unde_002",
+    "amount": 2
+   },
+   {
+    "when": "passive",
+    "do": "buff",
+    "target": "self",
+    "per": "gutter",
+    "per_kind": "gang_member",
+    "atk": 100,
+    "def": 100,
+    "per_max": 8
+   },
+   {
+    "when": "passive",
+    "do": "undead"
+   }
+  ],
+  "clanName": "Underworld",
+  "clanColor": "#4f1c5e",
+  "attack": 3400,
+  "defense": 3400,
+  "level": 4,
+  "subtype": "striver",
+  "promotesTo": null,
+  "artFx": {
+   "kind": "energy",
+   "amp": 1.6,
+   "speed": 0.9,
+   "tint": "#b46bff",
+   "parts": "motes",
+   "partsAmt": 0.85,
+   "partsColor": "#b46bff"
+  },
+  "forge": "forge2"
+ },
+ "card_wild_151": {
+  "id": "card_wild_151",
+  "name": "Dixie, the Boxing Kangaroo",
+  "clan": "wildcard",
+  "cardType": "gang_member",
+  "authority": 1,
+  "tributeCost": 0,
+  "rarity": 1,
+  "clanTag": "wildcard",
+  "effectKey": "",
+  "art_url": "card_wild_151",
+  "code": "WILD-151",
+  "flavourText": "Three rounds, a pie and a bucket of water. That's the contract.",
+  "effectText": "When this card attacks: Flip a coin. If heads, it gains +300 ATK for this Brawl.\nWhen this card Downs a character: PROMOTE this card.\nWhen this card hits your opponent directly: PROMOTE this card.",
+  "effects": [
+   {
+    "when": "attack",
+    "do": "buff",
+    "target": "self",
+    "luck": "coin",
+    "atk": 300
+   },
+   {
+    "when": "down",
+    "do": "promote"
+   },
+   {
+    "when": "direct",
+    "do": "promote"
+   }
+  ],
+  "clanName": "Wildcard",
+  "clanColor": "#e8ba11",
+  "attack": 600,
+  "defense": 500,
+  "level": 1,
+  "subtype": "striver",
+  "promotesTo": "card_wild_152",
+  "artFx": {
+   "kind": "neon",
+   "amp": 1.1,
+   "speed": 0.8,
+   "tint": "#ffd27a",
+   "parts": "motes",
+   "partsAmt": 0.45,
+   "partsColor": "#ffd27a"
+  },
+  "forge": "forge2"
+ },
+ "card_wild_152": {
+  "id": "card_wild_152",
+  "name": "Dixie, the Boxing Kangaroo",
+  "clan": "wildcard",
+  "cardType": "gang_member",
+  "authority": 5,
+  "tributeCost": 0,
+  "rarity": 1,
+  "clanTag": "wildcard",
+  "effectKey": "",
+  "art_url": "card_wild_152",
+  "code": "WILD-152",
+  "flavourText": "She leads with the left. She follows with both feet.",
+  "effectText": "When this card attacks: Flip a coin. If heads, it gains +500 ATK for this Brawl.\nOnce per turn, when this card Downs a character: Flip a coin. If heads, this card may attack again this turn.",
+  "effects": [
+   {
+    "when": "attack",
+    "do": "buff",
+    "target": "self",
+    "luck": "coin",
+    "atk": 500
+   },
+   {
+    "when": "down",
+    "do": "attack_again",
+    "luck": "coin",
+    "once": true
+   }
+  ],
+  "clanName": "Wildcard",
+  "clanColor": "#e8ba11",
+  "attack": 2100,
+  "defense": 1800,
+  "level": 2,
+  "subtype": "striver",
+  "promotesTo": null,
+  "artFx": {
+   "kind": "neon",
+   "amp": 1.4,
+   "speed": 1,
+   "tint": "#ff5a2a",
+   "parts": "motes",
+   "partsAmt": 0.7,
+   "partsColor": "#ffd27a"
+  },
+  "forge": "forge2"
+ },
+ "card_wild_153": {
+  "id": "card_wild_153",
+  "name": "Janus, the Man with Two Faces",
+  "clan": "wildcard",
+  "cardType": "gang_member",
+  "authority": 2,
+  "tributeCost": 0,
+  "rarity": 4,
+  "clanTag": "wildcard",
+  "effectKey": "",
+  "art_url": "card_wild_153",
+  "code": "WILD-153",
+  "flavourText": "The gentleman you're speaking to is delighted to meet you. The other one isn't.",
+  "effectText": "At the start of your turn: Flip a coin. If heads, HEAL 300. If tails, PROMOTE this card.",
+  "effects": [
+   {
+    "when": "turn_start",
+    "do": "heal",
+    "luck": "coin",
+    "amount": 300
+   },
+   {
+    "when": "turn_start",
+    "do": "promote",
+    "if_luck": "lost"
+   }
+  ],
+  "clanName": "Wildcard",
+  "clanColor": "#e8ba11",
+  "attack": 800,
+  "defense": 800,
+  "level": 1,
+  "subtype": "striver",
+  "promotesTo": "card_wild_154",
+  "artFx": {
+   "kind": "neon",
+   "amp": 1.15,
+   "speed": 0.8,
+   "tint": "#ff5a2a",
+   "parts": "motes",
+   "partsAmt": 0.5,
+   "partsColor": "#ffd27a"
+  },
+  "forge": "forge2"
+ },
+ "card_wild_154": {
+  "id": "card_wild_154",
+  "name": "Janus, the Man with Two Faces",
+  "clan": "wildcard",
+  "cardType": "gang_member",
+  "authority": 6,
+  "tributeCost": 0,
+  "rarity": 4,
+  "clanTag": "wildcard",
+  "effectKey": "",
+  "art_url": "card_wild_154",
+  "code": "WILD-154",
+  "flavourText": "You had the pleasure. Now you have me.",
+  "effectText": "At the start of your turn: Flip a coin. If heads, DOWN one enemy character. If tails, your opponent loses 500 Morale.",
+  "effects": [
+   {
+    "when": "turn_start",
+    "do": "down",
+    "target": "enemy",
+    "luck": "coin"
+   },
+   {
+    "when": "turn_start",
+    "do": "damage",
+    "if_luck": "lost",
+    "amount": 500
+   }
+  ],
+  "clanName": "Wildcard",
+  "clanColor": "#e8ba11",
+  "attack": 2700,
+  "defense": 2300,
+  "level": 2,
+  "subtype": "striver",
+  "promotesTo": null,
+  "artFx": {
+   "kind": "fire",
+   "amp": 1.4,
+   "speed": 1,
+   "tint": "#ff5a2a",
+   "parts": "embers",
+   "partsAmt": 0.7,
+   "partsColor": "#ffd27a"
+  },
+  "forge": "forge2"
+ },
+ "card_wild_155": {
+  "id": "card_wild_155",
+  "name": "Kin, the Lucky Koi",
+  "clan": "wildcard",
+  "cardType": "gang_member",
+  "authority": 1,
+  "tributeCost": 0,
+  "rarity": 3,
+  "clanTag": "wildcard",
+  "effectKey": "",
+  "art_url": "card_wild_155",
+  "code": "WILD-155",
+  "flavourText": "Toss a coin in, make a wish. He's the one who decides.",
+  "effectText": "At the end of your turn: Flip a coin. If heads, PROMOTE this card. If tails, HEAL 200.",
+  "effects": [
+   {
+    "when": "turn_end",
+    "do": "promote",
+    "luck": "coin"
+   },
+   {
+    "when": "turn_end",
+    "do": "heal",
+    "if_luck": "lost",
+    "amount": 200
+   }
+  ],
+  "clanName": "Wildcard",
+  "clanColor": "#e8ba11",
+  "attack": 200,
+  "defense": 400,
+  "level": 1,
+  "subtype": "striver",
+  "promotesTo": "card_wild_156",
+  "artFx": {
+   "kind": "water",
+   "amp": 1.1,
+   "speed": 0.7,
+   "parts": "bubbles",
+   "partsAmt": 0.45,
+   "partsColor": "#ffd27a"
+  },
+  "forge": "forge2"
+ },
+ "card_wild_156": {
+  "id": "card_wild_156",
+  "name": "Kin, the Lucky Koi",
+  "clan": "wildcard",
+  "cardType": "gang_member",
+  "authority": 4,
+  "tributeCost": 0,
+  "rarity": 3,
+  "clanTag": "wildcard",
+  "effectKey": "",
+  "art_url": "card_wild_156",
+  "code": "WILD-156",
+  "flavourText": "Every spring the fish try to swim up the fountain. Every spring we take bets.",
+  "effectText": "At the start of your turn: Flip a coin. If heads, this card gains +300 ATK and +300 DEF permanently.\nAt the end of your turn: If you've won 3 or more coin flips or die rolls this game, PROMOTE this card.",
+  "effects": [
+   {
+    "when": "turn_start",
+    "do": "buff",
+    "target": "self",
+    "until": "forever",
+    "luck": "coin",
+    "atk": 300,
+    "def": 300
+   },
+   {
+    "when": "turn_end",
+    "do": "promote",
+    "if": "luck_ge",
+    "n": 3
+   }
+  ],
+  "clanName": "Wildcard",
+  "clanColor": "#e8ba11",
+  "attack": 1300,
+  "defense": 1300,
+  "level": 2,
+  "subtype": "striver",
+  "promotesTo": "card_wild_157",
+  "artFx": {
+   "kind": "water",
+   "amp": 1.25,
+   "speed": 0.8,
+   "parts": "motes",
+   "partsAmt": 0.55,
+   "partsColor": "#ffd27a"
+  },
+  "forge": "forge2"
+ },
+ "card_wild_157": {
+  "id": "card_wild_157",
+  "name": "Kin, the Lucky Koi",
+  "clan": "wildcard",
+  "cardType": "gang_member",
+  "authority": 7,
+  "tributeCost": 0,
+  "rarity": 3,
+  "clanTag": "wildcard",
+  "effectKey": "",
+  "art_url": "card_wild_157",
+  "code": "WILD-157",
+  "flavourText": "That's no fish. That stopped being a fish two waterfalls ago.",
+  "effectText": "This card has LOADED DICE.\nAt the start of your turn: Flip a coin. If heads, draw 1 card.\nAt the end of your turn: If you've won 6 or more coin flips or die rolls this game, PROMOTE this card.",
+  "effects": [
+   {
+    "when": "passive",
+    "do": "loaded"
+   },
+   {
+    "when": "turn_start",
+    "do": "draw",
+    "luck": "coin",
+    "amount": 1
+   },
+   {
+    "when": "turn_end",
+    "do": "promote",
+    "if": "luck_ge",
+    "n": 6
+   }
+  ],
+  "clanName": "Wildcard",
+  "clanColor": "#e8ba11",
+  "attack": 2200,
+  "defense": 2100,
+  "level": 3,
+  "subtype": "striver",
+  "promotesTo": "card_wild_158",
+  "artFx": {
+   "kind": "water",
+   "amp": 1.4,
+   "speed": 0.9,
+   "parts": "motes",
+   "partsAmt": 0.7,
+   "partsColor": "#ffd27a"
+  },
+  "forge": "forge2"
+ },
+ "card_wild_158": {
+  "id": "card_wild_158",
+  "name": "Kin, the Lucky Koi",
+  "clan": "wildcard",
+  "cardType": "gang_member",
+  "authority": 10,
+  "tributeCost": 0,
+  "rarity": 3,
+  "clanTag": "wildcard",
+  "effectKey": "",
+  "art_url": "card_wild_158",
+  "code": "WILD-158",
+  "flavourText": "It granted every wish in that fountain. At once.",
+  "effectText": "This card has FLYING.\nAt the start of your turn: Roll a die: your opponent loses 200 Morale for each pip rolled.\nWhen this card KOs a character: Draw 1 card. DOUBLE OR NOTHING.",
+  "effects": [
+   {
+    "when": "passive",
+    "do": "flying"
+   },
+   {
+    "when": "turn_start",
+    "do": "damage",
+    "per": "roll",
+    "amount": 200
+   },
+   {
+    "when": "ko",
+    "do": "draw",
+    "luck": "double",
+    "amount": 1
+   }
+  ],
+  "clanName": "Wildcard",
+  "clanColor": "#e8ba11",
+  "attack": 3600,
+  "defense": 3200,
+  "level": 4,
+  "subtype": "striver",
+  "promotesTo": null,
+  "artFx": {
+   "kind": "energy",
+   "amp": 1.6,
+   "speed": 0.9,
+   "tint": "#ffd27a",
+   "parts": "motes",
+   "partsAmt": 0.9,
+   "partsColor": "#ffd27a"
+  },
+  "forge": "forge2"
  }
 }

@@ -162,6 +162,13 @@ jobs:
           DB_PORT: 5432
           DB_USER: postgres
           DB_PASS: postgres
+      - name: Starter decks that change (untouched ones brought up to date, players' own left alone, no card lost)
+        run: node backend/economy/starters.test.cjs
+        env:
+          DB_HOST: localhost
+          DB_PORT: 5432
+          DB_USER: postgres
+          DB_PASS: postgres
       - name: Wanted list
         run: node backend/economy/wanted.test.cjs
         env:

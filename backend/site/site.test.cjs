@@ -40,8 +40,8 @@ const server = http.createServer(app).listen(0, async () => {
         for (const c of d.clans) {
             assert.ok(c.neutral || c.leader, `${c.name} has a leader`);
             for (const line of c.lines) {
-                assert.deepEqual(line.levels.map((l) => l.level), [1, 2, 3], `${c.name}: a Striver line is levels 1, 2, 3`);
-                assert.ok(line.levels[0].promote && line.levels[1].promote, `${line.levels[0].name} says how it promotes`);
+                assert.ok(line.levels.length >= 2 && line.levels.length <= 4 && line.levels.every((l, i) => l.level === i + 1), `${c.name}: a Striver line is two to four levels, from 1 up`);
+                assert.ok(line.levels.slice(0, -1).every((l) => l.promote), `${line.levels[0].name} says how it promotes`);
             }
         }
         assert.ok(!d.markup('<script>alert(1)</script> BURN').includes('<script'), 'card text is escaped');
@@ -83,11 +83,11 @@ const server = http.createServer(app).listen(0, async () => {
         assert.ok(html['/support'].includes('"@type":"FAQPage"'), 'Support: the FAQ for search engines');
         assert.ok(html['/cards'].includes('href="/support"') && html['/'].includes('class="fine help"'), 'Support is linked from the footer and the downloads');
 
-        // ── A clan's page: its leader, every Striver line as three levels, every card ────────────
+        // ── A clan's page: its leader, every Striver line with all its levels, every card ────────
         for (const c of d.clans) {
             const text = html[`/clans/${c.id}`];
             for (const card of c.cards) assert.ok(text.includes(`data-card="${card.id}"`), `${c.name}: ${card.name} is on its page`);
-            assert.equal(count(text, '<li class="level">'), c.lines.length * 3, `${c.name}: its Striver lines`);
+            assert.equal(count(text, '<li class="level">'), c.lines.reduce((n, l) => n + l.levels.length, 0), `${c.name}: its Striver lines`);
             for (const l of c.leaders) assert.ok(text.includes(`<h3>${l.name.replace(/&/g, '&amp;').replace(/'/g, '&#39;')}</h3>`), `${c.name}: its leader ${l.name}`);
             if (c.leaders.length > 1) assert.ok(text.includes('<h2>The leaders</h2>'), `${c.name}: its leaders`);
         }

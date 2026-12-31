@@ -399,14 +399,14 @@ func _chapter_pages(ch: String) -> Array:
 					["atk", "ATK / DEF", "Summon it in [b]ATK[/b] (upright) to attack, or [b]DEF[/b] (sideways) to block."],
 					["text", "ITS EFFECT", "Many have an effect that fires when deployed, when attacking, or every turn."],
 				], "text": "Characters fight from your front row (5 lanes). You choose ATK or DEF when you deploy them, and can switch once per turn."})
-			var lv1 := _pick(func(c): return c.get("subtype") == "striver" and int(c.get("level", 1)) == 1 and CardDB.striver_line(str(c.id)).size() >= 3)
+			var lv1 := _pick(func(c): return c.get("subtype") == "striver" and int(c.get("level", 1)) == 1 and CardDB.striver_line(str(c.id)).size() == 3)
 			if not lv1.is_empty():
 				var line: Array = CardDB.striver_line(str(lv1.id)).map(func(i): return CardDB.get_card(i))
-				out.append({"chapter": ch, "mode": "row", "title": "STRIVERS", "cards": line.slice(0, 3), "color": Color("6fd3ff"), "captions": [
+				out.append({"chapter": ch, "mode": "row", "title": "STRIVERS", "cards": line, "color": Color("6fd3ff"), "captions": [
 					["type", "LEVEL 1", "Played from your hand like any character. Its type line says [b]LV1[/b]: the first of its levels."],
 					["text", "LEVEL 2", "Waits in your [b]Hideout[/b]. When the Level 1 meets its PROMOTE condition, it becomes this."],
 					["atk", "LEVEL 3", "Its strongest form. A Striver can't attack the turn it promotes."],
-				], "text": "A [b]Striver[/b] grows as it fights. Its higher levels go in your deck's [b]Hideout[/b] (not your hand), and its text says how it [b]PROMOTE[/b]s."})
+				], "text": "A [b]Striver[/b] grows as it fights. Its higher levels go in your deck's [b]Hideout[/b] (not your hand), and its text says how it [b]PROMOTE[/b]s. Most have three levels; some stop at two, and a few reach four."})
 			var h := _pick(func(c): return c.get("subtype") == "heavy")
 			if not h.is_empty():
 				out.append({"chapter": ch, "title": "HEAVIES", "cards": [h], "color": Color("ff5a5a"), "callouts": [

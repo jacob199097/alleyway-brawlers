@@ -75,7 +75,7 @@ static func get_card(id: String) -> Dictionary:
 
 ## A search box's match (Card Library, Deck Builder): every word of the query is somewhere in the card's
 ## name, effect text (so keywords: "burn", "plunder"), clan, kind or card number ("PIRA-053"). A rarity ("legendary") is that
-## one only, and a number can be asked for: "atk>1500", "def<=800", "cost:3".
+## one only, and a number can be asked for: "atk>1500", "def<=800", "cost:3", "lv:4" (a Striver's level), "levels:2" (how many its line has).
 ## c: a card, or a collection row (name, art_url, effect_text, card_type).
 static func search_hit(c: Dictionary, query: String) -> bool:
 	if _asked.is_empty() or _asked[0] != query:
@@ -92,6 +92,9 @@ static func search_hit(c: Dictionary, query: String) -> bool:
 				return false
 			continue
 		var v = c.get(w[0], full.get(w[0]))   # [what, how, how much]
+		if w[0] in ["level", "levels"]:
+			var at := striver_stage(full)
+			v = (at.x if w[0] == "level" else at.y) if at.y > 0 else null
 		if not (v is int or v is float):
 			return false
 		var much := int(v)
@@ -103,12 +106,13 @@ static func search_hit(c: Dictionary, query: String) -> bool:
 ## What a search asks for: its words, and [what, how, how much] for each number or rarity in it.
 static func _asks(query: String) -> Array:
 	var out: Array = []
-	var number := RegEx.create_from_string("^(atk|attack|def|defense|cost|authority|auth)(<=|>=|<|>|=|:)(\\d+)$")
+	var number := RegEx.create_from_string("^(atk|attack|def|defense|cost|authority|auth|lv|level|levels)(<=|>=|<|>|=|:)(\\d+)$")
 	var rarity: Array = UI.RARITY_LABEL.values().map(func(l): return str(l).to_lower())
 	for w in query.strip_edges().to_lower().split(" ", false):
 		var m := number.search(w)
 		if m:
-			var what: String = {"atk": "attack", "attack": "attack", "def": "defense", "defense": "defense"}.get(m.get_string(1), "authority")
+			var what: String = {"atk": "attack", "attack": "attack", "def": "defense", "defense": "defense", "lv": "level", "level": "level",
+				"levels": "levels"}.get(m.get_string(1), "authority")
 			out.append([what, m.get_string(2), int(m.get_string(3))])
 		elif w in rarity:
 			out.append(["rarity", "=", rarity.find(w) + 1])
@@ -162,7 +166,7 @@ static func striver_stage(card: Dictionary) -> Vector2i:
 	var level := maxi(1, int(card.get("level", 1)))
 	var total := level
 	var id := str(card.get("id", ""))
-	for i in 6:   # (lines are 3 long; a guard against a loop)
+	for i in 6:   # (lines are 2 to 4 long; a guard against a loop)
 		id = next_form(id)
 		if id == "":
 			break

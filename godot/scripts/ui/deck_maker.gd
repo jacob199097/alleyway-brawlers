@@ -133,8 +133,11 @@ func _worth(id: String) -> float:
 	out += clampf(points / 1000.0, -1.2, 1.2) * 0.5
 	out += 0.04 * mini(3, c.get("effects", []).filter(func(e): return str(e.get("do", "")) != "promote").size())
 	var line := CardDB.striver_line(id)
-	if line.size() > 1:   # (it can only promote to a level you have)
-		out += 0.8 * line.slice(1).filter(func(up): return int(_owned.get(up, 0)) > 0).size() if int(_owned.get(line[1], 0)) > 0 else -0.5
+	if line.size() > 1:   # (it can only promote to a level you have: how much of its climb, whether that's two levels or four)
+		var reach := 0
+		while reach + 1 < line.size() and int(_owned.get(line[reach + 1], 0)) > 0:
+			reach += 1
+		out += 1.6 * reach / (line.size() - 1) if reach > 0 else -0.5
 	return out
 
 

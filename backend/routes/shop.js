@@ -131,7 +131,7 @@ router.post('/starter', requireAuth, async (req, res) => {
         let name = `${info.name} Starter`;
         for (let k = 2; taken.has(name); k++) name = `${info.name} Starter ${k}`;
         await seedStarter(client, req.playerId, starterRecipe(info.id), info.name, false, name, true);
-        await client.query('INSERT INTO player_starter_grants (player_id, clan) VALUES ($1, $2) ON CONFLICT DO NOTHING', [req.playerId, info.id]);
+        await require('../economy/starters').record(client, req.playerId, starterRecipe(info.id));
         await client.query('COMMIT');
         res.json({ deckName: name, newKarat: rows[0].karat, newContraband: rows[0].contraband });
     } catch (err) {

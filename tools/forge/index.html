@@ -865,7 +865,7 @@ function autoSubtitle(c) {
 }
 const isUnit = (c) => c.cardType === 'gang_member' || c.cardType === 'leader';
 const ROLE_NOTES = {
-  striver: 'Strivers are the only characters with levels. They PROMOTE into the card set in "Promotes to" (Game data).',
+  striver: 'Strivers are the only characters with levels: two, three (most of them) or four. They PROMOTE into the card set in "Promotes to" (Game data).',
   brawler: 'Brawlers are standalone: no levels and no promotion. Usually cheap, low-Authority cards.',
   heavy: 'Heavies are standalone and powerful: playing one sacrifices some of your characters on the field (Sacrifices: 1-3), and it takes one of their lanes.',
 };
@@ -4843,11 +4843,11 @@ const GAME_RULES = `Alleyway Brawlers is a two-player street-gang trading card g
 - Leaders start Dormant (their Dormant effects help) and Awaken when their condition is met.
 - Hustles: one-shot effects (can be set face-down and activated later). Ambushes: set face-down, sprung when an enemy attacks one of your characters. CONTINUOUS ones stay and keep working; EQUIP ones attach to a character.
 - Typical ATK/DEF, in steps of 100: a 1-Authority character about 500/200 to 800/500, 2 about 900/800, 3 about 1300/900, 4 about 1600/1100, 5 about 2000/1500, 6 about 2600/2400; Heavies 2800/2500 with one sacrifice, 3300/3500 with two, 3300 to 4500 with three.
-- A Striver line costs 1-4-7 or 2-5-8: LV1 about 600/400 or 1000/500, LV2 about 1700/1300 or 2000/1400, LV3 about 2700/2200 or 3100/2200, one rarity for the whole line, and each level but the last has an effect that says when it PROMOTES.
+- Most Striver lines have three levels and cost 1-4-7 or 2-5-8: LV1 about 600/400 or 1000/500, LV2 about 1700/1300 or 2000/1400, LV3 about 2700/2200 or 3100/2200, one rarity for the whole line, and each level but the last has an effect that says when it PROMOTES. A line may stop at LV2 (costs 1-5 or 2-6, its last form about 2100/1900 or 2600/2400 with a strong effect: quickly there), or go up to LV4 (costs 1-4-7-10, LV1 to LV3 a little weaker than usual, LV4 about 3500/3300 with an effect that can win the match: a long climb).
 - COMBO counts characters from the hand, Hustles and Strivers that PROMOTE, so it works on a Striver's LV2 and LV3 too. A chain lasts until its player's next turn: a Striver that PROMOTES on the opponent's turn carries it on. It never happens on a token.
 - Commons have 1 or 2 effects, Legendaries 2 to 4. Nearly every effect text is under 240 letters.`;
 const CLAN_PLAY = {
-  neutral: 'For any deck: the ordinary people of the city. Plain, useful tools that help any clan without doing what a clan does best. Not STASIS, SUPPRESS, STOKE or PLUNDER (they belong to clans), and no Strivers.',
+  neutral: 'For any deck: the ordinary people of the city. Plain, useful tools that help any clan without doing what a clan does best. Not STASIS, SUPPRESS, STOKE or PLUNDER (they belong to clans), and only a few Strivers.',
   nebula: 'Control the board: freeze enemies in STASIS, force them into DEF and win with a few strong fighters.',
   militia: 'Go wide: fill the board, call in reinforcements, and grind the enemy down with Ambushes and Heavies.',
   wildcard: 'Play the odds: coin flips and die rolls with big payoffs, DOUBLE OR NOTHING bets, LOADED DICE to tilt the odds, and consolation prizes when a bet is lost ("If tails, ...").',

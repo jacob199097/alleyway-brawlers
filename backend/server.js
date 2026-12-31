@@ -339,7 +339,9 @@ Promise.race([ready, new Promise(done => setTimeout(done, 60 * 1000).unref())])
     .then(() => server.listen(PORT, '0.0.0.0', () => {
         console.log(`[Server] AlleyWay Brawlers running on port ${PORT}`);
         // Pre-launch: everyone gets every clan's starter deck (routes/onboarding.js GIVE_ALL_STARTERS)
-        upToDate.then(() => onboardingRoutes.grantStartersToEveryone()).catch(err => console.error('[Onboarding] starters:', err.message));
+        // ...and those who have a starter that has changed since get the change (economy/starters.js)
+        upToDate.then(() => onboardingRoutes.grantStartersToEveryone()).then(() => require('./economy/starters').refreshEveryone())
+            .catch(err => console.error('[Onboarding] starters:', err.message));
         require('./utils/push').start();   // phone notifications: reminders and news (FCM_SERVICE_ACCOUNT)
         require('./utils/news').start();   // news emails: new seasons and cards, to players who asked (utils/news.js)
         // The auction house: finish auctions as their time runs out, the dealers' new lots each day (economy/dealers.js), and

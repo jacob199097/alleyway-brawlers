@@ -66,7 +66,7 @@ func _ready() -> void:
 	# Search: names, effect text (keywords), clan, kind, card number; the grid follows as you type
 	var search := LineEdit.new()
 	search.placeholder_text = "Search names, effects, keywords…"
-	search.tooltip_text = "Words from a card, a rarity, or numbers: atk>1500, def<=800, cost:3"
+	search.tooltip_text = "Words from a card, a rarity, or numbers: atk>1500, def<=800, cost:3. Strivers: lv:1, levels:4"
 	search.clear_button_enabled = true
 	search.position = Vector2(24, UI.low(34, 14))
 	search.size = Vector2(480, 56)

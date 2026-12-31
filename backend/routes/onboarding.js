@@ -9,13 +9,15 @@
  *                                     40-card starter deck the active deck.
  *   POST /api/onboarding/tutorial     the tutorial, played to its end: pays its first step, once (economy/first_steps.js)
  * Until the launch wipe (GIVE_ALL_STARTERS) every player also gets every other clan's starter: new
- * players when they pick a clan, everyone else when the server starts (a new clan reaches them too).
+ * players when they pick a clan, everyone else when the server starts (a new clan reaches them too). When a starter itself changes,
+ * those who have it get the change: economy/starters.js.
  */
 
 const router         = require('express').Router();
 const { requireAuth } = require('./middleware');
 const { pool }       = require('../db/pool');
 const { sendMail }   = require('./mail');
+const starters       = require('../economy/starters');
 
 const clans = import('../../shared/clans.js');
 
@@ -54,7 +56,7 @@ router.post('/start-clan', requireAuth, async (req, res) => {
         }
 
         await seedStarter(client, req.playerId, starterRecipe(clan), info.name);
-        await client.query('INSERT INTO player_starter_grants (player_id, clan) VALUES ($1, $2) ON CONFLICT DO NOTHING', [req.playerId, clan]);
+        await starters.record(client, req.playerId, starterRecipe(clan));
 
         await client.query(
             'UPDATE players SET chosen_clan = $1 WHERE id = $2',
@@ -116,7 +118,7 @@ async function grantStarters(playerId, mail = true) {
                 continue;
             }
             await seedStarter(client, playerId, starterRecipe(c.id), c.name, false);
-            await client.query('INSERT INTO player_starter_grants (player_id, clan) VALUES ($1, $2) ON CONFLICT DO NOTHING', [playerId, c.id]);
+            await starters.record(client, playerId, starterRecipe(c.id));
             given.push(c.name);
         }
         await client.query('COMMIT');

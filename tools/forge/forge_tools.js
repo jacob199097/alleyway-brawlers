@@ -219,14 +219,17 @@ function checks(id, w, deep = false) {
   // Its line
   if (striver) {
     const ln = line(x, w), at = ln.findIndex((y) => y.id === x.id), below = ln[at - 1];
-    if (x.level < 3 && !x.promotesTo) say('warn', `A Striver usually goes up to LV3: this one stops at LV${x.level}.`, ed && ['Make the next level', () => $('#btnNextLv').click()]);
+    // (a line has two levels, three or four)
+    if (x.level < 2 && !x.promotesTo) say('warn', 'A Striver needs at least two levels: this one stops at LV1.', ed && ['Make the next level', () => $('#btnNextLv').click()]);
+    if (x.level === 2 && !x.promotesTo) say('tip', 'Its line stops at LV2: a short climb, so this is its last form. Give it an effect worth getting there for.', ed && ['Make the next level', () => $('#btnNextLv').click()]);
     if (x.promotesTo && !promotes) say('warn', 'It has a next level, but nothing on it says when it PROMOTES.', ed && focus('#btnAddFx'));
     if (x.level > 1 && !below) say('warn', `Nothing PROMOTES into this LV${x.level}, so it can't be played.`);
     if (below) {
       if (below.level !== x.level - 1) say('warn', `${below.name} LV${below.level} promotes straight into this LV${x.level}.`);
       if (!x.varStats && !below.varStats && x.attack + x.defense <= below.attack + below.defense) say('warn', `Its ATK + DEF (${x.attack + x.defense}) isn't higher than its LV${below.level}'s (${below.attack + below.defense}).`);
       if (x.rarity !== below.rarity) say('tip', `Its LV${below.level} is ${RARITY[below.rarity].name} and this is ${RARITY[x.rarity].name}. Every other line keeps one rarity.`);
-      if (x.authority !== below.authority + 3 && below.level === x.level - 1) say('tip', `A level usually costs 3 more than the one below (1-4-7 or 2-5-8): this one goes from ${below.authority} to ${x.authority}.`);
+      const last = x.level === 2 && !x.promotesTo;   // (the top of a two-level line costs a little more)
+      if (x.authority !== below.authority + 3 && !(last && x.authority === below.authority + 4) && below.level === x.level - 1) say('tip', `A level usually costs ${last ? '3 or 4' : '3'} more than the one below (1-4-7, 2-5-8, 1-5 or 1-4-7-10): this one goes from ${below.authority} to ${x.authority}.`);
     }
   }
   // Cost and stats, against every card like it

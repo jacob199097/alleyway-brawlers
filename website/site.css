@@ -432,6 +432,10 @@ a.card:hover, a.card:focus-visible { z-index: 2; position: relative; transform: 
 
 @media (min-width: 820px) {
     .levels { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 56px; }
+    .levels.of-2 { grid-template-columns: repeat(2, minmax(0, 320px)); justify-content: center; }
+    .levels.of-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 44px; }
+    .levels.of-4 > .level:not(:last-child)::before { right: -38px; width: 30px; }
+    .levels.of-4 > .level:not(:last-child)::after { right: -46px; }
     .level { display: flex; flex-direction: column; align-items: center; gap: 12px; padding-bottom: 0; }
     .level > .card { width: min(232px, 100%); align-self: center; }
     .level-info { width: 100%; max-width: 300px; }

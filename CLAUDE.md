@@ -14,7 +14,8 @@
   It is the authority for auth, economy, matches (online and CPU) and decks.
   Never move reward/currency/card logic into the client.
   Pre-launch, every player gets every clan's starter deck (`GIVE_ALL_STARTERS` in `backend/routes/onboarding.js`):
-  turn it off for the launch wipe.
+  turn it off for the launch wipe. A changed starter (`shared/clans.js`, then `node tools/make_starters.mjs`) reaches those who have it by itself, as the
+  server starts (`backend/economy/starters.js`): an untouched deck becomes the new one, a player's own stays and gets the new one beside it.
   News emails (new seasons, new cards; opt-in, signed one-click unsubscribe, the provider's daily limit) are
   `backend/utils/news.js`, queued by `season.mjs end --apply` and `sync_cards.mjs`.
   Crafting (Dust), achievements, the daily reward and the leaderboard live in `backend/economy/`. The privacy

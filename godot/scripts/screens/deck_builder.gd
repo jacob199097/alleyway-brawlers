@@ -124,7 +124,7 @@ func _build_header() -> void:
 	add_child(bar)
 	var search := LineEdit.new()
 	search.placeholder_text = "Search names, effects, keywords…"
-	search.tooltip_text = "Words from a card, a rarity, or numbers: atk>1500, def<=800, cost:3"
+	search.tooltip_text = "Words from a card, a rarity, or numbers: atk>1500, def<=800, cost:3. Strivers: lv:1, levels:4"
 	search.clear_button_enabled = true
 	search.custom_minimum_size = Vector2(150, 52)
 	search.size_flags_horizontal = Control.SIZE_EXPAND_FILL

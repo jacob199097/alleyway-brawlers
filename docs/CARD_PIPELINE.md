@@ -36,7 +36,7 @@ From a picture to the game, everything there is to do (the sections below say mo
 1. **Smooth the picture**: `tools/live_art/smooth.py` takes the generator's speckle out and keeps its lines. Always first: a picture swapped later
    means its layers made again.
 2. **Make the card** in the Forge: its picture in the frame, stats, text, effects, and an `artFx` (without one it has no animated version to own).
-   A Striver is three cards, each with its own picture of the same character.
+   A Striver is a card a level (two to four), each with its own picture of the same character.
 3. **Export** (section 1) and **import** (section 2). The import also writes the CPU opponents' decks again (`tools/make_cpu_decks.mjs` →
    `godot/data/cpu_decks.json`): between them a clan's decks hold every one of its cards, and all the clans' decks together every Neutral one. Booster packs, crafting and covers need nothing.
 4. **Living art**: `set_lines.py`, `find_faces.py`, `make_layers.py` ("Living art" below).
@@ -136,7 +136,7 @@ To hold back a clan that is still being made, add `--skip-clan <clan>` (e.g. `--
 cards are left out of the import, and any of them already in the game stay as they are.
 Character roles follow the class rules, and the importer enforces them:
 
-- **Striver**: the only role with levels (Lv.1 to Lv.3). It promotes into the card set in "Promotes to".
+- **Striver**: the only role with levels: two, three (most of them) or four (Lv.1 to Lv.4). It promotes into the card set in "Promotes to"; its last level has none.
   Its buffs, debuffs and Equips carry over to the new form; its statuses (STASIS, FREEZE, ...) clear. A lane
   promotes at most once a turn, and the new form can't attack or use its Activate abilities until the next turn.
 - **Brawler**: standalone, always level 1, never promotes. Usually cheap, low-Authority cards.

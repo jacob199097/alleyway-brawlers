@@ -149,7 +149,7 @@ async function wipe(client, opts = {}) {
             continue;
         }
         await onboarding.seedStarter(client, p.id, starterRecipe(clan.id), clan.name);
-        await q('INSERT INTO player_starter_grants (player_id, clan) VALUES ($1, $2)', [p.id, clan.id]);
+        await require('../economy/starters').record(client, p.id, starterRecipe(clan.id));
         starters[clan.name] = (starters[clan.name] || 0) + 1;
     }
     const given = Object.entries(starters).map(([name, n]) => `${n} ${name}`).join(', ');

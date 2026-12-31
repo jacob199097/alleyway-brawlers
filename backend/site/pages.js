@@ -195,7 +195,7 @@ ${c.promote ? `<div class="promote">${promoteText(ctx, c)}</div>` : '<p class="p
     }).join('\n');
     return `<article class="line" id="line-${line.id}">
 <${heading}>${esc(line.name)}</${heading}>
-<ol class="levels">
+<ol class="levels of-${line.levels.length}">
 ${levels}
 </ol>
 </article>`;
@@ -318,7 +318,7 @@ ${feature('Brawl for the block', `<p>Deploy characters, play Hustles and set Amb
 ${line ? `<section class="feature strivers"${clanStyle(lineClan)}>
 <div class="feature-text">
 <h2>Strivers rise mid-fight</h2>
-<p>A Striver starts small. Do what its card asks and it <b class="promo">PROMOTES</b> into its next level, right there on the board: three levels, each one stronger.</p>
+<p>A Striver starts small. Do what its card asks and it <b class="promo">PROMOTES</b> into its next level, right there on the board, each level stronger than the last. Most have three, some stop at two, and a few climb to four.</p>
 <p>Today's line: <b>${esc(line.name)}</b>${lineClan ? `, of ${esc(lineClan.name)}` : ''}. There are ${d.lines.length} in all.</p>
 <p><a class="more" href="/clans/${line.clan}#strivers">${lineClan ? `Every ${esc(lineClan.name)} Striver line` : 'More Striver lines'}</a></p>
 </div>
@@ -441,7 +441,7 @@ ${kit ? `<div class="kit">${kit}</div>` : ''}` : ''}
 
 ${c.lines.length ? `<section class="wrap" id="strivers">
 <h2>Striver lines</h2>
-<p class="lead">${count(c.lines.length, 'Striver', 'Strivers')}, three levels each. A Striver <b class="promo">PROMOTES</b> into its next level when it does what its card asks: the higher levels wait in your Hideout. <a href="/how-to-play#characters">How Strivers work</a></p>
+<p class="lead">${count(c.lines.length, 'Striver', 'Strivers')}, with two to four levels each. A Striver <b class="promo">PROMOTES</b> into its next level when it does what its card asks: the higher levels wait in your Hideout. <a href="/how-to-play#characters">How Strivers work</a></p>
 <div class="lines">
 ${c.lines.map((l) => timeline(ctx, l)).join('\n')}
 </div>

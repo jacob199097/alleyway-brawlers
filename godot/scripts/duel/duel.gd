@@ -7316,9 +7316,28 @@ func _ev_promote(ev: Dictionary) -> void:
 	var rt2 := create_tween().set_parallel()
 	rt2.tween_property(rays, "modulate:a", 1.0, 0.3)
 	rt2.tween_property(rays, "rotation", 0.6, 2.2)
-	_splash_name("EVOLVED!", bright, stage.y - card_size.y / 2 - 105.0)
 	var lv_old := CardDB.striver_stage(old)
 	var lv_new := CardDB.striver_stage(c)
+	var peak := lv_new.x >= 4   # (few lines go up to level 4: those that do get gold on top of their clan's colour)
+	_splash_name("LEVEL %d!" % lv_new.x if peak else "FULLY EVOLVED!" if lv_new.x > 1 and lv_new.x == lv_new.y else "EVOLVED!",
+		GOLD if peak else bright, stage.y - card_size.y / 2 - 105.0)
+	var crown: Node2D = null
+	if peak:
+		crown = Node2D.new()
+		crown.position = stage
+		crown.z_index = 414
+		crown.material = _add_mat
+		crown.modulate.a = 0.0
+		crown.draw.connect(func():
+			for k in 14:
+				var a := k * TAU / 14.0
+				var w := 0.1 if k % 2 == 0 else 0.04
+				crown.draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2.from_angle(a - w) * 1300.0, Vector2.from_angle(a + w) * 1300.0]),
+					PackedColorArray([Color(GOLD, 0.6), Color(GOLD, 0.0), Color(GOLD, 0.0)])))
+		cards_layer.add_child(crown)
+		var ct := create_tween().set_parallel()
+		ct.tween_property(crown, "modulate:a", 1.0, 0.35)
+		ct.tween_property(crown, "rotation", -0.5, 2.8)
 	var stars := _evo_stars(stage + Vector2(0, card_size.y / 2 + 30), lv_old if lv_old.y > 0 else Vector2i(maxi(1, lv_new.x - 1), lv_new.y))
 	await _wait(0.35)
 	if lv_new.y > 0:   # the new star pops in
@@ -7329,6 +7348,12 @@ func _ev_promote(ev: Dictionary) -> void:
 		_ring(stars.position, GOLD, 0.9)
 		_burst(stars.position, GOLD, 22, 300, 0.7, 0.0)
 		Sfx.play("coin_land", 1.4, -6.0)
+	if peak:
+		_ring(stage, GOLD, 3.2)
+		_burst(stage, GOLD, 25 if calm else 60, 900, 1.3, -80.0)
+		Sfx.play("legendary", 0.9, -3.0)
+		if fxk > 0.0 and not calm:
+			shake(12 * fxk)
 	# ATK / DEF counting up from the old form's to the new one's
 	var a0 := int(old.get("attack", old.get("base_attack", 0)))
 	var d0 := int(old.get("defense", old.get("base_defense", 0)))
@@ -7353,13 +7378,14 @@ func _ev_promote(ev: Dictionary) -> void:
 		tally.pivot_offset = tally.size / 2
 		tally.scale = Vector2.ONE * 1.15
 		tally.create_tween().tween_property(tally, "scale", Vector2.ONE, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT))
-	await _wait(1.0)
+	await _wait(1.4 if peak else 1.0)
 	# 5. The landing
 	var out := create_tween().set_parallel()
-	for n in [rays, stars, tally]:
+	var shown: Array = [rays, stars, tally] + ([crown] if peak else [])
+	for n in shown:
 		out.tween_property(n, "modulate:a", 0.0, 0.3)
 	out.chain().tween_callback(func():
-		for n in [rays, stars, tally, aura]:
+		for n in shown + [aura]:
 			if is_instance_valid(n):
 				n.queue_free())
 	_dim(0.0, 0.4)

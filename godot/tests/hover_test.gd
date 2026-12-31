@@ -171,7 +171,8 @@ func _ready() -> void:
 	# A search can ask for a rarity, and for numbers
 	var cards: Array = CardDB.all().values()
 	for q in [["legendary", func(c): return int(c.rarity) == 5], ["common", func(c): return int(c.rarity) == 1], ["atk>=3000 cost<9", func(c): return _much(c, "attack") >= 3000 and int(c.authority) < 9],
-			["def:0", func(c): return _much(c, "defense") == 0]]:
+			["def:0", func(c): return _much(c, "defense") == 0], ["lv:1 levels:3", func(c): return CardDB.striver_stage(c) == Vector2i(1, 3)],
+			["levels>3", func(c): return CardDB.striver_stage(c).y > 3]]:
 		var hits := cards.filter(func(c): return CardDB.search_hit(c, q[0]))
 		var want := cards.filter(q[1])
 		_ok("\"%s\": %d of %d" % [q[0], hits.size(), want.size()], hits.size() == want.size() and hits.all(q[1]))
