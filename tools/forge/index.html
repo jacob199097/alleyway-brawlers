@@ -1153,9 +1153,19 @@ function drawStat(ctx, cx, cy, val, label, base, light, seed) {
   ctx.restore();
 }
 
+/** A clan's colour as words on a card's dark panels: one too dark to read there (the Underworld's) is lifted, its hue kept, until it reads. */
+function readable(hex) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || '')); if (!m) return hex;
+  const n = parseInt(m[1], 16), lin = (v) => { v /= 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; };
+  const lum = (c) => .2126 * lin(c[0]) + .7152 * lin(c[1]) + .0722 * lin(c[2]);
+  let c = [n >> 16, (n >> 8) & 255, n & 255]; if ((lum(c) + .05) / .058 >= 4.5) return hex;
+  const top = Math.max(...c, 1); c = c.map((v) => v * 235 / top);                      // (as bright as its hue goes, then toward white)
+  for (let i = 0; i < 40 && (lum(c) + .05) / .058 < 5.5; i++) c = c.map((v) => v + (255 - v) * .04);
+  return '#' + c.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('');
+}
 /** Clan names in card text, in capitals, with each clan's colour: NEBULA → its purple. */
 function clanColours() {
-  return new Map([...state.clans.values()].filter((k) => k.name).map((k) => [String(k.name).toUpperCase(), k.color || '#b388ff']));
+  return new Map([...state.clans.values()].filter((k) => k.name).map((k) => [String(k.name).toUpperCase(), readable(k.color || '#b388ff')]));
 }
 /** A clan colour lifted toward white so rules keywords (KO, PROMOTE...) read on the dark text box. */
 function inkOnDark(hex) {
@@ -1432,7 +1442,7 @@ function drawPanelCard(ctx, c, clan, col, frame, opt) {
   ctx.restore();
   // Level / class strip
   const strip = (c.subtitle && c.subtitle.trim()) || autoSubtitle(c);
-  centerText(ctx, strip, pr(PANEL.strip), PF.label, 36, 20, hexA(col, 1), '700', 24);
+  centerText(ctx, strip, pr(PANEL.strip), PF.label, 36, 20, readable(col), '700', 24);
   ctx.shadowBlur = 0;
   const unit = isUnit(c);
   // Hustles and Ambushes have no ATK / DEF: the frame's own effect box is stretched down over
@@ -1449,7 +1459,7 @@ function drawPanelCard(ctx, c, clan, col, frame, opt) {
     ctx.restore();
     effectBox = { x: effectBox.x, y: E.y, w: effectBox.w, h: bottom - E.y };
   }
-  drawPanelEffect(ctx, c, col, effectBox);
+  drawPanelEffect(ctx, c, readable(col), effectBox);
   // ATK / DEF boxes (characters and leaders only)
   if (unit) [[PANEL.atk, 'ATK', c.varStats ? '?' : c.attack, '#ff6b6b'], [PANEL.def, 'DEF', c.varStats ? '?' : c.defense, '#5aa9ff']].forEach(([box, label, v, tint]) => {
     const b = pr(box);
