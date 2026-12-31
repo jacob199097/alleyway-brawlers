@@ -1,8 +1,10 @@
 extends Node
 ## A long grid of cards filled without holding the game up: the ones in view at once (dealt in), the rest a few a frame.
 ## The grid is as tall as it's going to be from the start, so its scroll bar doesn't move while they come.
+## A list of long rows is a grid one wide.
 
 const AT_ONCE := 40      # and as many more as it's scrolled down by
+const ROWS_AT_ONCE := 10   # (of a list one wide)
 const SPEND := 3500      # microseconds a frame on the rest
 
 var _grid: GridContainer
@@ -12,7 +14,8 @@ var _next := 0
 
 
 ## Empties a grid and fills it: make(item) gives each its tile. deal: they come in one after another (CardTile.cascade).
-static func into(grid: GridContainer, items: Array, make: Callable, tile: Vector2, deal := true) -> void:
+## The ones made at once are given back.
+static func into(grid: GridContainer, items: Array, make: Callable, tile: Vector2, deal := true) -> Array:
 	var f := grid.get_node_or_null(^"../TileFill")
 	if f == null:
 		f = new()
@@ -32,12 +35,13 @@ static func into(grid: GridContainer, items: Array, make: Callable, tile: Vector
 		scroll = scroll.get_parent()
 	var down: float = (scroll.scroll_vertical + scroll.size.y) if scroll else 0.0
 	var first: Array = []
-	var many := maxi(AT_ONCE, (ceili(down / row) + 1) * grid.columns)
+	var many := maxi(AT_ONCE if grid.columns > 1 else ROWS_AT_ONCE, (ceili(down / row) + 1) * grid.columns)
 	while f._next < mini(many, items.size()):
 		first.append(f._one())
 	if deal:
 		CardTile.cascade(first)
 	f.set_process(f._next < items.size())
+	return first
 
 
 ## All the rest now (one of them's wanted).

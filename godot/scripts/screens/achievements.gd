@@ -3,10 +3,11 @@ extends Screen
 ## on the right the looks they unlock: avatar, title and card back.
 
 const ROW := Vector2(1180, 100)
+const TileFill := preload("res://scripts/ui/tile_fill.gd")
 
 var _data: Dictionary = {}
 var _filter := "all"
-var _list: VBoxContainer
+var _list: GridContainer   # (one wide)
 var _count: Label
 var _look: VBoxContainer
 var _chips := {}
@@ -49,9 +50,11 @@ func _ready() -> void:
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	p.add_child(scroll)
-	_list = VBoxContainer.new()
-	_list.add_theme_constant_override("separation", 10)
-	scroll.add_child(_list)
+	_list = GridContainer.new()
+	_list.add_theme_constant_override("v_separation", 10)
+	var page := VBoxContainer.new()
+	page.add_child(_list)
+	scroll.add_child(page)
 	var lp := UI.glass(UI.panel(), Color(0.03, 0.03, 0.08, 0.6))
 	lp.position = Vector2(1270, UI.low(112, 82))
 	lp.size = Vector2(620, UI.low(938, 766))
@@ -82,8 +85,6 @@ func _load() -> void:
 func _render_list() -> void:
 	for k in _chips:
 		_chips[k].set_pressed_no_signal(k == _filter)
-	for c in _list.get_children():
-		c.queue_free()
 	var all: Array = _data.get("achievements", [])
 	var done := all.filter(func(a): return a.get("unlocked", false)).size()
 	_count.text = "%d / %d UNLOCKED" % [done, all.size()]
@@ -95,9 +96,8 @@ func _render_list() -> void:
 		if a.unlocked:
 			return str(a.get("unlockedAt", "")) > str(b.get("unlockedAt", ""))
 		return _pct(a) > _pct(b))
-	for a in rows:
-		_list.add_child(_row(a))
-	UI.stagger(_list.get_children())
+	(_list.get_parent().get_parent() as ScrollContainer).scroll_vertical = 0   # (another list: from its top)
+	UI.stagger(TileFill.into(_list, rows, _row, ROW, false))   # (a few a frame: there are some sixty)
 	if rows.is_empty():
 		_list.add_child(UI.label("Nothing here yet." if _filter == "done" else "You've unlocked everything!", 26, UI.MUTED, true))
 

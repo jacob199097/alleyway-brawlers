@@ -49,6 +49,9 @@ const BASE = [
     { id: 'packs_50',     name: 'High Roller',      desc: 'Open 50 packs.',                           stat: 'packs', target: 50, reward: { title: 'High Roller', dust: 600, cover: 'pop' } },
     { id: 'collect_25',   name: 'Collector',        desc: 'Own 25 different cards.',                  stat: 'collection', target: 25, reward: { dust: 300, title: 'Collector', cover: 'comic' } },
     { id: 'collect_60',   name: 'Archivist',        desc: 'Own 60 different cards.',                  stat: 'collection', target: 60, reward: { dust: 500, title: 'Archivist', cover: 'sketch' } },
+    { id: 'collect_150',  name: 'Connoisseur',      desc: 'Own 150 different cards.',                 stat: 'collection', target: 150, reward: { title: 'Connoisseur', cover: 'mural' } },
+    { id: 'collect_300',  name: 'Shelf Trouble',    desc: 'Own 300 different cards.',                 stat: 'collection', target: 300, reward: { title: 'The Hoarder', cover: 'glass' } },
+    { id: 'collect_600',  name: 'Every Face in Town', desc: 'Own 600 different cards.',               stat: 'collection', target: 600, reward: { title: 'Keeper of the Alley', cover: 'prism' } },
     { id: 'legendary',    name: 'Legend in Hand',   desc: 'Own a Legendary card.',                    stat: 'legendaries', target: 1, reward: { dust: 200 } },
     { id: 'craft_1',      name: 'Craftsman',        desc: 'Craft a card.',                            stat: 'crafted', target: 1, reward: { title: 'Craftsman' } },
     { id: 'craft_legend', name: 'Master Forger',    desc: 'Craft a Legendary card.',                  stat: 'crafted_legendary', target: 1, reward: { karat: 300, title: 'Master Forger' } },
@@ -71,7 +74,7 @@ const BASE = [
     { id: 'friends_5',    name: 'Crew Boss',        desc: 'Have 5 friends.',                          stat: 'friends', target: 5, reward: { karat: 200, title: 'Crew Boss' } },
     // Turf Defense (economy/turf.js)
     { id: 'turf_1',       name: 'Turf Defender',    desc: 'Beat a Turf Defense boss with a partner.', stat: 'turf_clears', target: 1, reward: { karat: 200, title: 'Turf Defender' } },
-    { id: 'turf_all',     name: 'Block Captain',    desc: 'Beat all four Turf Defense bosses.',       stat: 'turf_bosses', target: 4, reward: { dust: 500, title: 'Block Captain', cover: 'pop' } },
+    { id: 'turf_all',     name: 'Block Captain',    desc: 'Beat four of the Turf Defense bosses.',      stat: 'turf_bosses', target: 4, reward: { dust: 500, title: 'Block Captain', cover: 'pop' } },
     { id: 'turf_nightmare', name: 'Nightmare Slayer', desc: 'Beat a Turf Defense boss on Nightmare.', stat: 'turf_nightmare', target: 1, reward: { dust: 600, title: 'Nightmare Slayer', cover: 'blacklight' } },
     // Story Mode (economy/story.js); each campaign's own title is below, with the clans'
     { id: 'story_1',      name: 'Lights Out',       desc: 'Win a Story Mode mission.',               stat: 'story_chapters', target: 1, reward: { karat: 50 } },
