@@ -14,7 +14,8 @@ const EVERY := 0.25      # seconds between looks when nothing's scrolled (a filt
 var _scroll: ScrollContainer
 var _tiles: Array = []
 var _next: Array = []    # the ones to dress, those in view first
-var _came := 0           # the frame the last tile was added in: it has no place until the next
+var _new: Array = []     # the ones added this frame: they have no place until the next
+var _came := -1          # the frame that was
 var _was := -1
 var _again := 0.0
 
@@ -31,15 +32,26 @@ static func of(scroll: ScrollContainer) -> Node:
 
 
 func add(tile: Control) -> void:
-	_tiles.append(tile)
-	_came = Engine.get_process_frames()
-	_again = 0.0
+	var now := Engine.get_process_frames()
+	if now != _came:
+		if now > _came + 2:   # (not just the next few of a grid still being filled, out of view: tile_fill.gd)
+			_again = 0.0
+		_settle()
+		_came = now
+	_new.append(tile)
+
+
+func _settle() -> void:
+	_tiles.append_array(_new)
+	_new.clear()
 
 
 func _process(delta: float) -> void:
 	_again -= delta
-	if Engine.get_process_frames() <= _came or not _scroll.is_visible_in_tree():
+	if not _scroll.is_visible_in_tree():
 		return
+	if Engine.get_process_frames() > _came:
+		_settle()
 	if _again <= 0.0 or _scroll.scroll_vertical != _was:
 		_look()
 	var began := Time.get_ticks_usec()

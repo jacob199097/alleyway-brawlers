@@ -146,6 +146,8 @@
 - A player's picture and background (behind their name on the profile and on their panel in a match): `players.avatar`, `players.banner` (an owned card's art,
   an arena, a clan's picture, none; NULL: their picture's own), chosen in `ui/plate_picker.gd` (the profile's CUSTOMIZE), drawn by `ui/player_banner.gd`, checked by
   `achievements.js mayUseBanner`; near matches pass them on too (`near_decks.gd clean_profile`).
+- Long lists of cards: sorted by `ui/card_sort.gd` (`picker`, `sorted`), filled a few a frame by `ui/tile_fill.gd` (`TileFill.into`: never a loop of `CardTile.make` over a
+  collection), searched with `CardDB.search_hit` (words, a rarity, "atk>1500", "cost:3"). `tests/hover_test.tscn` checks all three. Long JSON answers go out gzipped (`backend/utils/squeeze.js`).
 - NEW! on cards a player hasn't looked at yet (deck builder, Card Library): `player_inventory.seen`, `Game.is_fresh` / `Game.looked_at` (`POST /api/profile/inventory/seen`), drawn by `ui/card_tile.gd`.
 - Audio: adaptive music `Game.sound.layer` (duel.gd `_heat_music`, loops `music_layer_*`; never muffled: removed, it sounded broken); big hits layer
   `thump` + `debris` (duel.gd `_hit_layers`). No voices or announcer (tried in 0.9.173, removed on request: don't add them back unasked).

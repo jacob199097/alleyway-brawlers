@@ -11,6 +11,8 @@ extends Screen
 ## Its backdrop is assets/bg_auction_house.jpg once that exists (UI.background), the shop's until then.
 
 const CoverPicker := preload("res://scripts/ui/cover_picker.gd")
+const TileFill := preload("res://scripts/ui/tile_fill.gd")
+const CardSort := preload("res://scripts/ui/card_sort.gd")
 const LOT := Vector2(196, 277)          # a lot's card
 const PLATE_H := 96.0                   # the price plate under it
 const COLS := 5
@@ -376,7 +378,7 @@ func _load(quiet := false) -> void:
 			_owned = r.data if r.ok and r.data is Array else []
 			if not r.ok:
 				failed = r
-			_owned.sort_custom(func(a, b): return _sort_rarest(a, b))
+			_owned = CardSort.sorted(_owned, "rarity")
 			await Game.load_covers()   # (one sold or come back since)
 		"mine":
 			var r := await Api.request("GET", "/api/auction/mine")
@@ -469,26 +471,28 @@ func _render(entrance := true) -> void:
 			else:
 				roots = _lot_grid(list, "")
 		"sell":
-			var grid := _grid()
+			var rows: Array = []
 			for row in _owned:
 				var card := CardDB.get_card(str(row.get("art_url", "")))
 				if card.is_empty() or str(row.get("art_url", "")) in _info.get("prizes", []) or (_rarity and int(card.get("rarity", 1)) != _rarity) or (_clan != "" and str(card.get("clan", "")) != _clan) \
-						or (_search != "" and not str(card.get("name", "")).to_lower().contains(_search.to_lower())):
+						or not CardDB.search_hit(card, _search):
 					continue
+				rows.append([card, row])
+			var made := func(r: Array) -> Control:
+				var card: Dictionary = r[0]
 				var tile := CardTile.make(card, LOT)
 				tile.veteran = Game.veteran_tier(str(card.get("id", "")))
-				var qty := int(row.get("quantity", 1))
-				tile.count_badge = "×%d" % qty
+				tile.count_badge = "×%d" % int(r[1].get("quantity", 1))
 				tile.selected = not _picked.is_empty() and _picked.get("id") == card.get("id")
 				tile.pressed.connect(func(t):
 					Sfx.play("flip", 1.1, -8.0)
 					_pick(t.card))
 				tile.zoomed.connect(func(t): UI.card_zoom(self, t.card))
 				_sell_tiles[str(card.get("id", ""))] = tile
-				grid.add_child(tile)
-				roots.append(tile)
-			if roots.is_empty():
-				grid.queue_free()
+				return tile
+			if not rows.is_empty():
+				TileFill.into(_grid(), rows, made, LOT, entrance)
+			else:
 				_empty_state("NOTHING TO SELL HERE", "Open packs in the Shop, or change the filters.")
 		"mine":
 			var selling := _auctions.filter(func(a): return a._side == "selling")
@@ -1586,7 +1590,7 @@ func _build_filters() -> void:
 			_render())
 		_filters.add_child(sort)
 	var search := LineEdit.new()
-	search.placeholder_text = "Search…" if _tab == "browse" else "Search by name…"
+	search.placeholder_text = "Search…" if _tab == "browse" else "Search your cards…"
 	search.text = _search
 	search.custom_minimum_size = Vector2(136 if _tab == "browse" else 300, 44)
 	search.add_theme_font_size_override("font_size", 17)
@@ -1654,14 +1658,6 @@ static func _result_color(a: Dictionary) -> Color:
 	return UI.MUTED
 
 
-static func _sort_rarest(a: Dictionary, b: Dictionary) -> bool:
-	var ca := CardDB.get_card(str(a.get("art_url", "")))
-	var cb := CardDB.get_card(str(b.get("art_url", "")))
-	var ra := int(ca.get("rarity", 1))
-	var rb := int(cb.get("rarity", 1))
-	if ra != rb:
-		return ra > rb
-	return str(ca.get("name", "")) < str(cb.get("name", ""))
 
 
 static func _clear(n: Node) -> void:

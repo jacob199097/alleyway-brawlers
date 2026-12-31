@@ -7,6 +7,9 @@ extends ColorRect
 
 signal changed
 
+const CardSort := preload("res://scripts/ui/card_sort.gd")
+const TileFill := preload("res://scripts/ui/tile_fill.gd")
+
 var card := {}
 var copies := 1              # how many of it (of a Striver: of any level of its line) they have (0: only a look)
 var _pick := ""              # the style looked at ("": the card's own picture)
@@ -414,7 +417,7 @@ static func spend(parent: Control, token: Dictionary, done := Callable()) -> voi
 				and not owns(str(c.id), style):
 			cards[str(c.id)] = c
 	var list: Array = cards.values()
-	list.sort_custom(func(a, b): return int(a.get("rarity", 1)) > int(b.get("rarity", 1)) if int(a.get("rarity", 1)) != int(b.get("rarity", 1)) else str(a.get("name", "")) < str(b.get("name", "")))
+	list = CardSort.sorted(list, "rarity")
 	var veil := ColorRect.new()
 	veil.color = Color(0, 0, 0, 0.82)
 	veil.size = UI.frame()
@@ -444,6 +447,7 @@ static func spend(parent: Control, token: Dictionary, done := Callable()) -> voi
 	box.add_child(sub)
 	var search := LineEdit.new()
 	search.placeholder_text = "Search your cards"
+	search.clear_button_enabled = true
 	search.custom_minimum_size = Vector2(500, 46)
 	search.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	box.add_child(search)
@@ -456,10 +460,7 @@ static func spend(parent: Control, token: Dictionary, done := Callable()) -> voi
 	grid.add_theme_constant_override("h_separation", 14)
 	grid.add_theme_constant_override("v_separation", 14)
 	scroll.add_child(UI.headroom(grid))
-	if list.is_empty():
-		grid.columns = 1
-		grid.add_child(UI.label("No card of yours can wear it yet.", 24, UI.MUTED))
-	for c in list:
+	var tile := func(c: Dictionary) -> Control:
 		var t := CardTile.make((c as Dictionary).merged({"cover": style}, true), Vector2(144, 204))
 		t.pressed.connect(func(_t):
 			var picker := open(parent, c, 1, style)
@@ -469,14 +470,18 @@ static func spend(parent: Control, token: Dictionary, done := Callable()) -> voi
 				if done.is_valid():
 					done.call()))
 		t.zoomed.connect(func(tt): UI.card_zoom(parent, tt.card))
-		grid.add_child(t)
+		return t
+	if list.is_empty():
+		grid.columns = 1
+		grid.add_child(UI.label("No card of yours can wear it yet.", 24, UI.MUTED))
+		search.visible = false
 	search.text_changed.connect(func(q: String):
-		for t in grid.get_children():
-			if t is CardTile:
-				t.visible = q.strip_edges() == "" or CardDB.search_hit(t.card, q))
+		scroll.scroll_vertical = 0
+		TileFill.into(grid, list.filter(func(c): return CardDB.search_hit(c, q)), tile, Vector2(144, 204), false))
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	box.add_child(row)
 	row.add_child(UI.button("CLOSE", close, Vector2(220, 56)))
 	UI.pop_open(p, veil)
-	CardTile.cascade(grid.get_children().filter(func(t): return t is CardTile))
+	if not list.is_empty():
+		TileFill.into(grid, list, tile, Vector2(144, 204))

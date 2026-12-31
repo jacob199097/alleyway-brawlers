@@ -111,6 +111,8 @@ jobs:
         run: npm ci --prefix backend --omit=dev
       - name: Only the game and the server's own pages may call in (CORS)
         run: node backend/utils/origins.test.cjs
+      - name: Long answers gzipped
+        run: node backend/utils/squeeze.test.cjs
       - name: The arenas at a time of the year (when, over New Year too)
         run: node backend/utils/holiday.test.cjs
       - name: Arena bonuses (not in Ranked)

@@ -12,6 +12,8 @@ const TILE := Vector2(150, 212)
 const COLS := 7
 const Keywords := preload("res://scripts/keywords.gd")
 const DeckRecord := preload("res://scripts/ui/deck_record.gd")
+const CardSort := preload("res://scripts/ui/card_sort.gd")
+const TileFill := preload("res://scripts/ui/tile_fill.gd")
 const CODE_PREFIX := "AWB1:"
 const KINDS := [["all", "ANY TYPE"], ["new", "NEW CARDS"], ["gang_member", "ALL UNITS"], ["striver", "STRIVERS"], ["brawler", "BRAWLERS"],
 	["heavy", "HEAVIES"], ["effect", "ALL EFFECTS"], ["hustle", "HUSTLES"], ["ambush", "AMBUSHES"]]
@@ -105,6 +107,9 @@ func _build_header() -> void:
 	add_child(save)
 	if Game.offline:
 		return
+	var order := CardSort.picker("deck_sort", _render_collection, Vector2(230, 56), 19)
+	order.position = Vector2(220, UI.low(20, 10))
+	add_child(order)
 	# The filters fit above the collection (x 24-1190), clear of the deck switcher: the search box
 	# takes what's left. More than three clans: one dropdown instead of a button each.
 	var bar := HBoxContainer.new()
@@ -113,6 +118,7 @@ func _build_header() -> void:
 	add_child(bar)
 	var search := LineEdit.new()
 	search.placeholder_text = "Search names, effects, keywords…"
+	search.tooltip_text = "Words from a card, a rarity, or numbers: atk>1500, def<=800, cost:3"
 	search.clear_button_enabled = true
 	search.custom_minimum_size = Vector2(150, 52)
 	search.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -217,9 +223,11 @@ func _build_collection() -> void:
 	p.add_child(scroll)
 	_grid = GridContainer.new()
 	_grid.columns = COLS
-	_grid.add_theme_constant_override("h_separation", 10)
+	_grid.add_theme_constant_override("h_separation", 9)
 	_grid.add_theme_constant_override("v_separation", 12)
-	scroll.add_child(UI.headroom(_grid))   # (room above the top row for a Striver's stars)
+	var room := UI.headroom(_grid)   # (room above the top row for a Striver's stars, and on the left for a card lying askew)
+	room.add_theme_constant_override("margin_left", 4)
+	scroll.add_child(room)
 	# Drop a deck or Hideout row here to remove it
 	p.set_drag_forwarding(Callable(), func(_at, d): return d is Dictionary and d.get("source") in ["deck", "hideout"],
 		func(_at, d): _remove_hideout(d.cardId) if d.source == "hideout" else _remove(d.cardId))
@@ -893,39 +901,52 @@ func _render_all() -> void:
 func _render_collection() -> void:
 	if _grid == null:
 		return
-	for c in _grid.get_children():
-		c.queue_free()
-	var ids := ""
-	for item in _inventory:
-		if not _matches(item):
-			continue
-		ids += str(item.id) + ","
-		var used := _copies(item.id)
-		var tile := CardTile.make(item, TILE)
-		tile.veteran = Game.veteran_tier(str(item.get("art_url", "")))
-		tile.fresh = Game.is_fresh(item)
-		tile.rest_rotation = (absi(hash(str(item.id))) % 1000) / 1000.0 * 3.6 - 1.8   # (laid by hand on the bench)
-		tile.badge = "%d/%d" % [used, mini(3, int(item.get("quantity", 0)))]
-		tile.count_badge = "×%d" % int(item.get("quantity", 0))
-		tile.dimmed = used >= mini(3, int(item.get("quantity", 0)))
-		tile.pressed.connect(func(t): _add(item, t))
-		tile.zoomed.connect(func(t): UI.card_zoom(self, t.card))
-		if CardDB.striver_stage(CardDB.get_card(str(item.get("art_url", "")))).y > 1 and _hideout_level(item) == 0:
-			tile.tooltip_text = "A Striver: put its higher levels in the Hideout so it can promote. Right-click to see them."
-		if _hideout_level(item) > 0:   # (a promoted form: it goes in the Hideout)
-			var hid := _hidden(item.id)
-			tile.badge = "%d/%d" % [hid, mini(3, int(item.get("quantity", 0)))]   # (its stars show the level)
-			tile.dimmed = hid >= mini(3, int(item.get("quantity", 0)))
-			tile.tooltip_text = "Click to put it in the Hideout: a Striver can only promote to a level waiting there"
-		tile.set_drag_forwarding(func(_at):
-			var prev := UI.texture_rect(UI.card_art(item), TILE * 0.8)
-			prev.modulate.a = 0.85
-			tile.set_drag_preview(prev)
-			return {"source": "collection", "item": item}, Callable(), Callable())
-		_grid.add_child(tile)
-	if ids != _shown_ids:   # (a new filter or deck: deal the grid in; adding a card doesn't)
-		_shown_ids = ids
-		CardTile.cascade(_grid.get_children())
+	var by := CardSort.way("deck_sort")
+	var list := CardSort.sorted(_inventory.filter(_matches), by)
+	if by == "rarity":   # (what you've just got first)
+		list = list.filter(func(i): return i.has("just_got")) + list.filter(func(i): return not i.has("just_got"))
+	var ids := ",".join(list.map(func(i): return str(i.id)))
+	if ids == _shown_ids:   # (a card added or taken out: only the counts have changed)
+		for t in _grid.get_children():
+			if t is CardTile and not t.is_queued_for_deletion():
+				_counts(t)
+		return
+	_shown_ids = ids
+	(_grid.get_parent().get_parent() as ScrollContainer).scroll_vertical = 0
+	TileFill.into(_grid, list, _tile, TILE)
+
+
+## A card's tile in the collection.
+func _tile(item: Dictionary) -> CardTile:
+	var tile := CardTile.make(item, TILE)
+	tile.veteran = Game.veteran_tier(str(item.get("art_url", "")))
+	tile.fresh = Game.is_fresh(item)
+	tile.rest_rotation = (absi(hash(str(item.id))) % 1000) / 1000.0 * 3.6 - 1.8   # (laid by hand on the bench)
+	tile.count_badge = "×%d" % int(item.get("quantity", 0))
+	tile.pressed.connect(func(t): _add(item, t))
+	tile.zoomed.connect(func(t): UI.card_zoom(self, t.card))
+	if CardDB.striver_stage(CardDB.get_card(str(item.get("art_url", "")))).y > 1 and _hideout_level(item) == 0:
+		tile.tooltip_text = "A Striver: put its higher levels in the Hideout so it can promote. Right-click to see them."
+	if _hideout_level(item) > 0:   # (a promoted form: it goes in the Hideout)
+		tile.tooltip_text = "Click to put it in the Hideout: a Striver can only promote to a level waiting there"
+	tile.set_drag_forwarding(func(_at):
+		var prev := UI.texture_rect(UI.card_art(item), TILE * 0.8)
+		prev.modulate.a = 0.85
+		tile.set_drag_preview(prev)
+		return {"source": "collection", "item": item}, Callable(), Callable())
+	_counts(tile)
+	return tile
+
+
+## How many of it are in the deck (a promoted form: in the Hideout), of the most there can be.
+func _counts(tile: CardTile) -> void:
+	var item := tile.card
+	var most := mini(3, int(item.get("quantity", 0)))
+	var used := _hidden(item.id) if _hideout_level(item) > 0 else _copies(item.id)
+	tile.badge = "%d/%d" % [used, most]
+	if tile.dimmed != (used >= most):
+		tile.dimmed = used >= most
+	tile.refresh()
 
 
 func _render_deck() -> void:

@@ -5,6 +5,8 @@ extends RefCounted
 
 const Banner := preload("res://scripts/ui/player_banner.gd")
 const ArenaRoulette := preload("res://scripts/ui/arena_roulette.gd")
+const CardSort := preload("res://scripts/ui/card_sort.gd")
+const TileFill := preload("res://scripts/ui/tile_fill.gd")
 const PLATE := Vector2(380, 232)    # your panel in a match (scenes/duel.tscn)
 const STRIP := Vector2(236, 104)    # a background to choose
 
@@ -67,6 +69,7 @@ static func open(screen: Control, done: Callable) -> void:
 	right.add_child(bar)
 	var search := LineEdit.new()
 	search.placeholder_text = "Search your cards"
+	search.clear_button_enabled = true
 	search.custom_minimum_size = Vector2(300, 48)
 	search.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var scroll := ScrollContainer.new()
@@ -79,29 +82,45 @@ static func open(screen: Control, done: Callable) -> void:
 		for side in ["left", "top", "bottom"]:
 			pad.add_theme_constant_override("margin_" + side, 6)
 		pad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var flow := HFlowContainer.new()
+		var flow: Container = HFlowContainer.new() if k == "icon" else GridContainer.new()
 		flow.add_theme_constant_override("h_separation", 14)
 		flow.add_theme_constant_override("v_separation", 14)
 		pad.add_child(flow)
 		scroll.add_child(pad)
 		pages[k] = {"pad": pad, "flow": flow, "tiles": {}}
+	pages.banner.flow.columns = 4
 
-	# (a background's picture is made when it's scrolled to, and goes when it's a long way off: there can be hundreds)
+	# (a background's picture is made when it's scrolled to, a few a frame, and goes when it's a long way off: there can be hundreds)
+	var tree := screen.get_tree()
+	var filling := [false]
 	var fill := func():
-		if not is_instance_valid(scroll) or not pages.banner.pad.visible:
+		if filling[0]:
 			return
-		var seen := scroll.get_global_rect().grow(260.0)
-		var near := seen.grow(1400.0)
-		for key in pages.banner.tiles:
-			var b: Button = pages.banner.tiles[key]
-			if b.has_meta("made") and not near.intersects(b.get_global_rect()):
-				b.get_child(0).free()
-				b.remove_meta("made")
-			if b.visible and not b.has_meta("made") and seen.intersects(b.get_global_rect()):
-				b.set_meta("made", true)
-				var strip := Banner.make({"avatar_url": me.avatar_url, "banner": key if key != "" else null, "chosen_clan": me.chosen_clan}, col, STRIP, {"corner": 8.0, "fade": 0.62, "dots": 6.0, "head": 0.42})
-				b.add_child(strip)
-				b.move_child(strip, 0)
+		filling[0] = true
+		var more := true
+		while more and is_instance_valid(scroll) and pages.banner.pad.visible:
+			more = false
+			var began := Time.get_ticks_usec()
+			var seen := scroll.get_global_rect().grow(260.0)
+			var near := seen.grow(1400.0)
+			for key in pages.banner.tiles:
+				var b: Button = pages.banner.tiles[key]
+				if b.has_meta("made") and not near.intersects(b.get_global_rect()):
+					b.get_child(0).free()
+					b.remove_meta("made")
+				if not b.has_meta("made") and seen.intersects(b.get_global_rect()):
+					if Time.get_ticks_usec() - began > 5000:
+						more = true
+						break
+					b.set_meta("made", true)
+					var strip := Banner.make({"avatar_url": me.avatar_url, "banner": key if key != "" else null, "chosen_clan": me.chosen_clan}, col, STRIP, {"corner": 8.0, "fade": 0.62, "dots": 6.0, "head": 0.42})
+					b.add_child(strip)
+					b.move_child(strip, 0)
+					strip.modulate.a = 0.0
+					strip.create_tween().tween_property(strip, "modulate:a", 1.0, 0.18)
+			if more:
+				await tree.process_frame
+		filling[0] = false
 	var show_plate := func():
 		for x in stand.get_children():
 			x.queue_free()
@@ -158,10 +177,9 @@ static func open(screen: Control, done: Callable) -> void:
 		if not c.is_empty() and not got.has(c.id):
 			got[c.id] = true
 			cards.append(c)
-	cards.sort_custom(func(a, b): return int(a.get("rarity", 1)) > int(b.get("rarity", 1)) if int(a.get("rarity", 1)) != int(b.get("rarity", 1)) else str(a.get("name", "")) < str(b.get("name", "")))
-	for c in cards:
+	for c in CardSort.sorted(cards, "rarity"):
 		strips.append(["card:" + str(c.id), str(c.get("name", ""))])
-	for s in strips:
+	var strip_tile := func(s: Array) -> Control:
 		var b := _tile(STRIP)
 		var cap := UI.label(str(s[1]).to_upper(), 15, Color.WHITE, true)
 		cap.position = Vector2(8, STRIP.y - 26.0)
@@ -170,14 +188,18 @@ static func open(screen: Control, done: Callable) -> void:
 		cap.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		b.add_child(cap)
 		b.pressed.connect(choose.bind("banner", str(s[0])))
-		pages.banner.flow.add_child(b)
+		_ring(b, str(s[0]) == (str(me.banner) if me.banner is String else ""))
 		pages.banner.tiles[str(s[0])] = b
+		return b
+	var show_strips := func(find: String):
+		pages.banner.tiles.clear()
+		scroll.scroll_vertical = 0
+		TileFill.into(pages.banner.flow, strips.filter(func(s): return find == "" or (str(s[0]).begins_with("card:") and CardDB.search_hit(CardDB.get_card(str(s[0]).substr(5)), find))), strip_tile, STRIP, false)
+	show_strips.call("")
 	search.text_changed.connect(func(q: String):
-		var find := q.strip_edges()
-		for key in pages.banner.tiles:
-			var id := str(key).substr(5) if str(key).begins_with("card:") else ""
-			pages.banner.tiles[key].visible = find == "" or (id != "" and CardDB.search_hit(CardDB.get_card(id), find))
-		await screen.get_tree().process_frame
+		show_strips.call(q.strip_edges())
+		await tree.process_frame
+		await tree.process_frame
 		fill.call())
 	scroll.get_v_scroll_bar().value_changed.connect(func(_v): fill.call())
 
@@ -224,12 +246,19 @@ static func open(screen: Control, done: Callable) -> void:
 	UI.pop_open(p, veil)
 
 
+static var _looks: Array = []   # [under a picture, its ring, the ring of the one chosen]: the same for all of them
+
+
 static func _tile(size: Vector2) -> Button:
+	if _looks.is_empty():
+		_looks = [UI.box(Color(0.02, 0.02, 0.05, 0.9), Color(1, 1, 1, 0.12), 1, 8), UI.box(Color(0, 0, 0, 0), Color(1, 1, 1, 0.22), 1, 8), UI.box(Color(0, 0, 0, 0), UI.GOLD, 4, 8)]
+		_looks[1].draw_center = false
+		_looks[2].draw_center = false
 	var b := Button.new()
 	b.custom_minimum_size = size
 	b.clip_contents = false
 	for state in ["normal", "hover", "pressed", "focus"]:
-		b.add_theme_stylebox_override(state, UI.box(Color(0.02, 0.02, 0.05, 0.9), Color(1, 1, 1, 0.12), 1, 8))
+		b.add_theme_stylebox_override(state, _looks[0])
 	var ring := Panel.new()   # (over the picture, so it's never hidden by it)
 	ring.name = "Ring"
 	ring.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -242,10 +271,11 @@ static func _tile(size: Vector2) -> Button:
 
 static func _ring(b: Button, on: bool) -> void:
 	var ring: Panel = b.get_node("Ring")
+	var look: StyleBox = _looks[2 if on else 1]
+	if ring.has_theme_stylebox_override("panel") and ring.get_theme_stylebox("panel") == look:
+		return
 	b.move_child(ring, -1)
-	var sb := UI.box(Color(0, 0, 0, 0), UI.GOLD if on else Color(1, 1, 1, 0.22), 4 if on else 1, 8)
-	sb.draw_center = false
-	ring.add_theme_stylebox_override("panel", sb)
+	ring.add_theme_stylebox_override("panel", look)
 
 
 ## A copy of your panel in a match: as duel.gd _build_panel lays it out.

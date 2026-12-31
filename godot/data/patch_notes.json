@@ -1,5 +1,15 @@
 [
     {
+        "version": "0.9.231",
+        "notes": [
+            "The Card Library and Deck Builder can be sorted: rarest first, by Authority (low or high), ATK, DEF, name or clan. Each remembers your choice.",
+            "Searching understands more. Try a rarity (\"legendary\"), or numbers: \"atk>1500\", \"def<=800\", \"cost:3\". It works in the Auction House's SELL page and every card picker too.",
+            "The Card Library, Deck Builder, showcase, free covers and profile backgrounds open and filter without a pause, however big your collection is.",
+            "Your collection loads faster, above all on a phone: the server now sends about a tenth as much data for it.",
+            "Cards at the left edge of the Deck Builder are no longer cut off as they tilt."
+        ]
+    },
+    {
         "version": "0.9.230",
         "notes": [
             "Finish a Story Mode campaign and you now win its own Legendary: a reward card you can't get any other way.",

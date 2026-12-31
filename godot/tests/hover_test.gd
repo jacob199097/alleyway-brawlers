@@ -77,6 +77,10 @@ func _settled() -> Array:
 	return _dressed()
 
 
+func _much(c: Dictionary, key: String) -> int:
+	return int(c[key]) if c.get(key) != null else -1
+
+
 func _ready() -> void:
 	Game.offline = true
 	_in = SubViewport.new()
@@ -135,5 +139,40 @@ func _ready() -> void:
 	_lib._render()
 	got = await _settled()
 	_ok("... and once a search has changed what's there", got[0] == 0 and got[2] > 0)
+	# Every order has all the cards, once each, and starts from the top; a grid is only filled a few cards a frame
+	_lib._query = ""
+	for w in _lib.CardSort.WAYS:
+		Game.settings.library_sort = w[0]
+		scroll.scroll_vertical = 900
+		_lib._refilter()
+		await get_tree().process_frame
+		await get_tree().process_frame
+		var early: int = _lib._grid.get_child_count()
+		var up := scroll.scroll_vertical == 0
+		await _rest(1.5)
+		var there: Array = _lib._grid.get_children().map(func(t): return t.card)
+		var once := {}
+		for c in there:
+			once[c.id] = true
+		var right := true
+		for i in range(1, there.size()):
+			var x: Dictionary = there[i - 1]
+			var y: Dictionary = there[i]
+			match w[0]:
+				"rarity": right = right and int(x.rarity) >= int(y.rarity)
+				"low": right = right and int(x.get("authority", 99)) <= int(y.get("authority", 99))
+				"high": right = right and int(x.get("authority", -1)) >= int(y.get("authority", -1))
+				"atk": right = right and _much(x, "attack") >= _much(y, "attack")
+				"def": right = right and _much(x, "defense") >= _much(y, "defense")
+				"name": right = right and str(x.name).to_lower().trim_prefix("\"") <= str(y.name).to_lower().trim_prefix("\"")
+				"clan": right = right and str(x.clan) <= str(y.clan)
+		_ok("%s: all %d, in order, from the top (%d at first)" % [w[1], there.size(), early], right and up and early < 200 and once.size() == there.size() and there.size() > 600)
+	# A search can ask for a rarity, and for numbers
+	var cards: Array = CardDB.all().values()
+	for q in [["legendary", func(c): return int(c.rarity) == 5], ["common", func(c): return int(c.rarity) == 1], ["atk>=3000 cost<9", func(c): return _much(c, "attack") >= 3000 and int(c.authority) < 9],
+			["def:0", func(c): return _much(c, "defense") == 0]]:
+		var hits := cards.filter(func(c): return CardDB.search_hit(c, q[0]))
+		var want := cards.filter(q[1])
+		_ok("\"%s\": %d of %d" % [q[0], hits.size(), want.size()], hits.size() == want.size() and hits.all(q[1]))
 	print("hover: all good" if _bad == 0 else "%d wrong" % _bad)
 	get_tree().quit(0 if _bad == 0 else 1)

@@ -59,6 +59,8 @@ const DEFAULT_SETTINGS := {
 	"coach_seen": [],               # the ones this device has told
 	"story_comic": true,            # Story Mode: its comic before a fight (off: straight to it; together, both have to want that)
 	"play_of_match": true,          # your biggest turn, before the results (ui/play_of_match.gd)
+	"library_sort": "rarity",       # the order the Card Library's cards are in, and the deck builder's (ui/card_sort.gd)
+	"deck_sort": "rarity",
 	"near_name": "",                # nearby play with no account signed in: what the others see (screens/nearby.gd)
 	"near_deck": "",                # and the deck last played there
 	"haptics": true,                # phones and controllers: a buzz on big hits and KOs (Game.buzz)

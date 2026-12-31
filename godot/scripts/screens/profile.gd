@@ -11,6 +11,8 @@ const GhostLook := preload("res://scripts/ui/ghost_look.gd")
 const Seasons := preload("res://scripts/ui/seasons.gd")
 const Banner := preload("res://scripts/ui/player_banner.gd")
 const PlatePicker := preload("res://scripts/ui/plate_picker.gd")
+const CardSort := preload("res://scripts/ui/card_sort.gd")
+const TileFill := preload("res://scripts/ui/tile_fill.gd")
 
 const CARD_W := 700.0     # the player card, on the left
 const RX := 820.0         # where the pages on the right begin, how wide they are, and between one thing and the next
@@ -657,7 +659,7 @@ func _pick_showcase(old_box: Control) -> void:
 			continue
 		seen[id] = true
 		cards.append(c)
-	cards.sort_custom(func(a, b): return int(a.get("rarity", 1)) > int(b.get("rarity", 1)) if int(a.get("rarity", 1)) != int(b.get("rarity", 1)) else str(a.get("name", "")) < str(b.get("name", "")))
+	cards = CardSort.sorted(cards, "rarity")
 	var picked: Array = (Game.player.get("showcase", []) as Array).duplicate() if Game.player.get("showcase") is Array else []
 	if Game.variants.is_empty() or Game.animated.is_empty():
 		await Game.load_looks()
@@ -691,6 +693,7 @@ func _pick_showcase(old_box: Control) -> void:
 	col.add_child(places)
 	var search := LineEdit.new()
 	search.placeholder_text = "Search your cards"
+	search.clear_button_enabled = true
 	search.custom_minimum_size = Vector2(500, 46)
 	search.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	col.add_child(search)
@@ -707,22 +710,23 @@ func _pick_showcase(old_box: Control) -> void:
 	pad.add_theme_constant_override("margin_left", 6)
 	pad.add_child(grid)
 	scroll.add_child(pad)
-	var tiles := {}
 	var again: Array[Callable] = []   # (what shows the picks again: mark itself)
+	var show_pick := func(t: CardTile):
+		var n: int = picked.find(str(t.card.get("id", "")))
+		t.selected = n >= 0
+		t.badge = str(n + 1) if n >= 0 else ""
 	var mark := func():
-		for id in tiles:
-			var t: CardTile = tiles[id]
-			var n: int = picked.find(id)
-			t.selected = n >= 0
-			t.badge = str(n + 1) if n >= 0 else ""
+		for t in grid.get_children():
+			show_pick.call(t)
 			t.refresh()
 		for x in places.get_children():
 			x.queue_free()
 		for i in 3:
 			places.add_child(_place(str(picked[i]) if i < picked.size() else "", looks, func(): again[0].call()))
-	for c in cards:
+	var tile := func(c: Dictionary) -> Control:
 		var t := CardTile.make(c, Vector2(118, 167))
 		var id := str(c.get("id", ""))
+		show_pick.call(t)
 		t.pressed.connect(func(_tt):
 			if picked.has(id):
 				picked.erase(id)
@@ -734,13 +738,13 @@ func _pick_showcase(old_box: Control) -> void:
 			Sfx.play("click")
 			mark.call())
 		t.zoomed.connect(func(tt): UI.card_zoom(self, tt.card))
-		grid.add_child(t)
-		tiles[id] = t
+		return t
 	again.append(mark)
+	TileFill.into(grid, cards, tile, Vector2(118, 167))
 	mark.call()
 	search.text_changed.connect(func(q: String):
-		for id in tiles:
-			tiles[id].visible = q.strip_edges() == "" or CardDB.search_hit(tiles[id].card, q))
+		scroll.scroll_vertical = 0
+		TileFill.into(grid, cards.filter(func(c): return CardDB.search_hit(c, q)), tile, Vector2(118, 167), false))
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 20)

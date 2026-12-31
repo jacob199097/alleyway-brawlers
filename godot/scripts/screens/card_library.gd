@@ -7,6 +7,8 @@ extends Screen
 const Keywords := preload("res://scripts/keywords.gd")
 const CoverPicker := preload("res://scripts/ui/cover_picker.gd")   # (variant covers: its picture printed another way)
 const HoverAim := preload("res://scripts/ui/hover_aim.gd")
+const CardSort := preload("res://scripts/ui/card_sort.gd")
+const TileFill := preload("res://scripts/ui/tile_fill.gd")
 const Cutscene := preload("res://scripts/ui/cutscene.gd")   # (which campaign gives a prize card)
 
 const TILE := Vector2(150, 212)
@@ -63,6 +65,7 @@ func _ready() -> void:
 	# Search: names, effect text (keywords), clan, kind, card number; the grid follows as you type
 	var search := LineEdit.new()
 	search.placeholder_text = "Search names, effects, keywords…"
+	search.tooltip_text = "Words from a card, a rarity, or numbers: atk>1500, def<=800, cost:3"
 	search.clear_button_enabled = true
 	search.position = Vector2(24, UI.low(34, 14))
 	search.size = Vector2(480, 56)
@@ -73,8 +76,11 @@ func _ready() -> void:
 		_search_timer = timer
 		timer.timeout.connect(func():
 			if _search_timer == timer and is_inside_tree():
-				_render()))
+				_refilter()))
 	add_child(search)
+	var order := CardSort.picker("library_sort", _refilter, Vector2(256, 56))
+	order.position = Vector2(516, UI.low(34, 14))
+	add_child(order)
 	_build_filters()
 	var p := UI.glass(UI.panel(Color(1, 1, 1, 0.12), Color(0, 0, 0, 0.45)), Color(0.02, 0.02, 0.06, 0.38), 6.0)
 	p.position = Vector2(20, UI.low(190, 148))
@@ -149,7 +155,7 @@ func _build_filters() -> void:
 		pick.item_selected.connect(func(i):
 			Sfx.play("click")
 			_faction = str(pick.get_item_metadata(i))
-			_render())
+			_refilter())
 		bar.add_child(pick)
 	bar.add_child(_spacer())
 	for k in [["all", "ANY TYPE"], ["gang_member", "UNITS"], ["hustle", "HUSTLE"], ["ambush", "AMBUSH"], ["leader", "LEADER"]]:
@@ -164,7 +170,7 @@ func _build_filters() -> void:
 	sub.item_selected.connect(func(i):
 		Sfx.play("click")
 		_sub = SUBS[i][0]
-		_render())
+		_refilter())
 	add_child(sub)
 	bar.add_child(_spacer())
 	for r in range(1, 6):
@@ -204,7 +210,7 @@ func _chip(group: String, value: String, text: String) -> Button:
 				_show_anim = _look == "anim"   # (the big card moves while it's the animated versions you're looking through)
 				_detail_id = "-" if _detail_id != "" else ""   # (hovered again, a card is shown the new way)
 		_sync_chips()
-		_render())
+		_refilter())
 	_chips["%s:%s" % [group, value]] = b
 	return b
 
@@ -310,16 +316,18 @@ func _sub_matches(c: Dictionary) -> bool:
 	return true
 
 
+## Other cards, or another order: from the top.
+func _refilter() -> void:
+	(_grid.get_parent().get_parent() as ScrollContainer).scroll_vertical = 0
+	_render()
+
+
 func _render() -> void:
-	for c in _grid.get_children():
-		c.queue_free()
 	_tiles.clear()
-	var shown := 0
+	var list: Array = []
 	var got := 0
 	var out_of := 0
-	var entries := _entries()
-	entries.sort_custom(_rarest_first)
-	for c in entries:
+	for c in CardSort.sorted(_entries(), CardSort.way("library_sort")):
 		if _faction != "all" and str(c.get("clan", "")) != _faction:
 			continue
 		if _kind != "all" and str(c.get("cardType", "")) != _kind:
@@ -337,31 +345,9 @@ func _render() -> void:
 		got += int(have)
 		if _show != "all" and not c.get("token", false) and have != (_show == "owned"):
 			continue
-		var covers := _covers_of(str(c.get("id", ""))) if _look == "cover" else []
-		if not covers.is_empty() and Game.cover_of(c) == "":
-			c.cover = covers[0]   # (none put on: one you have, to see it)
-		var tile := CardTile.make(c, TILE)
-		tile.veteran = Game.veteran_tier(str(c.get("id", "")))
-		tile.fresh = Game.is_fresh(_owned.get(str(c.get("id", "")), {}))
-		var qty := int(c.get("quantity", 0))
-		if qty > 1:
-			tile.count_badge = "×%d" % qty
-		if _look == "cover" and covers.size() > 1:
-			tile.badge = "%d" % covers.size()
-		elif _look == "anim" and _show == "all" and have:
-			tile.badge = "✦"
-		tile.dimmed = not Game.offline and qty == 0
-		tile.selected = not _pick.is_empty() and str(_pick.get("id", "")) == str(c.get("id", ""))
-		_tiles[str(c.get("id", ""))] = tile
-		tile.hovered.connect(_aim.over)
-		tile.pressed.connect(func(t):
-			if Game.offline:
-				_zoom(t.card)
-			else:
-				_select(t.card))
-		tile.zoomed.connect(func(t): _zoom(t.card))
-		_grid.add_child(tile)
-		shown += 1
+		list.append(c)
+	TileFill.into(_grid, list, _tile, TILE)
+	var shown := list.size()
 	var what: String = {"anim": "animated", "cover": "with covers"}.get(_look, "cards")
 	match _show:
 		"owned":
@@ -372,7 +358,34 @@ func _render() -> void:
 			_total.text = "%d %s" % [shown, what if _look == "anim" else ("card" if shown == 1 else "cards")]
 	if shown == 0:
 		_grid.add_child(_nothing(got, out_of))
-	CardTile.cascade(_grid.get_children())
+
+
+## A card's tile in the grid.
+func _tile(c: Dictionary) -> CardTile:
+	var covers := _covers_of(str(c.get("id", ""))) if _look == "cover" else []
+	if not covers.is_empty() and Game.cover_of(c) == "":
+		c.cover = covers[0]   # (none put on: one you have, to see it)
+	var tile := CardTile.make(c, TILE)
+	tile.veteran = Game.veteran_tier(str(c.get("id", "")))
+	tile.fresh = Game.is_fresh(_owned.get(str(c.get("id", "")), {}))
+	var qty := int(c.get("quantity", 0))
+	if qty > 1:
+		tile.count_badge = "×%d" % qty
+	if _look == "cover" and covers.size() > 1:
+		tile.badge = "%d" % covers.size()
+	elif _look == "anim" and _show == "all" and _got(c):
+		tile.badge = "✦"
+	tile.dimmed = not Game.offline and qty == 0
+	tile.selected = not _pick.is_empty() and str(_pick.get("id", "")) == str(c.get("id", ""))
+	_tiles[str(c.get("id", ""))] = tile
+	tile.hovered.connect(_aim.over)
+	tile.pressed.connect(func(t):
+		if Game.offline:
+			_zoom(t.card)
+		else:
+			_select(t.card))
+	tile.zoomed.connect(func(t): _zoom(t.card))
+	return tile
 
 
 ## An empty grid: why, and the way on.
@@ -422,14 +435,6 @@ func _nothing(got: int, out_of: int) -> Control:
 		b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		col.add_child(b)
 	return col
-
-
-static func _rarest_first(a: Dictionary, b: Dictionary) -> bool:
-	var ra := int(a.get("rarity", 1))
-	var rb := int(b.get("rarity", 1))
-	if ra != rb:
-		return ra > rb
-	return str(a.get("name", "")) < str(b.get("name", ""))
 
 
 ## The big card's still / animated switch: the card changes in place, and the choice stays for the next card.
@@ -839,6 +844,7 @@ func _make_animated() -> void:
 			_render_bar()
 			_detail_id = "-"
 			_show_detail(c)
+			TileFill.finish(_grid)
 			var tile = _tiles.get(str(c.id))
 			await _reveal(c, tile)
 			Sfx.play("promote", 1.1), UI.GOLD],
@@ -910,6 +916,7 @@ func _do(path: String, body: Dictionary, c: Dictionary, crafting: bool) -> void:
 	_render_bar()
 	_detail_id = "-"   # (its owned count changed)
 	_show_detail(_pick)
+	TileFill.finish(_grid)
 	var tile = _tiles.get(id)
 	if crafting:
 		await _reveal(c, tile)

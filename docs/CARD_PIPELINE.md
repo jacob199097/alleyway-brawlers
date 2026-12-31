@@ -211,17 +211,19 @@ leaves out is written into the patch as deleted (0.9.7 to 0.9.8 lost the menu ar
 `make_patch` refuses a patch that deletes files, or one with an empty file in it. Make the Windows and Mac patches one after the
 other, not at once: they write their scenes in the same place, and 0.9.207's Mac patch got an empty screen that way.
 
-**Full build.** Raise the version in both files and set `minimum` and `patchBase` to it. Export the
-"Windows Desktop" preset to `builds/windows_<version>/AlleywayBrawlers.exe` (keep it: `make_patch`
-builds later patches as just the changes against it), zip that exe as
-`builds/AlleywayBrawlers-<version>-windows.zip` and copy it into `downloads/` on the server. `https://<server>/download` serves the newest zip, and the
-game links there when it can't patch itself (set `CLIENT_DOWNLOAD_URL` in `backend/.env` to link
-somewhere else).
+**Full build.** Raise the version in both files and set `minimum` and `patchBase` to it, then
 
-    scp builds/AlleywayBrawlers-<version>-windows.zip jacob199097@192.168.0.200:/opt/Turf_War/downloads/
+    node tools/build_windows.mjs <Godot console exe>
+    node tools/deploy.mjs --build
+
+The first exports the "Windows Desktop" preset to `builds/windows_<version>/` (keep it: `make_patch` builds later patches as just
+the changes against it) and zips it as `builds/AlleywayBrawlers-<version>-windows.zip`; the second copies the zip into `downloads/`
+on the server. `https://<server>/download` serves the newest zip, and the game links there when it can't patch itself (set
+`CLIENT_DOWNLOAD_URL` in `backend/.env` to link somewhere else). Windows runs no `.exe` over 4 GB, and the game's data is inside it:
+the tool says how big it is, and stops there.
 
 **Full downloads of the version that's already out** (0.9.197 was the first): once the patch has grown, new players would download
-the old full build and then the whole patch. Build all three platforms at the current version (as above, `tools/build_mac.mjs` and
+the old full build and then the whole patch. Build all three platforms at the current version (`tools/build_windows.mjs`, `tools/build_mac.mjs` and
 `tools/build_android.mjs`) and deploy them with `--build --build-mac --build-android`, but leave the version, `minimum` and every
 `patchBase` alone: new players start on the latest version, and older installs keep taking the patch. Patches are still made
 against the `patchBase` build, so keep that one's folders in `builds/`. A patch leaves out files that are the same as in the

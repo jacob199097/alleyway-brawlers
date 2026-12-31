@@ -8,6 +8,8 @@ const CONTENT_DIR := "user://content"
 const MOBILE_ART_HEIGHT := 1024   # card art on a phone (tools/build_android.mjs makes the APK's this size)
 
 static var _cards: Dictionary = {}
+static var _from: Dictionary = {}     # card id -> the one that promotes into it (striver_line)
+static var _asked: Array = []         # the last search and what it asks for (_asks)
 static var _art: Dictionary = {}      # card id -> its picture: the ones asked for last (art); about 2 MB each on a PC, 4 on a phone (its build has them as .webp, which only the file is small in)
 static var _about: Dictionary = {}    # card id -> a weak reference to it, for one that's let go here but still shown somewhere
 static var _coming: Dictionary = {}   # the ones being read in the background (ready)
@@ -61,6 +63,7 @@ static func clan(id: String) -> Dictionary:
 ## Forget loaded cards and art (after new content is downloaded).
 static func reload() -> void:
 	_cards = {}
+	_from = {}
 	_art = {}
 	_about = {}
 	_backs = {}
@@ -71,20 +74,47 @@ static func get_card(id: String) -> Dictionary:
 
 
 ## A search box's match (Card Library, Deck Builder): every word of the query is somewhere in the card's
-## name, effect text (so keywords: "burn", "plunder"), clan, kind or card number ("PIRA-053").
+## name, effect text (so keywords: "burn", "plunder"), clan, kind or card number ("PIRA-053"). A rarity ("legendary") is that
+## one only, and a number can be asked for: "atk>1500", "def<=800", "cost:3".
 ## c: a card, or a collection row (name, art_url, effect_text, card_type).
 static func search_hit(c: Dictionary, query: String) -> bool:
-	var q := query.strip_edges().to_lower()
-	if q == "":
+	if _asked.is_empty() or _asked[0] != query:
+		_asked = [query, _asks(query)]
+	if _asked[1].is_empty():
 		return true
 	var full := get_card(str(c.get("art_url", c.get("id", ""))))
 	var hay := " ".join([c.get("name", ""), full.get("name", ""), full.get("effectText", c.get("effect_text", "")),
 		full.get("clanName", ""), full.get("clan", c.get("clan_tag", "")), full.get("subtype", c.get("subtype", "")),
 		full.get("cardType", c.get("card_type", "")), full.get("code", "")]).to_lower().replace("_", " ")
-	for w in q.split(" ", false):
-		if not w in hay:
+	for w in _asked[1]:
+		if w is String:
+			if not w in hay:
+				return false
+			continue
+		var v = c.get(w[0], full.get(w[0]))   # [what, how, how much]
+		if not (v is int or v is float):
+			return false
+		var much := int(v)
+		if not (much > w[2] if w[1] == ">" else much < w[2] if w[1] == "<" else much >= w[2] if w[1] == ">=" else much <= w[2] if w[1] == "<=" else much == w[2]):
 			return false
 	return true
+
+
+## What a search asks for: its words, and [what, how, how much] for each number or rarity in it.
+static func _asks(query: String) -> Array:
+	var out: Array = []
+	var number := RegEx.create_from_string("^(atk|attack|def|defense|cost|authority|auth)(<=|>=|<|>|=|:)(\\d+)$")
+	var rarity: Array = UI.RARITY_LABEL.values().map(func(l): return str(l).to_lower())
+	for w in query.strip_edges().to_lower().split(" ", false):
+		var m := number.search(w)
+		if m:
+			var what: String = {"atk": "attack", "attack": "attack", "def": "defense", "defense": "defense"}.get(m.get_string(1), "authority")
+			out.append([what, m.get_string(2), int(m.get_string(3))])
+		elif w in rarity:
+			out.append(["rarity", "=", rarity.find(w) + 1])
+		else:
+			out.append(w)
+	return out
 
 
 ## The form a card promotes into: promotesTo, or the next `_lvN` card (Hunter).
@@ -92,10 +122,9 @@ static func next_form(id: String) -> String:
 	var card := get_card(id)
 	if card.get("promotesTo") is String:
 		return card.promotesTo
-	var re := RegEx.create_from_string("^(.*_lv)(\\d)$")
-	var m := re.search(id)
-	if m:
-		var guess := "%s%d" % [m.get_string(1), int(m.get_string(2)) + 1]
+	var n := id.length()
+	if n > 4 and id.substr(n - 4, 3) == "_lv" and id[n - 1].is_valid_int():
+		var guess := "%s%d" % [id.left(n - 1), int(id[n - 1]) + 1]
 		if all().has(guess):
 			return guess
 	return ""
@@ -106,13 +135,14 @@ static func striver_line(id: String) -> Array:
 	var card := get_card(id)
 	if str(card.get("subtype", "")) != "striver":
 		return []
+	if _from.is_empty():
+		for other in all():
+			var to := next_form(other)
+			if to != "" and not _from.has(to):
+				_from[to] = other
 	var first := id
 	for i in 6:   # back to its first level (whoever promotes into it)
-		var prev := ""
-		for other in all():
-			if next_form(other) == first:
-				prev = other
-				break
+		var prev: String = _from.get(first, "")
 		if prev == "":
 			break
 		first = prev

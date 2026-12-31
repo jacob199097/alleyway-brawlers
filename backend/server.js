@@ -77,6 +77,7 @@ const PORT = process.env.PORT || 3000;
 app.use(refuseOtherSites(ORIGINS));
 app.use(cors({ origin: (origin, cb) => cb(null, originAllowed(origin, ORIGINS)) }));
 app.use(express.json());
+app.use(require('./utils/squeeze').squeeze);   // long JSON answers gzipped
 
 // ── REST API routes ───────────────────────────────────────────────────────────
 app.use('/api/auth',    authRoutes);
