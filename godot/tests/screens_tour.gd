@@ -3059,6 +3059,26 @@ func _run() -> void:
 		await get_tree().process_frame
 		db._list.get_parent().scroll_vertical = 100000   # (down to the Hideout)
 		await _shot("k1_deck", 1.0)
+		db._list.get_parent().scroll_vertical = 0
+		db._fill_hideout(false)
+		for o in db.get_children():   # (as if picked from the list)
+			if o is OptionButton:
+				o.select(o.item_count - 1)
+		Game.settings.deck_sort = "suits"
+		db._refilter()
+		await _shot("k1b_suits", 1.2)
+		db.TryHand.open(db, db._deck)
+		await _shot("k1c_hand", 1.2)
+		var hand_: Control = UI.dialog_open(db)
+		for i in 5:
+			for b in hand_.find_children("*", "Button", true, false):
+				if b.text == "NEXT TURN":
+					b.pressed.emit()
+			await get_tree().create_timer(0.1).timeout
+		await _shot("k1d_hand_late", 1.0)
+		UI.pop_close(hand_)
+		Game.settings.deck_sort = "rarity"
+		db._refilter()
 		await _pasted_code(db)
 		for item in db._inventory:
 			if str(item.get("card_type", "")) == "gang_member" and CardDB.striver_line(str(item.get("art_url", ""))).size() > 1 and int(item.get("level", 1)) == 1:

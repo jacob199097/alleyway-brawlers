@@ -1,5 +1,14 @@
 [
     {
+        "version": "0.9.233",
+        "notes": [
+            "AUTO-FILL in the Deck Builder now makes a proper deck: enough cheap characters to open with, only a few Heavies, Strivers whose next levels you own, and cards that work together. Start a deck with the cards you like and it builds round them. No leader chosen? It finds you one of yours.",
+            "New order for your collection, SUITS THIS DECK: the cards that would do the most for the deck you're building come first. Rest the mouse on one to see what it works with.",
+            "TRY A HAND: shuffle your deck and see what you'd open with, then draw on turn by turn. It also tells you how often you'll have a character to put down on your first turn.",
+            "The deck list is in order of Authority, with each card's cost on its row, and a card you add comes into view."
+        ]
+    },
+    {
         "version": "0.9.232",
         "notes": [
             "Wanted list: open a card you don't have in the Card Library and press I WANT IT (up to 20 cards). When one is up in the Auction House it's shown first, and when a pack has it, it says WANTED!",

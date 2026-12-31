@@ -5,8 +5,8 @@ extends Screen
 ## (no leader: one clan and Neutral; the server checks it too, shared/clans.js deckClanProblem). Right-click any card to zoom.
 ## The Hideout (under the deck list) holds the higher levels of your Strivers: click a level 2+ card
 ## to put it there (up to 3 of each). A Striver only promotes to a level waiting in the Hideout.
-## Filters: search, clan, type/role, keyword and Authority. AUTO-FILL tops the deck up to 40,
-## and deck codes (AWB1:...) share a deck as text. The server validates and saves the deck.
+## Filters: search, clan, type/role, keyword and Authority. AUTO-FILL makes a deck of what you own, or tops it up to 40
+## (ui/deck_maker.gd, which also knows what SUITS THIS DECK), TRY A HAND draws from it (ui/try_hand.gd), and deck codes (AWB1:...) share a deck as text. The server validates and saves the deck.
 
 const TILE := Vector2(150, 212)
 const COLS := 7
@@ -14,6 +14,8 @@ const Keywords := preload("res://scripts/keywords.gd")
 const DeckRecord := preload("res://scripts/ui/deck_record.gd")
 const CardSort := preload("res://scripts/ui/card_sort.gd")
 const TileFill := preload("res://scripts/ui/tile_fill.gd")
+const DeckMaker := preload("res://scripts/ui/deck_maker.gd")
+const TryHand := preload("res://scripts/ui/try_hand.gd")
 const Library := preload("res://scripts/screens/card_library.gd")   # (whether a card is a boss's prize)
 const Cutscene := preload("res://scripts/ui/cutscene.gd")   # (or a campaign's)
 const CODE_PREFIX := "AWB1:"
@@ -46,6 +48,8 @@ var _record: Button     # the deck's record: how often it wins (opens all of it:
 var _leader_box: HBoxContainer
 var _stats: VBoxContainer       # the Authority curve, the deck's make-up and anything worth fixing
 var _chips := {}
+var _suits := {}                # card id -> how well it suits the deck, worked out when the order is asked for (not as each card goes in: they'd jump about)
+var _suiting: DeckMaker = null  # (what worked it out: it can say why)
 var _shown_ids := ""            # what the collection grid showed last (it deals in when this changes)
 var _rows := {}                 # card id -> its row in the deck list
 var _curve_was: Array = [0, 0, 0, 0, 0, 0, 0]
@@ -109,7 +113,7 @@ func _build_header() -> void:
 	add_child(save)
 	if Game.offline:
 		return
-	var order := CardSort.picker("deck_sort", _render_collection, Vector2(230, 56), 19)
+	var order := CardSort.picker("deck_sort", _refilter, Vector2(230, 56), 19, [CardSort.SUITS])
 	order.position = Vector2(220, UI.low(20, 10))
 	add_child(order)
 	# The filters fit above the collection (x 24-1190), clear of the deck switcher: the search box
@@ -126,7 +130,7 @@ func _build_header() -> void:
 	search.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	search.text_changed.connect(func(t):
 		_filter_text = t.strip_edges().to_lower()
-		_render_collection())
+		_refilter())
 	bar.add_child(search)
 	var clans := CardDB.clans()
 	if clans.size() <= 3:
@@ -187,7 +191,7 @@ func _chip(group: String, value: String, text: String) -> Button:
 		else:
 			_kind = value
 		_sync_chips()
-		_render_collection())
+		_refilter())
 	_chips["%s:%s" % [group, value]] = b
 	return b
 
@@ -204,7 +208,7 @@ func _dropdown(options: Array, assign: Callable, width := 186.0) -> OptionButton
 	o.item_selected.connect(func(i: int):
 		Sfx.play("click")
 		assign.call(options[i][0])
-		_render_collection())
+		_refilter())
 	return o
 
 
@@ -263,7 +267,7 @@ func _build_deck_panel() -> void:
 	tools.add_theme_constant_override("separation", 10)
 	col.add_child(tools)
 	var fill := UI.button("AUTO-FILL", _auto_fill, Vector2(160, 52), UI.GREEN)
-	fill.tooltip_text = "Top the deck up to %d with cards from your collection" % DECK_MIN
+	fill.tooltip_text = "Makes a deck of %d out of the cards you own, round the ones you've put in already" % DECK_MIN
 	tools.add_child(fill)
 	tools.add_child(UI.button("CLEAR", func():
 		if _deck.is_empty():
@@ -272,6 +276,7 @@ func _build_deck_panel() -> void:
 			[["CLEAR", func():
 				_deck.clear()
 				_hideout.clear()
+				_suits.clear()
 				_dirty = true
 				_render_all(), UI.RED], ["CANCEL", func(): pass]]), Vector2(120, 52), UI.RED))
 	tools.add_child(UI.button("COPY CODE", _copy_code, Vector2(170, 52)))
@@ -301,6 +306,7 @@ func _load_deck() -> void:
 		for i in int(c.copies):
 			_hideout.append(_entry(c))
 	_leader = r.data.get("leader")
+	_suits.clear()
 	_dirty = false
 	_render_all()
 
@@ -393,7 +399,7 @@ func _render_hideout(card_ids: Array) -> void:
 				seen[line[i]] = true
 				wanted.append([line[i], "%s LV%d" % [CardDB.get_card(line[i]).get("name", line[i]), i + 1]])
 	if wanted.any(func(w): return _owned_copies(w[0]) > 0):
-		var all := UI.button("+ ADD ALL", _fill_hideout, Vector2(170, 40), UI.GREEN)
+		var all := UI.button("+ ADD ALL", _fill_hideout.bind(true), Vector2(170, 40), UI.GREEN)
 		all.tooltip_text = "Put every higher level of this deck's Strivers you own in the Hideout (up to 3 of each)"
 		head_row.add_child(all)
 	var grouped := {}
@@ -427,7 +433,7 @@ func _render_hideout(card_ids: Array) -> void:
 
 
 ## + ADD ALL: every higher level of the deck's Strivers you own goes in the Hideout (up to 3 of each).
-func _fill_hideout() -> void:
+func _fill_hideout(tell := true) -> void:
 	var added := 0
 	var seen := {}
 	for e in _deck:
@@ -442,7 +448,7 @@ func _fill_hideout() -> void:
 			while _hidden(item.id) < mini(3, int(item.get("quantity", 0))):
 				_hideout.append(_entry(item))
 				added += 1
-	if added == 0:
+	if added == 0 or not tell:
 		return
 	_dirty = true
 	Sfx.play("draw", 1.2)
@@ -545,6 +551,8 @@ func _fly_in(item: Dictionary, start: Rect2) -> void:
 	var row = _rows.get(item.id)
 	if not row is Control or not is_instance_valid(row):
 		return
+	var box := _list.get_parent() as ScrollContainer   # (its row, wherever in the list it's gone, comes into view)
+	box.ensure_control_visible.call_deferred(row)
 	var land := func():
 		if not is_instance_valid(row):
 			return
@@ -603,8 +611,21 @@ func _item_for(card_id) -> Dictionary:
 	return {}
 
 
-## Tops the deck up to 40: characters first (about 28), strongest for their Authority, then
-## Hustles and Ambushes, then anything left. Promoted forms go in the Hideout instead.
+## Your cards: card id -> how many copies you own (not the leaders).
+func _owned() -> Dictionary:
+	var out := {}
+	for i in _inventory:
+		if i.get("card_type") != "leader":
+			out[str(i.get("art_url", ""))] = int(i.get("quantity", 0))
+	return out
+
+
+func _maker(clan: String) -> DeckMaker:
+	return DeckMaker.new(clan, str(_leader.get("art_url", "")) if _leader is Dictionary else "", _deck.map(func(e): return str(e.get("art_url", ""))), _owned())
+
+
+## Makes the deck up to 40 round what's in it already: characters of every Authority, a few Hustles and Ambushes, the ones that work
+## together (ui/deck_maker.gd). Strivers' higher levels go in the Hideout, and with no leader it finds you one.
 func _auto_fill() -> void:
 	if _deck_id == null:
 		UI.toast(self, "Make a deck first (+ NEW)", UI.RED)
@@ -622,34 +643,28 @@ func _auto_fill() -> void:
 		for k in owned:
 			if clan == "" or owned[k] > owned[clan]:
 				clan = k
-	var pool := _inventory.filter(func(i):
-		return i.get("card_type") != "leader" and not CardDB.get_card(str(i.get("art_url", ""))).is_empty() \
-			and int(i.get("level", 1)) <= 1 and _fits_clan(_clan_of(i), clan))
-	var units := pool.filter(func(i): return i.get("card_type") == "gang_member")
-	var effects := pool.filter(func(i): return i.get("card_type") != "gang_member")
-	# The deck's clan first (its cards work together), then the best value for their Authority
-	var home := func(i) -> float: return 100000.0 if clan != "" and str(i.get("clan", "")) == clan else 0.0
-	var value := func(i): return home.call(i) + float(int(i.get("attack", 0)) + int(i.get("defense", 0))) / maxf(1.0, float(i.get("authority", 1))) + 300.0 * int(i.get("rarity", 1))
-	units.sort_custom(func(a, b): return value.call(a) > value.call(b))
-	effects.sort_custom(func(a, b): return home.call(a) + int(a.get("rarity", 1)) > home.call(b) + int(b.get("rarity", 1)))
-	var before := _deck.size()
-	var unit_count := _deck.filter(func(c): return _item_for(c.cardId).get("card_type") == "gang_member").size()
-	for item in units:
-		while unit_count < 28 and _deck.size() < DECK_MIN and _copies(item.id) < mini(3, int(item.get("quantity", 0))):
-			_deck.append({"cardId": item.id, "name": item.name, "rarity": item.rarity, "art_url": item.get("art_url", "")})
-			unit_count += 1
-	for item in effects + units:
-		while _deck.size() < DECK_MIN and _copies(item.id) < mini(3, int(item.get("quantity", 0))):
-			_deck.append({"cardId": item.id, "name": item.name, "rarity": item.rarity, "art_url": item.get("art_url", "")})
-	var added := _deck.size() - before
-	if added == 0:
+	var led := ""
+	if _leader == null and clan != "":
+		var leaders := _inventory.filter(func(i): return i.get("card_type") == "leader" and _clan_of(i) == clan)
+		if not leaders.is_empty():
+			_leader = CardSort.sorted(leaders, "rarity")[0]
+			led = str(_leader.get("name", ""))
+	var added := _maker(clan).fill(DECK_MIN)
+	for id in added:
+		var item := _item_by_art(id)
+		_deck.append({"cardId": item.id, "name": item.name, "rarity": item.rarity, "art_url": id})
+	if added.is_empty() and led == "":
 		UI.toast(self, "No more cards in your collection to add", UI.RED)
 		return
-	_fill_hideout()   # (and the higher levels of its Strivers in the Hideout)
+	_suits.clear()
 	_dirty = true
 	Sfx.play("draw", 1.2)
+	_fill_hideout(false)   # (and the higher levels of its Strivers in the Hideout)
 	_render_all()
-	UI.toast(self, "Added %s%s" % [UI.many(added, "card"), "" if _deck.size() >= DECK_MIN else " — your collection ran out at %d/%d" % [_deck.size(), DECK_MIN]],
+	var said := "Added %s" % UI.many(added.size(), "card")
+	if led != "":
+		said += ", led by %s" % led
+	UI.toast(self, said + ("" if _deck.size() >= DECK_MIN else ": your collection ran out at %d of %d" % [_deck.size(), DECK_MIN]),
 		UI.GREEN if _deck.size() >= DECK_MIN else UI.GOLD)
 
 
@@ -760,6 +775,7 @@ func _load_code(code: String, crafted := 0) -> void:
 		missing.append("%s (not %s or Neutral)" % [e.name, _clan_name(clan)])
 	_deck = _deck.filter(func(e): return _fits_clan(_clan_of(e), clan))
 	_hideout = _hideout.filter(func(e): return _fits_clan(_clan_of(e), clan))
+	_suits.clear()
 	_dirty = true
 	_render_all()
 	if missing.is_empty():
@@ -919,7 +935,9 @@ func _create(name: String) -> void:
 	_deck_idx = _decks.size() - 1
 	_deck_id = r.data.id
 	_deck = []
+	_hideout = []
 	_leader = null
+	_suits.clear()
 	_dirty = false
 	_deck_name.text = name.left(18)
 	_render_all()
@@ -983,11 +1001,21 @@ func _render_all() -> void:
 	_render_leader()
 
 
+## Another filter or order: what suits the deck is worked out afresh.
+func _refilter() -> void:
+	_suits.clear()
+	_render_collection()
+
+
 func _render_collection() -> void:
 	if _grid == null:
 		return
 	var by := CardSort.way("deck_sort")
-	var list := CardSort.sorted(_inventory.filter(_matches), by)
+	var list := _inventory.filter(_matches)
+	if by == CardSort.SUITS[0] and _suits.is_empty():
+		_suiting = _maker(_deck_clan())
+		_suits = _suiting.scores(_inventory.map(func(i): return str(i.get("art_url", ""))), _hideout.map(func(e): return str(e.art_url)))
+	list = CardSort.sorted(list, by, _suits)
 	if by == "rarity":   # (what you've just got first)
 		list = list.filter(func(i): return i.has("just_got")) + list.filter(func(i): return not i.has("just_got"))
 	var ids := ",".join(list.map(func(i): return str(i.id)))
@@ -1012,6 +1040,8 @@ func _tile(item: Dictionary) -> CardTile:
 	tile.zoomed.connect(func(t): UI.card_zoom(self, t.card))
 	if CardDB.striver_stage(CardDB.get_card(str(item.get("art_url", "")))).y > 1 and _hideout_level(item) == 0:
 		tile.tooltip_text = "A Striver: put its higher levels in the Hideout so it can promote. Right-click to see them."
+	if CardSort.way("deck_sort") == CardSort.SUITS[0] and tile.tooltip_text == "" and _suiting:
+		tile.tooltip_text = _suiting.why(str(item.get("art_url", "")))
 	if _hideout_level(item) > 0:   # (a promoted form: it goes in the Hideout)
 		tile.tooltip_text = "Click to put it in the Hideout: a Striver can only promote to a level waiting there"
 	tile.set_drag_forwarding(func(_at):
@@ -1048,6 +1078,13 @@ func _render_deck() -> void:
 			grouped[c.cardId].count = 0
 			order.append(c.cardId)
 		grouped[c.cardId].count += 1
+	# In order of Authority, as they'd come to be played: characters before Hustles before Ambushes, then by name
+	var place := {}
+	for id in order:
+		var card := CardDB.get_card(str(grouped[id].art_url))
+		grouped[id].cost = int(card.get("authority", 1))
+		place[id] = [grouped[id].cost, ["gang_member", "hustle", "ambush"].find(str(card.get("cardType", ""))), str(grouped[id].name).to_lower().trim_prefix("\"")]
+	order.sort_custom(func(a, b): return place[a] < place[b])
 	for id in order:
 		_rows[id] = _deck_row(grouped[id])
 		_list.add_child(_rows[id])
@@ -1114,10 +1151,16 @@ func _render_stats() -> void:
 		a.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		b.add_child(a)
 		row.add_child(b)
-	var make := UI.label("AUTHORITY\n%s · %s · %s" % [UI.many(kinds.gang_member, "character"), UI.many(kinds.hustle, "Hustle"), UI.many(kinds.ambush, "Ambush", "Ambushes")], 15, UI.MUTED)
-	make.custom_minimum_size = Vector2(360, 0)
+	var make := UI.label("AUTHORITY\n%s\n%s · %s" % [UI.many(kinds.gang_member, "character"), UI.many(kinds.hustle, "Hustle"), UI.many(kinds.ambush, "Ambush", "Ambushes")], 15, UI.MUTED)
+	make.custom_minimum_size = Vector2(196, 0)
 	make.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	row.add_child(make)
+	var hand := UI.button("TRY A HAND", func(): TryHand.open(self, _deck), Vector2(156, 52), UI.STEEL)
+	hand.add_theme_font_size_override("font_size", 18)
+	hand.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	hand.tooltip_text = "Shuffle this deck and see what you'd open a match with"
+	hand.disabled = _deck.size() < 10
+	row.add_child(hand)
 	var warn: Array = []
 	var clan := _deck_clan()
 	var strays := (_deck + _hideout).filter(func(e): return not _fits_clan(_clan_of(e), clan))
@@ -1161,6 +1204,14 @@ func _deck_row(c: Dictionary, in_hideout := false) -> Control:
 	var thumb := UI.texture_rect(art if full else null, Vector2(150, 56), true)
 	thumb.position = Vector2(4, 4)
 	b.add_child(thumb)
+	if c.has("cost"):   # (its Authority, in the corner as on the card)
+		var cost := UI.label(str(int(c.cost)), 22, Color.WHITE, true)
+		cost.add_theme_stylebox_override("normal", UI.box(Color(0.03, 0.03, 0.08, 0.86), UI.rarity_color(c.rarity), 2, 6))
+		cost.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		cost.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		cost.position = Vector2(8, 16)
+		cost.custom_minimum_size = Vector2(34, 32)
+		b.add_child(cost)
 	var n := UI.label(str(c.name) + ("  LV%d" % int(c.get("level", 2)) if in_hideout else ""), 22, UI.GOLD if in_hideout else Color.WHITE, true)
 	n.position = Vector2(168, 16)
 	b.add_child(n)
@@ -1208,6 +1259,7 @@ func _pick_leader() -> void:
 	var leaders := _inventory.filter(func(i): return i.get("card_type") == "leader")
 	var buttons := [["CLEAR LEADER", func():
 		_leader = null
+		_suits.clear()
 		_dirty = true
 		_render_leader(), UI.RED], ["CANCEL", func(): pass]]
 	var dlg := UI.dialog(self, "CHOOSE A LEADER", "" if not leaders.is_empty() else "No leader cards in your collection.", buttons)
@@ -1228,6 +1280,7 @@ func _pick_leader() -> void:
 				_leader = l
 				_deck = _deck.filter(func(e): return _fits_clan(_clan_of(e), to))
 				_hideout = _hideout.filter(func(e): return _fits_clan(_clan_of(e), to))
+				_suits.clear()
 				_dirty = true
 				_render_all()
 			if off.is_empty():

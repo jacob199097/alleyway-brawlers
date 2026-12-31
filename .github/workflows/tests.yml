@@ -366,6 +366,8 @@ jobs:
         run: timeout 300 ~/godot/godot --headless --fixed-fps 60 --path godot res://tests/looks_test.tscn
       - name: The Card Library's big card stays while the mouse is on its way to it, and only cards in view have their pictures
         run: timeout 120 ~/godot/godot --headless --fixed-fps 60 --path godot res://tests/hover_test.tscn
+      - name: The deck builder's helpers (AUTO-FILL's decks hold their own, what suits a deck, TRY A HAND's odds)
+        run: timeout 200 ~/godot/godot --headless --path godot res://tests/deck_test.tscn
       - name: The pop-ups in the corner (clicked, flicked away, waiting under the mouse)
         run: timeout 120 ~/godot/godot --headless --fixed-fps 60 --path godot res://tests/toast_test.tscn
       - name: The saved login (kept when the server can't be reached, asked for again once it has run out)
