@@ -1092,7 +1092,10 @@ void fragment() {
 		vec2 cell = floor((uv + 0.5) * vec2(16.0, 23.0));
 		float rnd = fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453);
 		float tw = pow(max(0.0, sin(TIME * 2.6 + rnd * 40.0)), 22.0);
-		col.rgb += vec3(1.0, 0.97, 0.9) * tw * step(0.8, rnd) * holo * 0.75 * (1.0 - calm);
+		vec2 gq = fract((uv + 0.5) * vec2(16.0, 23.0)) * 2.0 - 1.0;   // (a four-pointed star in the middle of its cell, gone before the cell's edge)
+		gq *= 1.0 + 0.8 * fract(rnd * 17.0);
+		float star = exp(-dot(gq, gq) * 22.0) + 0.7 * exp(-abs(gq.x) * 16.0 - abs(gq.y) * 3.2) + 0.7 * exp(-abs(gq.y) * 16.0 - abs(gq.x) * 3.2);
+		col.rgb += vec3(1.0, 0.97, 0.9) * tw * step(0.72, rnd) * star * smoothstep(1.0, 0.45, length(gq)) * holo * 1.1 * (1.0 - calm);
 	}
 	if (veteran >= 1.0) {
 		float t = TIME * (1.0 - calm) + shine_seed * 20.0;
