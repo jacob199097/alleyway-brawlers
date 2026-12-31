@@ -1,5 +1,17 @@
 [
     {
+        "version": "0.9.234",
+        "notes": [
+            "344 new cards: 49 for every clan, which makes 150 each, and 50 more Neutral ones, 100 in all. 34 new Strivers with all three of their levels, 106 Brawlers, 36 Heavies, and a hundred new Hustles and Ambushes.",
+            "Seven new Legendaries: Madame Conflagra, Valkyra the Iron Eagle, The Last Joker, Aspidochelone, Astraea, Sepulchra and The Sewer King.",
+            "Every new card has its own animated version and all the variant covers, is in the booster packs, and turns up in opponents' decks: CPU matches, Story Mode and Turf Defense.",
+            "Story Mode foes and Turf Defense bosses have new decks, and were played through thousands of times so they're about as hard as before.",
+            "Three new achievements for collectors: own 150, 300 and 600 different cards, each with a title and a free cover.",
+            "The older Underworld cards are easier to read: their lettering was too dark a purple.",
+            "The Achievements page opens without a hitch."
+        ]
+    },
+    {
         "version": "0.9.233",
         "notes": [
             "AUTO-FILL in the Deck Builder now makes a proper deck: enough cheap characters to open with, only a few Heavies, Strivers whose next levels you own, and cards that work together. Start a deck with the cards you like and it builds round them. No leader chosen? It finds you one of yours.",
