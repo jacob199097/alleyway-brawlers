@@ -140,6 +140,7 @@ func _ready() -> void:
 	got = await _settled()
 	_ok("... and once a search has changed what's there", got[0] == 0 and got[2] > 0)
 	# Every order has all the cards, once each, and starts from the top; a grid is only filled a few cards a frame
+	# (as many as a few milliseconds are enough for: a fast machine, with nothing to draw, makes 200 in two frames)
 	_lib._query = ""
 	for w in _lib.CardSort.WAYS:
 		Game.settings.library_sort = w[0]
@@ -166,7 +167,7 @@ func _ready() -> void:
 				"def": right = right and _much(x, "defense") >= _much(y, "defense")
 				"name": right = right and str(x.name).to_lower().trim_prefix("\"") <= str(y.name).to_lower().trim_prefix("\"")
 				"clan": right = right and str(x.clan) <= str(y.clan)
-		_ok("%s: all %d, in order, from the top (%d at first)" % [w[1], there.size(), early], right and up and early < 200 and once.size() == there.size() and there.size() > 600)
+		_ok("%s: all %d, in order, from the top (%d at first)" % [w[1], there.size(), early], right and up and early * 2 < there.size() and once.size() == there.size() and there.size() > 600)
 	# A search can ask for a rarity, and for numbers
 	var cards: Array = CardDB.all().values()
 	for q in [["legendary", func(c): return int(c.rarity) == 5], ["common", func(c): return int(c.rarity) == 1], ["atk>=3000 cost<9", func(c): return _much(c, "attack") >= 3000 and int(c.authority) < 9],
