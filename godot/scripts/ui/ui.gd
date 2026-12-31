@@ -462,6 +462,11 @@ static func grow_bar(fill: Control, delay := 0.25, secs := 0.75) -> void:
 
 
 ## Counts a label up (or down) to a number, ticking as it goes: currencies arriving.
+## "1 card", "2 cards": a number and what there are that many of.
+static func many(n: int, what: String, more := "") -> String:
+	return "%d %s" % [n, what if n == 1 else (more if more != "" else what + "s")]
+
+
 static func count_up(l: Label, from: int, to: int, secs := 0.7, fmt := "%d", tick := "") -> void:
 	if not is_instance_valid(l):
 		return
@@ -991,6 +996,9 @@ static func dialog(parent: Control, heading: String, text: String, buttons: Arra
 	parent.add_child(veil)
 	var p := panel(accent, Color(0.04, 0.04, 0.12, 0.98))
 	p.custom_minimum_size = Vector2(760, 0)
+	var edge := p.get_theme_stylebox("panel")   # (its own: some room under the buttons)
+	edge.content_margin_top = 14
+	edge.content_margin_bottom = 20
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 18)
 	p.add_child(col)

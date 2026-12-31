@@ -438,7 +438,7 @@ func _version_label() -> void:
 	b.add_theme_color_override("font_hover_color", UI.GOLD)
 	for state in ["normal", "hover", "pressed", "focus"]:
 		b.add_theme_stylebox_override(state, StyleBoxEmpty.new())
-	b.position = Vector2(20, UI.frame().y - 42)
+	b.position = Vector2(20 if UI.cut() < 60.0 else 610, UI.frame().y - 42)   # (a phone's menu is lower: beside DAILY QUESTS, not under it)
 	b.size = Vector2(190, 34)
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	b.pressed.connect(func():

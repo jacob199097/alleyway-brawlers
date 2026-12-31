@@ -149,6 +149,9 @@
 - Long lists of cards: sorted by `ui/card_sort.gd` (`picker`, `sorted`), filled a few a frame by `ui/tile_fill.gd` (`TileFill.into`: never a loop of `CardTile.make` over a
   collection), searched with `CardDB.search_hit` (words, a rarity, "atk>1500", "cost:3"). `tests/hover_test.tscn` checks all three. Long JSON answers go out gzipped (`backend/utils/squeeze.js`).
 - NEW! on cards a player hasn't looked at yet (deck builder, Card Library): `player_inventory.seen`, `Game.is_fresh` / `Game.looked_at` (`POST /api/profile/inventory/seen`), drawn by `ui/card_tile.gd`.
+- The wanted list (up to 20 cards a player is after: first in the auction house, called out when a pack has one): `backend/economy/wanted.js` (`players.wanted`, `PUT /api/profile/wanted`),
+  `Game.wants` / `Game.want`, asked for in the Card Library, the paper on a card `CardTile.wanted`. A pasted deck code whose cards aren't all there offers to craft them
+  (`deck_builder.gd _craft_bill`, `_craft_missing`). Counted words ("1 card", "2 cards") are `UI.many`, never "card(s)".
 - Audio: adaptive music `Game.sound.layer` (duel.gd `_heat_music`, loops `music_layer_*`; never muffled: removed, it sounded broken); big hits layer
   `thump` + `debris` (duel.gd `_hit_layers`). No voices or announcer (tried in 0.9.173, removed on request: don't add them back unasked).
 - The turf map (weekly clan control of districts = the arenas) is `backend/economy/territory.js` + `screens/territory.gd`;

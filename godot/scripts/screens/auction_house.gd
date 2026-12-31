@@ -546,7 +546,7 @@ func _sorted(list: Array) -> Array:
 			out.sort_custom(func(a, b): return _price_of(a) > _price_of(b))
 		"bids":
 			out.sort_custom(func(a, b): return int(a.get("bids", 0)) > int(b.get("bids", 0)))
-	return out   # ("ending": the server's order, soonest first)
+	return out   # ("ending": the server's order, soonest first; the cards you want before the others)
 
 
 static func _price_of(a: Dictionary) -> int:
@@ -622,6 +622,7 @@ func _lot(a: Dictionary) -> Control:
 	root.custom_minimum_size = Vector2(LOT.x, LOT.y + PLATE_H + 8)
 	var tile := CardTile.make(card, LOT)
 	tile.veteran = 0
+	tile.wanted = Game.wants(str(a.get("card", ""))) and not a.get("mine", false)
 	tile.selected = not _picked.is_empty() and _picked.get("id") == a.get("id")
 	tile.pressed.connect(func(_t):
 		Sfx.play("flip", 1.1, -8.0)
@@ -969,6 +970,16 @@ func _side_intro() -> void:
 	var h := UI.label(head, 36, HOT, true)
 	h.custom_minimum_size = Vector2(560, 0)
 	_side.add_child(h)
+	if _tab == "browse":
+		var want: Array = Game.player.wanted if Game.player.get("wanted") is Array else []
+		var up := _auctions.filter(func(a): return not a.get("mine", false) and Game.wants(str(a.get("card", "")))).size()
+		var note := UI.label("" , 21, HOT if up > 0 else UI.MUTED, up > 0)
+		note.text = "%s you want %s up: %s first." % [UI.many(up, "card"), "is" if up == 1 else "are", "it comes" if up == 1 else "they come"] if up > 0 \
+			else ("None of the %s you want is up right now." % UI.many(want.size(), "card") if want.size() > 1 else ("The card you want isn't up right now." if want.size() == 1 \
+			else "After a card? Press I WANT IT on it in the Card Library, and it comes first here."))
+		note.autowrap_mode = TextServer.AUTOWRAP_WORD
+		note.custom_minimum_size = Vector2(560, 0)
+		_side.add_child(note)
 	var t := UI.label(text, 21, Color(0.86, 0.85, 0.95))
 	t.autowrap_mode = TextServer.AUTOWRAP_WORD
 	t.custom_minimum_size = Vector2(560, 0)

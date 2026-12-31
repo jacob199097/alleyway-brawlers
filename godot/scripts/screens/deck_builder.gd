@@ -14,6 +14,8 @@ const Keywords := preload("res://scripts/keywords.gd")
 const DeckRecord := preload("res://scripts/ui/deck_record.gd")
 const CardSort := preload("res://scripts/ui/card_sort.gd")
 const TileFill := preload("res://scripts/ui/tile_fill.gd")
+const Library := preload("res://scripts/screens/card_library.gd")   # (whether a card is a boss's prize)
+const Cutscene := preload("res://scripts/ui/cutscene.gd")   # (or a campaign's)
 const CODE_PREFIX := "AWB1:"
 const KINDS := [["all", "ANY TYPE"], ["new", "NEW CARDS"], ["gang_member", "ALL UNITS"], ["striver", "STRIVERS"], ["brawler", "BRAWLERS"],
 	["heavy", "HEAVIES"], ["effect", "ALL EFFECTS"], ["hustle", "HUSTLES"], ["ambush", "AMBUSHES"]]
@@ -445,7 +447,7 @@ func _fill_hideout() -> void:
 	_dirty = true
 	Sfx.play("draw", 1.2)
 	_render_all()
-	UI.toast(self, "%d card(s) put in the Hideout" % added, UI.GREEN)
+	UI.toast(self, UI.many(added, "card") + " put in the Hideout", UI.GREEN)
 
 
 ## A Striver above level 1 (a promoted form): it never goes in the deck, it waits in the Hideout
@@ -647,7 +649,7 @@ func _auto_fill() -> void:
 	_dirty = true
 	Sfx.play("draw", 1.2)
 	_render_all()
-	UI.toast(self, "Added %d card(s)%s" % [added, "" if _deck.size() >= DECK_MIN else " — your collection ran out at %d/%d" % [_deck.size(), DECK_MIN]],
+	UI.toast(self, "Added %s%s" % [UI.many(added, "card"), "" if _deck.size() >= DECK_MIN else " — your collection ran out at %d/%d" % [_deck.size(), DECK_MIN]],
 		UI.GREEN if _deck.size() >= DECK_MIN else UI.GOLD)
 
 
@@ -694,7 +696,7 @@ func _paste_code() -> void:
 	edit.grab_focus()
 
 
-func _load_code(code: String) -> void:
+func _load_code(code: String, crafted := 0) -> void:
 	if not code.begins_with(CODE_PREFIX):
 		UI.toast(self, "That isn't a deck code", UI.RED)
 		return
@@ -707,6 +709,7 @@ func _load_code(code: String) -> void:
 	for i in _inventory:
 		by_art[str(i.get("art_url", ""))] = i
 	var missing: Array = []
+	var short := {}   # (the same cards by their id: how many copies to craft)
 	var deck: Array = []
 	for part in halves[1].split(",", false):
 		var bits := part.split("*")
@@ -720,6 +723,7 @@ func _load_code(code: String) -> void:
 		if have < want:
 			var name := str(item.get("name", CardDB.get_card(bits[0]).get("name", bits[0])))
 			missing.append("%s ×%d" % [name, want - have])
+			short[bits[0]] = short.get(bits[0], 0) + want - have
 	_deck = deck.slice(0, DECK_MAX)
 	_hideout = []
 	if halves.size() > 2:
@@ -730,18 +734,26 @@ func _load_code(code: String) -> void:
 			if _hideout_level(item) == 0 or str(item.get("subtype", "")) != "striver":
 				if item.is_empty():
 					missing.append("%s ×%d (Hideout)" % [CardDB.get_card(bits[0]).get("name", bits[0]), want])
+					short[bits[0]] = short.get(bits[0], 0) + want
 				continue
 			var have := mini(want, int(item.get("quantity", 0)))
 			for n in have:
 				_hideout.append(_entry(item))
 			if have < want:
 				missing.append("%s ×%d (Hideout)" % [item.name, want - have])
+				short[bits[0]] = short.get(bits[0], 0) + want - have
 	var leader: Dictionary = by_art.get(halves[0], {})
-	if halves[0] != "":
-		if leader.get("card_type") == "leader":
-			_leader = leader
-		else:
+	if leader.get("card_type") == "leader":
+		_leader = leader
+	else:
+		if halves[0] != "":
 			missing.append("%s (leader)" % CardDB.get_card(halves[0]).get("name", halves[0]))
+			short[halves[0]] = 1
+		var was = _leader   # (the leader it had stays only when it's of the code's clan: another clan's would leave every card out)
+		_leader = null
+		var its := _clan_of({"art_url": halves[0]}) if halves[0] != "" else _deck_clan()
+		if was is Dictionary and (its == "" or its == _clan_of(was)):
+			_leader = was
 	var clan := _deck_clan()
 	var off := (_deck + _hideout).filter(func(e): return not _fits_clan(_clan_of(e), clan))
 	for e in off:
@@ -751,10 +763,83 @@ func _load_code(code: String) -> void:
 	_dirty = true
 	_render_all()
 	if missing.is_empty():
-		UI.toast(self, "Deck loaded (%d cards)" % _deck.size(), UI.GREEN)
-	else:
-		UI.dialog(self, "DECK LOADED — SOME CARDS MISSING", "Left out:\n" + "\n".join(missing) \
-			+ "\n\nThe deck has %d cards (it needs %d to %d). AUTO-FILL can top it up." % [_deck.size(), DECK_MIN, DECK_MAX], [["OK", func(): pass]])
+		UI.toast(self, ("" if crafted == 0 else UI.many(crafted, "card") + " crafted. ") + "Deck loaded (%s)" % UI.many(_deck.size(), "card"), UI.GREEN)
+		return
+	var told := "Left out:\n" + _few(missing) \
+		+ "\n\nThe deck has %s (it needs %d to %d). AUTO-FILL can top it up." % [UI.many(_deck.size(), "card"), DECK_MIN, DECK_MAX]
+	var buttons: Array = [["OK", func(): pass]]
+	var bill := await _craft_bill(short)
+	if not is_inside_tree():
+		return
+	if not bill.cards.is_empty():
+		var n: int = bill.cards.size()
+		var what := "the missing card" if n == 1 and missing.size() == 1 else UI.many(n, "missing card")
+		if bill.cost <= bill.dust:
+			told += "\nCrafting %s costs %d Dust; you have %d." % [what, bill.cost, bill.dust]
+			buttons = [["CRAFT %s" % ("IT" if n == 1 else "THEM"), func(): _craft_missing(bill.cards, code), UI.GREEN], ["NOT NOW", func(): pass]]
+		else:
+			told += "\nCrafting %s would cost %d Dust; you have %d." % [what, bill.cost, bill.dust]
+	UI.dialog(self, "DECK LOADED — SOME CARDS MISSING", told, buttons)
+
+
+## A long list, cut short: its first lines, and how many more there are.
+func _few(lines: Array, most := 10) -> String:
+	if lines.size() <= most:
+		return "\n".join(lines)
+	return "\n".join(lines.slice(0, most - 1)) + "\nand %d more" % (lines.size() - most + 1)
+
+
+## What crafting the cards a deck code asks for would take: {cards: [card id, once a copy], cost, dust}. Prize cards can't be crafted,
+## so they aren't in it (the server says so too: backend/economy/crafting.js).
+func _craft_bill(short: Dictionary) -> Dictionary:
+	var bill := {"cards": [], "cost": 0, "dust": 0}
+	if short.is_empty():
+		return bill
+	var r := await Api.request("GET", "/api/craft")
+	if not r.ok or not r.data is Dictionary:
+		return bill
+	bill.dust = int(r.data.get("dust", 0))
+	for id in short:
+		var c: Dictionary = CardDB.get_card(id)
+		var price = r.data.get("values", {}).get(str(int(c.get("rarity", 1))))
+		if c.is_empty() or c.get("token", false) or not price is Dictionary or r.data.get("seasonPrizes", {}).has(id) \
+				or Library._prize_of(id) != "" or not Cutscene.campaign_of(id).is_empty():
+			continue
+		for n in int(short[id]):
+			bill.cards.append(id)
+			bill.cost += int(price.get("craft", 0))
+	return bill
+
+
+## Crafts them one after the other, then loads the deck again with them in it.
+func _craft_missing(ids: Array, code: String) -> void:
+	var spin := UI.spinner(self, UI.frame() / 2.0)
+	var made := 0
+	var refused := ""
+	for id in ids:
+		var r := await Api.request("POST", "/api/craft/make", {"card": id})
+		if not r.ok:
+			refused = str(r.error)
+			break
+		made += 1
+	var inv := await Api.request("GET", "/api/profile/inventory")
+	if not is_inside_tree():
+		return
+	spin.queue_free()
+	if inv.ok:
+		var had := {}
+		for i in _inventory:
+			had[str(i.get("art_url", ""))] = i.get("just_got", false)
+		_inventory = inv.data
+		for i in _inventory:
+			if had.get(str(i.get("art_url", "")), true):
+				i["just_got"] = true
+		_inventory = _inventory.filter(func(i): return i.has("just_got")) + _inventory.filter(func(i): return not i.has("just_got"))
+	if made > 0:
+		Sfx.play("promote", 1.15)
+	if refused != "":
+		UI.toast(self, refused, UI.RED)
+	_load_code(code, made)
 
 
 func _save(after := Callable()) -> void:
@@ -846,7 +931,7 @@ func _exit() -> void:
 		Game.go("main_menu")
 		return
 	var text := "Save your changes before leaving?" if _deck_ok() \
-		else "Your deck has %d cards — it needs %d to %d to save. Leave without saving?" % [_deck.size(), DECK_MIN, DECK_MAX]
+		else "Your deck has %s — it needs %d to %d to save. Leave without saving?" % [UI.many(_deck.size(), "card"), DECK_MIN, DECK_MAX]
 	var buttons := [["QUIT", func(): Game.go("main_menu"), UI.RED], ["CANCEL", func(): pass]]
 	if _deck_ok():
 		buttons.push_front(["SAVE & EXIT", func(): _save(func(): Game.go("main_menu")), UI.GREEN])
@@ -1029,7 +1114,7 @@ func _render_stats() -> void:
 		a.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		b.add_child(a)
 		row.add_child(b)
-	var make := UI.label("AUTHORITY\n%d characters · %d Hustles · %d Ambushes" % [kinds.gang_member, kinds.hustle, kinds.ambush], 15, UI.MUTED)
+	var make := UI.label("AUTHORITY\n%s · %s · %s" % [UI.many(kinds.gang_member, "character"), UI.many(kinds.hustle, "Hustle"), UI.many(kinds.ambush, "Ambush", "Ambushes")], 15, UI.MUTED)
 	make.custom_minimum_size = Vector2(360, 0)
 	make.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	row.add_child(make)
@@ -1037,13 +1122,14 @@ func _render_stats() -> void:
 	var clan := _deck_clan()
 	var strays := (_deck + _hideout).filter(func(e): return not _fits_clan(_clan_of(e), clan))
 	if not strays.is_empty():
-		warn.append("%d card(s) aren't %s or Neutral: a deck holds only its leader's clan and Neutral cards. Take them out to save it." % [strays.size(), _clan_name(clan)])
+		warn.append("%s %s or Neutral: a deck holds only its leader's clan and Neutral cards. Take %s out to save it." % [
+			"1 card isn't" if strays.size() == 1 else "%d cards aren't" % strays.size(), _clan_name(clan), "it" if strays.size() == 1 else "them"])
 	if _leader == null:
 		warn.append("No leader chosen.")
 	if kinds.gang_member < 20:
-		warn.append("Only %d characters: most decks want 25 or more." % kinds.gang_member)
+		warn.append("%s: most decks want 25 or more." % ("No characters" if kinds.gang_member == 0 else "Only " + UI.many(kinds.gang_member, "character")))
 	if most_tributes > 0 and cheap < 4 + 2 * most_tributes:
-		warn.append("Heavies need characters to sacrifice: only %d characters cost 3 Authority or less." % cheap)
+		warn.append("Heavies need characters to sacrifice: only %s 3 Authority or less." % ("1 costs" if cheap == 1 else "%d cost" % cheap))
 	for own in [true, false]:   # (Strivers that can't promote: one line for the lot once there's more than one)
 		var names: Array = stuck.keys().filter(func(n): return stuck[n][1] == own)
 		if names.size() == 1:
@@ -1147,8 +1233,8 @@ func _pick_leader() -> void:
 			if off.is_empty():
 				choose.call()
 			else:
-				UI.dialog(self, "CHANGE LEADER", "%s leads %s: a deck holds only %s and Neutral cards, so %d card(s) will come out of this deck." \
-					% [str(l.get("name", "")), _clan_name(to), _clan_name(to), off.size()], [["CHANGE", choose, UI.GOLD], ["CANCEL", func(): pass]]))
+				UI.dialog(self, "CHANGE LEADER", "%s leads %s: a deck holds only %s and Neutral cards, so %s will come out of this deck." \
+					% [str(l.get("name", "")), _clan_name(to), _clan_name(to), UI.many(off.size(), "card")], [["CHANGE", choose, UI.GOLD], ["CANCEL", func(): pass]]))
 		tile.zoomed.connect(func(t): UI.card_zoom(self, t.card))
 		row.add_child(tile)
 	await get_tree().process_frame

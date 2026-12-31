@@ -758,6 +758,19 @@ func looked_at(id: String) -> void:
 	Api.request("POST", "/api/profile/inventory/seen", {"cards": some})
 
 
+## The cards the player is after (backend/economy/wanted.js): marked in the Card Library, pointed out in the auction house and in packs.
+func wants(id: String) -> bool:
+	return id != "" and player.get("wanted") is Array and player.wanted.has(id)
+
+
+## Put a card on the wanted list, or take it off. → the server's answer
+func want(id: String, on: bool) -> Dictionary:
+	var r := await Api.request("PUT", "/api/profile/wanted", {"card": id, "on": on})
+	if r.ok and r.data is Dictionary and r.data.get("wanted") is Array:
+		player.wanted = r.data.wanted
+	return r
+
+
 func load_animated() -> void:
 	if offline or Api.token == "":
 		return

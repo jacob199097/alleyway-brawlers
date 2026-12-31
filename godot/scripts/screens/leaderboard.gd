@@ -32,7 +32,7 @@ func _ready() -> void:
 		return
 	var top: Array = r.data.get("top", [])
 	var me = r.data.get("me")
-	var sub := UI.label("Ranked by Rank Points  ·  %d players" % int(r.data.get("total", top.size())), 22, UI.MUTED)
+	var sub := UI.label("Ranked by Rank Points  ·  " + UI.many(int(r.data.get("total", top.size())), "player"), 22, UI.MUTED)
 	sub.size = Vector2(1920, 30)
 	sub.position = Vector2(0, UI.low(102, 80))
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

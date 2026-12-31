@@ -32,6 +32,7 @@ const S = require('./auction_settings');
 const { copiesInDecks } = require('./crafting');
 const { STYLES, lineOf } = require('./variants');
 const { bump } = require('./counters');
+const wanted = require('./wanted');
 
 class AuctionError extends Error {}
 
@@ -117,7 +118,7 @@ async function overview(playerId) {
     };
 }
 
-/** Running auctions, soonest to end first. filter: { rarity, clan, search, covers (only those with one, or animated) } */
+/** Running auctions, soonest to end first (the cards the player wants before the others: economy/wanted.js). filter: { rarity, clan, search, covers (only those with one, or animated) } */
 async function browse(playerId, filter = {}) {
     await settleDue();
     const where = [`a.status = 'active'`];
@@ -126,7 +127,8 @@ async function browse(playerId, filter = {}) {
     if (filter.clan) { params.push(String(filter.clan)); where.push(`c.clan::text = $${params.length}`); }
     if (filter.search) { params.push('%' + String(filter.search).slice(0, 40) + '%'); where.push(`c.name ILIKE $${params.length}`); }
     if (filter.covers) where.push('(a.cover IS NOT NULL OR a.anim)');
-    const { rows } = await pool.query(`${SELECT} WHERE ${where.join(' AND ')} ORDER BY a.ends_at LIMIT 200`, params);
+    params.push(await wanted.get(playerId));
+    const { rows } = await pool.query(`${SELECT} WHERE ${where.join(' AND ')} ORDER BY (c.art_url = ANY($${params.length}::text[])) DESC, a.ends_at LIMIT 200`, params);
     return rows.map(a => view(a, playerId));
 }
 

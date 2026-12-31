@@ -1505,7 +1505,9 @@ func _after_reveal(k: Dictionary) -> void:
 		_ui.add_child(l)
 		l.create_tween().tween_property(l, "modulate:a", 1.0, 0.25)
 	k.labels = labels
-	if k.c.get("isNew", false):
+	if Game.wants(str(k.c.get("art_url", k.c.get("cardId", "")))):   # (one you were after)
+		_new_badge(k, "WANTED!", Color("e2362a"), Color.WHITE)
+	elif k.c.get("isNew", false):
 		_new_badge(k)
 
 
@@ -1523,27 +1525,27 @@ func _shade(at: Rect2) -> TextureRect:
 	return t
 
 
-## A gold NEW! ribbon pops onto the card's corner.
-func _new_badge(k: Dictionary) -> void:
+## A gold NEW! ribbon pops onto the card's corner (a red WANTED! on one that's on your list).
+func _new_badge(k: Dictionary, words := "NEW!", back := UI.GOLD, ink := Color("1a1200")) -> void:
 	var root: Control = k.root
 	var badge := PanelContainer.new()
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = UI.GOLD
+	sb.bg_color = back
 	sb.set_corner_radius_all(6)
 	sb.set_content_margin_all(6)
 	sb.content_margin_left = 16
 	sb.content_margin_right = 16
-	sb.shadow_color = Color(UI.GOLD, 0.6)
+	sb.shadow_color = Color(back, 0.6)
 	sb.shadow_size = 12
 	badge.add_theme_stylebox_override("panel", sb)
 	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var l := UI.label("NEW!", 26, Color("1a1200"), true)
+	var l := UI.label(words, 26, ink, true)
 	l.label_settings.outline_size = 0
 	badge.add_child(l)
 	root.add_child(badge)
 	badge.reset_size()
 	badge.pivot_offset = badge.size / 2
-	badge.position = Vector2(-22, -18)
+	badge.position = Vector2(-34, -42)   # (above its cost, not on it)
 	badge.rotation = -0.22
 	badge.scale = Vector2.ZERO
 	var t := badge.create_tween()

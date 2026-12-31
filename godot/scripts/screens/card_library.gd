@@ -22,7 +22,7 @@ var _sub := "any"               # the finer filter (dropdown): a role, a Heavy's
 ## The dropdown's choices: [key, label]
 const SUBS := [["any", "ANY KIND"], ["striver", "STRIVERS"], ["brawler", "BRAWLERS"], ["heavy", "HEAVIES"],
 	["heavy1", "HEAVIES · SACRIFICE 1"], ["heavy2", "HEAVIES · SACRIFICE 2"], ["heavy3", "HEAVIES · SACRIFICE 3"],
-	["continuous", "CONTINUOUS"], ["equip", "EQUIP"], ["token", "TOKENS (made by effects)"]]
+	["continuous", "CONTINUOUS"], ["equip", "EQUIP"], ["wanted", "WANTED (yours)"], ["token", "TOKENS (made by effects)"]]
 var _rarities := {}
 var _look := ""                 # "": the cards; "anim": their animated versions; "cover": their variant covers (what _show counts)
 var _grid: GridContainer
@@ -36,6 +36,7 @@ var _bar: HBoxContainer
 var _hero: TextureRect          # the side panel's big card (tilts toward the mouse)
 var _hero_mat: ShaderMaterial
 var _hero_tilt := Vector2.ZERO
+static var _told_wanted := false   # what the wanted list does is said once, each time the game's opened
 var _detail_id := "-"           # the card the side panel shows ("" = the collection)
 var _show_anim := false         # the big card (and its zoom) shows a card's animated version: off at first, kept while browsing
 var _detail_panel: Control
@@ -170,6 +171,9 @@ func _build_filters() -> void:
 	sub.item_selected.connect(func(i):
 		Sfx.play("click")
 		_sub = SUBS[i][0]
+		if _sub == "wanted" and _show == "owned":   # (you haven't got most of them)
+			_show = "all"
+			_sync_chips()
 		_refilter())
 	add_child(sub)
 	bar.add_child(_spacer())
@@ -313,6 +317,8 @@ func _sub_matches(c: Dictionary) -> bool:
 			return DuelState.needs_tribute(c) and DuelState.tributes_for(c) == int(_sub.substr(5))
 		"continuous", "equip":
 			return str(c.get("cardType", "")) in ["hustle", "ambush"] and sub == _sub
+		"wanted":
+			return Game.wants(str(c.get("id", "")))
 	return true
 
 
@@ -368,6 +374,7 @@ func _tile(c: Dictionary) -> CardTile:
 	var tile := CardTile.make(c, TILE)
 	tile.veteran = Game.veteran_tier(str(c.get("id", "")))
 	tile.fresh = Game.is_fresh(_owned.get(str(c.get("id", "")), {}))
+	tile.wanted = Game.wants(str(c.get("id", "")))
 	var qty := int(c.get("quantity", 0))
 	if qty > 1:
 		tile.count_badge = "×%d" % qty
@@ -452,6 +459,46 @@ func _try_on(tier: int, c: Dictionary) -> void:
 
 
 ## Its variant covers (ui/cover_picker.gd): what's put on shows on its tile and the big card.
+## Whether a card can go on the wanted list: one that packs and auctions have, and that a deck could use another copy of.
+func _can_want(c: Dictionary) -> bool:
+	var id := str(c.get("id", ""))
+	return not Game.offline and not CardDB.get_card(id).is_empty() and not c.get("token", false) and _have(c) < _cap(c) \
+		and _prize_of(id) == "" and _season_of(id) < 0 and Cutscene.campaign_of(id).is_empty()
+
+
+## I WANT IT / WANTED: puts the card on the wanted list, or takes it off.
+func _want_button(c: Dictionary) -> Button:
+	var id := str(c.get("id", ""))
+	var b := UI.button("", func(): pass, Vector2(136, 38), UI.BLUE)
+	var show := func():
+		b.text = "★ WANTED" if Game.wants(id) else "I WANT IT"
+		b.add_theme_color_override("font_color", UI.GOLD if Game.wants(id) else UI.TEXT)
+	show.call()
+	b.tooltip_text = "Cards you want come first in the Auction House, and a pack tells you when one turns up."
+	b.pressed.connect(func():
+		b.disabled = true
+		var r := await Game.want(id, not Game.wants(id))
+		if not is_inside_tree():
+			return
+		if is_instance_valid(b):
+			b.disabled = false
+			show.call()
+		if not r.ok:
+			UI.toast(self, r.error, UI.RED)
+			return
+		if is_instance_valid(_tiles.get(id)):
+			(_tiles[id] as CardTile).wanted = Game.wants(id)
+		if Game.wants(id):
+			Sfx.play("slam", 1.6, -9.0)
+			if _told_wanted:
+				return
+			_told_wanted = true
+			UI.toast(self, "Wanted: it comes first in the Auction House, and a pack tells you when it turns up.", UI.GOLD)
+		elif _sub == "wanted":
+			_render())
+	return b
+
+
 func _covers(c: Dictionary) -> void:
 	CoverPicker.open(self, c, _have_line(c)).changed.connect(func():
 		if _look == "cover":
@@ -535,7 +582,14 @@ func _show_detail(c: Dictionary) -> void:
 	var kind := str(UI.TYPE_NAMES.get(c.get("cardType", ""), "CARD"))
 	var sub = c.get("subtype")
 	var line := "%s%s  ·  %s" % [kind, ("  ·  " + str(sub).to_upper()) if sub is String else "", str(UI.RARITY_LABEL.get(rarity, "")).to_upper()]
-	info.add_child(UI.label(line, 17, UI.rarity_color(rarity)))
+	var kind_row := HBoxContainer.new()
+	info.add_child(kind_row)
+	var kind_line := UI.label(line, 17, UI.rarity_color(rarity))
+	kind_line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	kind_line.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	kind_row.add_child(kind_line)
+	if _can_want(c):
+		kind_row.add_child(_want_button(c))
 	var vet_box := UI.veteran_box(id, vet, false, 460, -1, _try_on.bind(c))   # (room for the scroll bar)
 	if vet_box:
 		info.add_child(vet_box)
@@ -945,7 +999,7 @@ func _scrap_extras() -> void:
 			_craft.dust = int(r.data.get("dust", 0))
 			await _refresh_extras()
 			Sfx.play("ko", 1.2, -4.0)
-			UI.toast(self, "Scrapped %d cards: +%d Dust" % [int(r.data.get("scrapped", 0)), int(r.data.get("gained", 0))], UI.PURPLE)
+			UI.toast(self, "Scrapped %s: +%d Dust" % [UI.many(int(r.data.get("scrapped", 0)), "card"), int(r.data.get("gained", 0))], UI.PURPLE)
 			_render()
 			_render_bar(), UI.PURPLE],
 		["CANCEL", func(): pass]], UI.PURPLE)

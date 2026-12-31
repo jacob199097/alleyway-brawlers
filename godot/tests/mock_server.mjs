@@ -76,6 +76,7 @@ const freshCards = new Set(process.env.MOCK_NEW ? cards.filter((c, i) => i % 13 
 const collected = new Set(cards.filter((c, i) => i % 5 !== 0).map(c => c.id));
 let packsOpened = 0;
 cards.filter(c => c.rarity <= 2).slice(0, 4).forEach(c => inventory.set(c.id, 5));   // a few extras to scrap
+if (process.env.MOCK_LACKS) cards.forEach((c, i) => { if (i % 3 === 0) inventory.delete(c.id); });   // (a third of the cards not owned: --deck-only's pasted codes)
 
 // Crafting and achievements use the real definitions (backend/economy/*.js; nothing there connects to a database)
 const _require = createRequire(import.meta.url);
@@ -459,6 +460,11 @@ const routes = {
         decks.push(d);
         return [201, { id: d.id, name: d.name, is_active: false }];
     },
+    'PUT /api/profile/wanted': (b) => {   // (backend/economy/wanted.js)
+        player.wanted = (player.wanted || []).filter(id => id !== b.card);
+        if (b.on === true) player.wanted.unshift(b.card);
+        return [200, { wanted: player.wanted }];
+    },
     'PUT /api/profile/showcase': (b) => { player.showcase = b.cards; player.showcase_looks = b.looks || {}; return [200, { showcase: b.cards, showcase_looks: player.showcase_looks }]; },
     'PUT /api/profile/ghost': (b) => { player.ghost = { ...player.ghost, on: b.on === true }; return [200, { ghost: player.ghost }]; },
     'POST /api/profile/ghost/told': () => { player.ghost.news = { wins: 0, losses: 0 }; return [200, { success: true }]; },
@@ -532,7 +538,8 @@ const routes = {
     },
     // The auction house (backend/economy/auction.js shapes): something to look at, and bids that count here only
     'GET /api/auction': () => [200, auctionInfo()],
-    'GET /api/auction/browse': (b, q) => [200, { auctions: lots.filter(l => !l.mine && (!q?.get?.('covers') || l.cover || l.anim)) }],
+    'GET /api/auction/browse': (b, q) => [200, { auctions: lots.filter(l => !l.mine && (!q?.get?.('covers') || l.cover || l.anim))
+        .sort((a, b) => ((player.wanted || []).includes(b.card) ? 1 : 0) - ((player.wanted || []).includes(a.card) ? 1 : 0)) }],
     'GET /api/auction/mine': () => [200, { selling: lots.filter(l => l.mine), bidding: lots.filter(l => l.leading) }],
     'GET /api/mail': () => [200, { messages: mail, unread: mail.filter(m => !m.read_at).length }],
     'POST /api/mail/read-all': () => { mail.forEach(m => m.read_at ??= new Date().toISOString()); return [200, { success: true }]; },

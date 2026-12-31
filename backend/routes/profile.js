@@ -9,6 +9,7 @@ const mastery         = require('../economy/mastery');
 const veterans        = require('../economy/veterans');
 const seasons         = require('../economy/seasons');   // (a season border's rank)
 const showcase        = require('../economy/showcase');
+const wanted          = require('../economy/wanted');
 const variants        = require('../economy/variants');
 const crews           = require('../economy/crews');
 const ghosts          = require('../economy/ghosts');
@@ -39,7 +40,7 @@ router.get('/me', requireAuth, async (req, res) => {
         res.json({ ...me, first_win_ready: firstWinReady, first_win_xp: require('../economy/postMatch').FIRST_WIN_BONUS_XP,
             rank_next: require('../economy/postMatch').rankNext(me.rank_points), title: await achievements.titleText(me.title_id, req.playerId),
             border_tier: await seasons.borderTier(req.playerId, me.border).catch(() => null),
-            crew: await crews.badge(req.playerId).catch(() => null),
+            crew: await crews.badge(req.playerId).catch(() => null), wanted: await wanted.get(req.playerId).catch(() => []),
             ghost: await ghosts.mine(req.playerId).catch(() => null),
             most_played: await mastery.mostPlayed(req.playerId).catch(() => null), showcase: await showcase.get(req.playerId).catch(() => []),
             showcase_looks: await showcase.looks(req.playerId).catch(() => ({})) });
@@ -143,6 +144,17 @@ router.put('/showcase', requireAuth, async (req, res) => {
         res.json({ showcase: saved, showcase_looks: await showcase.looks(req.playerId, saved) });
     } catch (err) {
         if (err instanceof showcase.ShowcaseError) return res.status(400).json({ error: err.message });
+        res.status(500).json({ error: 'Something went wrong. Try again.' });
+    }
+});
+
+// ── PUT /api/profile/wanted — a card you're after, or not any more: { card, on } → { wanted: [gameId, ...] } ──────
+router.put('/wanted', requireAuth, async (req, res) => {
+    try {
+        const { card, on } = req.body || {};
+        res.json({ wanted: await wanted.set(req.playerId, card, on) });
+    } catch (err) {
+        if (err instanceof wanted.WantedError) return res.status(400).json({ error: err.message });
         res.status(500).json({ error: 'Something went wrong. Try again.' });
     }
 });

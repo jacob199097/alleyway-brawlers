@@ -1,5 +1,16 @@
 [
     {
+        "version": "0.9.232",
+        "notes": [
+            "Wanted list: open a card you don't have in the Card Library and press I WANT IT (up to 20 cards). When one is up in the Auction House it's shown first, and when a pack has it, it says WANTED!",
+            "Pasting a friend's deck code when you're missing some of its cards: the Deck Builder now says what crafting them would cost and, if you've the Dust, makes them and loads the deck in one go.",
+            "Fixed: a pasted deck with a leader you don't own could keep your old leader and drop every card.",
+            "NEW! and WANTED! on a card out of a pack no longer cover its cost.",
+            "Phones: the version number on the main menu no longer sits under DAILY QUESTS.",
+            "Messages with buttons have a little more room, and counts read properly (\"1 card\", \"2 cards\")."
+        ]
+    },
+    {
         "version": "0.9.231",
         "notes": [
             "The Card Library and Deck Builder can be sorted: rarest first, by Authority (low or high), ATK, DEF, name or clan. Each remembers your choice.",

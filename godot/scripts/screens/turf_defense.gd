@@ -508,7 +508,7 @@ func _record(lv: Dictionary) -> String:
 		return "Not fought yet"
 	var s := "%d win%s in %d fight%s" % [c, "" if c == 1 else "s", a, "" if a == 1 else "s"]
 	if lv.get("best_turns") != null:
-		s += "  ·  best: %d turns" % int(lv.best_turns)
+		s += "  ·  best: " + UI.many(int(lv.best_turns), "turn")
 	return s
 
 

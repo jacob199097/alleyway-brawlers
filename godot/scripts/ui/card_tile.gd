@@ -24,6 +24,8 @@ var veteran := 0         # its veteran tier (Game.veterans; UI.veteran_fx): set 
 var dressed := false     # its picture is on it (dress, undress)
 var fresh := false       # one you haven't looked at since you got it (Game.is_fresh): NEW! on it, until it's hovered (set before it's added)
 
+var wanted := false: set = set_wanted   # one you're after (Game.wants): WANTED, on a scrap of a poster, at the foot of its picture
+
 var _art: TextureRect
 var _name: Label
 var _hover := false
@@ -256,6 +258,12 @@ func set_dimmed(v: bool) -> void:
 	queue_redraw()
 
 
+func set_wanted(v: bool) -> void:
+	wanted = v
+	if _overlay:
+		_overlay.queue_redraw()
+
+
 func set_selected(v: bool) -> void:
 	selected = v
 	queue_redraw()
@@ -363,6 +371,8 @@ func _draw_overlay() -> void:
 		var n := kos if kos >= 0 else Game.veteran_kos(str(card.get("art_url", card.get("cardId", card.get("id", "")))))
 		if n > 0:
 			UI.KoTag.paint(_overlay, Vector2(size.x + 1.0, size.y * 0.468), clampf(size.x * 0.112, 13.0, 30.0), veteran, n)
+	if wanted:
+		poster(_overlay, Vector2(size.x * 0.245, size.y * 0.497), clampf(size.x * 0.2, 24.0, 64.0))
 	if badge != "":   # (on the art's top right corner, just under the name strip, so the name stays readable)
 		var br := Rect2(size.x - 64, size.y * 0.135, 58, 28)
 		_overlay.draw_style_box(_pill(UI.GOLD), br)
@@ -371,6 +381,33 @@ func _draw_overlay() -> void:
 		var cr := Rect2(6, size.y - 34, 56, 28)
 		_overlay.draw_style_box(_pill(UI.BLUE), cr)
 		_overlay.draw_string(f, cr.position + Vector2(0, 22), count_badge, HORIZONTAL_ALIGNMENT_CENTER, cr.size.x, 20, UI.BLUE)
+
+
+## WANTED, printed on a torn scrap of paper, pinned a little crooked: its middle, and half its width.
+static func poster(on: CanvasItem, at: Vector2, half: float) -> void:
+	var pt := roundi(half * 0.56)
+	var wide := LOUD.get_string_size("WANTED", HORIZONTAL_ALIGNMENT_LEFT, -1, pt).x
+	var tall := half * 0.36
+	half = wide / 2.0 + half * 0.16
+	var paper := PackedVector2Array()
+	for i in 9:   # (its long edges cut straight, its ends torn)
+		paper.append(Vector2(lerpf(-half, half, i / 8.0), -tall + 0.05 * tall * sin(i * 2.7)))
+	for i in 4:
+		paper.append(Vector2(half + tall * (0.16 if i % 2 == 0 else -0.05), lerpf(-tall * 0.6, tall * 0.8, i / 3.0)))
+	for i in 9:
+		paper.append(Vector2(lerpf(half, -half, i / 8.0), tall + 0.05 * tall * sin(i * 1.9 + 1.0)))
+	for i in 4:
+		paper.append(Vector2(-half - tall * (0.16 if i % 2 == 0 else -0.05), lerpf(tall * 0.7, -tall * 0.7, i / 3.0)))
+	var shadow := PackedVector2Array()
+	for p in paper:
+		shadow.append(p + Vector2(tall * 0.14, tall * 0.2))
+	on.draw_set_transform(at, -0.09)
+	on.draw_colored_polygon(shadow, Color(0, 0, 0, 0.5))
+	on.draw_colored_polygon(paper, Color("e9d6a6"))
+	paper.append(paper[0])
+	on.draw_polyline(paper, Color("3a2412"), maxf(1.2, tall * 0.09), true)
+	on.draw_string(LOUD, Vector2(-wide / 2.0, (LOUD.get_ascent(pt) - LOUD.get_descent(pt)) / 2.0), "WANTED", HORIZONTAL_ALIGNMENT_LEFT, -1, pt, Color("a3140f"))
+	on.draw_set_transform(Vector2.ZERO)
 
 
 static func _pill(col: Color) -> StyleBoxFlat:

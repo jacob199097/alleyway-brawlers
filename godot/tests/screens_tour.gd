@@ -26,6 +26,43 @@ const Holiday := preload("res://scripts/holiday.gd")
 var _out := "user://tour"
 
 
+## A pasted deck code with cards the player hasn't got: what the game says, then crafting them all.
+func _pasted_code(db) -> void:
+	for c in db.get_children():
+		if c.has_meta("ui_dialog"):
+			c.queue_free()
+	var have := {}
+	for i in db._inventory:
+		have[str(i.get("art_url", ""))] = int(i.get("quantity", 0))
+	for much in [3, 40]:
+		var clan := ""
+		var parts: Array = []
+		var leader := ""
+		for id in CardDB.all():
+			var c: Dictionary = CardDB.get_card(id)
+			if c.get("token", false) or have.get(id, 0) > 0 or (clan != "" and str(c.clan) != clan):
+				continue
+			if str(c.get("cardType", "")) == "leader":
+				if leader == "":
+					leader = id
+					clan = str(c.clan)
+			elif clan != "" and int(c.get("level", 1)) == 1 and int(c.get("rarity", 1)) <= 3 and parts.size() < much:
+				parts.append("%s*%d" % [id, 1 if much < 10 else 2])
+		var code: String = db.CODE_PREFIX + Marshalls.utf8_to_base64("%s|%s|" % [leader, ",".join(parts)])
+		db._load_code(code)
+		await _shot("k4_code_%d" % much, 1.2)
+		var box: Control = UI.dialog_open(db)
+		var craft: Array = box.find_children("*", "Button", true, false).filter(func(b): return b.text.begins_with("CRAFT")) if box else []
+		print("DECK CODE %d: leader %s, %d kinds missing, craft button %s" % [much, leader, parts.size(), craft[0].text if not craft.is_empty() else "none"])
+		if craft.is_empty():
+			if box:
+				(box.get_meta("cancel") as Callable).call()
+			continue
+		craft[0].pressed.emit()
+		await _shot("k5_crafted_%d" % much, 2.5)
+		print("DECK CODE %d: after crafting, deck %d, leader %s" % [much, db._deck.size(), db._leader.art_url if db._leader else "none"])
+
+
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	if args.size() > 0:
@@ -1871,6 +1908,48 @@ func _run() -> void:
 		await _site_shots()
 		get_tree().quit()
 		return
+	if "--wanted" in OS.get_cmdline_user_args():   # (the wanted list: asked for in the library, up in the auction house, out of a pack; MOCK_LACKS=1)
+		Game.go("card_library")
+		await get_tree().create_timer(3.0).timeout
+		var shelf = _screen()
+		shelf._show = "missing"
+		shelf._sync_chips()
+		shelf._render()
+		await get_tree().create_timer(0.8).timeout
+		for id in shelf._tiles.keys().slice(0, 4):
+			if not shelf._can_want(shelf._tiles[id].card):
+				continue
+			shelf._select(shelf._tiles[id].card)
+			await get_tree().create_timer(0.3).timeout
+			for b in shelf._detail.find_children("*", "Button", true, false):
+				if b.text == "I WANT IT":
+					b.pressed.emit()
+			await get_tree().create_timer(0.4).timeout
+		print("WANTED: ", Game.player.get("wanted"))
+		await _shot("w1_library", 1.0)
+		shelf._sub = "wanted"
+		shelf._refilter()
+		await _shot("w2_filter", 1.0)
+		var lots := await Api.request("GET", "/api/auction/browse")
+		for l in lots.data.auctions.slice(3, 5):   # (two that are up)
+			await Game.want(str(l.card), true)
+		Game.go("auction_house")
+		await _shot("w3_auction", 4.0)
+		Game.go("shop")
+		await get_tree().create_timer(1.2).timeout
+		var first: Dictionary = CardDB.clans()[0]
+		_screen()._buy({"id": first.id, "label": first.name, "image": "%s_booster.png" % first.id, "color": first.color}, "karat")
+		await get_tree().create_timer(1.8).timeout
+		var table = _screen()._opening
+		Game.player.wanted = [str(table._cards[1].c.get("cardId", "")), str(table._cards[2].c.get("cardId", ""))] if table._cards.size() > 2 else []
+		table.tear_now()
+		await get_tree().create_timer(3.4).timeout
+		if (Game.player.wanted as Array).is_empty():
+			Game.player.wanted = [str(table._cards[1].c.get("cardId", ""))]
+		table.reveal_all()
+		await _shot("w4_pack", 4.5)
+		get_tree().quit()
+		return
 	if "--auction" in OS.get_cmdline_user_args():
 		await _auction_shots()
 		get_tree().quit()
@@ -2980,6 +3059,7 @@ func _run() -> void:
 		await get_tree().process_frame
 		db._list.get_parent().scroll_vertical = 100000   # (down to the Hideout)
 		await _shot("k1_deck", 1.0)
+		await _pasted_code(db)
 		for item in db._inventory:
 			if str(item.get("card_type", "")) == "gang_member" and CardDB.striver_line(str(item.get("art_url", ""))).size() > 1 and int(item.get("level", 1)) == 1:
 				UI.card_zoom(db, item)

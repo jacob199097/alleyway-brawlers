@@ -162,6 +162,13 @@ jobs:
           DB_PORT: 5432
           DB_USER: postgres
           DB_PASS: postgres
+      - name: Wanted list
+        run: node backend/economy/wanted.test.cjs
+        env:
+          DB_HOST: localhost
+          DB_PORT: 5432
+          DB_USER: postgres
+          DB_PASS: postgres
       - name: Profile showcase
         run: node backend/economy/showcase.test.cjs
         env:

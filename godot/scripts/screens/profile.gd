@@ -400,7 +400,7 @@ func _mastery(view: Control) -> void:
 		var name := UI.label("%s  ·  LEVEL %d / %d" % [str(m.name).to_upper(), int(m.level), int(m.max)], 30, Color(str(m.get("color", "#b388ff"))), true)
 		name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		top.add_child(name)
-		top.add_child(UI.label("%d wins · %d games" % [int(m.wins), int(m.games)], 20, UI.MUTED))
+		top.add_child(UI.label("%s · %s" % [UI.many(int(m.wins), "win"), UI.many(int(m.games), "game")], 20, UI.MUTED))
 		var next = m.get("next")
 		var track := ColorRect.new()
 		track.color = Color("1a1a3a")
@@ -843,7 +843,7 @@ func _friend_cards(parent: Control, best: Array) -> void:
 		t.position = at.position
 		t.zoomed.connect(func(tt): UI.card_zoom(self, tt.card))
 		t.pressed.connect(func(tt): UI.card_zoom(self, tt.card))
-		t.tooltip_text = "%d games · %d wins" % [int(b.get("plays", 0)), int(b.get("wins", 0))]
+		t.tooltip_text = "%s · %s" % [UI.many(int(b.get("plays", 0)), "game"), UI.many(int(b.get("wins", 0)), "win")]
 		box.add_child(t)
 		row.append(t)
 	if row.is_empty():

@@ -14,7 +14,7 @@
 const router = require('express').Router();
 
 const GAME = 'AlleyWay Brawlers';
-const UPDATED = '27 December 2026';
+const UPDATED = '31 December 2026';
 
 const contact = () => process.env.CONTACT_EMAIL || process.env.SMTP_USER || '';
 const contactLink = () => contact()
@@ -66,7 +66,7 @@ Questions: ${contactLink()}.</p>
   us; we never get your Steam password. The first time you sign in with Steam, we read your Steam display name once
   to suggest a username. A Steam account doesn't need an email address or password with us.</li>
  <li><b>Your game:</b> your cards (which you own animated, and the variant covers you have and put on them) and packs, decks, Karat, Contraband and Dust, level and XP, rank, wins and losses,
-  achievements, quests, daily rewards, what you have opened, done and taken in events (a holiday's, a season's track), the Daily Puzzles you tried and solved (how many tries and moves it took), the contracts you buy (and whether you completed them), clan mastery, the Story Mode missions you have tried and cleared (and how many times), the way you went through each campaign and the endings you have seen, your chosen clan, title, profile picture and its season border, card back and the three cards you showcase (and how you show them: animated or not, in which cover), and
+  achievements, quests, daily rewards, what you have opened, done and taken in events (a holiday's, a season's track), the Daily Puzzles you tried and solved (how many tries and moves it took), the contracts you buy (and whether you completed them), clan mastery, the Story Mode missions you have tried and cleared (and how many times), the way you went through each campaign and the endings you have seen, your chosen clan, title, profile picture and its season border, card back and the three cards you showcase (and how you show them: animated or not, in which cover), the cards you mark as wanted, and
   when you last played. How each of your decks has done (its matches, wins and draws, its last 10 results, and how it did against
   each clan), whether you let your ghost be used, and how many matches it won and lost. For each card you have played: how many matches you played it in and how many of those you
   won, and what it did in them for its mastery quests (characters it KO'd or Downed, its direct damage, the times its effects were used, it PROMOTED or Awakened): its card XP and veteran frame. On the turf map: the influence you won for a clan in each district each week, and the

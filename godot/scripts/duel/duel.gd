@@ -1445,7 +1445,7 @@ func _log_event(ev: Dictionary) -> void:
 		"turn":
 			_log("── TURN %d · %s ──" % [int(ev.turn), _who(side).to_upper()], "")
 		"mulligan":
-			_log("%s redrew %d card(s)" % [_who(side), int(ev.get("count", 0))], side, null, "back")
+			_log("%s redrew %s" % [_who(side), UI.many(int(ev.get("count", 0)), "card")], side, null, "back")
 		"summon":
 			if ev.card.get("face_down", false):
 				_log("%s set a card face down" % _who(side), side, null, "card")
@@ -12335,7 +12335,7 @@ func _ev_boss_phase(ev: Dictionary) -> void:
 func _ev_recycle(ev: Dictionary) -> void:
 	Sfx.play("shuffle", 0.8)
 	_float_text(pile_pos(ev.side, "deck"), "GUTTER → DECK  ·  %d" % int(ev.get("count", 0)), _side_color(ev.side), 30)
-	_log("%s shuffles %d cards from the Gutter back into the deck" % [_who(ev.side), int(ev.get("count", 0))], ev.side)
+	_log("%s shuffles %s from the Gutter back into the deck" % [_who(ev.side), UI.many(int(ev.get("count", 0)), "card")], ev.side)
 	await _wait(0.6)
 
 
