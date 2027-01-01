@@ -1,5 +1,17 @@
 [
     {
+        "version": "0.9.235",
+        "notes": [
+            "Strivers of a new shape: two-level lines, where the second level is already the top, and four-level lines, the first cards in the game that reach LEVEL 4.",
+            "54 new cards: a two-level Common, a two-level Epic and a four-level Rare for every clan, and two Neutral lines. A lucky koi that becomes a dragon, a sulking raincloud that becomes the storm, a skull who works his way up to king.",
+            "Every clan's starter deck has its new Strivers, and yours change by themselves: a starter you never touched is the new one now, with its record kept. One you've made your own stays as it is, with the new one beside it. Nobody loses a card.",
+            "Reaching LEVEL 4 has a moment of its own in a match.",
+            "The new Strivers fight for your foes too, in Story Mode, Turf Defense and against the CPU.",
+            "Searching your cards understands a Striver's levels: lv:1, or levels:4 for the lines that go all the way up.",
+            "Foil cards twinkle with little stars now, no longer with squares."
+        ]
+    },
+    {
         "version": "0.9.234",
         "notes": [
             "344 new cards: 49 for every clan, which makes 150 each, and 50 more Neutral ones, 100 in all. 34 new Strivers with all three of their levels, 106 Brawlers, 36 Heavies, and a hundred new Hustles and Ambushes.",
