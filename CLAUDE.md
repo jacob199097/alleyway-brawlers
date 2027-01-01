@@ -203,9 +203,10 @@
   Making and sending the packs: `tools/make_holiday.mjs`, `node tools/deploy.mjs --holiday` ("Seasonal arenas" in `godot/README.md`).
 - Game feel in a match: cards by their weight (`duel/weight_fx.gd`; what a landing throws up is an arena's `ground`, how its sounds ring
   its `echo`, both in `arenas.json`), each clan's knockout (`duel/ko_fx.gd`) and its Legendaries' comic entrance (`duel/clan_entrance.gd`,
-  `data/entrances.json`), Play of the Match before the results (`ui/play_of_match.gd`; the turn is picked in `duel.gd _note_play`,
+  `data/entrances.json`), a Striver going up a level (`duel/evolve.gd`, `evolve_page` / `_crack` / `_fire.gdshader`: its old form cracks a beat per level, what's of its clan
+  round it by `entrances.json`'s `kind`; gold at level 4; calm in Photosensitive mode), Play of the Match before the results (`ui/play_of_match.gd`; the turn is picked in `duel.gd _note_play`,
   from what both players' games see only, so they pick the same one: `tests/play_test.tscn` checks).
-  `tests/juice_preview.tscn` photographs them.
+  `tests/juice_preview.tscn` photographs them (`evolve <card>`, `--foe`, `--calm`; in a free-for-all: the tour's `--ffa-only --evolve=<card>`).
 - The auction house (players sell cards for Karat): `backend/economy/auction.js` + `screens/auction_house.gd`, every number
   (price floors and ceilings, fees, level / account-age limits) in `backend/economy/auction_settings.js`. Sales that look like one
   person trading with their own accounts get flagged: `node backend/scripts/auction_report.mjs` on the server.

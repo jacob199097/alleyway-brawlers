@@ -191,6 +191,7 @@ var _badge_pop := {}             # status -> when its badge last jumped (its num
 var _names_open := 0.0           # 0..1: the badges spelled out, while the card is under the pointer
 var _sparkle: CPUParticles2D     # golden sparkles around a hovered Legendary
 var _lift := 0.0                 # 0..1: how far above its resting place (scale over home): the shadow falls away
+var lift_most := 1.0             # how far its shadow may fall (small for a card held up against a page: evolve.gd)
 var reveal := 1.0                # 0..1: the face burning into view from the bottom up (shaders/card.gdshader)
 var reveal_color := Color(0.75, 0.35, 1.0)
 
@@ -668,7 +669,7 @@ func _update_light(delta: float) -> void:
 func _draw() -> void:
 	var r := Rect2(-SIZE / 2, SIZE)
 	# Its shadow: tight under a card at rest, further off and softer the higher it's lifted
-	var high := maxf(_lift, _levitate * 0.8)   # (lifted, or FLYING)
+	var high := minf(maxf(_lift, _levitate * 0.8), lift_most)   # (lifted, or FLYING)
 	var off := Vector2(6, 8) * (1.0 + high * 2.6)
 	for i in 3:
 		var a := (0.3 if i == 0 else 0.1) * (1.0 - high * 0.35) * reveal

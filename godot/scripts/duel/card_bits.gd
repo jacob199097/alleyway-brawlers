@@ -31,6 +31,14 @@ static func cut(v: Node2D, cols: int, rows: int, ragged := 0.32) -> Node2D:
 	return me
 
 
+## v's picture cut into these shapes (corners 0..1 across and down the card); v itself is hidden.
+static func pieces(v: Node2D, shapes: Array) -> Node2D:
+	var me := _start(v)
+	for shape in shapes:
+		me._bit(Array(shape), me.size, v.rotation)
+	return me
+
+
 ## Calls each with the corners (0..1 across and down) of every piece of a cols x rows grid, pulled about.
 func _grid(cols: int, rows: int, ragged: float, each: Callable) -> void:
 	var grid: Array = []

@@ -6,7 +6,7 @@ extends CanvasLayer
 const DIR := "res://shaders/"
 ## The dearest first. (A new shader for a match: its name here)
 const SHADERS := ["card_live", "card", "status", "mat_alive", "arena_glow", "arena_fog", "arena_warp", "arena_beam", "fx_fire", "fx_smoke",
-	"fx_comet", "fx_rift", "fx_runes", "fx_beam", "fx_vortex", "spin_disc", "neon_glow", "season_border", "glass", "post", "comic",
+	"fx_comet", "fx_rift", "fx_runes", "fx_beam", "fx_vortex", "evolve_page", "evolve_crack", "evolve_fire", "spin_disc", "neon_glow", "season_border", "glass", "post", "comic",
 	"wipe", "shine", "backdrop", "room", "pack_foil", "pack_stage", "ghost", "hurt", "crew_clash", "city", "city_life", "city_glow", "city_smoke"]
 
 var done := false

@@ -3461,6 +3461,25 @@ func _run() -> void:
 ## Free-for-all: the lobby, ready, then a match against CPUs (start the mock server with
 ## FFA_LOBBY_SECS=5 FFA_TURN_SECS=4 FFA_AWAY_SECS=2 (CPUs fill the table): a full table, and this player,
 ## who doesn't play, is put out after a while, so the end and the results show too)
+func _evolve_shots(id: String) -> void:
+	var d := _screen()
+	for c in d.overlay.get_children():   # (the opening hand's question: out of the way)
+		c.visible = false
+	for side in d.field.keys():
+		var line := CardDB.striver_line(id)
+		var v: CardView = d._new_view(CardDB.get_card(line[0]).duplicate(true), side, true)
+		v.position = d.slot_pos(side, 1)
+		v.home = v.position
+		v.scale = Vector2.ONE * v.board_scale
+		d.field[side][1] = v
+		var c := CardDB.get_card(line[1]).duplicate(true)
+		c.merge({"position": "atk", "id": line[1]}, true)
+		d._ev_promote({"side": side, "slot": 1, "card": c, "from": CardDB.get_card(line[0]).duplicate(true)})
+		for i in 6:
+			await _shot("evolve_%s_%d" % [side, i], 0.36)
+		await get_tree().create_timer(1.6).timeout
+
+
 func _ffa_shots() -> void:
 	Engine.time_scale = 1.0
 	Game.go("ffa_lobby")
@@ -3473,6 +3492,10 @@ func _ffa_shots() -> void:
 		waited += 0.5
 	if _screen().name == "Duel":
 		await _shot("08_ffa_duel", 5.0)
+		for a in OS.get_cmdline_user_args():
+			if a.begins_with("--evolve="):   # (--ffa-only --evolve=card_...: only a Striver going up a level here, on each board, and no more)
+				await _evolve_shots(a.trim_prefix("--evolve="))
+				return
 		await _shot("08_ffa_duel_later", 12.0)
 		await _shot("08_ffa_duel_out", 14.0)
 		waited = 0.0
