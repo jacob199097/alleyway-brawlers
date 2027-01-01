@@ -245,6 +245,14 @@ let spiteful = put(st, 'opponent', 0, unit(st, [{ when: 'self_downed', do: 'pois
 hitter = put(st, 'player', 0, unit(st, [], 2000, 1000));
 assert.ok(attack(st, 0, 0));
 assert.ok(spiteful.downed && hitter.poison, 'Downed, it POISONED the attacker');
+// A tie: both go Down, but the first one's effect may have sent the other away before its turn to
+for (const gone of ['ko', 'bounce', 'exile']) {
+    st = duel('brawl');
+    let sly = put(st, 'opponent', 0, unit(st, [{ when: 'self_downed', do: gone, target: 'attacker' }], 1500, 1000));
+    put(st, 'player', 0, unit(st, [], 1500, 1000));
+    assert.ok(attack(st, 0, 0), `a tie with one that will ${gone} the attacker`);
+    assert.ok(sly.downed && !st.cardAt('player', 0), 'Downed in a tie, it took the attacker with it, and nothing else fell over');
+}
 st = duel();
 let quiet = put(st, 'opponent', 0, unit(st, [{ when: 'self_ko', do: 'ko', target: 'attacker' }]));
 let bystander = put(st, 'player', 1, unit(st));

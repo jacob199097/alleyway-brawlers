@@ -534,7 +534,7 @@
      "foe": { "clan": "nebula", "who": "kade", "title": "Nobody touches the breakers" },
      "twist": { "name": "Live Wires", "text": "Every other turn a loose cable comes down: SHOCK 300 to every character on the field.", "events": [ { "first": 2, "every": 2, "fx": [ { "do": "shock", "target": "enemies", "amount": 300 } ] }, { "first": 2, "every": 2, "as": "you", "fx": [ { "do": "shock", "target": "enemies", "amount": 300 } ] } ] },
      "solo": { "ai": "hard", "morale": 5500, "authority": 1, "draw": 0 },
-     "coop": { "ai": "hard", "morale": 18100, "authority": 4, "draw": 1 },
+     "coop": { "ai": "hard", "morale": 18100, "authority": 5, "draw": 2 },
      "lines": {
       "intro": [ "Oi! No naked flames! It's on the DOOR!", "You touch that breaker and I swear I will bill you for a hospital." ],
       "chat": {
@@ -882,7 +882,7 @@
      "arena": "canyon",
      "foe": { "clan": "militia", "who": "rhodes", "title": "Step aside. Or get rolled." },
      "twist": { "name": "Dug In", "text": "Everybody has a rock to hide behind: every character has +300 DEF.", "bonus": { "def": 300 } },
-     "solo": { "ai": "hard", "morale": 8100, "authority": 0, "draw": 0 },
+     "solo": { "ai": "hard", "morale": 7000, "authority": 0, "draw": 0 },
      "coop": { "ai": "hard", "morale": 13500, "authority": 4, "draw": 2 },
      "phases": [
       {
@@ -1088,7 +1088,7 @@
      "foe": { "clan": "nebula", "who": "adira", "title": "Bounty hunter" },
      "twist": { "name": "Wanted Posters", "text": "Every other turn another poster goes up: a BOUNTY 2 on one of your characters.", "events": [ { "first": 2, "every": 2, "fx": [ { "do": "bounty", "target": "enemy", "amount": 2 } ] } ] },
      "solo": { "ai": "normal", "morale": 6700, "authority": 1, "draw": 0 },
-     "coop": { "ai": "hard", "morale": 16000, "authority": 4, "draw": 1 },
+     "coop": { "ai": "hard", "morale": 13300, "authority": 4, "draw": 2 },
      "phases": [
       {
        "below": 2700,
@@ -1335,7 +1335,7 @@
      "foe": { "clan": "underworld", "who": "thorne", "title": "I keep a little of each" },
      "twist": { "name": "A Full Chapel", "text": "There's been a run on funerals: both sides start with four cards from their deck in the Gutter.", "events": [ { "first": 1, "fx": [ { "do": "mill", "amount": 4, "each_foe": true }, { "do": "mill_self", "amount": 4 } ] } ] },
      "solo": { "ai": "normal", "morale": 3300, "authority": 0, "draw": 0 },
-     "coop": { "ai": "hard", "morale": 12000, "authority": 5, "draw": 2 },
+     "coop": { "ai": "hard", "morale": 20000, "authority": 5, "draw": 2 },
      "phases": [
       { "below": 2000, "label": "IN MOURNING", "fx": [ { "do": "drain", "amount": 500 }, { "do": "token", "token": "card_unde_002", "amount": 1 } ] }
      ],
@@ -1572,7 +1572,7 @@
      "foe": { "clan": "pirates", "who": "fence", "title": "Everything's got a price" },
      "twist": { "name": "Special Offer", "text": "At the start of every other turn the Fence sells you something: you draw a card, and pay 200 Morale for it.", "events": [ { "turn_of": "you", "as": "active", "first": 2, "every": 2, "label": "SOLD!", "fx": [ { "do": "draw", "amount": 1 }, { "do": "damage", "to": "self", "amount": 200 } ] } ] },
      "solo": { "ai": "normal", "morale": 6000, "authority": 1, "draw": 0 },
-     "coop": { "ai": "hard", "morale": 13000, "authority": 5, "draw": 2 },
+     "coop": { "ai": "hard", "morale": 20000, "authority": 5, "draw": 2 },
      "phases": [ { "below": 3000, "label": "NO REFUNDS", "fx": [ { "do": "plunder", "from": "hand", "amount": 1 }, { "do": "authority", "amount": 1 } ] } ],
      "lines": {
       "intro": [ "Everything's for sale, Mr. Vale. Except the scales. The scales are ruined.", "Have a browse. You break it, you've bought it." ],
@@ -1805,7 +1805,7 @@
      "foe": { "clan": "pirates", "who": "calyptra", "title": "Don't fight it, darling" },
      "twist": { "name": "Her Song", "text": "Every fourth turn one of your characters walks over to listen: she CHARMS them for the turn.", "events": [ { "first": 3, "every": 4, "fx": [ { "do": "charm", "target": "enemy" } ] } ] },
      "solo": { "ai": "hard", "morale": 7500, "authority": 0, "draw": 0 },
-     "coop": { "ai": "hard", "morale": 16000, "authority": 4, "draw": 2 },
+     "coop": { "ai": "hard", "morale": 16000, "authority": 4, "draw": 1 },
      "phases": [ { "below": 3000, "label": "SIREN SONG", "fx": [ { "do": "stasis", "target": "enemy" }, { "do": "heal", "amount": 800 } ] } ],
      "lines": {
       "intro": [ "Sit, darling. I'll sing it once the old way, before it's taken.", "You always did come when I called. You just called it navigation." ],
@@ -2060,7 +2060,7 @@
      "foe": { "clan": "nebula", "who": "cartographer", "title": "Maps what is left" },
      "twist": { "name": "New Coastline", "text": "Every third turn the map changes: one of your characters goes back on top of your deck.", "events": [ { "first": 2, "every": 3, "fx": [ { "do": "topdeck", "target": "enemy" } ] } ] },
      "solo": { "ai": "normal", "morale": 7500, "authority": 0, "draw": 0 },
-     "coop": { "ai": "hard", "morale": 16000, "authority": 4, "draw": 1 },
+     "coop": { "ai": "hard", "morale": 20000, "authority": 4, "draw": 2 },
      "phases": [ { "below": 5000, "label": "REDRAW THE CHART", "fx": [ { "do": "bounce", "target": "enemy" }, { "do": "draw", "amount": 1 } ] } ],
      "lines": {
       "intro": [ "Your boots! Your BOOTS! That's a coastline!", "You're holding my map upside down. You're holding all of it upside down." ],
@@ -2900,7 +2900,7 @@
      "arena": "observatory",
      "foe": { "clan": "nebula", "who": "herald", "title": "It is already here" },
      "twist": { "name": "Countdown", "text": "It is counting the stars. On its seventh turn, and every third turn after that, it finishes: 1000 Morale from each of you.", "events": [ { "first": 5, "label": "TWO STARS LEFT", "fx": [] }, { "first": 6, "label": "ONE STAR LEFT", "fx": [] }, { "first": 7, "every": 3, "label": "NONE", "fx": [ { "do": "damage", "amount": 1000, "each_foe": true } ] } ] },
-     "solo": { "ai": "hard", "morale": 7200, "authority": 0, "draw": 0 },
+     "solo": { "ai": "hard", "morale": 5600, "authority": 0, "draw": 0 },
      "coop": { "ai": "hard", "morale": 20000, "authority": 4, "draw": 1 },
      "phases": [
       { "below": 4200, "label": "THE STARS GO DARK", "fx": [ { "do": "stasis", "target": "enemies" } ] },
@@ -3088,7 +3088,7 @@
      "foe": { "clan": "underworld", "who": "veyr", "title": "Still counting" },
      "twist": { "name": "The Ledger", "text": "He has counted everyone you lost: every third turn he DRAINS 100 Morale for each card in your Gutter (up to 8).", "events": [ { "first": 3, "every": 3, "fx": [ { "do": "drain", "per": "foe_gutter", "per_max": 8, "amount": 100, "each_foe": true } ] } ] },
      "solo": { "ai": "hard", "morale": 4500, "authority": 0, "draw": 0 },
-     "coop": { "ai": "hard", "morale": 20000, "authority": 3, "draw": 1 },
+     "coop": { "ai": "hard", "morale": 13900, "authority": 4, "draw": 1 },
      "phases": [ { "below": 3000, "label": "EVERY LAST ONE", "fx": [ { "do": "revive", "amount": 1 }, { "do": "drain", "amount": 400 } ] } ],
      "lines": {
       "intro": [ "I kept a page for your world. It is blank.", "I do not come in anger. I am too old. I come with a list." ],

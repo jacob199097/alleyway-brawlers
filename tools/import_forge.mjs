@@ -162,6 +162,10 @@ const keep = changesOnly ? before : Object.fromEntries(Object.entries(before).fi
 const all = { ...keep, ...cards };
 for (const c of Object.values(all)) {
     if (c.promotesTo && !all[c.promotesTo]) warnings.push(`${c.id}: promotes to "${c.promotesTo}", which isn't in the game or the export.`);
+    // An export from a page that didn't hold the whole library has no link to a next level it never saw.
+    if (!c.promotesTo && before[c.id]?.promotesTo && all[before[c.id].promotesTo]) {
+        warnings.push(`${c.id}: promoted to ${before[c.id].promotesTo} before this import and now to nothing. If that isn't meant, put the link back.`);
+    }
     const next = all[c.promotesTo];
     if (next && next.subtype !== 'striver') warnings.push(`${c.id}: promotes to "${next.id}", which isn't a Striver.`);
     if (!existsSync(join(artDir, `${c.id}.png`)) && !existsSync(join(ROOT, 'assets/cards', `${c.id}.png`))) warnings.push(`${c.id}: no card image.`);

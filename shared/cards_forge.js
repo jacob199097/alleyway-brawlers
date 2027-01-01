@@ -8857,7 +8857,7 @@ export const FORGE_CARDS = {
         "art_url": "card_wild_050",
         "code": "WILD-050",
         "flavourText": "Three sevens and a broken jaw. Pay out.",
-        "effectText": "When this card attacks: Roll a die: it gains +100 ATK for each pip rolled for this Brawl.\nAt the end of your turn: If you've played 1 or more Hustle this turn, PROMOTE this card.",
+        "effectText": "When this card attacks: Roll a die: it gains +100 ATK for each pip rolled for this Brawl.\nAt the end of your turn: If you've played a Hustle this turn, PROMOTE this card.",
         "effects": [
             {
                 "when": "attack",
@@ -13714,7 +13714,7 @@ export const FORGE_CARDS = {
         "art_url": "card_pira_040",
         "code": "PIRA-040",
         "flavourText": "Every shipwreck is my kingdom, every treasure is my crown, and every sailor is my supper.",
-        "effectText": "Once per turn, when this leader is attacked while Dormant: PLUNDER the most recent card from your opponent's Gutter (into your hand).\nOnce per turn, while this leader is Dormant, when your opponent deploys a character: Add the first PIRATES card from your deck to your hand.\nAWAKEN: When you've PLUNDERED 6 or more cards this game, this leader may take the field.\nWhen this leader Awakens: Put up to 2 enemy characters on top of its owner's deck.",
+        "effectText": "Once per turn, when this leader is attacked while Dormant: PLUNDER the most recent card from your opponent's Gutter (into your hand).\nOnce per turn, while this leader is Dormant, when your opponent deploys a character: Add the first PIRATES card from your deck to your hand.\nAWAKEN: When you've PLUNDERED 6 or more cards this game, this leader may take the field.\nWhen this leader Awakens: Put up to 2 enemy characters on top of their owners' decks.",
         "effects": [
             {
                 "when": "dormant_hit",
@@ -18278,7 +18278,7 @@ export const FORGE_CARDS = {
         "art_url": "card_unde_076",
         "code": "UNDE-076",
         "flavourText": "There. A garden. I always wanted a garden.",
-        "effectText": "At the start of your turn: Give all enemy characters POISON 200.\nThis card gains +200 ATK for each POISONED enemy character.",
+        "effectText": "At the start of your turn: Give all enemy characters POISON 200.\nWhen an enemy character is KO'd: Deploy a Skeleton token in ATK position.",
         "effects": [
             {
                 "when": "turn_start",
@@ -18287,11 +18287,10 @@ export const FORGE_CARDS = {
                 "amount": 200
             },
             {
-                "when": "passive",
-                "do": "buff",
-                "target": "self",
-                "per": "st_poison",
-                "atk": 200
+                "when": "foe_ko",
+                "do": "token",
+                "token": "card_unde_002",
+                "amount": 1
             }
         ],
         "clanName": "Underworld",
@@ -18325,8 +18324,13 @@ export const FORGE_CARDS = {
         "art_url": "card_unde_077",
         "code": "UNDE-077",
         "flavourText": "Pick a card. No, not that one. That one's your death certificate.",
-        "effectText": "When you play a Hustle: PROMOTE this card.",
+        "effectText": "When you play a Hustle: Send the top card of your deck to your Gutter.\nWhen you play a Hustle: PROMOTE this card.",
         "effects": [
+            {
+                "when": "hustle_played",
+                "do": "mill_self",
+                "amount": 1
+            },
             {
                 "when": "hustle_played",
                 "do": "promote"
@@ -18458,8 +18462,13 @@ export const FORGE_CARDS = {
         "art_url": "card_unde_080",
         "code": "UNDE-080",
         "flavourText": "Signed, sealed, and nobody's home upstairs.",
-        "effectText": "When this card hits your opponent directly: PROMOTE this card.",
+        "effectText": "When this card attacks: Send the top card of your deck to your Gutter.\nWhen this card hits your opponent directly: PROMOTE this card.",
         "effects": [
+            {
+                "when": "attack",
+                "do": "mill_self",
+                "amount": 1
+            },
             {
                 "when": "direct",
                 "do": "promote"
@@ -18538,7 +18547,7 @@ export const FORGE_CARDS = {
         "art_url": "card_unde_082",
         "code": "UNDE-082",
         "flavourText": "I never miss an address.",
-        "effectText": "This card has PIERCE.\nWhen this card hits your opponent directly: Your opponent discards 1 card.",
+        "effectText": "This card has PIERCE.\nWhen this card hits your opponent directly: Your opponent discards 1 card.\nThis card is UNDEAD.",
         "effects": [
             {
                 "when": "passive",
@@ -18548,6 +18557,10 @@ export const FORGE_CARDS = {
                 "when": "direct",
                 "do": "discard",
                 "amount": 1
+            },
+            {
+                "when": "passive",
+                "do": "undead"
             }
         ],
         "clanName": "Underworld",
@@ -18581,12 +18594,17 @@ export const FORGE_CARDS = {
         "art_url": "card_unde_083",
         "code": "UNDE-083",
         "flavourText": "On the house, love. You won't be needing your wallet.",
-        "effectText": "At the end of your turn: HEAL 200.",
+        "effectText": "At the end of your turn: HEAL 100.\nWhen another of your characters is KO'd: HEAL 300.",
         "effects": [
             {
                 "when": "turn_end",
                 "do": "heal",
-                "amount": 200
+                "amount": 100
+            },
+            {
+                "when": "ally_ko",
+                "do": "heal",
+                "amount": 300
             }
         ],
         "clanName": "Underworld",
@@ -18620,12 +18638,17 @@ export const FORGE_CARDS = {
         "art_url": "card_unde_084",
         "code": "UNDE-084",
         "flavourText": "Every lock's got a skeleton in it. That's me.",
-        "effectText": "When deployed: Destroy one of your opponent's face-down cards.",
+        "effectText": "When deployed: Destroy one of your opponent's face-down cards.\nWhen deployed: Send the top 2 cards of your deck to your Gutter.",
         "effects": [
             {
                 "when": "deploy",
                 "do": "break_ambush",
                 "amount": 1
+            },
+            {
+                "when": "deploy",
+                "do": "mill_self",
+                "amount": 2
             }
         ],
         "clanName": "Underworld",
@@ -18974,7 +18997,7 @@ export const FORGE_CARDS = {
         "art_url": "card_unde_099",
         "code": "UNDE-099",
         "flavourText": "The city always collects.",
-        "effectText": "When an enemy attacks one of your characters: DOWN the attacker. If you do, DOWN the characters next to it (COLLATERAL).",
+        "effectText": "When an enemy attacks one of your characters: DOWN the attacker. If you do, if your Gutter has 5 or more cards, DOWN the characters next to it (COLLATERAL).",
         "effects": [
             {
                 "when": "defend",
@@ -18985,6 +19008,8 @@ export const FORGE_CARDS = {
                 "when": "defend",
                 "do": "down",
                 "target": "collateral",
+                "if": "gutter_ge",
+                "n": 5,
                 "if_done": true
             }
         ],
@@ -19014,7 +19039,7 @@ export const FORGE_CARDS = {
         "art_url": "card_nebu_085",
         "code": "NEBU-085",
         "flavourText": "Don't tap on the glass. It taps back.",
-        "effectText": "At the start of your turn: HEAL 100.\nAt the end of your turn: If this card has been on the field for 3 or more of your turns, PROMOTE this card.",
+        "effectText": "At the start of your turn: HEAL 100.\nAt the end of your turn: If this card has been on the field for 2 or more of your turns and you control 2 or fewer other characters, PROMOTE this card.",
         "effects": [
             {
                 "when": "turn_start",
@@ -19025,7 +19050,10 @@ export const FORGE_CARDS = {
                 "when": "turn_end",
                 "do": "promote",
                 "if": "field_turns_ge",
-                "n": 3
+                "if2": "allies_le",
+                "n": 2,
+                "n2": 2,
+                "if2_clan": ""
             }
         ],
         "clanName": "Nebula",
@@ -19059,7 +19087,7 @@ export const FORGE_CARDS = {
         "art_url": "card_nebu_086",
         "code": "NEBU-086",
         "flavourText": "It had a cage. I would like to stress the word \"had\".",
-        "effectText": "When deployed: BARRICADE 600.\nWhen an enemy character is KO'd: PROMOTE this card.",
+        "effectText": "When deployed: BARRICADE 600.\nWhen this card attacks a character in DEF position: PROMOTE this card.",
         "effects": [
             {
                 "when": "deploy",
@@ -19067,8 +19095,9 @@ export const FORGE_CARDS = {
                 "amount": 600
             },
             {
-                "when": "foe_ko",
-                "do": "promote"
+                "when": "attack",
+                "do": "promote",
+                "if": "vs_def"
             }
         ],
         "clanName": "Nebula",
@@ -19102,7 +19131,7 @@ export const FORGE_CARDS = {
         "art_url": "card_nebu_087",
         "code": "NEBU-087",
         "flavourText": "You kept me in a JAR.",
-        "effectText": "When deployed: SHOCK all enemy characters for 1000.\nWhen this card is KO'd: DOWN all enemy characters.",
+        "effectText": "When deployed: SHOCK all enemy characters for 1000.\nWhen this card is KO'd: Put all enemy characters in STASIS.",
         "effects": [
             {
                 "when": "deploy",
@@ -19112,7 +19141,7 @@ export const FORGE_CARDS = {
             },
             {
                 "when": "self_ko",
-                "do": "down",
+                "do": "stasis",
                 "target": "enemies"
             }
         ],
@@ -19190,12 +19219,17 @@ export const FORGE_CARDS = {
         "art_url": "card_nebu_089",
         "code": "NEBU-089",
         "flavourText": "I remember you when you were dust, young man.",
-        "effectText": "When deployed: REWIND all enemy characters.",
+        "effectText": "When deployed: REWIND all enemy characters.\nWhen deployed: Switch one enemy character to DEF position.",
         "effects": [
             {
                 "when": "deploy",
                 "do": "rewind",
                 "target": "enemies"
+            },
+            {
+                "when": "deploy",
+                "do": "force_def",
+                "target": "enemy"
             }
         ],
         "clanName": "Nebula",
@@ -19229,13 +19263,19 @@ export const FORGE_CARDS = {
         "art_url": "card_nebu_090",
         "code": "NEBU-090",
         "flavourText": "WELCOME TO THIS PLANET. PLEASE HOLD THE WIRE.",
-        "effectText": "When your opponent deploys a character: SHOCK that character for 500.",
+        "effectText": "Once per turn, when your opponent deploys a character: Switch that character to DEF position.\nWhen your opponent deploys a character: SHOCK that character for 400.",
         "effects": [
+            {
+                "when": "foe_deployed",
+                "do": "force_def",
+                "target": "deployed",
+                "once": true
+            },
             {
                 "when": "foe_deployed",
                 "do": "shock",
                 "target": "deployed",
-                "amount": 500
+                "amount": 400
             }
         ],
         "clanName": "Nebula",
@@ -19269,7 +19309,7 @@ export const FORGE_CARDS = {
         "art_url": "card_nebu_091",
         "code": "NEBU-091",
         "flavourText": "Somebody left a galaxy out again.",
-        "effectText": "When deployed: EXILE the 2 newest cards in your opponent's Gutter. If you do, HEAL 200.",
+        "effectText": "When deployed: EXILE the 2 newest cards in your opponent's Gutter.\nOnce per turn, when this card Downs a character: Return one enemy character with a status to its owner's hand.",
         "effects": [
             {
                 "when": "deploy",
@@ -19277,10 +19317,11 @@ export const FORGE_CARDS = {
                 "amount": 2
             },
             {
-                "when": "deploy",
-                "do": "heal",
-                "amount": 200,
-                "if_done": true
+                "when": "down",
+                "do": "bounce",
+                "target": "enemy",
+                "only": "statused",
+                "once": true
             }
         ],
         "clanName": "Nebula",
@@ -19314,8 +19355,15 @@ export const FORGE_CARDS = {
         "art_url": "card_nebu_092",
         "code": "NEBU-092",
         "flavourText": "Thirty light years or it's free.",
-        "effectText": "When this card hits your opponent directly: Draw 1 card.",
+        "effectText": "When this card attacks: If you control no other characters, it gains +400 ATK for this Brawl.\nWhen this card hits your opponent directly: Draw 1 card.",
         "effects": [
+            {
+                "when": "attack",
+                "do": "buff",
+                "target": "self",
+                "if": "alone",
+                "atk": 400
+            },
             {
                 "when": "direct",
                 "do": "draw",
@@ -19400,8 +19448,13 @@ export const FORGE_CARDS = {
         "art_url": "card_nebu_094",
         "code": "NEBU-094",
         "flavourText": "Dead? No, no. He's only last Tuesday.",
-        "effectText": "Once per turn, when another of your characters is KO'd: Return the most recent NEBULA character from your Gutter to your hand.",
+        "effectText": "When deployed: Switch the enemy character across from this card to DEF position.\nOnce per turn, when another of your characters is KO'd: Return the most recent NEBULA character from your Gutter to your hand.",
         "effects": [
+            {
+                "when": "deploy",
+                "do": "force_def",
+                "target": "opposite"
+            },
             {
                 "when": "ally_ko",
                 "do": "recover",
@@ -19534,7 +19587,7 @@ export const FORGE_CARDS = {
         "art_url": "card_nebu_097",
         "code": "NEBU-097",
         "flavourText": "You were told not to look directly at it.",
-        "effectText": "When an enemy attacks one of your characters: BLIND all enemy characters.\nWhen an enemy attacks one of your characters: SHOCK all enemy characters for 300.",
+        "effectText": "When an enemy attacks one of your characters: BLIND all enemy characters.\nWhen an enemy attacks one of your characters: SHOCK all enemy characters in DEF position for 400.",
         "effects": [
             {
                 "when": "defend",
@@ -19545,7 +19598,8 @@ export const FORGE_CARDS = {
                 "when": "defend",
                 "do": "shock",
                 "target": "enemies",
-                "amount": 300
+                "only": "def",
+                "amount": 400
             }
         ],
         "clanName": "Nebula",
@@ -19614,7 +19668,7 @@ export const FORGE_CARDS = {
         "art_url": "card_nebu_099",
         "code": "NEBU-099",
         "flavourText": "Knock, knock.",
-        "effectText": "When an enemy attacks one of your characters: The attacked character gains SHIELD.\nWhen an enemy attacks one of your characters: BARRICADE 500.",
+        "effectText": "When an enemy attacks one of your characters: The attacked character gains SHIELD.\nWhen an enemy attacks one of your characters: If you control 2 or fewer characters, BARRICADE 1000.",
         "effects": [
             {
                 "when": "defend",
@@ -19624,7 +19678,10 @@ export const FORGE_CARDS = {
             {
                 "when": "defend",
                 "do": "barricade",
-                "amount": 500
+                "if": "allies_le",
+                "amount": 1000,
+                "n": 2,
+                "if_clan": ""
             }
         ],
         "clanName": "Nebula",
@@ -19694,15 +19751,17 @@ export const FORGE_CARDS = {
         "art_url": "card_pira_067",
         "code": "PIRA-067",
         "flavourText": "Pieces of eight! He's got pieces of eight! In his LEFT hand!",
-        "effectText": "Your opponent's cards are MARKED.\nWhen you play a Hustle: PROMOTE this card.",
+        "effectText": "Your opponent's cards are MARKED.\nAt the end of your turn: If you've PLUNDERED a card this game, PROMOTE this card.",
         "effects": [
             {
                 "when": "passive",
                 "do": "reveal"
             },
             {
-                "when": "hustle_played",
-                "do": "promote"
+                "when": "turn_end",
+                "do": "promote",
+                "if": "plundered_ge",
+                "n": 1
             }
         ],
         "clanName": "Pirates",
@@ -19736,11 +19795,16 @@ export const FORGE_CARDS = {
         "art_url": "card_pira_068",
         "code": "PIRA-068",
         "flavourText": "Who's a pretty boy? ANSWER ME.",
-        "effectText": "This card has FLYING.\nWhen this card hits your opponent directly: PROMOTE this card.",
+        "effectText": "This card has FLYING.\nThis card has HEIST 1.\nWhen this card hits your opponent directly: PROMOTE this card.",
         "effects": [
             {
                 "when": "passive",
                 "do": "flying"
+            },
+            {
+                "when": "passive",
+                "do": "heist",
+                "amount": 1
             },
             {
                 "when": "direct",
@@ -19821,7 +19885,7 @@ export const FORGE_CARDS = {
         "art_url": "card_pira_070",
         "code": "PIRA-070",
         "flavourText": "You call this cold?",
-        "effectText": "When this card attacks: FREEZE one enemy character.\nWhen this card Downs a character: PROMOTE this card.",
+        "effectText": "When this card attacks: FREEZE one enemy character.\nAt the end of your turn: If you have 5 or more cards in hand, PROMOTE this card.",
         "effects": [
             {
                 "when": "attack",
@@ -19829,8 +19893,10 @@ export const FORGE_CARDS = {
                 "target": "enemy"
             },
             {
-                "when": "down",
-                "do": "promote"
+                "when": "turn_end",
+                "do": "promote",
+                "if": "hand_ge",
+                "n": 5
             }
         ],
         "clanName": "Pirates",
@@ -19864,12 +19930,18 @@ export const FORGE_CARDS = {
         "art_url": "card_pira_071",
         "code": "PIRA-071",
         "flavourText": "It wasn't frozen when I got here.",
-        "effectText": "When deployed: FREEZE one enemy character.\nWhen this card KOs a character: PROMOTE this card.",
+        "effectText": "When deployed: FREEZE one enemy character.\nWhen this card KOs a character: PLUNDER the top card of your opponent's deck (into your hand).\nWhen this card KOs a character: PROMOTE this card.",
         "effects": [
             {
                 "when": "deploy",
                 "do": "freeze",
                 "target": "enemy"
+            },
+            {
+                "when": "ko",
+                "do": "plunder",
+                "from": "deck",
+                "amount": 1
             },
             {
                 "when": "ko",
@@ -19907,7 +19979,7 @@ export const FORGE_CARDS = {
         "art_url": "card_pira_072",
         "code": "PIRA-072",
         "flavourText": "I didn't come to the harbour. I brought the winter to it.",
-        "effectText": "At the start of your turn: FREEZE one enemy character.\nThis card gains +300 ATK for each FROZEN enemy character.",
+        "effectText": "At the start of your turn: FREEZE one enemy character.\nOnce per turn, when this card attacks: If an enemy character is FROZEN, PLUNDER a random card from your opponent's hand.",
         "effects": [
             {
                 "when": "turn_start",
@@ -19915,11 +19987,12 @@ export const FORGE_CARDS = {
                 "target": "enemy"
             },
             {
-                "when": "passive",
-                "do": "buff",
-                "target": "self",
-                "per": "st_freeze",
-                "atk": 300
+                "when": "attack",
+                "do": "plunder",
+                "if": "foe_st_freeze",
+                "from": "hand",
+                "amount": 1,
+                "once": true
             }
         ],
         "clanName": "Pirates",
@@ -20083,13 +20156,15 @@ export const FORGE_CARDS = {
         "art_url": "card_pira_076",
         "code": "PIRA-076",
         "flavourText": "Is it supposed to smoke before I light it?",
-        "effectText": "When deployed: SHOCK one enemy character for 500.\nWhen an enemy character is KO'd: PROMOTE this card.",
+        "effectText": "ACTIVATE (once per turn, discard 1 card): SHOCK one enemy character for 500.\nWhen an enemy character is KO'd: PROMOTE this card.",
         "effects": [
             {
-                "when": "deploy",
+                "when": "activate",
                 "do": "shock",
                 "target": "enemy",
-                "amount": 500
+                "cost": "discard",
+                "amount": 500,
+                "cost_n": 1
             },
             {
                 "when": "foe_ko",
@@ -20261,12 +20336,18 @@ export const FORGE_CARDS = {
         "art_url": "card_pira_080",
         "code": "PIRA-080",
         "flavourText": "I just cleaned that.",
-        "effectText": "When deployed: CLEANSE your other characters.",
+        "effectText": "When deployed: CLEANSE your other characters.\nWhen this card hits your opponent directly: PLUNDER the top card of your opponent's deck (into your hand).",
         "effects": [
             {
                 "when": "deploy",
                 "do": "cleanse",
                 "target": "allies"
+            },
+            {
+                "when": "direct",
+                "do": "plunder",
+                "from": "deck",
+                "amount": 1
             }
         ],
         "clanName": "Pirates",
@@ -20344,11 +20425,18 @@ export const FORGE_CARDS = {
         "art_url": "card_pira_082",
         "code": "PIRA-082",
         "flavourText": "He doesn't swim to you. The sea sort of leans.",
-        "effectText": "This card has LIFESTEAL.",
+        "effectText": "Once per turn, when this card attacks: STUN one enemy character.\nWhen this card KOs a character: DEBT 1.",
         "effects": [
             {
-                "when": "passive",
-                "do": "lifesteal"
+                "when": "attack",
+                "do": "stun",
+                "target": "enemy",
+                "once": true
+            },
+            {
+                "when": "ko",
+                "do": "debt",
+                "amount": 1
             }
         ],
         "clanName": "Pirates",
@@ -20514,7 +20602,7 @@ export const FORGE_CARDS = {
         "art_url": "card_pira_086",
         "code": "PIRA-086",
         "flavourText": "I've named the coconuts. That one's you.",
-        "effectText": "When this card is KO'd: Search your deck for a PIRATES Hustle and add it to your hand.",
+        "effectText": "When this card is KO'd: Search your deck for a PIRATES Hustle and add it to your hand.\nWhen this card is KO'd: DEBT 1.",
         "effects": [
             {
                 "when": "self_ko",
@@ -20523,6 +20611,11 @@ export const FORGE_CARDS = {
                 "kind": "hustle",
                 "amount": 1,
                 "choose": true
+            },
+            {
+                "when": "self_ko",
+                "do": "debt",
+                "amount": 1
             }
         ],
         "clanName": "Pirates",
@@ -20556,7 +20649,7 @@ export const FORGE_CARDS = {
         "art_url": "card_pira_087",
         "code": "PIRA-087",
         "flavourText": "Follow the light. Everyone does.",
-        "effectText": "This card has TAUNT.\nWhen this card is attacked: BLIND the attacker.",
+        "effectText": "This card has TAUNT.\nWhen this card is attacked: BLIND the attacker.\nWhen an enemy character is KO'd: PLUNDER the top card of your opponent's deck (into your hand).",
         "effects": [
             {
                 "when": "passive",
@@ -20566,6 +20659,12 @@ export const FORGE_CARDS = {
                 "when": "defend",
                 "do": "blind",
                 "target": "attacker"
+            },
+            {
+                "when": "foe_ko",
+                "do": "plunder",
+                "from": "deck",
+                "amount": 1
             }
         ],
         "clanName": "Pirates",
@@ -20599,14 +20698,16 @@ export const FORGE_CARDS = {
         "art_url": "card_pira_088",
         "code": "PIRA-088",
         "flavourText": "She got tired of pointing. Now she walks.",
-        "effectText": "Your other PIRATES characters gain +300 ATK.",
+        "effectText": "While you have 4 or more cards in hand, your other PIRATES characters gain +300 ATK.",
         "effects": [
             {
                 "when": "passive",
                 "do": "buff",
                 "target": "allies",
                 "clan": "pirates",
-                "atk": 300
+                "if": "hand_ge",
+                "atk": 300,
+                "n": 4
             }
         ],
         "clanName": "Pirates",
@@ -20640,13 +20741,19 @@ export const FORGE_CARDS = {
         "art_url": "card_pira_089",
         "code": "PIRA-089",
         "flavourText": "The sea has a mouth. You were standing on the lip.",
-        "effectText": "When deployed: Return all enemy characters in ATK position to their owners' hands.\nThis card can't be targeted by your opponent's effects.",
+        "effectText": "When deployed: Return all enemy characters in ATK position to their owners' hands.\nWhen deployed: PLUNDER a random card from your opponent's hand.\nThis card can't be targeted by your opponent's effects.",
         "effects": [
             {
                 "when": "deploy",
                 "do": "bounce",
                 "target": "enemies",
                 "only": "atk"
+            },
+            {
+                "when": "deploy",
+                "do": "plunder",
+                "from": "hand",
+                "amount": 1
             },
             {
                 "when": "passive",
@@ -20684,12 +20791,13 @@ export const FORGE_CARDS = {
         "art_url": "card_pira_090",
         "code": "PIRA-090",
         "flavourText": "And it's HEAVE. And it's HO. And it's mostly HO.",
-        "effectText": "RALLY 300.\nDraw 1 card.",
+        "effectText": "RALLY 100 for each card in your hand.\nDraw 1 card.",
         "effects": [
             {
                 "when": "deploy",
                 "do": "rally",
-                "amount": 300
+                "per": "hand",
+                "amount": 100
             },
             {
                 "when": "deploy",
@@ -20723,7 +20831,7 @@ export const FORGE_CARDS = {
         "art_url": "card_pira_091",
         "code": "PIRA-091",
         "flavourText": "\"Help. I am in a bottle factory.\"",
-        "effectText": "Search your deck for a PIRATES Ambush and add it to your hand.",
+        "effectText": "Search your deck for a PIRATES Ambush and add it to your hand.\nIf you've PLUNDERED 2 or more cards this game, PLUNDER the most recent card from your opponent's Gutter (into your hand).",
         "effects": [
             {
                 "when": "deploy",
@@ -20732,6 +20840,14 @@ export const FORGE_CARDS = {
                 "kind": "ambush",
                 "amount": 1,
                 "choose": true
+            },
+            {
+                "when": "deploy",
+                "do": "plunder",
+                "if": "plundered_ge",
+                "from": "gutter",
+                "amount": 1,
+                "n": 2
             }
         ],
         "clanName": "Pirates",
@@ -20801,7 +20917,7 @@ export const FORGE_CARDS = {
         "art_url": "card_pira_093",
         "code": "PIRA-093",
         "flavourText": "I can't see my hand in front of my... whose hand is this?",
-        "effectText": "BLIND all enemy characters.\nDraw 1 card.",
+        "effectText": "BLIND all enemy characters.\nYour opponent discards 1 card.",
         "effects": [
             {
                 "when": "deploy",
@@ -20810,7 +20926,7 @@ export const FORGE_CARDS = {
             },
             {
                 "when": "deploy",
-                "do": "draw",
+                "do": "discard",
                 "amount": 1
             }
         ],
@@ -20876,13 +20992,18 @@ export const FORGE_CARDS = {
         "art_url": "card_pira_095",
         "code": "PIRA-095",
         "flavourText": "I spy with my little eye something beginning with... oh no.",
-        "effectText": "When an enemy attacks one of your characters: FREEZE the attacker and negate the attack.",
+        "effectText": "When an enemy attacks one of your characters: FREEZE the attacker and negate the attack.\nWhen an enemy attacks one of your characters: DEBT 1.",
         "effects": [
             {
                 "when": "defend",
                 "do": "freeze",
                 "target": "attacker",
                 "negate": true
+            },
+            {
+                "when": "defend",
+                "do": "debt",
+                "amount": 1
             }
         ],
         "clanName": "Pirates",
@@ -20911,7 +21032,7 @@ export const FORGE_CARDS = {
         "art_url": "card_pira_096",
         "code": "PIRA-096",
         "flavourText": "What a catch. Throw it back.",
-        "effectText": "When an enemy attacks one of your characters: The attacker loses 600 ATK for this Brawl.\nWhen an enemy attacks one of your characters: Draw 1 card.",
+        "effectText": "When an enemy attacks one of your characters: The attacker loses 600 ATK for this Brawl.\nWhen an enemy attacks one of your characters: If your opponent has 4 or more cards in hand, your opponent discards 1 card.",
         "effects": [
             {
                 "when": "defend",
@@ -20921,8 +21042,10 @@ export const FORGE_CARDS = {
             },
             {
                 "when": "defend",
-                "do": "draw",
-                "amount": 1
+                "do": "discard",
+                "if": "foe_hand_ge",
+                "amount": 1,
+                "n": 4
             }
         ],
         "clanName": "Pirates",
@@ -20992,7 +21115,7 @@ export const FORGE_CARDS = {
         "art_url": "card_pira_098",
         "code": "PIRA-098",
         "flavourText": "They're more scared of you than you are of... no. No, they aren't.",
-        "effectText": "When an enemy attacks one of your characters: Give all enemy characters BLEED 300 and negate the attack.",
+        "effectText": "When an enemy attacks one of your characters: Give all enemy characters BLEED 300 and negate the attack.\nWhen an enemy attacks one of your characters: If your opponent's Gutter has 5 or more cards, PLUNDER the most recent card from your opponent's Gutter (into your hand).",
         "effects": [
             {
                 "when": "defend",
@@ -21000,6 +21123,14 @@ export const FORGE_CARDS = {
                 "target": "enemies",
                 "amount": 300,
                 "negate": true
+            },
+            {
+                "when": "defend",
+                "do": "plunder",
+                "if": "foe_gutter_ge",
+                "from": "gutter",
+                "amount": 1,
+                "n": 5
             }
         ],
         "clanName": "Pirates",
@@ -21569,7 +21700,7 @@ export const FORGE_CARDS = {
         "art_url": "card_wild_070",
         "code": "WILD-070",
         "flavourText": "I'm only little. Go on. Raise.",
-        "effectText": "When deployed: Draw 1 card, then discard 1 card.\nAt the end of your turn: If you have 4 or more cards in hand, PROMOTE this card.",
+        "effectText": "When deployed: Draw 1 card, then discard 1 card.\nAt the end of your turn: If you've won 2 or more coin flips or die rolls this game, PROMOTE this card.",
         "effects": [
             {
                 "when": "deploy",
@@ -21580,8 +21711,8 @@ export const FORGE_CARDS = {
             {
                 "when": "turn_end",
                 "do": "promote",
-                "if": "hand_ge",
-                "n": 4
+                "if": "luck_ge",
+                "n": 2
             }
         ],
         "clanName": "Wildcard",
@@ -21615,8 +21746,15 @@ export const FORGE_CARDS = {
         "art_url": "card_wild_071",
         "code": "WILD-071",
         "flavourText": "I smell blood. And a pair of nines.",
-        "effectText": "When this card hits your opponent directly: Your opponent discards 1 card.\nWhen this card KOs a character: PROMOTE this card.",
+        "effectText": "When this card attacks: Flip a coin. If heads, it gains +400 ATK for this Brawl.\nWhen this card hits your opponent directly: Your opponent discards 1 card.\nWhen this card KOs a character: PROMOTE this card.",
         "effects": [
+            {
+                "when": "attack",
+                "do": "buff",
+                "target": "self",
+                "luck": "coin",
+                "atk": 400
+            },
             {
                 "when": "direct",
                 "do": "discard",
@@ -21658,7 +21796,7 @@ export const FORGE_CARDS = {
         "art_url": "card_wild_072",
         "code": "WILD-072",
         "flavourText": "The house always wins. I ate the house.",
-        "effectText": "This card has PIERCE.\nWhen this card KOs a character: Your opponent discards 1 card. If you do, draw 1 card.",
+        "effectText": "This card has PIERCE.\nWhen this card KOs a character: Your opponent discards 1 card.\nWhen this card KOs a character: Draw 2 cards. DOUBLE OR NOTHING.",
         "effects": [
             {
                 "when": "passive",
@@ -21672,8 +21810,8 @@ export const FORGE_CARDS = {
             {
                 "when": "ko",
                 "do": "draw",
-                "amount": 1,
-                "if_done": true
+                "luck": "double",
+                "amount": 2
             }
         ],
         "clanName": "Wildcard",
@@ -22763,7 +22901,7 @@ export const FORGE_CARDS = {
         "art_url": "card_wild_098",
         "code": "WILD-098",
         "flavourText": "Section nine: no.",
-        "effectText": "When an enemy attacks one of your characters: SILENCE all enemy characters until the end of your next turn and negate the attack.",
+        "effectText": "When an enemy attacks one of your characters: SILENCE all enemy characters until the end of your next turn and negate the attack.\nWhen an enemy attacks one of your characters: Flip a coin. If heads, draw 1 card.",
         "effects": [
             {
                 "when": "defend",
@@ -22771,6 +22909,12 @@ export const FORGE_CARDS = {
                 "target": "enemies",
                 "until": "next_turn",
                 "negate": true
+            },
+            {
+                "when": "defend",
+                "do": "draw",
+                "luck": "coin",
+                "amount": 1
             }
         ],
         "clanName": "Wildcard",
@@ -22875,12 +23019,20 @@ export const FORGE_CARDS = {
         "art_url": "card_mili_051",
         "code": "MILI-051",
         "flavourText": "He outranks you. He ate the paperwork that says so.",
-        "effectText": "This card is RECKLESS 700.",
+        "effectText": "This card is RECKLESS 500.\nWhen this card attacks: If you control 2 or more other MILITIA characters, RALLY 200.",
         "effects": [
             {
                 "when": "passive",
                 "do": "reckless",
-                "amount": 700
+                "amount": 500
+            },
+            {
+                "when": "attack",
+                "do": "rally",
+                "if": "allies",
+                "amount": 200,
+                "n": 2,
+                "if_clan": "militia"
             }
         ],
         "clanName": "Militia",
@@ -22953,11 +23105,18 @@ export const FORGE_CARDS = {
         "art_url": "card_mili_060",
         "code": "MILI-060",
         "flavourText": "He can smell a bad idea three streets away.",
-        "effectText": "Your opponent's cards are MARKED.\nWhen this card KOs a character: PROMOTE this card.",
+        "effectText": "Your opponent's cards are MARKED.\nAt the start of your turn: The characters next to this card gain +200 ATK until the end of your turn.\nWhen this card KOs a character: PROMOTE this card.",
         "effects": [
             {
                 "when": "passive",
                 "do": "reveal"
+            },
+            {
+                "when": "turn_start",
+                "do": "buff",
+                "target": "neighbors",
+                "until": "turn",
+                "atk": 200
             },
             {
                 "when": "ko",
@@ -22995,7 +23154,7 @@ export const FORGE_CARDS = {
         "art_url": "card_mili_061",
         "code": "MILI-061",
         "flavourText": "Who's a good boy? Statistically, him.",
-        "effectText": "At the end of your turn: Destroy one of your opponent's face-down cards. If you do, draw 1 card.\nThis card has PIERCE.",
+        "effectText": "At the end of your turn: Destroy one of your opponent's face-down cards. If you do, draw 1 card.\nWhen you deploy another MILITIA character: This card gains +200 ATK permanently.",
         "effects": [
             {
                 "when": "turn_end",
@@ -23009,8 +23168,12 @@ export const FORGE_CARDS = {
                 "if_done": true
             },
             {
-                "when": "passive",
-                "do": "pierce"
+                "when": "ally_deployed",
+                "do": "buff",
+                "target": "self",
+                "until": "forever",
+                "atk": 200,
+                "when_clan": "militia"
             }
         ],
         "clanName": "Militia",
@@ -23044,13 +23207,14 @@ export const FORGE_CARDS = {
         "art_url": "card_mili_062",
         "code": "MILI-062",
         "flavourText": "It's not a toy. It's a toy with a licence.",
-        "effectText": "When your opponent deploys a character: If your opponent controls 3 or more characters, PROMOTE this card.",
+        "effectText": "When your opponent deploys a character: If you control 2 or more other MILITIA characters, PROMOTE this card.",
         "effects": [
             {
                 "when": "foe_deployed",
                 "do": "promote",
-                "if": "enemies_ge",
-                "n": 3
+                "if": "allies",
+                "n": 2,
+                "if_clan": "militia"
             }
         ],
         "clanName": "Militia",
@@ -23311,12 +23475,14 @@ export const FORGE_CARDS = {
         "art_url": "card_mili_068",
         "code": "MILI-068",
         "flavourText": "Tick. Tick. Tick.",
-        "effectText": "Every 2 turns, at the end of your turn: PROMOTE this card.",
+        "effectText": "Every 2 turns, at the end of your turn: If this card is next to another MILITIA character, PROMOTE this card.",
         "effects": [
             {
                 "when": "turn_end",
                 "do": "promote",
-                "times": 2
+                "if": "adjacent",
+                "times": 2,
+                "if_clan": "militia"
             }
         ],
         "clanName": "Militia",
@@ -23350,17 +23516,19 @@ export const FORGE_CARDS = {
         "art_url": "card_mili_069",
         "code": "MILI-069",
         "flavourText": "TICK. TICK. TICK.",
-        "effectText": "When deployed: This card gains SHIELD.\nEvery 2 turns, at the end of your turn: PROMOTE this card.",
+        "effectText": "When deployed: The characters next to this card gain SHIELD.\nEvery 2 turns, at the end of your turn: If this card is next to another MILITIA character, PROMOTE this card.",
         "effects": [
             {
                 "when": "deploy",
                 "do": "shield",
-                "target": "self"
+                "target": "neighbors"
             },
             {
                 "when": "turn_end",
                 "do": "promote",
-                "times": 2
+                "if": "adjacent",
+                "times": 2,
+                "if_clan": "militia"
             }
         ],
         "clanName": "Militia",
@@ -23529,12 +23697,19 @@ export const FORGE_CARDS = {
         "art_url": "card_mili_073",
         "code": "MILI-073",
         "flavourText": "If it moves and it shouldn't: tape.",
-        "effectText": "When deployed: BARRICADE 800.",
+        "effectText": "When deployed: BARRICADE 500.\nOnce per turn, when you deploy another MILITIA character: BARRICADE 300.",
         "effects": [
             {
                 "when": "deploy",
                 "do": "barricade",
-                "amount": 800
+                "amount": 500
+            },
+            {
+                "when": "ally_deployed",
+                "do": "barricade",
+                "amount": 300,
+                "once": true,
+                "when_clan": "militia"
             }
         ],
         "clanName": "Militia",
@@ -23568,11 +23743,20 @@ export const FORGE_CARDS = {
         "art_url": "card_mili_074",
         "code": "MILI-074",
         "flavourText": "You were about to say something. I've heard it.",
-        "effectText": "This card can NEGATE an enemy character's effect once a turn.",
+        "effectText": "While this card is next to another MILITIA character, it can NEGATE an enemy character's effect once a turn.\nAt the start of your turn: The characters next to this card gain +200 ATK until the end of your turn.",
         "effects": [
             {
                 "when": "passive",
-                "do": "negate_fx"
+                "do": "negate_fx",
+                "if": "adjacent",
+                "if_clan": "militia"
+            },
+            {
+                "when": "turn_start",
+                "do": "buff",
+                "target": "neighbors",
+                "until": "turn",
+                "atk": 200
             }
         ],
         "clanName": "Militia",
@@ -23650,7 +23834,7 @@ export const FORGE_CARDS = {
         "art_url": "card_mili_076",
         "code": "MILI-076",
         "flavourText": "Leave them alone. Try me.",
-        "effectText": "This card has TAUNT.\nWhen this card is attacked: The attacker loses 300 ATK permanently.",
+        "effectText": "This card has TAUNT.\nWhen this card is attacked: SUPPRESS the attacker for 300.",
         "effects": [
             {
                 "when": "passive",
@@ -23658,10 +23842,9 @@ export const FORGE_CARDS = {
             },
             {
                 "when": "defend",
-                "do": "buff",
+                "do": "suppress",
                 "target": "attacker",
-                "until": "forever",
-                "atk": -300
+                "amount": 300
             }
         ],
         "clanName": "Militia",
@@ -23784,7 +23967,7 @@ export const FORGE_CARDS = {
         "art_url": "card_mili_079",
         "code": "MILI-079",
         "flavourText": "I have held this gate since before it was a gate.",
-        "effectText": "Your opponent must attack this card first if it is standing.\nAt the end of your turn: BARRICADE 200.",
+        "effectText": "Your opponent must attack this card first if it is standing.\nAt the end of your turn: BARRICADE 200.\nWhen you deploy another MILITIA character: This card gains +100 DEF permanently.",
         "effects": [
             {
                 "when": "passive",
@@ -23794,6 +23977,14 @@ export const FORGE_CARDS = {
                 "when": "turn_end",
                 "do": "barricade",
                 "amount": 200
+            },
+            {
+                "when": "ally_deployed",
+                "do": "buff",
+                "target": "self",
+                "until": "forever",
+                "def": 100,
+                "when_clan": "militia"
             }
         ],
         "clanName": "Militia",
@@ -23827,12 +24018,20 @@ export const FORGE_CARDS = {
         "art_url": "card_mili_080",
         "code": "MILI-080",
         "flavourText": "Let's all calm down. Now give me the gun. Good. Now point it at them.",
-        "effectText": "When deployed: CHARM one enemy character.",
+        "effectText": "When deployed: CHARM one enemy character.\nOnce per turn, when you deploy another MILITIA character: SUPPRESS one enemy character for 200.",
         "effects": [
             {
                 "when": "deploy",
                 "do": "charm",
                 "target": "enemy"
+            },
+            {
+                "when": "ally_deployed",
+                "do": "suppress",
+                "target": "enemy",
+                "amount": 200,
+                "once": true,
+                "when_clan": "militia"
             }
         ],
         "clanName": "Militia",
@@ -23866,12 +24065,15 @@ export const FORGE_CARDS = {
         "art_url": "card_mili_081",
         "code": "MILI-081",
         "flavourText": "EVERYBODY DOWN! Thank you.",
-        "effectText": "When your opponent deploys a character: Switch that character to DEF position.",
+        "effectText": "Once per turn, when your opponent deploys a character: Your other characters gain +300 DEF until the end of your next turn.",
         "effects": [
             {
                 "when": "foe_deployed",
-                "do": "force_def",
-                "target": "deployed"
+                "do": "buff",
+                "target": "allies",
+                "until": "next_turn",
+                "def": 300,
+                "once": true
             }
         ],
         "clanName": "Militia",
@@ -24033,16 +24235,17 @@ export const FORGE_CARDS = {
         "art_url": "card_mili_085",
         "code": "MILI-085",
         "flavourText": "Torpedoes away. Mind the tram.",
-        "effectText": "This card has SHROUD.\nCOLLATERAL: When this card KOs a character, DOWN the characters next to the one it KO'd.",
+        "effectText": "This card has SHROUD.\nWhen this card attacks: SUPPRESS the enemy character across from it and the enemy characters next to it for 400.",
         "effects": [
             {
                 "when": "passive",
                 "do": "shroud"
             },
             {
-                "when": "ko",
-                "do": "down",
-                "target": "collateral"
+                "when": "attack",
+                "do": "suppress",
+                "target": "opposite_wide",
+                "amount": 400
             }
         ],
         "clanName": "Militia",
@@ -24075,12 +24278,14 @@ export const FORGE_CARDS = {
         "art_url": "card_mili_086",
         "code": "MILI-086",
         "flavourText": "Socks! She sent SOCKS!",
-        "effectText": "HEAL 700.\nDraw 1 card.",
+        "effectText": "HEAL 250 for each MILITIA character you control.\nDraw 1 card.",
         "effects": [
             {
                 "when": "deploy",
                 "do": "heal",
-                "amount": 700
+                "per": "allies",
+                "per_clan": "militia",
+                "amount": 250
             },
             {
                 "when": "deploy",
@@ -24114,17 +24319,19 @@ export const FORGE_CARDS = {
         "art_url": "card_mili_087",
         "code": "MILI-087",
         "flavourText": "Oh. There are a lot more of you than I thought.",
-        "effectText": "The equipped character gains +200 ATK.\nThe equipped character can't be targeted by your opponent's effects.",
+        "effectText": "The equipped character can't be targeted by your opponent's effects.\nThe equipped character gains +100 ATK for each MILITIA character you control.",
         "effects": [
+            {
+                "when": "passive",
+                "do": "untargetable"
+            },
             {
                 "when": "passive",
                 "do": "buff",
                 "target": "self",
-                "atk": 200
-            },
-            {
-                "when": "passive",
-                "do": "untargetable"
+                "per": "allies",
+                "per_clan": "militia",
+                "atk": 100
             }
         ],
         "clanName": "Militia",
@@ -24383,13 +24590,13 @@ export const FORGE_CARDS = {
         "art_url": "card_mili_094",
         "code": "MILI-094",
         "flavourText": "Pssssssst.",
-        "effectText": "When an enemy attacks one of your characters: The attacker loses 300 ATK for this Brawl.\nWhen an enemy attacks one of your characters: Give the attacker BLEED 200.",
+        "effectText": "When an enemy attacks one of your characters: SUPPRESS the attacker for 200.\nWhen an enemy attacks one of your characters: Give the attacker BLEED 200.",
         "effects": [
             {
                 "when": "defend",
-                "do": "buff",
+                "do": "suppress",
                 "target": "attacker",
-                "atk": -300
+                "amount": 200
             },
             {
                 "when": "defend",
@@ -24501,13 +24708,15 @@ export const FORGE_CARDS = {
         "art_url": "card_mili_097",
         "code": "MILI-097",
         "flavourText": "Sign here. No, under the crate.",
-        "effectText": "When an enemy attacks one of your characters: SHOCK the attacker for 1500.",
+        "effectText": "When an enemy attacks one of your characters: SHOCK the attacker for 500 for each MILITIA character you control.",
         "effects": [
             {
                 "when": "defend",
                 "do": "shock",
                 "target": "attacker",
-                "amount": 1500
+                "per": "allies",
+                "per_clan": "militia",
+                "amount": 500
             }
         ],
         "clanName": "Militia",
@@ -24536,13 +24745,14 @@ export const FORGE_CARDS = {
         "art_url": "card_mili_098",
         "code": "MILI-098",
         "flavourText": "Five minutes. The tea's getting cold.",
-        "effectText": "When an enemy attacks one of your characters: STUN all enemy characters in ATK position and negate the attack.",
+        "effectText": "When an enemy attacks one of your characters: SUPPRESS all enemy characters in ATK position for 400 and negate the attack.",
         "effects": [
             {
                 "when": "defend",
-                "do": "stun",
+                "do": "suppress",
                 "target": "enemies",
                 "only": "atk",
+                "amount": 400,
                 "negate": true
             }
         ],
@@ -24572,19 +24782,19 @@ export const FORGE_CARDS = {
         "art_url": "card_mili_099",
         "code": "MILI-099",
         "flavourText": "\"Step one: don't let them read this.\" Oh dear.",
-        "effectText": "When an enemy attacks one of your characters: Switch the attacker to DEF position and negate the attack. If you do, your opponent discards 1 card.",
+        "effectText": "When an enemy attacks one of your characters: SUPPRESS the attacker for 300 and negate the attack.\nWhen an enemy attacks one of your characters: Your opponent discards 1 card.",
         "effects": [
             {
                 "when": "defend",
-                "do": "force_def",
+                "do": "suppress",
                 "target": "attacker",
+                "amount": 300,
                 "negate": true
             },
             {
                 "when": "defend",
                 "do": "discard",
-                "amount": 1,
-                "if_done": true
+                "amount": 1
             }
         ],
         "clanName": "Militia",
@@ -24613,12 +24823,19 @@ export const FORGE_CARDS = {
         "art_url": "card_mili_100",
         "code": "MILI-100",
         "flavourText": "Sand: undefeated since for ever.",
-        "effectText": "When an enemy attacks one of your characters: BARRICADE 1500.",
+        "effectText": "When an enemy attacks one of your characters: BARRICADE 1000.\nWhen an enemy attacks one of your characters: Your characters gain +300 DEF until the end of this turn.",
         "effects": [
             {
                 "when": "defend",
                 "do": "barricade",
-                "amount": 1500
+                "amount": 1000
+            },
+            {
+                "when": "defend",
+                "do": "buff",
+                "target": "allies",
+                "until": "turn",
+                "def": 300
             }
         ],
         "clanName": "Militia",
@@ -24647,14 +24864,12 @@ export const FORGE_CARDS = {
         "art_url": "card_arso_057",
         "code": "ARSO-057",
         "flavourText": "Mild, hot, or call an ambulance?",
-        "effectText": "At the end of your turn: If you control 2 or more other ARSONISTS characters, PROMOTE this card.",
+        "effectText": "At the start of your turn: If an enemy character is BURNING, PROMOTE this card.",
         "effects": [
             {
-                "when": "turn_end",
+                "when": "turn_start",
                 "do": "promote",
-                "if": "allies",
-                "n": 2,
-                "if_clan": "arsonists"
+                "if": "foe_burning"
             }
         ],
         "clanName": "Arsonists",
@@ -24688,14 +24903,15 @@ export const FORGE_CARDS = {
         "art_url": "card_arso_058",
         "code": "ARSO-058",
         "flavourText": "Table for one? It's about to be a table for none.",
-        "effectText": "When you deploy another character: That character gains +200 ATK permanently.\nWhen an enemy character is KO'd: PROMOTE this card.",
+        "effectText": "When you deploy another character: If an enemy character is BURNING, that character gains +300 ATK permanently.\nWhen an enemy character is KO'd: PROMOTE this card.",
         "effects": [
             {
                 "when": "ally_deployed",
                 "do": "buff",
                 "target": "deployed",
                 "until": "forever",
-                "atk": 200,
+                "if": "foe_burning",
+                "atk": 300,
                 "when_clan": ""
             },
             {
@@ -24780,12 +24996,12 @@ export const FORGE_CARDS = {
         "art_url": "card_arso_060",
         "code": "ARSO-060",
         "flavourText": "What does this button do?",
-        "effectText": "When this card attacks: Flip a coin. If heads, PROMOTE this card.",
+        "effectText": "When this card attacks: If an enemy character is BURNING, PROMOTE this card.",
         "effects": [
             {
                 "when": "attack",
                 "do": "promote",
-                "luck": "coin"
+                "if": "foe_burning"
             }
         ],
         "clanName": "Arsonists",
@@ -24819,11 +25035,17 @@ export const FORGE_CARDS = {
         "art_url": "card_arso_061",
         "code": "ARSO-061",
         "flavourText": "I meant to do that. All of that.",
-        "effectText": "This card has FLYING.\nWhen this card hits your opponent directly: PROMOTE this card.",
+        "effectText": "This card has FLYING.\nWhen this card hits your opponent directly: Give one enemy character BURN 300.\nWhen this card hits your opponent directly: PROMOTE this card.",
         "effects": [
             {
                 "when": "passive",
                 "do": "flying"
+            },
+            {
+                "when": "direct",
+                "do": "burn",
+                "target": "enemy",
+                "amount": 300
             },
             {
                 "when": "direct",
@@ -24905,13 +25127,12 @@ export const FORGE_CARDS = {
         "art_url": "card_arso_063",
         "code": "ARSO-063",
         "flavourText": "Coal goes in. Trouble comes out.",
-        "effectText": "When you deploy another ARSONISTS character: If this card has been on the field for 2 or more of your turns, PROMOTE this card.",
+        "effectText": "When you deploy another ARSONISTS character: If an enemy character is BURNING, PROMOTE this card.",
         "effects": [
             {
                 "when": "ally_deployed",
                 "do": "promote",
-                "if": "field_turns_ge",
-                "n": 2,
+                "if": "foe_burning",
                 "when_clan": "arsonists"
             }
         ],
@@ -24946,14 +25167,15 @@ export const FORGE_CARDS = {
         "art_url": "card_arso_064",
         "code": "ARSO-064",
         "flavourText": "You're not a passenger, love. You're fuel.",
-        "effectText": "At the end of your turn: This card gains +200 ATK permanently.\nACTIVATE (once per turn, sacrifice another of your characters): PROMOTE this card.",
+        "effectText": "At the end of your turn: This card gains +100 ATK for each BURNING enemy character permanently.\nACTIVATE (once per turn, sacrifice another of your characters): PROMOTE this card.",
         "effects": [
             {
                 "when": "turn_end",
                 "do": "buff",
                 "target": "self",
                 "until": "forever",
-                "atk": 200
+                "per": "burning",
+                "atk": 100
             },
             {
                 "when": "activate",
@@ -24992,7 +25214,7 @@ export const FORGE_CARDS = {
         "art_url": "card_arso_065",
         "code": "ARSO-065",
         "flavourText": "This train stops for nobody. This train stops nowhere.",
-        "effectText": "This card has PIERCE.\nCOLLATERAL: When this card KOs a character, DOWN the characters next to the one it KO'd.",
+        "effectText": "This card has PIERCE.\nCOLLATERAL: When this card KOs a character, DOWN the characters next to the one it KO'd.\nWhen this card KOs a character: DOWN one BURNING enemy character.",
         "effects": [
             {
                 "when": "passive",
@@ -25002,6 +25224,12 @@ export const FORGE_CARDS = {
                 "when": "ko",
                 "do": "down",
                 "target": "collateral"
+            },
+            {
+                "when": "ko",
+                "do": "down",
+                "target": "enemy",
+                "only": "burning"
             }
         ],
         "clanName": "Arsonists",
@@ -25232,12 +25460,13 @@ export const FORGE_CARDS = {
         "art_url": "card_arso_070",
         "code": "ARSO-070",
         "flavourText": "So sorry for your loss. Sign here, here, and here.",
-        "effectText": "When another of your characters is KO'd: HEAL 400.",
+        "effectText": "When another of your characters is KO'd: HEAL 300 for each BURNING enemy character.",
         "effects": [
             {
                 "when": "ally_ko",
                 "do": "heal",
-                "amount": 400
+                "per": "burning",
+                "amount": 300
             }
         ],
         "clanName": "Arsonists",
@@ -25361,12 +25590,18 @@ export const FORGE_CARDS = {
         "art_url": "card_arso_073",
         "code": "ARSO-073",
         "flavourText": "Stay a while, sugar. You're already melting.",
-        "effectText": "When this card is attacked: CONFUSE the attacker.",
+        "effectText": "When this card is attacked: CONFUSE the attacker.\nAt the end of your turn: HEAL 100 for each BURNING enemy character.",
         "effects": [
             {
                 "when": "defend",
                 "do": "confuse",
                 "target": "attacker"
+            },
+            {
+                "when": "turn_end",
+                "do": "heal",
+                "per": "burning",
+                "amount": 100
             }
         ],
         "clanName": "Arsonists",
@@ -25444,14 +25679,15 @@ export const FORGE_CARDS = {
         "art_url": "card_arso_075",
         "code": "ARSO-075",
         "flavourText": "This will hurt. That's how you know it's working.",
-        "effectText": "ACTIVATE (once per turn, pay 200 Morale): Draw 1 card.",
+        "effectText": "ACTIVATE (once per turn, pay 100 Morale): If an enemy character is BURNING, draw 1 card.",
         "effects": [
             {
                 "when": "activate",
                 "do": "draw",
+                "if": "foe_burning",
                 "cost": "morale",
                 "amount": 1,
-                "cost_n": 200
+                "cost_n": 100
             }
         ],
         "clanName": "Arsonists",
@@ -25568,12 +25804,18 @@ export const FORGE_CARDS = {
         "art_url": "card_arso_078",
         "code": "ARSO-078",
         "flavourText": "Low and slow, friend. Low and slow.",
-        "effectText": "This card has BRACE 500.",
+        "effectText": "This card has BRACE 400.\nWhen this card is attacked: Give the attacker STOKE 200.",
         "effects": [
             {
                 "when": "passive",
                 "do": "brace",
-                "amount": 500
+                "amount": 400
+            },
+            {
+                "when": "defend",
+                "do": "stoke",
+                "target": "attacker",
+                "amount": 200
             }
         ],
         "clanName": "Arsonists",
@@ -25607,13 +25849,19 @@ export const FORGE_CARDS = {
         "art_url": "card_arso_079",
         "code": "ARSO-079",
         "flavourText": "I'm ninety-one, dear. I've had a lovely time.",
-        "effectText": "When this card is KO'd: SHOCK all enemy characters for 900.",
+        "effectText": "When this card is KO'd: SHOCK all enemy characters for 600.\nWhen this card is KO'd: Give all enemy characters BURN 200.",
         "effects": [
             {
                 "when": "self_ko",
                 "do": "shock",
                 "target": "enemies",
-                "amount": 900
+                "amount": 600
+            },
+            {
+                "when": "self_ko",
+                "do": "burn",
+                "target": "enemies",
+                "amount": 200
             }
         ],
         "clanName": "Arsonists",
@@ -25647,7 +25895,7 @@ export const FORGE_CARDS = {
         "art_url": "card_arso_080",
         "code": "ARSO-080",
         "flavourText": "I built you something. Stand back. Further.",
-        "effectText": "When deployed: Search your deck for an ARSONISTS Heavy and add it to your hand.",
+        "effectText": "When deployed: Search your deck for an ARSONISTS Heavy and add it to your hand.\nAt the start of your turn: If an enemy character is BURNING, gain 1 Authority this turn.",
         "effects": [
             {
                 "when": "deploy",
@@ -25656,6 +25904,12 @@ export const FORGE_CARDS = {
                 "role": "heavy",
                 "amount": 1,
                 "choose": true
+            },
+            {
+                "when": "turn_start",
+                "do": "authority",
+                "if": "foe_burning",
+                "amount": 1
             }
         ],
         "clanName": "Arsonists",
@@ -25775,8 +26029,14 @@ export const FORGE_CARDS = {
         "art_url": "card_arso_083",
         "code": "ARSO-083",
         "flavourText": "Forty dancers went in. Nobody has come out.",
-        "effectText": "When deployed: BLIND all enemy characters.",
+        "effectText": "When deployed: Give all enemy characters BURN 200.\nWhen deployed: BLIND all enemy characters.",
         "effects": [
+            {
+                "when": "deploy",
+                "do": "burn",
+                "target": "enemies",
+                "amount": 200
+            },
             {
                 "when": "deploy",
                 "do": "blind",
@@ -25814,11 +26074,17 @@ export const FORGE_CARDS = {
         "art_url": "card_arso_084",
         "code": "ARSO-084",
         "flavourText": "It takes everything. It gives it back hot.",
-        "effectText": "When deployed: Your opponent loses Morale equal to the ATK of the characters sacrificed for this card.",
+        "effectText": "When deployed: Your opponent loses Morale equal to the ATK of the characters sacrificed for this card.\nAt the end of your turn: HEAL 200 for each BURNING enemy character.",
         "effects": [
             {
                 "when": "deploy",
                 "do": "tribute_damage"
+            },
+            {
+                "when": "turn_end",
+                "do": "heal",
+                "per": "burning",
+                "amount": 200
             }
         ],
         "clanName": "Arsonists",
@@ -26057,7 +26323,7 @@ export const FORGE_CARDS = {
         "art_url": "card_arso_090",
         "code": "ARSO-090",
         "flavourText": "Tragic. Terribly tragic. How soon can you pay?",
-        "effectText": "Draw 2 cards. If you do, KO one of your characters.",
+        "effectText": "Draw 2 cards. If you do, KO one of your characters. If you do, give one enemy character BURN 300.",
         "effects": [
             {
                 "when": "deploy",
@@ -26068,6 +26334,13 @@ export const FORGE_CARDS = {
                 "when": "deploy",
                 "do": "ko",
                 "target": "ally",
+                "if_done": true
+            },
+            {
+                "when": "deploy",
+                "do": "burn",
+                "target": "enemy",
+                "amount": 300,
                 "if_done": true
             }
         ],
@@ -26097,7 +26370,7 @@ export const FORGE_CARDS = {
         "art_url": "card_arso_091",
         "code": "ARSO-091",
         "flavourText": "What files?",
-        "effectText": "Destroy up to 3 of your opponent's Hustle or Ambush cards, face-up or face-down. If you do, your opponent loses 300 Morale.",
+        "effectText": "Destroy up to 3 of your opponent's Hustle or Ambush cards, face-up or face-down. If you do, give all enemy characters BURN 200.",
         "effects": [
             {
                 "when": "deploy",
@@ -26106,8 +26379,9 @@ export const FORGE_CARDS = {
             },
             {
                 "when": "deploy",
-                "do": "damage",
-                "amount": 300,
+                "do": "burn",
+                "target": "enemies",
+                "amount": 200,
                 "if_done": true
             }
         ],
@@ -26263,13 +26537,19 @@ export const FORGE_CARDS = {
         "art_url": "card_arso_095",
         "code": "ARSO-095",
         "flavourText": "Beep.",
-        "effectText": "When an enemy attacks one of your characters: Draw 1 card and negate the attack.",
+        "effectText": "When an enemy attacks one of your characters: Draw 1 card and negate the attack.\nWhen an enemy attacks one of your characters: If an enemy character is BURNING, draw 1 card.",
         "effects": [
             {
                 "when": "defend",
                 "do": "draw",
                 "amount": 1,
                 "negate": true
+            },
+            {
+                "when": "defend",
+                "do": "draw",
+                "if": "foe_burning",
+                "amount": 1
             }
         ],
         "clanName": "Arsonists",
@@ -26298,7 +26578,7 @@ export const FORGE_CARDS = {
         "art_url": "card_arso_096",
         "code": "ARSO-096",
         "flavourText": "Make a wish. Quickly.",
-        "effectText": "When an enemy attacks one of your characters: SHOCK the attacker for 1000. If you do, SHOCK the characters next to it for 1000 (COLLATERAL).",
+        "effectText": "When an enemy attacks one of your characters: SHOCK the attacker for 1000.\nWhen an enemy attacks one of your characters: SHOCK all BURNING enemy characters for 800.",
         "effects": [
             {
                 "when": "defend",
@@ -26309,9 +26589,9 @@ export const FORGE_CARDS = {
             {
                 "when": "defend",
                 "do": "shock",
-                "target": "collateral",
-                "amount": 1000,
-                "if_done": true
+                "target": "enemies",
+                "only": "burning",
+                "amount": 800
             }
         ],
         "clanName": "Arsonists",
@@ -26423,7 +26703,7 @@ export const FORGE_CARDS = {
         "art_url": "card_arso_099",
         "code": "ARSO-099",
         "flavourText": "Everything must go. Starting with you.",
-        "effectText": "When an enemy attacks one of your characters: Return the attacker to its owner's hand. If you do, DEBT 1.",
+        "effectText": "When an enemy attacks one of your characters: Return the attacker to its owner's hand.\nWhen an enemy attacks one of your characters: Your opponent loses 200 Morale for each BURNING enemy character.",
         "effects": [
             {
                 "when": "defend",
@@ -26432,9 +26712,9 @@ export const FORGE_CARDS = {
             },
             {
                 "when": "defend",
-                "do": "debt",
-                "amount": 1,
-                "if_done": true
+                "do": "damage",
+                "per": "burning",
+                "amount": 200
             }
         ],
         "clanName": "Arsonists",
@@ -28014,24 +28294,25 @@ export const FORGE_CARDS = {
         "art_url": "card_nebu_101",
         "code": "NEBU-101",
         "flavourText": "Count them again. There is one more tonight.",
-        "effectText": "When deployed: Put the 2 most recent NEBULA characters with 4 or less Authority from your Gutter onto the field in ATK position.\nYour other NEBULA characters gain +200 ATK and +200 DEF for each other NEBULA character you control.",
+        "effectText": "When deployed: Put the most recent NEBULA character with 7 or less Authority from your Gutter onto the field in ATK position.\nWhile you control 2 or fewer other characters, your other NEBULA characters gain +500 ATK and +500 DEF.",
         "effects": [
             {
                 "when": "deploy",
                 "do": "revive",
                 "clan": "nebula",
-                "amount": 2,
-                "max_auth": 4
+                "amount": 1,
+                "max_auth": 7
             },
             {
                 "when": "passive",
                 "do": "buff",
                 "target": "allies",
                 "clan": "nebula",
-                "per": "allies",
-                "per_clan": "nebula",
-                "atk": 200,
-                "def": 200
+                "if": "allies_le",
+                "atk": 500,
+                "def": 500,
+                "n": 2,
+                "if_clan": ""
             }
         ],
         "clanName": "Nebula",
@@ -28065,7 +28346,7 @@ export const FORGE_CARDS = {
         "art_url": "card_pira_102",
         "code": "PIRA-102",
         "flavourText": "His orders are unclear. His tone is not.",
-        "effectText": "This card is immune to FREEZE.\nAt the end of your turn: If you've played 3 or more cards this turn, PROMOTE this card.",
+        "effectText": "This card is immune to FREEZE.\nWhen you play a Hustle: If you have 4 or more cards in hand, PROMOTE this card.",
         "effects": [
             {
                 "when": "passive",
@@ -28075,10 +28356,10 @@ export const FORGE_CARDS = {
                 ]
             },
             {
-                "when": "turn_end",
+                "when": "hustle_played",
                 "do": "promote",
-                "if": "played_ge",
-                "n": 3
+                "if": "hand_ge",
+                "n": 4
             }
         ],
         "clanName": "Pirates",
@@ -28155,7 +28436,7 @@ export const FORGE_CARDS = {
         "art_url": "card_pira_104",
         "code": "PIRA-104",
         "flavourText": "The sea froze over out of respect.",
-        "effectText": "Your other PIRATES characters gain +100 ATK and +300 DEF.\nAt the start of your turn: FREEZE one enemy character in DEF position.",
+        "effectText": "Your other PIRATES characters gain +100 ATK and +300 DEF.\nAt the start of your turn: FREEZE one enemy character in DEF position.\nWhen this card KOs a character: PLUNDER the top card of your opponent's deck (into your hand).",
         "effects": [
             {
                 "when": "passive",
@@ -28170,6 +28451,12 @@ export const FORGE_CARDS = {
                 "do": "freeze",
                 "target": "enemy",
                 "only": "def"
+            },
+            {
+                "when": "ko",
+                "do": "plunder",
+                "from": "deck",
+                "amount": 1
             }
         ],
         "clanName": "Pirates",
@@ -28203,7 +28490,7 @@ export const FORGE_CARDS = {
         "art_url": "card_pira_105",
         "code": "PIRA-105",
         "flavourText": "Every knot's a name. There's room for yours.",
-        "effectText": "When this card is attacked: Switch the attacker to DEF position.\nWhen your opponent deploys a character: If your opponent controls 2 or more characters, PROMOTE this card.",
+        "effectText": "When this card is attacked: Switch the attacker to DEF position.\nAt the end of your turn: If your opponent has 5 or more cards in hand, PROMOTE this card.",
         "effects": [
             {
                 "when": "defend",
@@ -28211,10 +28498,10 @@ export const FORGE_CARDS = {
                 "target": "attacker"
             },
             {
-                "when": "foe_deployed",
+                "when": "turn_end",
                 "do": "promote",
-                "if": "enemies_ge",
-                "n": 2
+                "if": "foe_hand_ge",
+                "n": 5
             }
         ],
         "clanName": "Pirates",
@@ -28247,12 +28534,18 @@ export const FORGE_CARDS = {
         "art_url": "card_pira_106",
         "code": "PIRA-106",
         "flavourText": "Caught worse. Threw back better.",
-        "effectText": "Once per turn, when your opponent deploys a character: STUN that character.\nAt the start of your turn: If an enemy character is STUNNED, PROMOTE this card.",
+        "effectText": "Once per turn, when your opponent deploys a character: STUN that character.\nOnce per turn, when your opponent deploys a character: DEBT 1.\nAt the start of your turn: If an enemy character is STUNNED, PROMOTE this card.",
         "effects": [
             {
                 "when": "foe_deployed",
                 "do": "stun",
                 "target": "deployed",
+                "once": true
+            },
+            {
+                "when": "foe_deployed",
+                "do": "debt",
+                "amount": 1,
                 "once": true
             },
             {
@@ -28291,17 +28584,20 @@ export const FORGE_CARDS = {
         "art_url": "card_pira_107",
         "code": "PIRA-107",
         "flavourText": "I've mended this harbour for sixty years. Now it's mine.",
-        "effectText": "At the start of your turn: Switch the enemy character across from this card and the enemy characters next to it to DEF position.\nOnce per turn, when your opponent deploys a character: STUN that character.",
+        "effectText": "Once per turn, when your opponent deploys a character: STUN that character.\nOnce per turn, when this card attacks: If an enemy character is STUNNED, PLUNDER a random card from your opponent's hand.",
         "effects": [
-            {
-                "when": "turn_start",
-                "do": "force_def",
-                "target": "opposite_wide"
-            },
             {
                 "when": "foe_deployed",
                 "do": "stun",
                 "target": "deployed",
+                "once": true
+            },
+            {
+                "when": "attack",
+                "do": "plunder",
+                "if": "foe_st_stun",
+                "from": "hand",
+                "amount": 1,
                 "once": true
             }
         ],
@@ -28336,7 +28632,7 @@ export const FORGE_CARDS = {
         "art_url": "card_pira_108",
         "code": "PIRA-108",
         "flavourText": "Full speed ahead! ...Somebody tilt the bottle.",
-        "effectText": "This card can't be attacked while you control another character that can be.\nAt the end of your turn: If you've PLUNDERED 1 or more card this game, PROMOTE this card.",
+        "effectText": "This card can't be attacked while you control another character that can be.\nAt the end of your turn: If you've PLUNDERED a card this game, PROMOTE this card.",
         "effects": [
             {
                 "when": "passive",
@@ -28474,11 +28770,17 @@ export const FORGE_CARDS = {
         "art_url": "card_pira_111",
         "code": "PIRA-111",
         "flavourText": "Just a barrel. Nothing to see. Move along.",
-        "effectText": "This card has SHROUD.\nWhen this card attacks: PROMOTE this card.",
+        "effectText": "This card has SHROUD.\nWhen this card attacks: PLUNDER the most recent card from your opponent's Gutter (into your hand).\nWhen this card attacks: PROMOTE this card.",
         "effects": [
             {
                 "when": "passive",
                 "do": "shroud"
+            },
+            {
+                "when": "attack",
+                "do": "plunder",
+                "from": "gutter",
+                "amount": 1
             },
             {
                 "when": "attack",
@@ -28515,13 +28817,19 @@ export const FORGE_CARDS = {
         "art_url": "card_pira_112",
         "code": "PIRA-112",
         "flavourText": "Contents under pressure.",
-        "effectText": "When this card is Downed: SHOCK the character that Downed it for 800.\nWhen this card KOs a character: PROMOTE this card.",
+        "effectText": "When this card is Downed: SHOCK the character that Downed it for 800.\nWhen this card KOs a character: PLUNDER the top card of your opponent's deck (into your hand).\nWhen this card KOs a character: PROMOTE this card.",
         "effects": [
             {
                 "when": "self_downed",
                 "do": "shock",
                 "target": "attacker",
                 "amount": 800
+            },
+            {
+                "when": "ko",
+                "do": "plunder",
+                "from": "deck",
+                "amount": 1
             },
             {
                 "when": "ko",
@@ -28558,12 +28866,14 @@ export const FORGE_CARDS = {
         "art_url": "card_pira_113",
         "code": "PIRA-113",
         "flavourText": "Roll out!",
-        "effectText": "When this card attacks: Switch all enemy characters to DEF position.\nThis card has BRACE 500.",
+        "effectText": "Once per turn, when this card attacks: PLUNDER the top card of your opponent's deck (into your hand).\nThis card has BRACE 500.",
         "effects": [
             {
                 "when": "attack",
-                "do": "force_def",
-                "target": "enemies"
+                "do": "plunder",
+                "from": "deck",
+                "amount": 1,
+                "once": true
             },
             {
                 "when": "passive",
@@ -28776,7 +29086,7 @@ export const FORGE_CARDS = {
         "art_url": "card_pira_118",
         "code": "PIRA-118",
         "flavourText": "Third time lucky. Second time was the wall.",
-        "effectText": "This card has INFILTRATE.\nThis card is RECKLESS 500.",
+        "effectText": "This card has INFILTRATE.\nThis card is RECKLESS 300.\nWhen this card hits your opponent directly: DEBT 1.",
         "effects": [
             {
                 "when": "passive",
@@ -28785,7 +29095,12 @@ export const FORGE_CARDS = {
             {
                 "when": "passive",
                 "do": "reckless",
-                "amount": 500
+                "amount": 300
+            },
+            {
+                "when": "direct",
+                "do": "debt",
+                "amount": 1
             }
         ],
         "clanName": "Pirates",
@@ -28860,13 +29175,15 @@ export const FORGE_CARDS = {
         "art_url": "card_pira_120",
         "code": "PIRA-120",
         "flavourText": "The needle hums. I sing along.",
-        "effectText": "At the start of your turn: Draw 1 card, then discard 1 card.",
+        "effectText": "ACTIVATE (once per turn, discard 2 cards): PLUNDER the top 2 cards of your opponent's deck (into your hand).",
         "effects": [
             {
-                "when": "turn_start",
-                "do": "loot",
-                "amount": 1,
-                "discard_n": 1
+                "when": "activate",
+                "do": "plunder",
+                "cost": "discard",
+                "from": "deck",
+                "amount": 2,
+                "cost_n": 2
             }
         ],
         "clanName": "Pirates",
@@ -28900,7 +29217,7 @@ export const FORGE_CARDS = {
         "art_url": "card_pira_121",
         "code": "PIRA-121",
         "flavourText": "Forty years in vinegar. Never felt fresher.",
-        "effectText": "This card is immune to POISON, BURN, BLEED and CORRODE.\nAt the end of your turn: CLEANSE the characters next to this card.",
+        "effectText": "This card is immune to POISON, BURN, BLEED and CORRODE.\nAt the end of your turn: CLEANSE the characters next to this card.\nWhen this card is KO'd: DEBT 1.",
         "effects": [
             {
                 "when": "passive",
@@ -28916,6 +29233,11 @@ export const FORGE_CARDS = {
                 "when": "turn_end",
                 "do": "cleanse",
                 "target": "neighbors"
+            },
+            {
+                "when": "self_ko",
+                "do": "debt",
+                "amount": 1
             }
         ],
         "clanName": "Pirates",
@@ -28948,12 +29270,18 @@ export const FORGE_CARDS = {
         "art_url": "card_pira_122",
         "code": "PIRA-122",
         "flavourText": "This won't hurt them a bit.",
-        "effectText": "At the start of your turn: DRAIN 200.",
+        "effectText": "At the start of your turn: HEAL 200.\nWhen an enemy character is KO'd: PLUNDER the most recent card from your opponent's Gutter (into your hand).",
         "effects": [
             {
                 "when": "turn_start",
-                "do": "drain",
+                "do": "heal",
                 "amount": 200
+            },
+            {
+                "when": "foe_ko",
+                "do": "plunder",
+                "from": "gutter",
+                "amount": 1
             }
         ],
         "clanName": "Pirates",
@@ -28987,7 +29315,7 @@ export const FORGE_CARDS = {
         "art_url": "card_pira_123",
         "code": "PIRA-123",
         "flavourText": "Mind the step. The step minds you.",
-        "effectText": "When this card is attacked: The attacker loses 300 ATK until the end of your next turn.",
+        "effectText": "When this card is attacked: The attacker loses 300 ATK until the end of your next turn.\nWhen this card is Downed: DEBT 1.",
         "effects": [
             {
                 "when": "defend",
@@ -28995,6 +29323,11 @@ export const FORGE_CARDS = {
                 "target": "attacker",
                 "until": "next_turn",
                 "atk": -300
+            },
+            {
+                "when": "self_downed",
+                "do": "debt",
+                "amount": 1
             }
         ],
         "clanName": "Pirates",
@@ -29027,7 +29360,7 @@ export const FORGE_CARDS = {
         "art_url": "card_pira_124",
         "code": "PIRA-124",
         "flavourText": "You're not on the list. You're barely on the menu.",
-        "effectText": "When this card is attacked: Give the attacker POISON 200.\nWhen this card is KO'd: Give all enemy characters POISON 200.",
+        "effectText": "When this card is attacked: Give the attacker POISON 200.\nOnce per turn, when this card attacks: If an enemy character is POISONED, TAX 1.",
         "effects": [
             {
                 "when": "defend",
@@ -29036,10 +29369,11 @@ export const FORGE_CARDS = {
                 "amount": 200
             },
             {
-                "when": "self_ko",
-                "do": "poison",
-                "target": "enemies",
-                "amount": 200
+                "when": "attack",
+                "do": "tax",
+                "if": "foe_st_poison",
+                "amount": 1,
+                "once": true
             }
         ],
         "clanName": "Pirates",
@@ -29072,16 +29406,19 @@ export const FORGE_CARDS = {
         "art_url": "card_pira_125",
         "code": "PIRA-125",
         "flavourText": "Stairs are for passengers.",
-        "effectText": "This card has FLYING.\nWhen this card hits your opponent directly: Draw 1 card.",
+        "effectText": "This card has FLYING.\nWhen this card attacks: It gains +100 ATK for each card in your hand (up to 6) for this Brawl.",
         "effects": [
             {
                 "when": "passive",
                 "do": "flying"
             },
             {
-                "when": "direct",
-                "do": "draw",
-                "amount": 1
+                "when": "attack",
+                "do": "buff",
+                "target": "self",
+                "per": "hand",
+                "atk": 100,
+                "per_max": 6
             }
         ],
         "clanName": "Pirates",
@@ -29115,7 +29452,7 @@ export const FORGE_CARDS = {
         "art_url": "card_pira_126",
         "code": "PIRA-126",
         "flavourText": "Follow the light, my dears. Follow the light.",
-        "effectText": "At the end of your opponent's turn: If your opponent controls 4 or more characters, return one enemy character in DEF position to its owner's hand.",
+        "effectText": "At the end of your opponent's turn: If your opponent controls 4 or more characters, return one enemy character in DEF position to its owner's hand.\nAt the end of your turn: If your opponent has 5 or more cards in hand, PLUNDER a random card from your opponent's hand.",
         "effects": [
             {
                 "when": "foe_turn_end",
@@ -29124,6 +29461,14 @@ export const FORGE_CARDS = {
                 "if": "enemies_ge",
                 "only": "def",
                 "n": 4
+            },
+            {
+                "when": "turn_end",
+                "do": "plunder",
+                "if": "foe_hand_ge",
+                "from": "hand",
+                "amount": 1,
+                "n": 5
             }
         ],
         "clanName": "Pirates",
@@ -29157,12 +29502,17 @@ export const FORGE_CARDS = {
         "art_url": "card_pira_127",
         "code": "PIRA-127",
         "flavourText": "If the coastguard asks, it's lemonade.",
-        "effectText": "When this card hits your opponent directly: Gain 2 Authority this turn.",
+        "effectText": "When this card hits your opponent directly: Gain 2 Authority this turn.\nWhen this card hits your opponent directly: TAX 1.",
         "effects": [
             {
                 "when": "direct",
                 "do": "authority",
                 "amount": 2
+            },
+            {
+                "when": "direct",
+                "do": "tax",
+                "amount": 1
             }
         ],
         "clanName": "Pirates",
@@ -29196,7 +29546,7 @@ export const FORGE_CARDS = {
         "art_url": "card_pira_128",
         "code": "PIRA-128",
         "flavourText": "I married the sea. It was not a happy marriage.",
-        "effectText": "Once per turn, when this card KOs a character: Put one Downed enemy character on top of its owner's deck.",
+        "effectText": "Once per turn, when this card KOs a character: Put one Downed enemy character on top of its owner's deck.\nWhen this card KOs a character: PLUNDER the top card of your opponent's deck (into your hand).",
         "effects": [
             {
                 "when": "ko",
@@ -29204,6 +29554,12 @@ export const FORGE_CARDS = {
                 "target": "enemy",
                 "only": "downed",
                 "once": true
+            },
+            {
+                "when": "ko",
+                "do": "plunder",
+                "from": "deck",
+                "amount": 1
             }
         ],
         "clanName": "Pirates",
@@ -29326,13 +29682,16 @@ export const FORGE_CARDS = {
         "art_url": "card_pira_131",
         "code": "PIRA-131",
         "flavourText": "Finders keepers. Drowners weepers.",
-        "effectText": "ACTIVATE (once per turn, this card can't attack this turn): Draw 1 card.",
+        "effectText": "At the start of your turn: If your opponent's Gutter has 4 or more cards, PLUNDER a card of your choice from your opponent's Gutter (into your hand).",
         "effects": [
             {
-                "when": "activate",
-                "do": "draw",
-                "cost": "exhaust",
-                "amount": 1
+                "when": "turn_start",
+                "do": "plunder",
+                "if": "foe_gutter_ge",
+                "from": "gutter",
+                "amount": 1,
+                "n": 4,
+                "choose": true
             }
         ],
         "clanName": "Pirates",
@@ -29499,7 +29858,7 @@ export const FORGE_CARDS = {
         "art_url": "card_pira_135",
         "code": "PIRA-135",
         "flavourText": "She was here before the wreck. The wreck was a gift.",
-        "effectText": "Once per turn, when your opponent deploys a character: SHOCK that character for 1000.\nThis card is immune to SHOCK, FREEZE and STUN.",
+        "effectText": "Once per turn, when your opponent deploys a character: SHOCK that character for 1000.\nOnce per turn, when an enemy character is KO'd: PLUNDER a random card from your opponent's hand.",
         "effects": [
             {
                 "when": "foe_deployed",
@@ -29509,13 +29868,11 @@ export const FORGE_CARDS = {
                 "once": true
             },
             {
-                "when": "passive",
-                "do": "immune",
-                "statuses": [
-                    "shock",
-                    "freeze",
-                    "stun"
-                ]
+                "when": "foe_ko",
+                "do": "plunder",
+                "from": "hand",
+                "amount": 1,
+                "once": true
             }
         ],
         "clanName": "Pirates",
@@ -29549,13 +29906,20 @@ export const FORGE_CARDS = {
         "art_url": "card_pira_136",
         "code": "PIRA-136",
         "flavourText": "He doesn't get up for just anybody.",
-        "effectText": "When deployed: FREEZE all enemy characters in ATK position.",
+        "effectText": "When deployed: FREEZE all enemy characters in ATK position.\nAt the start of your turn: If an enemy character is FROZEN, PLUNDER the top card of your opponent's deck (into your hand).",
         "effects": [
             {
                 "when": "deploy",
                 "do": "freeze",
                 "target": "enemies",
                 "only": "atk"
+            },
+            {
+                "when": "turn_start",
+                "do": "plunder",
+                "if": "foe_st_freeze",
+                "from": "deck",
+                "amount": 1
             }
         ],
         "clanName": "Pirates",
@@ -29589,7 +29953,7 @@ export const FORGE_CARDS = {
         "art_url": "card_pira_137",
         "code": "PIRA-137",
         "flavourText": "All those in favour of a new captain?",
-        "effectText": "CONFUSE all enemy characters.\nSwitch all enemy characters to ATK position.",
+        "effectText": "CONFUSE all enemy characters.\nCHARM one enemy character.",
         "effects": [
             {
                 "when": "deploy",
@@ -29598,8 +29962,8 @@ export const FORGE_CARDS = {
             },
             {
                 "when": "deploy",
-                "do": "force_atk",
-                "target": "enemies"
+                "do": "charm",
+                "target": "enemy"
             }
         ],
         "clanName": "Pirates",
@@ -29628,7 +29992,7 @@ export const FORGE_CARDS = {
         "art_url": "card_pira_138",
         "code": "PIRA-138",
         "flavourText": "Medicinal. Very, very medicinal.",
-        "effectText": "Your characters gain +200 ATK until the end of your turn.\nHEAL 300.",
+        "effectText": "Your characters gain +200 ATK until the end of your turn.\nHEAL 100 for each card in your hand (up to 5).",
         "effects": [
             {
                 "when": "deploy",
@@ -29640,7 +30004,9 @@ export const FORGE_CARDS = {
             {
                 "when": "deploy",
                 "do": "heal",
-                "amount": 300
+                "per": "hand",
+                "amount": 100,
+                "per_max": 5
             }
         ],
         "clanName": "Pirates",
@@ -29669,13 +30035,19 @@ export const FORGE_CARDS = {
         "art_url": "card_pira_139",
         "code": "PIRA-139",
         "flavourText": "It comes in twice a day. It leaves with somebody.",
-        "effectText": "At the start of your turn: Return one Downed enemy character to its owner's hand.",
+        "effectText": "At the start of your turn: Return one Downed enemy character to its owner's hand. If you do, DEBT 1.",
         "effects": [
             {
                 "when": "turn_start",
                 "do": "bounce",
                 "target": "enemy",
                 "only": "downed"
+            },
+            {
+                "when": "turn_start",
+                "do": "debt",
+                "amount": 1,
+                "if_done": true
             }
         ],
         "clanName": "Pirates",
@@ -29742,17 +30114,18 @@ export const FORGE_CARDS = {
         "art_url": "card_pira_141",
         "code": "PIRA-141",
         "flavourText": "Knock knock.",
-        "effectText": "The equipped character gains +400 ATK.\nWhen played: Destroy one of your opponent's Hustle or Ambush cards, face-up or face-down.",
+        "effectText": "The equipped character gains +300 ATK.\nWhen played: PLUNDER the top card of your opponent's deck (into your hand).",
         "effects": [
             {
                 "when": "passive",
                 "do": "buff",
                 "target": "self",
-                "atk": 400
+                "atk": 300
             },
             {
                 "when": "deploy",
-                "do": "wreck",
+                "do": "plunder",
+                "from": "deck",
                 "amount": 1
             }
         ],
@@ -29783,7 +30156,7 @@ export const FORGE_CARDS = {
         "art_url": "card_pira_142",
         "code": "PIRA-142",
         "flavourText": "Swim. Go on.",
-        "effectText": "Attach this to an enemy character.\nThe equipped character loses 500 ATK and 500 DEF.",
+        "effectText": "Attach this to an enemy character.\nThe equipped character loses 500 ATK and 500 DEF.\nWhen played: TAX 1.",
         "effects": [
             {
                 "when": "passive",
@@ -29791,6 +30164,11 @@ export const FORGE_CARDS = {
                 "target": "self",
                 "atk": -500,
                 "def": -500
+            },
+            {
+                "when": "deploy",
+                "do": "tax",
+                "amount": 1
             }
         ],
         "clanName": "Pirates",
@@ -29820,7 +30198,7 @@ export const FORGE_CARDS = {
         "art_url": "card_pira_143",
         "code": "PIRA-143",
         "flavourText": "You'll love the underside. Very scenic.",
-        "effectText": "SHOCK one enemy character for 1500.\nGive all enemy characters BLEED 200.",
+        "effectText": "SHOCK one enemy character for 1500.\nIf an enemy character is Downed, PLUNDER a random card from your opponent's hand.",
         "effects": [
             {
                 "when": "deploy",
@@ -29830,9 +30208,10 @@ export const FORGE_CARDS = {
             },
             {
                 "when": "deploy",
-                "do": "bleed",
-                "target": "enemies",
-                "amount": 200
+                "do": "plunder",
+                "if": "foe_downed",
+                "from": "hand",
+                "amount": 1
             }
         ],
         "clanName": "Pirates",
@@ -29860,7 +30239,7 @@ export const FORGE_CARDS = {
         "art_url": "card_pira_144",
         "code": "PIRA-144",
         "flavourText": "Sleep when you're sunk.",
-        "effectText": "Your Downed PIRATES characters stand back up. If you do, draw 1 card.",
+        "effectText": "Your Downed PIRATES characters stand back up.\nRALLY 100 for each card in your hand.",
         "effects": [
             {
                 "when": "deploy",
@@ -29870,9 +30249,9 @@ export const FORGE_CARDS = {
             },
             {
                 "when": "deploy",
-                "do": "draw",
-                "amount": 1,
-                "if_done": true
+                "do": "rally",
+                "per": "hand",
+                "amount": 100
             }
         ],
         "clanName": "Pirates",
@@ -29941,18 +30320,20 @@ export const FORGE_CARDS = {
         "art_url": "card_pira_146",
         "code": "PIRA-146",
         "flavourText": "It does that.",
-        "effectText": "When an enemy attacks one of your characters: SHOCK the attacker for 700.\nWhen an enemy attacks one of your characters: Your opponent loses 300 Morale.",
+        "effectText": "When an enemy attacks one of your characters: SHOCK the attacker for 200 for each card in your hand (up to 6).\nWhen an enemy attacks one of your characters: Your opponent loses 200 Morale.",
         "effects": [
             {
                 "when": "defend",
                 "do": "shock",
                 "target": "attacker",
-                "amount": 700
+                "per": "hand",
+                "amount": 200,
+                "per_max": 6
             },
             {
                 "when": "defend",
                 "do": "damage",
-                "amount": 300
+                "amount": 200
             }
         ],
         "clanName": "Pirates",
@@ -30017,18 +30398,20 @@ export const FORGE_CARDS = {
         "art_url": "card_pira_148",
         "code": "PIRA-148",
         "flavourText": "Mind your knees.",
-        "effectText": "When an enemy attacks one of your characters: The attacker loses 400 ATK for this Brawl.\nWhen an enemy attacks one of your characters: BARRICADE 400.",
+        "effectText": "When an enemy attacks one of your characters: The attacker loses 100 ATK for each card in your hand (up to 6) for this Brawl.\nWhen an enemy attacks one of your characters: BARRICADE 300.",
         "effects": [
             {
                 "when": "defend",
                 "do": "buff",
                 "target": "attacker",
-                "atk": -400
+                "per": "hand",
+                "atk": -100,
+                "per_max": 6
             },
             {
                 "when": "defend",
                 "do": "barricade",
-                "amount": 400
+                "amount": 300
             }
         ],
         "clanName": "Pirates",
@@ -30057,7 +30440,7 @@ export const FORGE_CARDS = {
         "art_url": "card_pira_149",
         "code": "PIRA-149",
         "flavourText": "Wax. In the ears. Why does nobody bring wax?",
-        "effectText": "When an enemy attacks one of your characters: CONFUSE the attacker.\nWhen an enemy attacks one of your characters: Draw 2 cards.",
+        "effectText": "When an enemy attacks one of your characters: CONFUSE the attacker.\nWhen an enemy attacks one of your characters: PLUNDER a random card from your opponent's hand.",
         "effects": [
             {
                 "when": "defend",
@@ -30066,8 +30449,9 @@ export const FORGE_CARDS = {
             },
             {
                 "when": "defend",
-                "do": "draw",
-                "amount": 2
+                "do": "plunder",
+                "from": "hand",
+                "amount": 1
             }
         ],
         "clanName": "Pirates",
@@ -30269,7 +30653,7 @@ export const FORGE_CARDS = {
         "art_url": "card_wild_105",
         "code": "WILD-105",
         "flavourText": "Tighter, please. I've somewhere to be.",
-        "effectText": "This card is immune to FREEZE, STUN, SUPPRESS and SILENCE.\nWhen this card is attacked: PROMOTE this card.",
+        "effectText": "This card is immune to FREEZE, STUN, SUPPRESS and SILENCE.\nAt the end of your turn: Roll a die. On a 5 or more, PROMOTE this card.",
         "effects": [
             {
                 "when": "passive",
@@ -30282,8 +30666,10 @@ export const FORGE_CARDS = {
                 ]
             },
             {
-                "when": "defend",
-                "do": "promote"
+                "when": "turn_end",
+                "do": "promote",
+                "luck": "die",
+                "luck_on": 5
             }
         ],
         "clanName": "Wildcard",
@@ -30317,12 +30703,19 @@ export const FORGE_CARDS = {
         "art_url": "card_wild_106",
         "code": "WILD-106",
         "flavourText": "That was your best lock? I'd like to see the manager.",
-        "effectText": "At the end of your opponent's turn: CLEANSE your other characters.\nWhen this card KOs a character: PROMOTE this card.",
+        "effectText": "At the end of your opponent's turn: CLEANSE your other characters.\nOnce per turn, when this card is Downed: Flip a coin. If heads, it stands back up.\nWhen this card KOs a character: PROMOTE this card.",
         "effects": [
             {
                 "when": "foe_turn_end",
                 "do": "cleanse",
                 "target": "allies"
+            },
+            {
+                "when": "self_downed",
+                "do": "stand",
+                "target": "self",
+                "luck": "coin",
+                "once": true
             },
             {
                 "when": "ko",
@@ -30408,7 +30801,7 @@ export const FORGE_CARDS = {
         "art_url": "card_wild_108",
         "code": "WILD-108",
         "flavourText": "It was never the magician.",
-        "effectText": "This card can't be attacked while you control another character that can be.\nAt the end of your turn: If you've played 1 or more Hustle this turn, PROMOTE this card.",
+        "effectText": "This card can't be attacked while you control another character that can be.\nAt the end of your turn: If you've played a Hustle this turn, PROMOTE this card.",
         "effects": [
             {
                 "when": "passive",
@@ -30452,7 +30845,7 @@ export const FORGE_CARDS = {
         "art_url": "card_wild_109",
         "code": "WILD-109",
         "flavourText": "For my next trick, I'll need your wallet.",
-        "effectText": "When deployed: Search your deck for a WILDCARD Hustle and add it to your hand.\nWhen you play a Hustle: PROMOTE this card.",
+        "effectText": "When deployed: Search your deck for a WILDCARD Hustle and add it to your hand.\nWhen you play a Hustle: PROMOTE this card.\nWhen you play a Hustle: Flip a coin. If heads, HEAL 200.",
         "effects": [
             {
                 "when": "deploy",
@@ -30465,6 +30858,12 @@ export const FORGE_CARDS = {
             {
                 "when": "hustle_played",
                 "do": "promote"
+            },
+            {
+                "when": "hustle_played",
+                "do": "heal",
+                "luck": "coin",
+                "amount": 200
             }
         ],
         "clanName": "Wildcard",
@@ -30723,8 +31122,12 @@ export const FORGE_CARDS = {
         "art_url": "card_wild_115",
         "code": "WILD-115",
         "flavourText": "The horse is not decoration.",
-        "effectText": "At the start of your turn: Switch one enemy character to ATK position.\nWhen this card KOs a character: PROMOTE this card.",
+        "effectText": "This card has LOADED DICE.\nAt the start of your turn: Switch one enemy character to ATK position.\nWhen this card KOs a character: PROMOTE this card.",
         "effects": [
+            {
+                "when": "passive",
+                "do": "loaded"
+            },
             {
                 "when": "turn_start",
                 "do": "force_atk",
@@ -31423,7 +31826,7 @@ export const FORGE_CARDS = {
         "art_url": "card_wild_131",
         "code": "WILD-131",
         "flavourText": "I don't gamble, darling. I buy the table.",
-        "effectText": "Your cards cost 1 less Authority.\nOnce per turn, when you play a Hustle: HEAL 200.",
+        "effectText": "Your cards cost 1 less Authority.\nOnce per turn, when you play a Hustle: HEAL 200. DOUBLE OR NOTHING.",
         "effects": [
             {
                 "when": "passive",
@@ -31433,6 +31836,7 @@ export const FORGE_CARDS = {
             {
                 "when": "hustle_played",
                 "do": "heal",
+                "luck": "double",
                 "amount": 200,
                 "once": true
             }
@@ -31778,7 +32182,7 @@ export const FORGE_CARDS = {
         "art_url": "card_wild_139",
         "code": "WILD-139",
         "flavourText": "Read them. Then run.",
-        "effectText": "Your WILDCARD characters gain +600 ATK until the end of your turn.\nIf you control 4 or more WILDCARD characters, draw 2 cards.",
+        "effectText": "Your WILDCARD characters gain +600 ATK until the end of your turn.\nIf you've won 4 or more coin flips or die rolls this game, draw 2 cards.",
         "effects": [
             {
                 "when": "deploy",
@@ -31791,10 +32195,9 @@ export const FORGE_CARDS = {
             {
                 "when": "deploy",
                 "do": "draw",
-                "if": "allies",
+                "if": "luck_ge",
                 "amount": 2,
-                "n": 4,
-                "if_clan": "wildcard"
+                "n": 4
             }
         ],
         "clanName": "Wildcard",
@@ -32262,12 +32665,13 @@ export const FORGE_CARDS = {
         "art_url": "card_nebu_102",
         "code": "NEBU-102",
         "flavourText": "Beep? Beep. Beep!",
-        "effectText": "When you play a Hustle: HEAL 200.\nWhen you deploy another character: PROMOTE this card.",
+        "effectText": "Once per turn, when you play a Hustle: Switch one enemy character to DEF position.\nWhen you deploy another character: PROMOTE this card.",
         "effects": [
             {
                 "when": "hustle_played",
-                "do": "heal",
-                "amount": 200
+                "do": "force_def",
+                "target": "enemy",
+                "once": true
             },
             {
                 "when": "ally_deployed",
@@ -32306,15 +32710,16 @@ export const FORGE_CARDS = {
         "art_url": "card_nebu_103",
         "code": "NEBU-103",
         "flavourText": "Beep. (It learned that one from the riot police.)",
-        "effectText": "This card has FLYING.\nWhen an enemy character is KO'd: PROMOTE this card.",
+        "effectText": "This card has FLYING.\nWhen this card attacks a character in DEF position: PROMOTE this card.",
         "effects": [
             {
                 "when": "passive",
                 "do": "flying"
             },
             {
-                "when": "foe_ko",
-                "do": "promote"
+                "when": "attack",
+                "do": "promote",
+                "if": "vs_def"
             }
         ],
         "clanName": "Nebula",
@@ -32348,12 +32753,18 @@ export const FORGE_CARDS = {
         "art_url": "card_nebu_104",
         "code": "NEBU-104",
         "flavourText": "BEEP.",
-        "effectText": "At the start of your turn: SHOCK all enemy characters for 400.\nThis card has FLYING.",
+        "effectText": "When this card attacks: Switch one enemy character to DEF position.\nAt the start of your turn: SHOCK all enemy characters in DEF position for 400.\nThis card has FLYING.",
         "effects": [
+            {
+                "when": "attack",
+                "do": "force_def",
+                "target": "enemy"
+            },
             {
                 "when": "turn_start",
                 "do": "shock",
                 "target": "enemies",
+                "only": "def",
                 "amount": 400
             },
             {
@@ -32443,7 +32854,7 @@ export const FORGE_CARDS = {
         "art_url": "card_nebu_106",
         "code": "NEBU-106",
         "flavourText": "It took nine rounds and a lorry. Tardi was still smiling.",
-        "effectText": "Once per turn, when this card is Downed: It stands back up.\nWhen this card is Downed: HEAL 300.\nAfter this card is attacked 2 times: PROMOTE this card.",
+        "effectText": "Once per turn, when this card is Downed: It stands back up.\nWhen this card is attacked: Switch the attacker to DEF position.\nAfter this card is attacked 2 times: PROMOTE this card.",
         "effects": [
             {
                 "when": "self_downed",
@@ -32452,9 +32863,9 @@ export const FORGE_CARDS = {
                 "once": true
             },
             {
-                "when": "self_downed",
-                "do": "heal",
-                "amount": 300
+                "when": "defend",
+                "do": "force_def",
+                "target": "attacker"
             },
             {
                 "when": "defend",
@@ -32493,11 +32904,18 @@ export const FORGE_CARDS = {
         "art_url": "card_nebu_107",
         "code": "NEBU-107",
         "flavourText": "After the last star goes out, something will yawn and stretch.",
-        "effectText": "This card is UNDEAD.\nThis card has BRACE 300.",
+        "effectText": "When this card is Downed: Put the character that Downed it in STASIS.\nOnce per turn, when this card is Downed: It stands back up.\nThis card has BRACE 300.",
         "effects": [
             {
-                "when": "passive",
-                "do": "undead"
+                "when": "self_downed",
+                "do": "stasis",
+                "target": "attacker"
+            },
+            {
+                "when": "self_downed",
+                "do": "stand",
+                "target": "self",
+                "once": true
             },
             {
                 "when": "passive",
@@ -32536,18 +32954,20 @@ export const FORGE_CARDS = {
         "art_url": "card_nebu_108",
         "code": "NEBU-108",
         "flavourText": "Sixty years up there. Who's been minding my flat?",
-        "effectText": "When deployed: Send the top 2 cards of your deck to your Gutter.\nAt the end of your turn: If your Gutter has 4 or more cards, PROMOTE this card.",
+        "effectText": "At the start of your turn: If you control no other characters, HEAL 200.\nAt the start of your turn: If you control 1 or fewer other characters, PROMOTE this card.",
         "effects": [
             {
-                "when": "deploy",
-                "do": "mill_self",
-                "amount": 2
+                "when": "turn_start",
+                "do": "heal",
+                "if": "alone",
+                "amount": 200
             },
             {
-                "when": "turn_end",
+                "when": "turn_start",
                 "do": "promote",
-                "if": "gutter_ge",
-                "n": 4
+                "if": "allies_le",
+                "n": 1,
+                "if_clan": ""
             }
         ],
         "clanName": "Nebula",
@@ -32581,12 +33001,20 @@ export const FORGE_CARDS = {
         "art_url": "card_nebu_109",
         "code": "NEBU-109",
         "flavourText": "In orbit there is no night shift. Only shift.",
-        "effectText": "At the start of your turn: REWIND one enemy character.\nWhen this card KOs a character: PROMOTE this card.",
+        "effectText": "At the start of your turn: REWIND one enemy character.\nWhile you control no other characters, this card gains +500 ATK and +500 DEF.\nWhen this card KOs a character: PROMOTE this card.",
         "effects": [
             {
                 "when": "turn_start",
                 "do": "rewind",
                 "target": "enemy"
+            },
+            {
+                "when": "passive",
+                "do": "buff",
+                "target": "self",
+                "if": "alone",
+                "atk": 500,
+                "def": 500
             },
             {
                 "when": "ko",
@@ -32666,18 +33094,17 @@ export const FORGE_CARDS = {
         "art_url": "card_nebu_111",
         "code": "NEBU-111",
         "flavourText": "Take me to your leader. I shall be needing his chair.",
-        "effectText": "When your opponent plays a Hustle: SHOCK one enemy character for 400.\nAt the end of your turn: If your Authority is 2 or more, PROMOTE this card.",
+        "effectText": "When your opponent plays a Hustle: Switch one enemy character to DEF position.\nAt the end of your turn: If your opponent controls 2 or more characters, PROMOTE this card.",
         "effects": [
             {
                 "when": "foe_hustle",
-                "do": "shock",
-                "target": "enemy",
-                "amount": 400
+                "do": "force_def",
+                "target": "enemy"
             },
             {
                 "when": "turn_end",
                 "do": "promote",
-                "if": "authority_ge",
+                "if": "enemies_ge",
                 "n": 2
             }
         ],
@@ -32757,8 +33184,13 @@ export const FORGE_CARDS = {
         "art_url": "card_nebu_113",
         "code": "NEBU-113",
         "flavourText": "Your planet is adorable. I'll take it. Gift-wrap it.",
-        "effectText": "Once per turn, when this card KOs a character: CHARM one enemy character.\nThis card has FLYING.",
+        "effectText": "When this card attacks: Switch one enemy character to DEF position.\nOnce per turn, when this card KOs a character: CHARM one enemy character.\nThis card has FLYING.",
         "effects": [
+            {
+                "when": "attack",
+                "do": "force_def",
+                "target": "enemy"
+            },
             {
                 "when": "ko",
                 "do": "charm",
@@ -32844,22 +33276,22 @@ export const FORGE_CARDS = {
         "art_url": "card_nebu_115",
         "code": "NEBU-115",
         "flavourText": "Don't worry. She only bites strangers.",
-        "effectText": "At the end of your turn: The characters next to this card gain +100 ATK and +100 DEF permanently.\nWhen an enemy character is KO'd: If you control 3 or more other characters, PROMOTE this card.",
+        "effectText": "At the end of your turn: If you control 2 or fewer other characters, one of your other characters gains +200 ATK and +200 DEF permanently.\nWhen an enemy character is KO'd: PROMOTE this card.",
         "effects": [
             {
                 "when": "turn_end",
                 "do": "buff",
-                "target": "neighbors",
+                "target": "ally",
                 "until": "forever",
-                "atk": 100,
-                "def": 100
+                "if": "allies_le",
+                "atk": 200,
+                "def": 200,
+                "n": 2,
+                "if_clan": ""
             },
             {
                 "when": "foe_ko",
-                "do": "promote",
-                "if": "allies",
-                "n": 3,
-                "if_clan": ""
+                "do": "promote"
             }
         ],
         "clanName": "Nebula",
@@ -32893,7 +33325,7 @@ export const FORGE_CARDS = {
         "art_url": "card_nebu_116",
         "code": "NEBU-116",
         "flavourText": "The desert was only waiting to be asked.",
-        "effectText": "At the end of your turn: Your other NEBULA characters gain +200 ATK and +200 DEF permanently.",
+        "effectText": "At the end of your turn: If you control 3 or fewer other characters, your other NEBULA characters gain +300 ATK and +300 DEF permanently.",
         "effects": [
             {
                 "when": "turn_end",
@@ -32901,8 +33333,11 @@ export const FORGE_CARDS = {
                 "target": "allies",
                 "until": "forever",
                 "clan": "nebula",
-                "atk": 200,
-                "def": 200
+                "if": "allies_le",
+                "atk": 300,
+                "def": 300,
+                "n": 3,
+                "if_clan": ""
             }
         ],
         "clanName": "Nebula",
@@ -32936,12 +33371,13 @@ export const FORGE_CARDS = {
         "art_url": "card_nebu_117",
         "code": "NEBU-117",
         "flavourText": "We interrupt this fight.",
-        "effectText": "When your opponent plays a Hustle: CONFUSE one enemy character.\nWhen your opponent plays a Hustle: Your opponent loses 200 Morale.",
+        "effectText": "Once per turn, when your opponent plays a Hustle: Put one enemy character in STASIS.\nWhen your opponent plays a Hustle: Your opponent loses 200 Morale.",
         "effects": [
             {
                 "when": "foe_hustle",
-                "do": "confuse",
-                "target": "enemy"
+                "do": "stasis",
+                "target": "enemy",
+                "once": true
             },
             {
                 "when": "foe_hustle",
@@ -32980,13 +33416,19 @@ export const FORGE_CARDS = {
         "art_url": "card_nebu_118",
         "code": "NEBU-118",
         "flavourText": "Last dance. For you, I mean.",
-        "effectText": "Once per turn, when you play a Hustle: STUN one enemy character.",
+        "effectText": "Once per turn, when you play a Hustle: STUN one enemy character.\nWhen this card attacks: If an enemy character has a status, your opponent loses 300 Morale.",
         "effects": [
             {
                 "when": "hustle_played",
                 "do": "stun",
                 "target": "enemy",
                 "once": true
+            },
+            {
+                "when": "attack",
+                "do": "damage",
+                "if": "foe_statused",
+                "amount": 300
             }
         ],
         "clanName": "Nebula",
@@ -33020,7 +33462,7 @@ export const FORGE_CARDS = {
         "art_url": "card_nebu_119",
         "code": "NEBU-119",
         "flavourText": "Please. Mister Gloop is my father. Also my left arm.",
-        "effectText": "When this card is attacked: Give the attacker CORRODE 200.\nWhen this card is Downed: HEAL 200.",
+        "effectText": "When this card is attacked: Give the attacker CORRODE 200.\nWhen this card is attacked: Switch the attacker to DEF position.",
         "effects": [
             {
                 "when": "defend",
@@ -33029,9 +33471,9 @@ export const FORGE_CARDS = {
                 "amount": 200
             },
             {
-                "when": "self_downed",
-                "do": "heal",
-                "amount": 200
+                "when": "defend",
+                "do": "force_def",
+                "target": "attacker"
             }
         ],
         "clanName": "Nebula",
@@ -33064,7 +33506,7 @@ export const FORGE_CARDS = {
         "art_url": "card_nebu_120",
         "code": "NEBU-120",
         "flavourText": "She went first, so nobody would have to be afraid.",
-        "effectText": "When this card is KO'd: Draw 1 card.\nWhen this card is KO'd: Your other characters gain +300 ATK until the end of the next turn.",
+        "effectText": "When this card is KO'd: Draw 1 card.\nWhen this card is KO'd: Put one enemy character in STASIS.",
         "effects": [
             {
                 "when": "self_ko",
@@ -33073,10 +33515,8 @@ export const FORGE_CARDS = {
             },
             {
                 "when": "self_ko",
-                "do": "buff",
-                "target": "allies",
-                "until": "next_turn",
-                "atk": 300
+                "do": "stasis",
+                "target": "enemy"
             }
         ],
         "clanName": "Nebula",
@@ -33110,13 +33550,14 @@ export const FORGE_CARDS = {
         "art_url": "card_nebu_121",
         "code": "NEBU-121",
         "flavourText": "It's not a hole. It's a shortcut.",
-        "effectText": "When this card attacks: SHOCK one enemy character for 600.\nWhen this card Downs a character: Gain 1 Authority this turn.",
+        "effectText": "When this card attacks: SHOCK one enemy character in DEF position for 900.\nWhen this card Downs a character: Gain 1 Authority this turn.",
         "effects": [
             {
                 "when": "attack",
                 "do": "shock",
                 "target": "enemy",
-                "amount": 600
+                "only": "def",
+                "amount": 900
             },
             {
                 "when": "down",
@@ -33155,12 +33596,18 @@ export const FORGE_CARDS = {
         "art_url": "card_nebu_122",
         "code": "NEBU-122",
         "flavourText": "I aimed at the past. It's just arriving now.",
-        "effectText": "When this card attacks a leader: Your opponent loses 500 Morale.",
+        "effectText": "Once per turn, when this card attacks: Switch one enemy character to DEF position.\nWhen this card attacks a leader: Your opponent loses 400 Morale.",
         "effects": [
+            {
+                "when": "attack",
+                "do": "force_def",
+                "target": "enemy",
+                "once": true
+            },
             {
                 "when": "attack_leader",
                 "do": "damage",
-                "amount": 500
+                "amount": 400
             }
         ],
         "clanName": "Nebula",
@@ -33194,14 +33641,17 @@ export const FORGE_CARDS = {
         "art_url": "card_nebu_123",
         "code": "NEBU-123",
         "flavourText": "Signed for in the wrong century. Sorry about that.",
-        "effectText": "At the end of your turn: If this card has been on the field for 2 or more of your turns, draw 1 card.",
+        "effectText": "At the end of your turn: If you control 2 or fewer other characters and this card has been on the field for 2 or more of your turns, draw 1 card.",
         "effects": [
             {
                 "when": "turn_end",
                 "do": "draw",
-                "if": "field_turns_ge",
+                "if": "allies_le",
+                "if2": "field_turns_ge",
                 "amount": 1,
-                "n": 2
+                "n": 2,
+                "n2": 2,
+                "if_clan": ""
             }
         ],
         "clanName": "Nebula",
@@ -33235,17 +33685,19 @@ export const FORGE_CARDS = {
         "art_url": "card_nebu_124",
         "code": "NEBU-124",
         "flavourText": "Just one biscuit, love. There won't be enough of you left for two.",
-        "effectText": "When this card KOs a character: EXILE the 2 newest cards in your opponent's Gutter.\nWhen this card KOs a character: Your opponent loses 300 Morale.",
+        "effectText": "When this card attacks a character in DEF position: This card gains +400 ATK for this Brawl.\nWhen this card KOs a character: EXILE the 2 newest cards in your opponent's Gutter.",
         "effects": [
+            {
+                "when": "attack",
+                "do": "buff",
+                "target": "self",
+                "if": "vs_def",
+                "atk": 400
+            },
             {
                 "when": "ko",
                 "do": "exile_gutter",
                 "amount": 2
-            },
-            {
-                "when": "ko",
-                "do": "damage",
-                "amount": 300
             }
         ],
         "clanName": "Nebula",
@@ -33279,12 +33731,17 @@ export const FORGE_CARDS = {
         "art_url": "card_nebu_125",
         "code": "NEBU-125",
         "flavourText": "You're under arrest for what you're about to do.",
-        "effectText": "At the start of your turn: REWIND all enemy characters.\nOnce per turn, when your opponent plays a Hustle: Draw 1 card.",
+        "effectText": "At the start of your turn: REWIND all enemy characters.\nWhen this card is attacked: Switch the attacker to DEF position.\nOnce per turn, when your opponent plays a Hustle: Draw 1 card.",
         "effects": [
             {
                 "when": "turn_start",
                 "do": "rewind",
                 "target": "enemies"
+            },
+            {
+                "when": "defend",
+                "do": "force_def",
+                "target": "attacker"
             },
             {
                 "when": "foe_hustle",
@@ -33324,7 +33781,7 @@ export const FORGE_CARDS = {
         "art_url": "card_nebu_126",
         "code": "NEBU-126",
         "flavourText": "Do look up. Don't touch.",
-        "effectText": "This card has FLYING.\nWhen this card is attacked: STUN the attacker.",
+        "effectText": "This card has FLYING.\nOnce per turn, when this card is attacked: Put the attacker in STASIS.",
         "effects": [
             {
                 "when": "passive",
@@ -33332,8 +33789,9 @@ export const FORGE_CARDS = {
             },
             {
                 "when": "defend",
-                "do": "stun",
-                "target": "attacker"
+                "do": "stasis",
+                "target": "attacker",
+                "once": true
             }
         ],
         "clanName": "Nebula",
@@ -33411,19 +33869,22 @@ export const FORGE_CARDS = {
         "art_url": "card_nebu_128",
         "code": "NEBU-128",
         "flavourText": "I'm not hiding. I'm crew. Ask anyone. No, don't.",
-        "effectText": "This card can't be attacked while you control another character that can be.\nWhen you deploy another character: This card gains +200 ATK until the end of your turn.",
+        "effectText": "This card can't be attacked while you control another character that can be.\nAt the start of your turn: If you control 2 or fewer other characters, the characters next to this card gain +200 ATK and +200 DEF until the end of your turn.",
         "effects": [
             {
                 "when": "passive",
                 "do": "elusive"
             },
             {
-                "when": "ally_deployed",
+                "when": "turn_start",
                 "do": "buff",
-                "target": "self",
+                "target": "neighbors",
                 "until": "turn",
+                "if": "allies_le",
                 "atk": 200,
-                "when_clan": ""
+                "def": 200,
+                "n": 2,
+                "if_clan": ""
             }
         ],
         "clanName": "Nebula",
@@ -33503,7 +33964,7 @@ export const FORGE_CARDS = {
         "art_url": "card_nebu_130",
         "code": "NEBU-130",
         "flavourText": "Shall I take your coat, sir? And the arm in it?",
-        "effectText": "When another of your characters is attacked: The attacked character gains +400 DEF until the end of this turn.",
+        "effectText": "When another of your characters is attacked: The attacked character gains +400 DEF until the end of this turn.\nOnce per turn, when another of your characters is attacked: Switch the attacker to DEF position.",
         "effects": [
             {
                 "when": "ally_attacked",
@@ -33511,6 +33972,12 @@ export const FORGE_CARDS = {
                 "target": "attacked",
                 "until": "turn",
                 "def": 400
+            },
+            {
+                "when": "ally_attacked",
+                "do": "force_def",
+                "target": "attacker",
+                "once": true
             }
         ],
         "clanName": "Nebula",
@@ -33544,18 +34011,18 @@ export const FORGE_CARDS = {
         "art_url": "card_nebu_131",
         "code": "NEBU-131",
         "flavourText": "Brakes? In space? Oh, honey.",
-        "effectText": "When deployed: SHOCK one enemy character for 1000.\nThis card is RECKLESS 300.",
+        "effectText": "When deployed: SHOCK one enemy character in DEF position for 1200.\nThis card has PIERCE.",
         "effects": [
             {
                 "when": "deploy",
                 "do": "shock",
                 "target": "enemy",
-                "amount": 1000
+                "only": "def",
+                "amount": 1200
             },
             {
                 "when": "passive",
-                "do": "reckless",
-                "amount": 300
+                "do": "pierce"
             }
         ],
         "clanName": "Nebula",
@@ -33635,8 +34102,15 @@ export const FORGE_CARDS = {
         "art_url": "card_nebu_133",
         "code": "NEBU-133",
         "flavourText": "It started with the moon. Then it found the city had a smell.",
-        "effectText": "At the start of your turn: EXILE the newest card in your opponent's Gutter. If you do, this card gains +200 ATK permanently.",
+        "effectText": "When this card attacks a character in DEF position: This card gains +600 ATK for this Brawl.\nAt the start of your turn: EXILE the newest card in your opponent's Gutter. If you do, this card gains +200 ATK permanently.",
         "effects": [
+            {
+                "when": "attack",
+                "do": "buff",
+                "target": "self",
+                "if": "vs_def",
+                "atk": 600
+            },
             {
                 "when": "turn_start",
                 "do": "exile_gutter",
@@ -33725,16 +34199,20 @@ export const FORGE_CARDS = {
         "art_url": "card_nebu_135",
         "code": "NEBU-135",
         "flavourText": "Everything comes to him in the end. Mostly cars.",
-        "effectText": "At the start of your turn: Switch all enemy characters to ATK position.\nThis card has TAUNT.",
+        "effectText": "At the start of your turn: Switch the enemy character across from this card and the enemy characters next to it to DEF position.\nThis card has TAUNT.\nThis card has PIERCE.",
         "effects": [
             {
                 "when": "turn_start",
-                "do": "force_atk",
-                "target": "enemies"
+                "do": "force_def",
+                "target": "opposite_wide"
             },
             {
                 "when": "passive",
                 "do": "taunt"
+            },
+            {
+                "when": "passive",
+                "do": "pierce"
             }
         ],
         "clanName": "Nebula",
@@ -33815,7 +34293,7 @@ export const FORGE_CARDS = {
         "art_url": "card_nebu_137",
         "code": "NEBU-137",
         "flavourText": "One small step for me. One long drop for you.",
-        "effectText": "One of your Downed characters stands back up.\nOne of your characters gains +400 ATK until the end of your turn.",
+        "effectText": "One of your Downed characters stands back up.\nIf you control 3 or fewer characters, one of your characters gains +600 ATK until the end of your turn.",
         "effects": [
             {
                 "when": "deploy",
@@ -33827,7 +34305,10 @@ export const FORGE_CARDS = {
                 "do": "buff",
                 "target": "ally",
                 "until": "turn",
-                "atk": 400
+                "if": "allies_le",
+                "atk": 600,
+                "n": 3,
+                "if_clan": ""
             }
         ],
         "clanName": "Nebula",
@@ -33856,20 +34337,17 @@ export const FORGE_CARDS = {
         "art_url": "card_nebu_138",
         "code": "NEBU-138",
         "flavourText": "Once every ten thousand years. Bring sunglasses.",
-        "effectText": "Your opponent loses 300 Morale for each NEBULA character you control.\nHEAL 300 for each NEBULA character you control.",
+        "effectText": "Switch all enemy characters to DEF position.\nYour opponent loses 300 Morale for each enemy character.",
         "effects": [
             {
                 "when": "deploy",
-                "do": "damage",
-                "per": "allies",
-                "per_clan": "nebula",
-                "amount": 300
+                "do": "force_def",
+                "target": "enemies"
             },
             {
                 "when": "deploy",
-                "do": "heal",
-                "per": "allies",
-                "per_clan": "nebula",
+                "do": "damage",
+                "per": "enemies",
                 "amount": 300
             }
         ],
@@ -33899,12 +34377,12 @@ export const FORGE_CARDS = {
         "art_url": "card_nebu_139",
         "code": "NEBU-139",
         "flavourText": "Have we done this bit?",
-        "effectText": "REWIND all enemy characters.\nReturn a NEBULA Hustle of your choice from your Gutter to your hand.",
+        "effectText": "Return one enemy character to its owner's hand.\nReturn a NEBULA Hustle of your choice from your Gutter to your hand.",
         "effects": [
             {
                 "when": "deploy",
-                "do": "rewind",
-                "target": "enemies"
+                "do": "bounce",
+                "target": "enemy"
             },
             {
                 "when": "deploy",
@@ -33983,13 +34461,14 @@ export const FORGE_CARDS = {
         "art_url": "card_nebu_141",
         "code": "NEBU-141",
         "flavourText": "What goes up was poorly bolted.",
-        "effectText": "At the end of your opponent's turn: SHOCK one enemy character for 700.",
+        "effectText": "At the end of your opponent's turn: SHOCK one enemy character in DEF position for 900.",
         "effects": [
             {
                 "when": "foe_turn_end",
                 "do": "shock",
                 "target": "enemy",
-                "amount": 700
+                "only": "def",
+                "amount": 900
             }
         ],
         "clanName": "Nebula",
@@ -34054,7 +34533,7 @@ export const FORGE_CARDS = {
         "art_url": "card_nebu_143",
         "code": "NEBU-143",
         "flavourText": "Left is up. Right is also up. Practise somewhere soft.",
-        "effectText": "The equipped character has FLYING.\nThe equipped character gains +200 ATK.",
+        "effectText": "The equipped character has FLYING.\nWhile you control 2 or fewer characters, the equipped character gains +400 ATK.",
         "effects": [
             {
                 "when": "passive",
@@ -34064,7 +34543,10 @@ export const FORGE_CARDS = {
                 "when": "passive",
                 "do": "buff",
                 "target": "self",
-                "atk": 200
+                "if": "allies_le",
+                "atk": 400,
+                "n": 2,
+                "if_clan": ""
             }
         ],
         "clanName": "Nebula",
@@ -34175,7 +34657,7 @@ export const FORGE_CARDS = {
         "art_url": "card_nebu_146",
         "code": "NEBU-146",
         "flavourText": "Don't panic. Panic uses twice as much.",
-        "effectText": "When an enemy attacks one of your characters: The attacker loses 500 ATK for this Brawl.\nWhen an enemy attacks one of your characters: Send the top 2 cards of your opponent's deck to their Gutter.",
+        "effectText": "When an enemy attacks one of your characters: The attacker loses 500 ATK for this Brawl. If you do, switch the characters next to it to DEF position (COLLATERAL).",
         "effects": [
             {
                 "when": "defend",
@@ -34185,8 +34667,9 @@ export const FORGE_CARDS = {
             },
             {
                 "when": "defend",
-                "do": "mill",
-                "amount": 2
+                "do": "force_def",
+                "target": "collateral",
+                "if_done": true
             }
         ],
         "clanName": "Nebula",
@@ -34294,17 +34777,20 @@ export const FORGE_CARDS = {
         "art_url": "card_nebu_149",
         "code": "NEBU-149",
         "flavourText": "Don't tell anyone what you wished for. They'll find out.",
-        "effectText": "When an enemy attacks one of your characters: HEAL 200.\nWhen an enemy attacks one of your characters: PROMOTE one of your Strivers.",
+        "effectText": "When an enemy attacks one of your characters: PROMOTE one of your Strivers.\nWhen an enemy attacks one of your characters: If you control 2 or fewer characters, HEAL 400.",
         "effects": [
-            {
-                "when": "defend",
-                "do": "heal",
-                "amount": 200
-            },
             {
                 "when": "defend",
                 "do": "promote_ally",
                 "target": "ally"
+            },
+            {
+                "when": "defend",
+                "do": "heal",
+                "if": "allies_le",
+                "amount": 400,
+                "n": 2,
+                "if_clan": ""
             }
         ],
         "clanName": "Nebula",
@@ -34333,7 +34819,7 @@ export const FORGE_CARDS = {
         "art_url": "card_nebu_150",
         "code": "NEBU-150",
         "flavourText": "He warned himself. He never listens.",
-        "effectText": "When an enemy attacks one of your characters: CONFUSE the attacker and negate the attack.\nWhen an enemy attacks one of your characters: REWIND all enemy characters.",
+        "effectText": "When an enemy attacks one of your characters: CONFUSE the attacker and negate the attack.\nWhen an enemy attacks one of your characters: Switch all enemy characters to DEF position.",
         "effects": [
             {
                 "when": "defend",
@@ -34343,7 +34829,7 @@ export const FORGE_CARDS = {
             },
             {
                 "when": "defend",
-                "do": "rewind",
+                "do": "force_def",
                 "target": "enemies"
             }
         ],
@@ -34642,7 +35128,7 @@ export const FORGE_CARDS = {
         "art_url": "card_unde_109",
         "code": "UNDE-109",
         "flavourText": "It's nothing. I bruise easily. And I shed.",
-        "effectText": "When this card is attacked: It gains +300 ATK for this Brawl.\nAt the start of your turn: If your Morale is lower than your opponent's, PROMOTE this card.",
+        "effectText": "When this card is attacked: It gains +300 ATK for this Brawl.\nWhen another of your characters is KO'd: PROMOTE this card.",
         "effects": [
             {
                 "when": "defend",
@@ -34651,9 +35137,8 @@ export const FORGE_CARDS = {
                 "atk": 300
             },
             {
-                "when": "turn_start",
-                "do": "promote",
-                "if": "morale_behind"
+                "when": "ally_ko",
+                "do": "promote"
             }
         ],
         "clanName": "Underworld",
@@ -34732,7 +35217,7 @@ export const FORGE_CARDS = {
         "art_url": "card_unde_111",
         "code": "UNDE-111",
         "flavourText": "He used to be so quiet. Now the dogs in nine districts answer.",
-        "effectText": "Once per turn, when this card KOs a character: This card may attack again this turn.\nWhen this card KOs a character: Give all enemy characters BLEED 200.",
+        "effectText": "Once per turn, when this card KOs a character: This card may attack again this turn.\nWhen this card KOs a character: DRAIN 200.",
         "effects": [
             {
                 "when": "ko",
@@ -34741,8 +35226,7 @@ export const FORGE_CARDS = {
             },
             {
                 "when": "ko",
-                "do": "bleed",
-                "target": "enemies",
+                "do": "drain",
                 "amount": 200
             }
         ],
@@ -34822,12 +35306,11 @@ export const FORGE_CARDS = {
         "art_url": "card_unde_113",
         "code": "UNDE-113",
         "flavourText": "You put a price on my cat. Let us discuss yours.",
-        "effectText": "When this card is attacked: DEBT 1.\nWhen this card KOs a character: PROMOTE this card.",
+        "effectText": "This card is UNDEAD.\nWhen this card KOs a character: PROMOTE this card.",
         "effects": [
             {
-                "when": "defend",
-                "do": "debt",
-                "amount": 1
+                "when": "passive",
+                "do": "undead"
             },
             {
                 "when": "ko",
@@ -34865,7 +35348,7 @@ export const FORGE_CARDS = {
         "art_url": "card_unde_114",
         "code": "UNDE-114",
         "flavourText": "Four thousand years of silence. Listen to it end.",
-        "effectText": "When your opponent deploys a character: Give that character POISON 300.\nAt the end of your opponent's turn: Your opponent loses 200 Morale for each POISONED enemy character.",
+        "effectText": "When your opponent deploys a character: Give that character POISON 300.\nThis card is UNDEAD.",
         "effects": [
             {
                 "when": "foe_deployed",
@@ -34874,10 +35357,8 @@ export const FORGE_CARDS = {
                 "amount": 300
             },
             {
-                "when": "foe_turn_end",
-                "do": "damage",
-                "per": "st_poison",
-                "amount": 200
+                "when": "passive",
+                "do": "undead"
             }
         ],
         "clanName": "Underworld",
@@ -35006,7 +35487,7 @@ export const FORGE_CARDS = {
         "art_url": "card_unde_117",
         "code": "UNDE-117",
         "flavourText": "Somewhere underneath there is an arm. Let's not think about that.",
-        "effectText": "When deployed: DOWN all enemy characters in DEF position.\nThis card can't be Downed as long as you control another character.",
+        "effectText": "When deployed: DOWN all enemy characters in DEF position.\nThis card gains +100 ATK for each UNDERWORLD card in your Gutter (up to 6).",
         "effects": [
             {
                 "when": "deploy",
@@ -35016,7 +35497,12 @@ export const FORGE_CARDS = {
             },
             {
                 "when": "passive",
-                "do": "no_down"
+                "do": "buff",
+                "target": "self",
+                "per": "gutter",
+                "per_clan": "underworld",
+                "atk": 100,
+                "per_max": 6
             }
         ],
         "clanName": "Underworld",
@@ -35050,11 +35536,16 @@ export const FORGE_CARDS = {
         "art_url": "card_unde_118",
         "code": "UNDE-118",
         "flavourText": "You'll catch your death. I did.",
-        "effectText": "This card can't be targeted by your opponent's effects.\nAt the end of your turn: HEAL 100.",
+        "effectText": "This card can't be targeted by your opponent's effects.\nAt the start of your turn: Send the top card of your deck to your Gutter.\nAt the end of your turn: HEAL 100.",
         "effects": [
             {
                 "when": "passive",
                 "do": "untargetable"
+            },
+            {
+                "when": "turn_start",
+                "do": "mill_self",
+                "amount": 1
             },
             {
                 "when": "turn_end",
@@ -35093,15 +35584,16 @@ export const FORGE_CARDS = {
         "art_url": "card_unde_119",
         "code": "UNDE-119",
         "flavourText": "It was over there a moment ago. It was facing the wall.",
-        "effectText": "At the end of your opponent's turn: If this card is in DEF position and this card has been on the field for 2 or more of your turns, DOWN the enemy character across from this card.",
+        "effectText": "At the end of your opponent's turn: If this card is in DEF position and your Gutter has 4 or more cards, DOWN the enemy character across from this card.",
         "effects": [
             {
                 "when": "foe_turn_end",
                 "do": "down",
                 "target": "opposite",
                 "if": "self_def",
-                "if2": "field_turns_ge",
-                "n2": 2
+                "if2": "gutter_ge",
+                "n2": 4,
+                "if2_clan": ""
             }
         ],
         "clanName": "Underworld",
@@ -35135,7 +35627,7 @@ export const FORGE_CARDS = {
         "art_url": "card_unde_120",
         "code": "UNDE-120",
         "flavourText": "This one's you, sugar. Don't squirm.",
-        "effectText": "At the start of your turn: Set the ATK of one enemy character to 500 until the end of your opponent's next turn.",
+        "effectText": "At the start of your turn: Set the ATK of one enemy character to 500 until the end of your opponent's next turn.\nWhen this card is KO'd: Deploy a Skeleton token in ATK position.",
         "effects": [
             {
                 "when": "turn_start",
@@ -35143,6 +35635,12 @@ export const FORGE_CARDS = {
                 "target": "enemy",
                 "until": "next_turn",
                 "atk": 500
+            },
+            {
+                "when": "self_ko",
+                "do": "token",
+                "token": "card_unde_002",
+                "amount": 1
             }
         ],
         "clanName": "Underworld",
@@ -35217,16 +35715,21 @@ export const FORGE_CARDS = {
         "art_url": "card_unde_122",
         "code": "UNDE-122",
         "flavourText": "Wide. Wider. There's a good boy.",
-        "effectText": "This card has FLYING.\nWhen this card KOs a character: Gain 2 Authority this turn.",
+        "effectText": "This card has FLYING.\nWhen an enemy character is KO'd: Gain 1 Authority this turn.\nWhen another of your characters is KO'd: Gain 1 Authority this turn.",
         "effects": [
             {
                 "when": "passive",
                 "do": "flying"
             },
             {
-                "when": "ko",
+                "when": "foe_ko",
                 "do": "authority",
-                "amount": 2
+                "amount": 1
+            },
+            {
+                "when": "ally_ko",
+                "do": "authority",
+                "amount": 1
             }
         ],
         "clanName": "Underworld",
@@ -35307,12 +35810,18 @@ export const FORGE_CARDS = {
         "art_url": "card_unde_124",
         "code": "UNDE-124",
         "flavourText": "Shhh. It's past your bedtime. It's past everybody's.",
-        "effectText": "At the end of your turn: STUN the enemy character across from this card.",
+        "effectText": "At the end of your turn: STUN the enemy character across from this card.\nAt the end of your opponent's turn: DRAIN 100 for each STUNNED enemy character.",
         "effects": [
             {
                 "when": "turn_end",
                 "do": "stun",
                 "target": "opposite"
+            },
+            {
+                "when": "foe_turn_end",
+                "do": "drain",
+                "per": "st_stun",
+                "amount": 100
             }
         ],
         "clanName": "Underworld",
@@ -35389,13 +35898,18 @@ export const FORGE_CARDS = {
         "art_url": "card_unde_126",
         "code": "UNDE-126",
         "flavourText": "Forty years. Never had a complaint.",
-        "effectText": "When this card attacks: KO one Downed enemy character.",
+        "effectText": "When this card attacks: KO one Downed enemy character.\nWhen an enemy character is KO'd: Send the top card of your deck to your Gutter.",
         "effects": [
             {
                 "when": "attack",
                 "do": "ko",
                 "target": "enemy",
                 "only": "downed"
+            },
+            {
+                "when": "foe_ko",
+                "do": "mill_self",
+                "amount": 1
             }
         ],
         "clanName": "Underworld",
@@ -35648,14 +36162,14 @@ export const FORGE_CARDS = {
         "art_url": "card_unde_132",
         "code": "UNDE-132",
         "flavourText": "Small print? There's no small print. It's all small print.",
-        "effectText": "ACTIVATE (once per turn, pay 800 Morale): Draw 2 cards.",
+        "effectText": "ACTIVATE (once per turn, EXILE 3 cards from your Gutter): Draw 2 cards.",
         "effects": [
             {
                 "when": "activate",
                 "do": "draw",
-                "cost": "morale",
+                "cost": "exile_gutter",
                 "amount": 2,
-                "cost_n": 800
+                "cost_n": 3
             }
         ],
         "clanName": "Underworld",
@@ -35778,7 +36292,7 @@ export const FORGE_CARDS = {
         "art_url": "card_unde_135",
         "code": "UNDE-135",
         "flavourText": "It's only coats. Coats don't breathe out.",
-        "effectText": "Once per turn, when your opponent deploys a character: If this card is in DEF position, DOWN that character.",
+        "effectText": "Once per turn, when your opponent deploys a character: If this card is in DEF position, DOWN that character.\nWhen this card is KO'd: Deploy a Skeleton token in ATK position.",
         "effects": [
             {
                 "when": "foe_deployed",
@@ -35786,6 +36300,12 @@ export const FORGE_CARDS = {
                 "target": "deployed",
                 "if": "self_def",
                 "once": true
+            },
+            {
+                "when": "self_ko",
+                "do": "token",
+                "token": "card_unde_002",
+                "amount": 1
             }
         ],
         "clanName": "Underworld",
@@ -35819,15 +36339,16 @@ export const FORGE_CARDS = {
         "art_url": "card_unde_136",
         "code": "UNDE-136",
         "flavourText": "It asks who. It always knows.",
-        "effectText": "This card has FLYING.\nYour opponent's cards are MARKED.\nWhen this card attacks a leader: Your opponent discards 1 card.",
+        "effectText": "This card has FLYING.\nWhen deployed: Send the top 2 cards of your deck to your Gutter.\nWhen this card attacks a leader: Your opponent discards 1 card.",
         "effects": [
             {
                 "when": "passive",
                 "do": "flying"
             },
             {
-                "when": "passive",
-                "do": "reveal"
+                "when": "deploy",
+                "do": "mill_self",
+                "amount": 2
             },
             {
                 "when": "attack_leader",
@@ -36271,7 +36792,7 @@ export const FORGE_CARDS = {
         "art_url": "card_unde_147",
         "code": "UNDE-147",
         "flavourText": "The more you wriggle, the hungrier she gets.",
-        "effectText": "When an enemy attacks one of your characters: FREEZE the attacker.\nWhen an enemy attacks one of your characters: Give the attacker POISON 200.",
+        "effectText": "When an enemy attacks one of your characters: FREEZE the attacker.\nWhen an enemy attacks one of your characters: Send the top 2 cards of your deck to your Gutter.",
         "effects": [
             {
                 "when": "defend",
@@ -36280,9 +36801,8 @@ export const FORGE_CARDS = {
             },
             {
                 "when": "defend",
-                "do": "poison",
-                "target": "attacker",
-                "amount": 200
+                "do": "mill_self",
+                "amount": 2
             }
         ],
         "clanName": "Underworld",
@@ -36311,18 +36831,20 @@ export const FORGE_CARDS = {
         "art_url": "card_unde_148",
         "code": "UNDE-148",
         "flavourText": "The kitchen has had enough of you.",
-        "effectText": "When an enemy attacks one of your characters: SHOCK all enemy characters for 600.\nWhen an enemy attacks one of your characters: Destroy one of your opponent's Hustle or Ambush cards, face-up or face-down.",
+        "effectText": "When an enemy attacks one of your characters: Destroy one of your opponent's Hustle or Ambush cards, face-up or face-down.\nWhen an enemy attacks one of your characters: SHOCK all enemy characters for 100 for each card in your Gutter (up to 8).",
         "effects": [
-            {
-                "when": "defend",
-                "do": "shock",
-                "target": "enemies",
-                "amount": 600
-            },
             {
                 "when": "defend",
                 "do": "wreck",
                 "amount": 1
+            },
+            {
+                "when": "defend",
+                "do": "shock",
+                "target": "enemies",
+                "per": "gutter",
+                "amount": 100,
+                "per_max": 8
             }
         ],
         "clanName": "Underworld",
@@ -36520,7 +37042,7 @@ export const FORGE_CARDS = {
         "art_url": "card_arso_103",
         "code": "ARSO-103",
         "flavourText": "Careful. I'm sharp when I cool down.",
-        "effectText": "When deployed: The characters next to this card gain SHIELD.\nWhen this card KOs a character: PROMOTE this card.",
+        "effectText": "When deployed: The characters next to this card gain SHIELD.\nAt the start of your turn: If an enemy character is BURNING, PROMOTE this card.",
         "effects": [
             {
                 "when": "deploy",
@@ -36528,8 +37050,9 @@ export const FORGE_CARDS = {
                 "target": "neighbors"
             },
             {
-                "when": "ko",
-                "do": "promote"
+                "when": "turn_start",
+                "do": "promote",
+                "if": "foe_burning"
             }
         ],
         "clanName": "Arsonists",
@@ -36661,11 +37184,12 @@ export const FORGE_CARDS = {
         "art_url": "card_arso_106",
         "code": "ARSO-106",
         "flavourText": "Nobody bets against it twice.",
-        "effectText": "When this card attacks: RALLY 200.\nWhen this card hits your opponent directly: PROMOTE this card.",
+        "effectText": "When this card attacks: RALLY 200 for each BURNING enemy character.\nWhen this card hits your opponent directly: PROMOTE this card.",
         "effects": [
             {
                 "when": "attack",
                 "do": "rally",
+                "per": "burning",
                 "amount": 200
             },
             {
@@ -36704,7 +37228,7 @@ export const FORGE_CARDS = {
         "art_url": "card_arso_107",
         "code": "ARSO-107",
         "flavourText": "Good morning. That was the last one.",
-        "effectText": "At the start of your turn: Switch all enemy characters to ATK position.\nWhen this card KOs a character: RALLY 400.",
+        "effectText": "At the start of your turn: Switch all enemy characters to ATK position.\nThis card gains +300 ATK for each BURNING enemy character.",
         "effects": [
             {
                 "when": "turn_start",
@@ -36712,9 +37236,11 @@ export const FORGE_CARDS = {
                 "target": "enemies"
             },
             {
-                "when": "ko",
-                "do": "rally",
-                "amount": 400
+                "when": "passive",
+                "do": "buff",
+                "target": "self",
+                "per": "burning",
+                "atk": 300
             }
         ],
         "clanName": "Arsonists",
@@ -36902,16 +37428,16 @@ export const FORGE_CARDS = {
         "art_url": "card_arso_111",
         "code": "ARSO-111",
         "flavourText": "Not done yet. Close the door.",
-        "effectText": "This card is BRITTLE.\nAt the end of your turn: If this card is in DEF position and this card has been on the field for 2 or more of your turns, PROMOTE this card.",
+        "effectText": "This card is BRITTLE.\nAt the start of your turn: If an enemy character is BURNING and this card has been on the field for 2 or more of your turns, PROMOTE this card.",
         "effects": [
             {
                 "when": "passive",
                 "do": "brittle"
             },
             {
-                "when": "turn_end",
+                "when": "turn_start",
                 "do": "promote",
-                "if": "self_def",
+                "if": "foe_burning",
                 "if2": "field_turns_ge",
                 "n2": 2
             }
@@ -36991,16 +37517,17 @@ export const FORGE_CARDS = {
         "art_url": "card_arso_113",
         "code": "ARSO-113",
         "flavourText": "The street was built on clay. The clay remembers.",
-        "effectText": "This card has TAUNT.\nWhen this card is attacked: It gains +300 DEF for this Brawl.",
+        "effectText": "This card has TAUNT.\nThis card gains +300 DEF for each BURNING enemy character.",
         "effects": [
             {
                 "when": "passive",
                 "do": "taunt"
             },
             {
-                "when": "defend",
+                "when": "passive",
                 "do": "buff",
                 "target": "self",
+                "per": "burning",
                 "def": 300
             }
         ],
@@ -37175,13 +37702,21 @@ export const FORGE_CARDS = {
         "art_url": "card_arso_117",
         "code": "ARSO-117",
         "flavourText": "No smoking in here. Except me.",
-        "effectText": "When you play a Hustle: SHOCK all enemy characters for 200.",
+        "effectText": "When you play a Hustle: SHOCK all enemy characters for 200.\nAt the end of your turn: If you've played 2 or more Hustles this turn, give all enemy characters BURN 100.",
         "effects": [
             {
                 "when": "hustle_played",
                 "do": "shock",
                 "target": "enemies",
                 "amount": 200
+            },
+            {
+                "when": "turn_end",
+                "do": "burn",
+                "target": "enemies",
+                "if": "hustles_ge",
+                "amount": 100,
+                "n": 2
             }
         ],
         "clanName": "Arsonists",
@@ -37295,8 +37830,14 @@ export const FORGE_CARDS = {
         "art_url": "card_arso_120",
         "code": "ARSO-120",
         "flavourText": "Found a warm bit.",
-        "effectText": "When this card KOs a character: Return an ARSONISTS Hustle of your choice from your Gutter to your hand.",
+        "effectText": "When you play a Hustle: Give all enemy characters STOKE 100.\nWhen this card KOs a character: Return an ARSONISTS Hustle of your choice from your Gutter to your hand.",
         "effects": [
+            {
+                "when": "hustle_played",
+                "do": "stoke",
+                "target": "enemies",
+                "amount": 100
+            },
             {
                 "when": "ko",
                 "do": "recover",
@@ -37337,18 +37878,20 @@ export const FORGE_CARDS = {
         "art_url": "card_arso_121",
         "code": "ARSO-121",
         "flavourText": "You'll stick around.",
-        "effectText": "At the start of your turn: Switch the enemy character across from this card to DEF position.\nAt the start of your turn: Give the enemy character across from this card CORRODE 300.",
+        "effectText": "At the start of your turn: Give the enemy character across from this card CORRODE 300.\nWhen this card attacks: SHOCK all BURNING enemy characters for 500.",
         "effects": [
-            {
-                "when": "turn_start",
-                "do": "force_def",
-                "target": "opposite"
-            },
             {
                 "when": "turn_start",
                 "do": "corrode",
                 "target": "opposite",
                 "amount": 300
+            },
+            {
+                "when": "attack",
+                "do": "shock",
+                "target": "enemies",
+                "only": "burning",
+                "amount": 500
             }
         ],
         "clanName": "Arsonists",
@@ -37381,13 +37924,19 @@ export const FORGE_CARDS = {
         "art_url": "card_arso_122",
         "code": "ARSO-122",
         "flavourText": "Tomorrow: more of this.",
-        "effectText": "When deployed: Give all enemy characters CORRODE 200.",
+        "effectText": "When deployed: Give all enemy characters CORRODE 200.\nAt the end of your turn: Give all enemy characters STOKE 100.",
         "effects": [
             {
                 "when": "deploy",
                 "do": "corrode",
                 "target": "enemies",
                 "amount": 200
+            },
+            {
+                "when": "turn_end",
+                "do": "stoke",
+                "target": "enemies",
+                "amount": 100
             }
         ],
         "clanName": "Arsonists",
@@ -37420,12 +37969,18 @@ export const FORGE_CARDS = {
         "art_url": "card_arso_123",
         "code": "ARSO-123",
         "flavourText": "Don't get up. I'm just passing through.",
-        "effectText": "When deployed: DOWN the enemy character across from this card.",
+        "effectText": "When deployed: DOWN the enemy character across from this card.\nWhen deployed: DOWN one BURNING enemy character.",
         "effects": [
             {
                 "when": "deploy",
                 "do": "down",
                 "target": "opposite"
+            },
+            {
+                "when": "deploy",
+                "do": "down",
+                "target": "enemy",
+                "only": "burning"
             }
         ],
         "clanName": "Arsonists",
@@ -37503,12 +38058,18 @@ export const FORGE_CARDS = {
         "art_url": "card_arso_125",
         "code": "ARSO-125",
         "flavourText": "To absent friends. And to why they're absent.",
-        "effectText": "At the start of your turn: RALLY 100 for each other character you control.",
+        "effectText": "At the start of your turn: RALLY 100 for each other character you control.\nAt the start of your turn: RALLY 100 for each BURNING enemy character.",
         "effects": [
             {
                 "when": "turn_start",
                 "do": "rally",
                 "per": "allies",
+                "amount": 100
+            },
+            {
+                "when": "turn_start",
+                "do": "rally",
+                "per": "burning",
                 "amount": 100
             }
         ],
@@ -37543,7 +38104,7 @@ export const FORGE_CARDS = {
         "art_url": "card_arso_126",
         "code": "ARSO-126",
         "flavourText": "Money to burn? I insist.",
-        "effectText": "At the start of your turn: Gain 1 Authority this turn.\nAt the start of your turn: You lose 100 Morale.",
+        "effectText": "At the start of your turn: Gain 1 Authority this turn.\nACTIVATE (once per turn, pay 200 Morale): Give one enemy character BURN 300.",
         "effects": [
             {
                 "when": "turn_start",
@@ -37551,10 +38112,12 @@ export const FORGE_CARDS = {
                 "amount": 1
             },
             {
-                "when": "turn_start",
-                "do": "damage",
-                "to": "self",
-                "amount": 100
+                "when": "activate",
+                "do": "burn",
+                "target": "enemy",
+                "cost": "morale",
+                "amount": 300,
+                "cost_n": 200
             }
         ],
         "clanName": "Arsonists",
@@ -37627,7 +38190,7 @@ export const FORGE_CARDS = {
         "art_url": "card_arso_128",
         "code": "ARSO-128",
         "flavourText": "Midnight. My turn.",
-        "effectText": "While your Morale is lower than your opponent's, this card gains +800 ATK and +800 DEF.",
+        "effectText": "While your Morale is lower than your opponent's, this card gains +800 ATK and +800 DEF.\nWhen this card is KO'd: If an enemy character is BURNING, draw 1 card.",
         "effects": [
             {
                 "when": "passive",
@@ -37636,6 +38199,12 @@ export const FORGE_CARDS = {
                 "if": "morale_behind",
                 "atk": 800,
                 "def": 800
+            },
+            {
+                "when": "self_ko",
+                "do": "draw",
+                "if": "foe_burning",
+                "amount": 1
             }
         ],
         "clanName": "Arsonists",
@@ -37710,7 +38279,7 @@ export const FORGE_CARDS = {
         "art_url": "card_arso_130",
         "code": "ARSO-130",
         "flavourText": "The fire asks nothing. Neither will I.",
-        "effectText": "When this card is attacked: Switch the attacker to DEF position.\nAt the end of your turn: BARRICADE 300.",
+        "effectText": "When this card is attacked: Switch the attacker to DEF position.\nWhen your opponent takes BURN damage: BARRICADE 300.",
         "effects": [
             {
                 "when": "defend",
@@ -37718,7 +38287,7 @@ export const FORGE_CARDS = {
                 "target": "attacker"
             },
             {
-                "when": "turn_end",
+                "when": "foe_burned",
                 "do": "barricade",
                 "amount": 300
             }
@@ -37754,17 +38323,18 @@ export const FORGE_CARDS = {
         "art_url": "card_arso_131",
         "code": "ARSO-131",
         "flavourText": "Eleven dollars an hour. Eleven.",
-        "effectText": "When this card is Downed: HEAL 300.\nWhen this card is KO'd: HEAL 300.",
+        "effectText": "When this card is Downed: HEAL 200 for each BURNING enemy character.\nWhen this card is KO'd: HEAL 400.",
         "effects": [
             {
                 "when": "self_downed",
                 "do": "heal",
-                "amount": 300
+                "per": "burning",
+                "amount": 200
             },
             {
                 "when": "self_ko",
                 "do": "heal",
-                "amount": 300
+                "amount": 400
             }
         ],
         "clanName": "Arsonists",
@@ -37848,7 +38418,7 @@ export const FORGE_CARDS = {
         "art_url": "card_arso_133",
         "code": "ARSO-133",
         "flavourText": "Never forgets. Never cools.",
-        "effectText": "When this card attacks: Give the enemy character across from it and the enemy characters next to it CORRODE 300.\nThis card has PIERCE.",
+        "effectText": "When this card attacks: Give the enemy character across from it and the enemy characters next to it CORRODE 300.\nThis card has PIERCE.\nWhen this card KOs a character: Give all enemy characters STOKE 200.",
         "effects": [
             {
                 "when": "attack",
@@ -37859,6 +38429,12 @@ export const FORGE_CARDS = {
             {
                 "when": "passive",
                 "do": "pierce"
+            },
+            {
+                "when": "ko",
+                "do": "stoke",
+                "target": "enemies",
+                "amount": 200
             }
         ],
         "clanName": "Arsonists",
@@ -37892,7 +38468,7 @@ export const FORGE_CARDS = {
         "art_url": "card_arso_134",
         "code": "ARSO-134",
         "flavourText": "Forest fires remember who started them.",
-        "effectText": "Once per turn, when this card is Downed: It stands back up.\nOnce per turn, when this card is Downed: It gains +300 ATK permanently.",
+        "effectText": "Once per turn, when this card is Downed: It stands back up.\nWhen this card attacks a BURNING character: This card gains +500 ATK for this Brawl.",
         "effects": [
             {
                 "when": "self_downed",
@@ -37901,12 +38477,11 @@ export const FORGE_CARDS = {
                 "once": true
             },
             {
-                "when": "self_downed",
+                "when": "attack",
                 "do": "buff",
                 "target": "self",
-                "until": "forever",
-                "atk": 300,
-                "once": true
+                "if": "vs_burning",
+                "atk": 500
             }
         ],
         "clanName": "Arsonists",
@@ -37985,7 +38560,7 @@ export const FORGE_CARDS = {
         "art_url": "card_arso_136",
         "code": "ARSO-136",
         "flavourText": "The factory closed. The chimney stayed hungry.",
-        "effectText": "At the start of your turn: Set the DEF of the enemy character across from this card to 100 until the end of your turn.\nThis card has PIERCE.",
+        "effectText": "At the start of your turn: Set the DEF of the enemy character across from this card to 100 until the end of your turn.\nThis card has PIERCE.\nWhen this card KOs a character: Give all enemy characters STOKE 300.",
         "effects": [
             {
                 "when": "turn_start",
@@ -37997,6 +38572,12 @@ export const FORGE_CARDS = {
             {
                 "when": "passive",
                 "do": "pierce"
+            },
+            {
+                "when": "ko",
+                "do": "stoke",
+                "target": "enemies",
+                "amount": 300
             }
         ],
         "clanName": "Arsonists",
@@ -38069,7 +38650,7 @@ export const FORGE_CARDS = {
         "art_url": "card_arso_138",
         "code": "ARSO-138",
         "flavourText": "It gives a lovely light. For about an hour.",
-        "effectText": "At the start of your turn: Draw 1 card.\nAt the start of your turn: You lose 300 Morale.",
+        "effectText": "At the start of your turn: Draw 1 card.\nAt the start of your turn: You lose 300 Morale.\nAt the start of your turn: Your opponent loses 100 Morale for each BURNING enemy character.",
         "effects": [
             {
                 "when": "turn_start",
@@ -38081,6 +38662,12 @@ export const FORGE_CARDS = {
                 "do": "damage",
                 "to": "self",
                 "amount": 300
+            },
+            {
+                "when": "turn_start",
+                "do": "damage",
+                "per": "burning",
+                "amount": 100
             }
         ],
         "clanName": "Arsonists",
@@ -38110,12 +38697,13 @@ export const FORGE_CARDS = {
         "art_url": "card_arso_139",
         "code": "ARSO-139",
         "flavourText": "Brakes sold separately. Brakes sold out.",
-        "effectText": "The equipped character gains +200 ATK.\nThe equipped character has INFILTRATE.",
+        "effectText": "The equipped character gains +200 ATK for each BURNING enemy character.\nThe equipped character has INFILTRATE.",
         "effects": [
             {
                 "when": "passive",
                 "do": "buff",
                 "target": "self",
+                "per": "burning",
                 "atk": 200
             },
             {
@@ -38232,7 +38820,7 @@ export const FORGE_CARDS = {
         "art_url": "card_arso_142",
         "code": "ARSO-142",
         "flavourText": "Don't drop it. No, really. Don't drop it.",
-        "effectText": "Return an ARSONISTS Striver of your choice from your Gutter to your hand.\nGain 1 Authority this turn.",
+        "effectText": "Return an ARSONISTS Striver of your choice from your Gutter to your hand.\nGive all enemy characters STOKE 200.",
         "effects": [
             {
                 "when": "deploy",
@@ -38244,8 +38832,9 @@ export const FORGE_CARDS = {
             },
             {
                 "when": "deploy",
-                "do": "authority",
-                "amount": 1
+                "do": "stoke",
+                "target": "enemies",
+                "amount": 200
             }
         ],
         "clanName": "Arsonists",
@@ -38353,7 +38942,7 @@ export const FORGE_CARDS = {
         "art_url": "card_arso_145",
         "code": "ARSO-145",
         "flavourText": "It happens. It happens to people we point at.",
-        "effectText": "When an enemy attacks one of your characters: If the attacker has a status, KO it and negate the attack.",
+        "effectText": "When an enemy attacks one of your characters: If the attacker has a status, KO it and negate the attack.\nWhen an enemy attacks one of your characters: Your opponent loses 200 Morale for each BURNING enemy character.",
         "effects": [
             {
                 "when": "defend",
@@ -38361,6 +38950,12 @@ export const FORGE_CARDS = {
                 "target": "attacker",
                 "only": "statused",
                 "negate": true
+            },
+            {
+                "when": "defend",
+                "do": "damage",
+                "per": "burning",
+                "amount": 200
             }
         ],
         "clanName": "Arsonists",
@@ -38508,12 +39103,18 @@ export const FORGE_CARDS = {
         "art_url": "card_arso_149",
         "code": "ARSO-149",
         "flavourText": "Again. You missed a bit.",
-        "effectText": "When an enemy attacks one of your characters: HEAL 400.\nWhen an enemy attacks one of your characters: CLEANSE your characters.",
+        "effectText": "When an enemy attacks one of your characters: HEAL 200.\nWhen an enemy attacks one of your characters: HEAL 200 for each BURNING enemy character.\nWhen an enemy attacks one of your characters: CLEANSE your characters.",
         "effects": [
             {
                 "when": "defend",
                 "do": "heal",
-                "amount": 400
+                "amount": 200
+            },
+            {
+                "when": "defend",
+                "do": "heal",
+                "per": "burning",
+                "amount": 200
             },
             {
                 "when": "defend",
@@ -38631,7 +39232,7 @@ export const FORGE_CARDS = {
         "art_url": "card_mili_103",
         "code": "MILI-103",
         "flavourText": "Mind the gap. I made the gap.",
-        "effectText": "This card has INFILTRATE.\nWhen this card hits your opponent directly: Destroy one of your opponent's Hustle or Ambush cards, face-up or face-down.\nWhen this card KOs a character: PROMOTE this card.",
+        "effectText": "This card has INFILTRATE.\nWhen this card hits your opponent directly: Destroy one of your opponent's Hustle or Ambush cards, face-up or face-down.\nWhen you deploy another MILITIA character: PROMOTE this card.",
         "effects": [
             {
                 "when": "passive",
@@ -38643,8 +39244,9 @@ export const FORGE_CARDS = {
                 "amount": 1
             },
             {
-                "when": "ko",
-                "do": "promote"
+                "when": "ally_deployed",
+                "do": "promote",
+                "when_clan": "militia"
             }
         ],
         "clanName": "Militia",
@@ -38678,7 +39280,7 @@ export const FORGE_CARDS = {
         "art_url": "card_mili_104",
         "code": "MILI-104",
         "flavourText": "There. A new underground.",
-        "effectText": "When deployed: DOWN the enemy character across from this card and the enemy characters next to it.\nThis card has PIERCE.",
+        "effectText": "When deployed: DOWN the enemy character across from this card and the enemy characters next to it.\nWhen deployed: Put the first MILITIA character with 3 or less Authority from your deck onto the field in ATK position.",
         "effects": [
             {
                 "when": "deploy",
@@ -38686,8 +39288,11 @@ export const FORGE_CARDS = {
                 "target": "opposite_wide"
             },
             {
-                "when": "passive",
-                "do": "pierce"
+                "when": "deploy",
+                "do": "call",
+                "clan": "militia",
+                "amount": 1,
+                "max_auth": 3
             }
         ],
         "clanName": "Militia",
@@ -38904,13 +39509,14 @@ export const FORGE_CARDS = {
         "art_url": "card_mili_109",
         "code": "MILI-109",
         "flavourText": "Hold still. They like that less.",
-        "effectText": "At the start of your turn: Give the enemy character across from this card and the enemy characters next to it POISON 200.\nWhen an enemy character is KO'd: PROMOTE this card.",
+        "effectText": "When you deploy another MILITIA character: Give one enemy character POISON 200.\nWhen an enemy character is KO'd: PROMOTE this card.",
         "effects": [
             {
-                "when": "turn_start",
+                "when": "ally_deployed",
                 "do": "poison",
-                "target": "opposite_wide",
-                "amount": 200
+                "target": "enemy",
+                "amount": 200,
+                "when_clan": "militia"
             },
             {
                 "when": "foe_ko",
@@ -38948,17 +39554,19 @@ export const FORGE_CARDS = {
         "art_url": "card_mili_110",
         "code": "MILI-110",
         "flavourText": "Long live me.",
-        "effectText": "This card has FLYING.\nWhen your opponent deploys a character: Give that character POISON 300.\nThis card gains +200 ATK for each enemy character with a status.",
+        "effectText": "This card has FLYING.\nOnce per turn, when you deploy another MILITIA character: Give all enemy characters POISON 100.\nThis card gains +200 ATK for each enemy character with a status.",
         "effects": [
             {
                 "when": "passive",
                 "do": "flying"
             },
             {
-                "when": "foe_deployed",
+                "when": "ally_deployed",
                 "do": "poison",
-                "target": "deployed",
-                "amount": 300
+                "target": "enemies",
+                "amount": 100,
+                "once": true,
+                "when_clan": "militia"
             },
             {
                 "when": "passive",
@@ -38999,15 +39607,16 @@ export const FORGE_CARDS = {
         "art_url": "card_mili_111",
         "code": "MILI-111",
         "flavourText": "Enlisted for the jam.",
-        "effectText": "When you gain Morale: This card gains +100 ATK and +100 DEF permanently.\nAt the end of your opponent's turn: If your Morale is lower than your opponent's, PROMOTE this card.",
+        "effectText": "When you deploy another MILITIA character: This card gains +100 ATK and +100 DEF permanently.\nAt the end of your opponent's turn: If your Morale is lower than your opponent's, PROMOTE this card.",
         "effects": [
             {
-                "when": "heal_gained",
+                "when": "ally_deployed",
                 "do": "buff",
                 "target": "self",
                 "until": "forever",
                 "atk": 100,
-                "def": 100
+                "def": 100,
+                "when_clan": "militia"
             },
             {
                 "when": "foe_turn_end",
@@ -39093,7 +39702,7 @@ export const FORGE_CARDS = {
         "art_url": "card_mili_113",
         "code": "MILI-113",
         "flavourText": "Now a full corporal. Nobody dares tell him it's just an expression.",
-        "effectText": "This card has BRACE 400.\nWhen this card attacks: Your opponent loses 300 Morale.",
+        "effectText": "This card has BRACE 400.\nWhen this card attacks: RALLY 300.",
         "effects": [
             {
                 "when": "passive",
@@ -39102,7 +39711,7 @@ export const FORGE_CARDS = {
             },
             {
                 "when": "attack",
-                "do": "damage",
+                "do": "rally",
                 "amount": 300
             }
         ],
@@ -39181,7 +39790,7 @@ export const FORGE_CARDS = {
         "art_url": "card_mili_115",
         "code": "MILI-115",
         "flavourText": "General, your general is very convincing.",
-        "effectText": "When deployed: Your opponent discards 1 card.\nAt the start of your turn: If your opponent has 3 or fewer cards in hand, PROMOTE this card.",
+        "effectText": "When deployed: Your opponent discards 1 card.\nWhen you deploy another MILITIA character: If your opponent has 3 or fewer cards in hand, PROMOTE this card.",
         "effects": [
             {
                 "when": "deploy",
@@ -39189,10 +39798,11 @@ export const FORGE_CARDS = {
                 "amount": 1
             },
             {
-                "when": "turn_start",
+                "when": "ally_deployed",
                 "do": "promote",
                 "if": "foe_hand_le",
-                "n": 3
+                "n": 3,
+                "when_clan": "militia"
             }
         ],
         "clanName": "Militia",
@@ -39269,13 +39879,17 @@ export const FORGE_CARDS = {
         "art_url": "card_mili_117",
         "code": "MILI-117",
         "flavourText": "I came down the mountain. It came with me.",
-        "effectText": "When this card attacks: FREEZE one enemy character in DEF position.",
+        "effectText": "When this card attacks: FREEZE one enemy character in DEF position.\nThis card can't be Downed as long as you control another character.",
         "effects": [
             {
                 "when": "attack",
                 "do": "freeze",
                 "target": "enemy",
                 "only": "def"
+            },
+            {
+                "when": "passive",
+                "do": "no_down"
             }
         ],
         "clanName": "Militia",
@@ -39357,7 +39971,7 @@ export const FORGE_CARDS = {
         "art_url": "card_mili_119",
         "code": "MILI-119",
         "flavourText": "Best listener in the regiment.",
-        "effectText": "This card has TAUNT.\nThis card is BRITTLE.",
+        "effectText": "This card has TAUNT.\nThis card is BRITTLE.\nWhen this card is KO'd: Your other characters gain +200 ATK until the end of the next turn.",
         "effects": [
             {
                 "when": "passive",
@@ -39366,6 +39980,13 @@ export const FORGE_CARDS = {
             {
                 "when": "passive",
                 "do": "brittle"
+            },
+            {
+                "when": "self_ko",
+                "do": "buff",
+                "target": "allies",
+                "until": "next_turn",
+                "atk": 200
             }
         ],
         "clanName": "Militia",
@@ -39399,12 +40020,19 @@ export const FORGE_CARDS = {
         "art_url": "card_mili_120",
         "code": "MILI-120",
         "flavourText": "That was the short version.",
-        "effectText": "At the start of your turn: CONFUSE the enemy character across from this card.",
+        "effectText": "At the start of your turn: CONFUSE the enemy character across from this card.\nAt the start of your turn: The characters next to this card gain +200 ATK until the end of your turn.",
         "effects": [
             {
                 "when": "turn_start",
                 "do": "confuse",
                 "target": "opposite"
+            },
+            {
+                "when": "turn_start",
+                "do": "buff",
+                "target": "neighbors",
+                "until": "turn",
+                "atk": 200
             }
         ],
         "clanName": "Militia",
@@ -39478,13 +40106,19 @@ export const FORGE_CARDS = {
         "art_url": "card_mili_122",
         "code": "MILI-122",
         "flavourText": "If it flies, it falls.",
-        "effectText": "At the start of your turn: SHOCK the enemy character across from this card for 600.",
+        "effectText": "At the start of your turn: SHOCK the enemy character across from this card for 400.\nAt the start of your turn: SUPPRESS the enemy character across from this card for 200.",
         "effects": [
             {
                 "when": "turn_start",
                 "do": "shock",
                 "target": "opposite",
-                "amount": 600
+                "amount": 400
+            },
+            {
+                "when": "turn_start",
+                "do": "suppress",
+                "target": "opposite",
+                "amount": 200
             }
         ],
         "clanName": "Militia",
@@ -39561,7 +40195,7 @@ export const FORGE_CARDS = {
         "art_url": "card_mili_124",
         "code": "MILI-124",
         "flavourText": "Bring a gun, by all means. It makes it interesting.",
-        "effectText": "When this card attacks a character in ATK position: This card gains +500 ATK for this Brawl.\nWhen this card KOs a character: This card gains SHIELD.",
+        "effectText": "When this card attacks a character in ATK position: This card gains +500 ATK for this Brawl.\nWhen this card KOs a character: The characters next to this card gain SHIELD.",
         "effects": [
             {
                 "when": "attack",
@@ -39573,7 +40207,7 @@ export const FORGE_CARDS = {
             {
                 "when": "ko",
                 "do": "shield",
-                "target": "self"
+                "target": "neighbors"
             }
         ],
         "clanName": "Militia",
@@ -39732,7 +40366,7 @@ export const FORGE_CARDS = {
         "art_url": "card_mili_128",
         "code": "MILI-128",
         "flavourText": "If it glows, don't lick it. That's the whole briefing.",
-        "effectText": "At the end of your turn: Give all enemy characters POISON 100.\nWhen this card is KO'd: Give all enemy characters CORRODE 300.",
+        "effectText": "At the end of your turn: Give all enemy characters POISON 100.\nAt the end of your turn: SUPPRESS one POISONED enemy character for 200.",
         "effects": [
             {
                 "when": "turn_end",
@@ -39741,10 +40375,11 @@ export const FORGE_CARDS = {
                 "amount": 100
             },
             {
-                "when": "self_ko",
-                "do": "corrode",
-                "target": "enemies",
-                "amount": 300
+                "when": "turn_end",
+                "do": "suppress",
+                "target": "enemy",
+                "only": "st_poison",
+                "amount": 200
             }
         ],
         "clanName": "Militia",
@@ -40091,7 +40726,7 @@ export const FORGE_CARDS = {
         "art_url": "card_mili_136",
         "code": "MILI-136",
         "flavourText": "It saw you on Tuesday, too.",
-        "effectText": "Your opponent's cards are MARKED.\nYour opponent must attack this card first if it is standing.\nAt the end of your opponent's turn: Your opponent loses 100 Morale for each enemy character.",
+        "effectText": "Your opponent's cards are MARKED.\nYour opponent must attack this card first if it is standing.\nAt the end of your opponent's turn: Your opponent loses 100 Morale for each other MILITIA character you control.",
         "effects": [
             {
                 "when": "passive",
@@ -40104,7 +40739,8 @@ export const FORGE_CARDS = {
             {
                 "when": "foe_turn_end",
                 "do": "damage",
-                "per": "enemies",
+                "per": "allies",
+                "per_clan": "militia",
                 "amount": 100
             }
         ],
@@ -40180,7 +40816,7 @@ export const FORGE_CARDS = {
         "art_url": "card_mili_138",
         "code": "MILI-138",
         "flavourText": "Buy now. Win later. Terms apply.",
-        "effectText": "Your max Authority goes up by 1 for the rest of the match.\nYou lose 300 Morale.",
+        "effectText": "Your max Authority goes up by 1 for the rest of the match.\nYou lose 500 Morale.\nHEAL 150 for each MILITIA character you control.",
         "effects": [
             {
                 "when": "deploy",
@@ -40191,7 +40827,14 @@ export const FORGE_CARDS = {
                 "when": "deploy",
                 "do": "damage",
                 "to": "self",
-                "amount": 300
+                "amount": 500
+            },
+            {
+                "when": "deploy",
+                "do": "heal",
+                "per": "allies",
+                "per_clan": "militia",
+                "amount": 150
             }
         ],
         "clanName": "Militia",
@@ -40261,19 +40904,21 @@ export const FORGE_CARDS = {
         "art_url": "card_mili_140",
         "code": "MILI-140",
         "flavourText": "It stopped the bullet. It's the only reason I wear it.",
-        "effectText": "The equipped character gains +200 ATK and +300 DEF.\nThe equipped character has BRACE 300.",
+        "effectText": "The equipped character gains +100 ATK and +100 DEF for each MILITIA character you control.\nWhen played: RALLY 200.",
         "effects": [
             {
                 "when": "passive",
                 "do": "buff",
                 "target": "self",
-                "atk": 200,
-                "def": 300
+                "per": "allies",
+                "per_clan": "militia",
+                "atk": 100,
+                "def": 100
             },
             {
-                "when": "passive",
-                "do": "brace",
-                "amount": 300
+                "when": "deploy",
+                "do": "rally",
+                "amount": 200
             }
         ],
         "clanName": "Militia",
@@ -40303,22 +40948,17 @@ export const FORGE_CARDS = {
         "art_url": "card_mili_141",
         "code": "MILI-141",
         "flavourText": "Fits everybody badly.",
-        "effectText": "The equipped character gains +500 DEF.\nThe equipped character is immune to BURN, BLEED and SHOCK.",
+        "effectText": "The equipped character gains +400 DEF.\nThe equipped character can't be Downed as long as you control another character.",
         "effects": [
             {
                 "when": "passive",
                 "do": "buff",
                 "target": "self",
-                "def": 500
+                "def": 400
             },
             {
                 "when": "passive",
-                "do": "immune",
-                "statuses": [
-                    "burn",
-                    "bleed",
-                    "shock"
-                ]
+                "do": "no_down"
             }
         ],
         "clanName": "Militia",
@@ -40512,7 +41152,7 @@ export const FORGE_CARDS = {
         "art_url": "card_mili_146",
         "code": "MILI-146",
         "flavourText": "With friends like that, who needs us?",
-        "effectText": "When an enemy attacks one of your characters: CONFUSE all enemy characters.\nWhen an enemy attacks one of your characters: SHOCK the attacker for 800.",
+        "effectText": "When an enemy attacks one of your characters: CONFUSE all enemy characters.\nWhen an enemy attacks one of your characters: SUPPRESS the attacker for 400.",
         "effects": [
             {
                 "when": "defend",
@@ -40521,9 +41161,9 @@ export const FORGE_CARDS = {
             },
             {
                 "when": "defend",
-                "do": "shock",
+                "do": "suppress",
                 "target": "attacker",
-                "amount": 800
+                "amount": 400
             }
         ],
         "clanName": "Militia",
@@ -40552,14 +41192,19 @@ export const FORGE_CARDS = {
         "art_url": "card_mili_147",
         "code": "MILI-147",
         "flavourText": "Cosy.",
-        "effectText": "When an enemy attacks one of your characters: The attacked character gains +1000 DEF until the end of this turn.",
+        "effectText": "When an enemy attacks one of your characters: The attacked character gains +600 DEF until the end of this turn.\nWhen an enemy attacks one of your characters: One of your Downed characters stands back up.",
         "effects": [
             {
                 "when": "defend",
                 "do": "buff",
                 "target": "attacked",
                 "until": "turn",
-                "def": 1000
+                "def": 600
+            },
+            {
+                "when": "defend",
+                "do": "stand",
+                "target": "ally"
             }
         ],
         "clanName": "Militia",
@@ -40665,7 +41310,7 @@ export const FORGE_CARDS = {
         "art_url": "card_mili_150",
         "code": "MILI-150",
         "flavourText": "I said it was a load-bearing rat.",
-        "effectText": "When an enemy attacks one of your characters: DOWN the attacker.\nWhen an enemy attacks one of your characters: Destroy one of your opponent's Hustle or Ambush cards, face-up or face-down.",
+        "effectText": "When an enemy attacks one of your characters: DOWN the attacker. If you do, SUPPRESS the characters next to it for 300 (COLLATERAL).",
         "effects": [
             {
                 "when": "defend",
@@ -40674,8 +41319,10 @@ export const FORGE_CARDS = {
             },
             {
                 "when": "defend",
-                "do": "wreck",
-                "amount": 1
+                "do": "suppress",
+                "target": "collateral",
+                "amount": 300,
+                "if_done": true
             }
         ],
         "clanName": "Militia",
@@ -43377,12 +44024,13 @@ export const FORGE_CARDS = {
         "art_url": "card_mili_154",
         "code": "MILI-154",
         "flavourText": "Thirty years of coffee mornings. I'd almost forgotten how good I was.",
-        "effectText": "When deployed: DOWN one enemy character.\nThis card has INFILTRATE.\nWhen this card hits your opponent directly: Your opponent discards 1 card.",
+        "effectText": "When deployed: SUPPRESS one enemy character for 500.\nThis card has INFILTRATE.\nWhen this card hits your opponent directly: Your opponent discards 1 card.",
         "effects": [
             {
                 "when": "deploy",
-                "do": "down",
-                "target": "enemy"
+                "do": "suppress",
+                "target": "enemy",
+                "amount": 500
             },
             {
                 "when": "passive",
@@ -44356,7 +45004,7 @@ export const FORGE_CARDS = {
         "art_url": "card_pira_153",
         "code": "PIRA-153",
         "flavourText": "The seal on the pier has been crying since the fishermen came home.",
-        "effectText": "At the start of your turn: HEAL 200.\nACTIVATE (once per turn, pay 500 Morale): PROMOTE this card.",
+        "effectText": "At the start of your turn: HEAL 200.\nACTIVATE (once per turn, discard 2 cards): PROMOTE this card.",
         "effects": [
             {
                 "when": "turn_start",
@@ -44366,8 +45014,8 @@ export const FORGE_CARDS = {
             {
                 "when": "activate",
                 "do": "promote",
-                "cost": "morale",
-                "cost_n": 500
+                "cost": "discard",
+                "cost_n": 2
             }
         ],
         "clanName": "Pirates",
@@ -44449,7 +45097,7 @@ export const FORGE_CARDS = {
         "art_url": "card_pira_155",
         "code": "PIRA-155",
         "flavourText": "He's not angry. He's just at that age.",
-        "effectText": "This card can't be attacked while you control another character that can be.\nAt the end of your turn: If you've played 2 or more cards this turn, PROMOTE this card.",
+        "effectText": "This card can't be attacked while you control another character that can be.\nAt the end of your turn: If you have 4 or more cards in hand, PROMOTE this card.",
         "effects": [
             {
                 "when": "passive",
@@ -44458,8 +45106,8 @@ export const FORGE_CARDS = {
             {
                 "when": "turn_end",
                 "do": "promote",
-                "if": "played_ge",
-                "n": 2
+                "if": "hand_ge",
+                "n": 4
             }
         ],
         "clanName": "Pirates",
@@ -44492,7 +45140,7 @@ export const FORGE_CARDS = {
         "art_url": "card_pira_156",
         "code": "PIRA-156",
         "flavourText": "Now he's angry.",
-        "effectText": "At the start of your turn: BLIND the enemy character across from this card.\nWhen an enemy character is KO'd: PROMOTE this card.",
+        "effectText": "At the start of your turn: BLIND the enemy character across from this card.\nAt the end of your opponent's turn: If you have 4 or more cards in hand, PROMOTE this card.",
         "effects": [
             {
                 "when": "turn_start",
@@ -44500,8 +45148,10 @@ export const FORGE_CARDS = {
                 "target": "opposite"
             },
             {
-                "when": "foe_ko",
-                "do": "promote"
+                "when": "foe_turn_end",
+                "do": "promote",
+                "if": "hand_ge",
+                "n": 4
             }
         ],
         "clanName": "Pirates",
@@ -44535,12 +45185,14 @@ export const FORGE_CARDS = {
         "art_url": "card_pira_157",
         "code": "PIRA-157",
         "flavourText": "The charts say land. The charts are out of date.",
-        "effectText": "When this card attacks: Switch all enemy characters to DEF position.\nWhen this card KOs a character: PROMOTE this card.",
+        "effectText": "Once per turn, when this card attacks: PLUNDER the top card of your opponent's deck (into your hand).\nWhen this card KOs a character: PROMOTE this card.",
         "effects": [
             {
                 "when": "attack",
-                "do": "force_def",
-                "target": "enemies"
+                "do": "plunder",
+                "from": "deck",
+                "amount": 1,
+                "once": true
             },
             {
                 "when": "ko",
@@ -44578,7 +45230,7 @@ export const FORGE_CARDS = {
         "art_url": "card_pira_158",
         "code": "PIRA-158",
         "flavourText": "And then, for the first time in his life, he smiled.",
-        "effectText": "When deployed: Return all enemy characters to their owners' hands.\nThis card has FLYING.\nWhen your opponent deploys a character: SHOCK that character for 500.",
+        "effectText": "When deployed: Return all enemy characters to their owners' hands.\nThis card has FLYING.\nWhen your opponent deploys a character: DEBT 1.",
         "effects": [
             {
                 "when": "deploy",
@@ -44591,9 +45243,8 @@ export const FORGE_CARDS = {
             },
             {
                 "when": "foe_deployed",
-                "do": "shock",
-                "target": "deployed",
-                "amount": 500
+                "do": "debt",
+                "amount": 1
             }
         ],
         "clanName": "Pirates",
@@ -45916,7 +46567,7 @@ export const FORGE_CARDS = {
         "art_url": "card_nebu_160",
         "code": "NEBU-160",
         "flavourText": "You left a light on for me. It was the only one I could see.",
-        "effectText": "While this leader is Dormant, at the start of your turn: HEAL 150 for each character you control.\nAWAKEN: When your Strivers have PROMOTED 3 or more times this game, this leader may take the field.\nWhen this leader Awakens: BLIND all enemy characters in ATK position.\nWhen this leader Awakens: Put the most recent NEBULA character with 5 or less Authority from your Gutter onto the field in ATK position.",
+        "effectText": "While this leader is Dormant, at the start of your turn: HEAL 150 for each character you control.\nAWAKEN: When your Strivers have PROMOTED 3 or more times this game, this leader may take the field.\nWhen this leader Awakens: Switch all enemy characters to DEF position.\nWhen this leader Awakens: Put the most recent NEBULA character with 5 or less Authority from your Gutter onto the field in ATK position.",
         "effects": [
             {
                 "when": "dormant_turn_start",
@@ -45926,9 +46577,8 @@ export const FORGE_CARDS = {
             },
             {
                 "when": "awaken",
-                "do": "blind",
-                "target": "enemies",
-                "only": "atk"
+                "do": "force_def",
+                "target": "enemies"
             },
             {
                 "when": "awaken",
@@ -45973,7 +46623,7 @@ export const FORGE_CARDS = {
         "art_url": "card_pira_159",
         "code": "PIRA-159",
         "flavourText": "I have never once been late for the morning. Hoist everything.",
-        "effectText": "Once per turn, while this leader is Dormant, when you deploy a PIRATES character: That character gains +200 ATK and +200 DEF permanently.\nAWAKEN: When you control 4 or more PIRATES characters, this leader may take the field.\nWhen this leader Awakens: Put the first PIRATES character with 5 or less Authority from your deck onto the field in ATK position.\nYour other PIRATES characters gain +200 ATK.",
+        "effectText": "Once per turn, while this leader is Dormant, when you deploy a PIRATES character: That character gains +200 ATK and +200 DEF permanently.\nAWAKEN: When you control 4 or more PIRATES characters, this leader may take the field.\nWhen this leader Awakens: PLUNDER the top 3 cards of your opponent's deck (into your hand).\nYour other PIRATES characters gain +200 ATK.",
         "effects": [
             {
                 "when": "dormant_ally_deployed",
@@ -45987,10 +46637,9 @@ export const FORGE_CARDS = {
             },
             {
                 "when": "awaken",
-                "do": "call",
-                "clan": "pirates",
-                "amount": 1,
-                "max_auth": 5
+                "do": "plunder",
+                "from": "deck",
+                "amount": 3
             },
             {
                 "when": "passive",

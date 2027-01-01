@@ -1703,6 +1703,7 @@ export class DuelState {
     /** by: the character that beat it in a brawl ({side, slot, card}), for its "when it's KO'd / Downed" effects. */
     _defeat(side, slot, by = null) {
         const c = this.cardAt(side, slot);
+        if (isEmpty(c)) return '';   // (gone already: in a tie, what the other one's KO effect did to it)
         if (c.shield) {
             delete c.shield;
             this._effect(side, c, `${c.name}'s shield takes the blow`, slot);

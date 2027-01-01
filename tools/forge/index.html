@@ -3481,26 +3481,26 @@ function fxSentence(raw, kind = '', ambushClan = state.draft ? state.draft.ambus
   }
   if (e.when === 'foe_burned' && e.total > 0) lead = `After your opponent has taken ${e.total} BURN damage`;   // (adds up, then starts again)
   const condOf = (e) => { const n = e.n ?? 1; return {
-    allies: `you control ${n} or more ${offField ? '' : 'other '}${clanWord(e.if_clan)}character${n === 1 ? '' : 's'}`,
-    allies_le: n === 0 ? `you control no ${offField ? '' : 'other '}${clanWord(e.if_clan)}characters` : `you control ${n} or fewer ${offField ? '' : 'other '}${clanWord(e.if_clan)}character${n === 1 ? '' : 's'}`,
+    allies: `you control ${n} or more ${offField ? '' : 'other '}${clanWord(e.if_clan)}characters`,
+    allies_le: n === 0 ? `you control no ${offField ? '' : 'other '}${clanWord(e.if_clan)}characters` : `you control ${n} or fewer ${offField ? '' : 'other '}${clanWord(e.if_clan)}characters`,
     alone: offField ? 'you control no characters' : 'you control no other characters', adjacent: `${me} is next to another ${clanWord(e.if_clan)}character`,
     foe_downed: 'an enemy character is Downed', hand_le: `you have ${n} or fewer cards in hand`,
     morale_le: `your Morale is ${n} or less`, foe_morale_le: `your opponent's Morale is ${n} or less`,
-    enemies_ge: `your opponent controls ${n} or more characters`, gutter_ge: `your Gutter has ${n} or more ${clanWord(e.if_clan)}card${n === 1 ? '' : 's'}`,
+    enemies_ge: `your opponent controls ${n} or more characters`, gutter_ge: `your Gutter has ${n} or more ${clanWord(e.if_clan)}cards`,
     leader_dormant: 'your leader is Dormant', leader_awake: 'your leader is Awake',
-    foe_gutter_ge: `your opponent's Gutter has ${n} or more card${n === 1 ? '' : 's'}`,
-    hand_ge: `you have ${n} or more ${clanWord(e.if_clan)}card${n === 1 ? '' : 's'} in hand`, foe_hand_le: `your opponent has ${n} or fewer cards in hand`, foe_hand_ge: `your opponent has ${n} or more card${n === 1 ? '' : 's'} in hand`,
+    foe_gutter_ge: `your opponent's Gutter has ${n} or more cards`,
+    hand_ge: `you have ${n} or more ${clanWord(e.if_clan)}cards in hand`, foe_hand_le: `your opponent has ${n} or fewer cards in hand`, foe_hand_ge: `your opponent has ${n} or more cards in hand`,
     foe_ambush: 'your opponent has a face-down card', authority_ge: `your Authority is ${n} or more`,
     ally_downed: `you control a Downed ${clanWord(e.if_clan)}character`,
     self_def: `${me} is in DEF position`, self_atk: `${me} is in ATK position`,
     enemies_le: n === 0 ? 'your opponent controls no characters' : `your opponent controls ${n} or fewer characters`,
     turn_ge: `it is turn ${n} or later`, deck_le: `your deck has ${n} or fewer cards`,
-    foe_statused: 'an enemy character has a status', foe_burning: 'an enemy character is BURNING', hustles_ge: `you've played ${n} or more Hustle${n === 1 ? '' : 's'} this turn`,
+    foe_statused: 'an enemy character has a status', foe_burning: 'an enemy character is BURNING', hustles_ge: n === 1 ? "you've played a Hustle this turn" : `you've played ${n} or more Hustles this turn`,
     morale_behind: "your Morale is lower than your opponent's", morale_ahead: "your Morale is higher than your opponent's",
     field_turns_ge: `${me} has been on the field for ${n} or more of your turns`, self_attacked: `${me} attacked this turn`,
-    played_ge: `you've played ${n} or more card${n === 1 ? '' : 's'} this turn`, kos_ge: `${n} or more enemy characters have been KO'd this game`,
-    promoted_ge: `your Strivers have PROMOTED ${n} or more time${n === 1 ? '' : 's'} this game`, plundered_ge: `you've PLUNDERED ${n} or more card${n === 1 ? '' : 's'} this game`,
-    luck_ge: `you've won ${n} or more coin flip${n === 1 ? '' : 's'} or die roll${n === 1 ? '' : 's'} this game`,
+    played_ge: `you've played ${n} or more cards this turn`, kos_ge: `${n} or more enemy characters have been KO'd this game`,
+    promoted_ge: `your Strivers have PROMOTED ${n === 1 ? 'at least once' : `${n} or more times`} this game`, plundered_ge: n === 1 ? "you've PLUNDERED a card this game" : `you've PLUNDERED ${n} or more cards this game`,
+    luck_ge: n === 1 ? "you've won a coin flip or die roll this game" : `you've won ${n} or more coin flips or die rolls this game`,
   }[e.if] ?? (String(e.if || '').startsWith('foe_st_') && FOE_ST[e.if.slice(7)] ? `an enemy character ${FOE_ST[e.if.slice(7)]}` : undefined); };
   // "a Hustle", "another NEBULA character", not "1 or more"
   const single = (s) => s?.replace(/\b1 or more other /, 'another ').replace(/\b1 or more (?=([A-Z]+ )?(card|Hustle|character|coin))(.)/, (m, a, b, c) => (/[AEIOU]/.test(c) ? 'an ' : 'a ') + c);
@@ -3672,7 +3672,7 @@ function fxSentence(raw, kind = '', ambushClan = state.draft ? state.draft.ambus
     case 'freeze': act = e.target === 'self' ? `${me} becomes FROZEN` : `FREEZE ${who('', '', me, 'the attacker')}`; break;
     case 'stasis': act = e.target === 'self' ? `${me} enters STASIS` : `put ${who('', '', me, 'the attacker')} in STASIS`; break;
     case 'loot': act = e.discard_n ? `draw ${plural(e.amount, 'card')}, then discard ${plural(e.discard_n, 'card')}` : `draw ${plural(e.amount, 'card')}`; break;
-    case 'topdeck': act = `put ${who('', '', me, 'the attacker')} on top of ${['enemies', 'all', 'collateral', 'opposite_wide'].includes(e.target) ? "their owners' decks" : "its owner's deck"}`; break;
+    case 'topdeck': act = `put ${who('', '', me, 'the attacker')} on top of ${(e.count > 1 || ['enemies', 'all', 'collateral', 'opposite_wide'].includes(e.target)) ? "their owners' decks" : "its owner's deck"}`; break;
     case 'exile': act = `EXILE ${who('', '', me, 'the attacker')}`; break;
     case 'swap': act = `swap the ATK and DEF of ${who('', '', me, 'the attacker')}${dur}`; break;
     case 'bounty': act = `put a BOUNTY ${e.amount} on ${who('', '', me, 'the attacker')}`; break;

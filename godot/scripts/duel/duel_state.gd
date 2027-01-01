@@ -1971,6 +1971,8 @@ func _hit_leader(ctx: Dictionary) -> void:
 ## by: the character that beat it in a brawl ({side, slot, card}), for its "when it's KO'd / Downed" effects.
 func _defeat(side: String, slot: int, by := {}) -> String:
 	var c: Dictionary = card_at(side, slot)
+	if c.is_empty():   # (gone already: in a tie, what the other one's KO effect did to it)
+		return ""
 	if c.get("shield", false):
 		c.erase("shield")
 		_effect(side, c, "%s's shield takes the blow" % c.name, slot)

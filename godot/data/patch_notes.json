@@ -1,5 +1,13 @@
 [
     {
+        "version": "0.9.242",
+        "notes": [
+            "218 CARDS PLAY DIFFERENTLY: every clan had cards that all did the same thing. Now each card helps its clan's plan in its own way: Nebula has many more ways to lock a fight down, the Arsonists do more than BURN and STOKE, and the Pirates, Militia, Wildcard and Underworld have new tricks too. Cost, ATK, DEF and pictures are as they were. Look your decks over!",
+            "Computer opponents, campaign foes and bosses play the new cards as well.",
+            "Small fixes: a tie in which the first character to fall takes the other with it no longer stops the match, card texts read better (\"if you've played a Hustle this turn\"), and a Daily Puzzle's long hint stays clear of the turn's plate."
+        ]
+    },
+    {
         "version": "0.9.241",
         "notes": [
             "EVERY COMPUTER OPPONENT IS SOMEBODY NOW: one of 150 characters from the clans, each with their own deck, their own picture and something to say as the match starts. In free-for-alls and offline too.",
