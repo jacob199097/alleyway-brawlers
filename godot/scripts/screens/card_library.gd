@@ -559,7 +559,11 @@ func _show_detail(c: Dictionary) -> void:
 	info.add_theme_constant_override("separation", 10)
 	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	below.add_child(info)
-	info.add_child(UI.label(str(c.get("name", "?")), 34, Color.WHITE, true))
+	var called := UI.label(str(c.get("name", "?")), 34, Color.WHITE, true)
+	var wide := called.get_minimum_size().x
+	if wide > 460.0:   # (a long name is written smaller: everything here leaves the scroll bar its room, or the panel grows off the screen)
+		called.label_settings.font_size = int(called.label_settings.font_size * 460.0 / wide)
+	info.add_child(called)
 	var looks := HBoxContainer.new()   # its other looks: the animated version (the card above shows it at a press) and its covers
 	looks.add_theme_constant_override("separation", 12)
 	info.add_child(looks)
@@ -590,7 +594,7 @@ func _show_detail(c: Dictionary) -> void:
 	kind_row.add_child(kind_line)
 	if _can_want(c):
 		kind_row.add_child(_want_button(c))
-	var vet_box := UI.veteran_box(id, vet, false, 460, -1, _try_on.bind(c))   # (room for the scroll bar)
+	var vet_box := UI.veteran_box(id, vet, false, 440, -1, _try_on.bind(c))   # (room for its edge and the scroll bar)
 	if vet_box:
 		info.add_child(vet_box)
 	if c.get("cardType") in ["gang_member", "leader"]:
@@ -668,7 +672,7 @@ func _obtain(c: Dictionary) -> Control:
 	for s in lines:
 		var l := UI.label(s, 16, Color(0.8, 0.8, 0.88))
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD
-		l.custom_minimum_size = Vector2(480, 0)
+		l.custom_minimum_size = Vector2(460, 0)
 		box.add_child(l)
 	return box
 

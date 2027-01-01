@@ -1193,8 +1193,8 @@ static func avatar(key) -> Texture2D:
 	return art if art else level_icon(1)
 
 
-## A card's art window (below the name bar) as a square, or null when the card has no art. The
-## window runs the card's width and is about 0.64 of it tall: the square is its full height, centred.
+## A card's art window (below the name bar) as a square, or null when the card has no art. The window runs the card's width and is
+## about 0.64 of it tall: the square is its full height, centred on the card's face where that's known (data/comic.json), else on the card.
 static func card_crop(id: String) -> Texture2D:
 	var src: Texture2D = CardDB.art(id) if id != "" else null
 	if src == null:
@@ -1202,7 +1202,9 @@ static func card_crop(id: String) -> Texture2D:
 	var s := src.get_size()
 	var at := AtlasTexture.new()
 	at.atlas = src
-	at.region = Rect2(s.x * 0.18, s.y * 0.122, s.x * 0.64, s.x * 0.64)
+	var face: Vector3 = load("res://scripts/ui/cover_look.gd").face({"id": id})
+	var left := 0.18 if face == Vector3.ZERO else clampf(0.062 + 0.876 * face.x - 0.32, 0.062, 0.298)
+	at.region = Rect2(s.x * left, s.y * 0.122, s.x * 0.64, s.x * 0.64)
 	return at
 
 
@@ -1487,7 +1489,7 @@ static func veteran_box(id: String, tier: int, theirs := false, width := 560.0, 
 				continue
 			var b := button(["NOTHING", "BRONZE", "STEEL", "GOLD"][i], func():
 				Sfx.play("anvil", 1.0 + 0.05 * i, -9.0) if i > 0 else Sfx.play("click")
-				try_on.call(i), Vector2(92, 36), VETERAN_COLORS[i] if i > 0 else MUTED)
+				try_on.call(i), Vector2(86 if width < 500.0 else 92, 36), VETERAN_COLORS[i] if i > 0 else MUTED)
 			b.add_theme_font_size_override("font_size", 15)
 			b.tooltip_text = "Only a look: finish the quest to earn it." if i > tier else ""
 			worn.add_child(b)

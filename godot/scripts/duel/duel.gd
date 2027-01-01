@@ -108,6 +108,8 @@ const EmoteBalloon := preload("res://scripts/ui/comic_balloon.gd")
 const COOP_EMOTES := [["boss", "Hit the boss!"], ["help", "Help me!"], ["nice", "Nice!"], ["tank", "I'll hold them"],
 	["wait", "Hold on…"], ["thanks", "Thanks!"], ["go", "Go for it!"], ["gg", "GG"]]
 const TurfShow := preload("res://scripts/duel/turf_show.gd")
+const FoeTalk := preload("res://scripts/duel/foe_talk.gd")
+const NearDecks := preload("res://scripts/near/near_decks.gd")
 const Totem := preload("res://scripts/duel/totem.gd")   # the clans' emblems in 3D
 const ArenaProps := preload("res://scripts/duel/arena_props.gd")
 const Arena3D := preload("res://scripts/duel/arena_3d.gd")
@@ -259,6 +261,7 @@ var _pride_looks := {}     # side -> how each of them is shown ({id: {anim, cove
 var _pride := {}           # side -> its player's showcase (game card ids: backend/economy/showcase.js), for the opening
 var _story := {}          # Story Mode: {clan, chapter} (data/story.json)
 var _scene := {}          # Story Mode together: the opening comic (ally: what your partner says of it; go: it's over; skipped)
+var _rival_talk: FoeTalk   # a CPU's one line, as the match starts (_rival_says)
 var _foe: TurfShow = null # Story Mode alone: who you're up against (their lines and phases)
 const Cutscene := preload("res://scripts/ui/cutscene.gd")
 const LeaderWon := preload("res://scripts/ui/leader_won.gd")
@@ -461,7 +464,13 @@ func _ready() -> void:
 	if online_start.is_empty():
 		var tut: bool = Game.duel_setup.get("mode") == "tutorial"
 		var solving: bool = Game.duel_setup.get("mode") == "puzzle"
-		_build_panel("opponent", $HUD/UI/OppPanel, "RIVAL" if tut or solving else "CPU", "cpu", "TUTORIAL" if tut else "DAILY PUZZLE" if solving else "CPU OPPONENT")
+		if tut or solving:
+			_build_panel("opponent", $HUD/UI/OppPanel, "RIVAL", "cpu", "TUTORIAL" if tut else "DAILY PUZZLE")
+		else:   # (who plays their deck: one of its clan)
+			var foe: Dictionary = NearDecks.rival_profile(Game.duel_setup.rival if Game.duel_setup.get("rival") is Dictionary else {})
+			_profiles.opponent = foe
+			_names.opponent = foe.username
+			_build_panel("opponent", $HUD/UI/OppPanel, str(foe.username).to_upper(), str(foe.avatar_url), str(foe.subtitle), 0, 0, foe)
 	elif _coop:
 		_build_coop_plates(online_start.get("players", {}))
 	elif _ffa:
@@ -575,6 +584,7 @@ func _ready() -> void:
 	Sfx.play("shuffle", 1.0, -8.0)
 	duel.start()
 	_queue.append_array(duel.take_events())
+	_rival_says(_profiles.get("opponent", {}))
 	var ab = duel.rules.get("arena_bonus")
 	_match_intro(str(ab.get("title", "")) if ab is Dictionary else "")
 	_pump()
@@ -593,6 +603,8 @@ func _make_leader_views() -> void:
 			v.scale = Vector2.ONE * v.board_scale   # (its place's size: the table perspective)
 			v.badge_text = _influence_text(int(l.get("influence", l.get("base_defense", 0))))
 			v.show_badge = true
+			if _ffa and not _coop:
+				v.z_index = 3   # (its Influence over the edge of the plate under it, as the characters' ATK and DEF are)
 			leaders[side] = v
 			Totem.warm(_clan_key(l))
 			Finisher.warm(_clan_key(l))
@@ -688,9 +700,20 @@ func _match_intro(effect_title := "") -> void:
 		var name_l := _label(54, Color.WHITE, true)
 		name_l.label_settings.font = UI.font_of("title")
 		name_l.label_settings.outline_color = Color(col.darkened(0.7), 0.95)
-		name_l.text = str(v.card.get("name", "")).to_upper()
+		# ("Mother Mycelia, the Grave Gardener": the name, and what they're called under it)
+		var called := str(v.card.get("name", "")).to_upper()
+		name_l.text = called.get_slice(",", 0).strip_edges()
 		name_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		while name_l.get_minimum_size().x > 640.0 and name_l.label_settings.font_size > 30:
+			name_l.label_settings.font_size -= 2
 		box.add_child(name_l)
+		if called.contains(","):
+			var known := _label(26, Color(0.9, 0.92, 1.0), true)
+			known.label_settings.outline_color = Color(col.darkened(0.7), 0.95)
+			known.text = called.get_slice(",", 1).strip_edges()
+			known.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			box.add_child(known)
+			box.position.y -= 14.0
 		var clan_row := HBoxContainer.new()
 		clan_row.alignment = BoxContainer.ALIGNMENT_CENTER
 		clan_row.add_theme_constant_override("separation", 10)
@@ -1063,8 +1086,22 @@ func _setup_online(start: Dictionary) -> void:
 	if not start.get("resync", false):
 		if _foe:
 			_foe.talk.greet = (_foe.lines().get("intro", []) as Array).duplicate()
+		elif not _ffa and not _spectating:
+			_rival_says(start.get("opponent", {}))
 		_match_intro(str(start.arenaBonus.get("title", "")) if start.get("arenaBonus") is Dictionary else "")
 	_after_events()
+
+
+## A CPU is somebody of its deck's clan (shared/cpuDecks.js rivalProfile): what their card says, in a balloon by their plate as the match
+## starts, and not another word.
+func _rival_says(who: Dictionary) -> void:
+	if not who.get("says") is String or _tutorial or _puzzle:
+		return
+	var id := str(who.get("avatar_url", "")).trim_prefix("card:")
+	_rival_talk = FoeTalk.new()
+	_rival_talk.setup(self, {"portrait": id, "name": who.username, "lines": {"intro": [who.says]}}, _side_color("opponent"), "opponent")
+	_rival_talk.greet = [who.says]
+	add_child(_rival_talk)
 
 
 ## What to know as the match starts, in one note: your contract, a Story Mode mission's twist, and the arena's effect, for
@@ -3109,6 +3146,8 @@ func _play(ev: Dictionary) -> void:
 		_hype.feed(ev)
 	if _turf or _foe:   # (they may have something to say about it)
 		(_turf if _turf else _foe).talk.hear(ev)
+	elif _rival_talk:
+		_rival_talk.hear(ev)
 	match ev.type:
 		"draw":
 			await _ev_draw(ev)
@@ -9339,8 +9378,7 @@ func _show_detail(c: Dictionary, live_stats := [], live_status := []) -> void:
 	for style in CardDB.BACK_STYLES.values():
 		dm.set_shader_parameter(style, 1.0 if style == _detail_spin else 0.0)
 	_ui.detail_title.text = str(c.get("name", "?"))
-	if Game.mobile():   # (bigger on a phone: a long name shrinks to fit)
-		_fit_label(_ui.detail_title, 34, 22)
+	_fit_label(_ui.detail_title, 34 if Game.mobile() else 30, 18)   # (a long name shrinks to fit)
 	var token: bool = c.get("token", false) or CardDB.get_card(str(c.get("id", ""))).get("token", false)
 	var parts: Array = ["TOKEN" if token else TYPE_NAMES.get(c.get("cardType", ""), "CARD")]
 	if c.get("subtype") is String and not token:
@@ -9389,8 +9427,7 @@ func _show_idle() -> void:
 	for style in CardDB.BACK_STYLES.values():
 		_ui.detail_art.material.set_shader_parameter(style, 0.0)
 	_ui.detail_title.text = str(c.get("name", "?"))
-	if Game.mobile():
-		_fit_label(_ui.detail_title, 34, 22)
+	_fit_label(_ui.detail_title, 34 if Game.mobile() else 30, 18)
 	_ui.detail_kind.text = "LAST PLAYED  ·  %s" % _who(side).to_upper()
 	_ui.detail_kind.label_settings.font_color = _side_color(side)
 	if c.get("cardType") in ["gang_member", "leader"]:
@@ -9475,7 +9512,7 @@ func _build_panel(side: String, p: Panel, display_name: String, avatar: String, 
 		n.position.y = 10
 	p.add_child(n)
 	_fit(n, p.size.x - n.position.x - 12.0)
-	var sub := _label(14, accent)
+	var sub := _label(14, accent.lightened(0.3))   # (light enough to read over their background)
 	sub.text = subtitle
 	sub.position = Vector2(92, 39)
 	p.set_meta("under_name", sub)
@@ -9491,7 +9528,7 @@ func _build_panel(side: String, p: Panel, display_name: String, avatar: String, 
 		sub.text = subtitle.get_slice("  ·  ", 0)
 		sub.position.y = 35
 		p.get_meta("emblem").position.y = 32
-		var own := _label(12, accent)
+		var own := _label(12, accent.lightened(0.3))
 		own.text = subtitle.trim_prefix(sub.text + "  ·  ")
 		own.position = Vector2(93, 52)
 		p.add_child(own)
@@ -10476,6 +10513,13 @@ func _show_target_choice(p: Dictionary) -> void:
 	overlay.add_child(box)
 	var sz := box.get_combined_minimum_size()
 	box.position = Vector2(1080 - sz.x / 2, DIVIDER_Y - sz.y / 2)
+	if _ffa and not _coop:   # (between the players' plates, not over what they say)
+		box.position.y = (_plate_rect(_foes[0]).end.y + _plate_rect("player").position.y - sz.y) / 2.0
+	# (the call-out of what's asking makes room for it)
+	if _ui.has("callout") and is_instance_valid(_ui.callout):
+		var said: Control = _ui.callout
+		var clear := maxf(said.position.y, DIVIDER_Y + sz.y / 2 + 8.0) if said.position.y + said.size.y / 2 > DIVIDER_Y else minf(said.position.y, DIVIDER_Y - sz.y / 2 - 8.0 - said.size.y)
+		said.create_tween().tween_property(said, "position:y", clear, 0.16).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	UI.pop_open(box)
 	_menu = box
 	Sfx.play("effect", 1.3, -6.0)
@@ -11678,7 +11722,7 @@ func _plate_level(p: Control, sub: Label, prof: Dictionary, fmt: String) -> void
 ## The background a player chose in their profile, behind their name on their plate (ui/player_banner.gd): the picture their icon is from if
 ## they chose none, nothing for a plain CPU.
 func _background(p: Panel, prof: Dictionary, accent: Color, tall: float) -> void:
-	if prof.is_empty() or prof.get("cpu", false) or (not prof.get("banner") is String and str(prof.get("avatar_url", "")) == "cpu"):
+	if prof.is_empty() or (not prof.get("banner") is String and str(prof.get("avatar_url", "")) == "cpu"):
 		return
 	var how: Dictionary = PlatePicker.IN_MATCH.duplicate()
 	if tall < 100.0:
@@ -11697,7 +11741,7 @@ func _build_plate(side: String, p: Panel, prof: Dictionary, accent: Color) -> vo
 	av.size = Vector2(52, 52)
 	av.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	av.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	av.texture = UI.avatar("cpu" if prof.get("cpu", false) else str(prof.get("avatar_url", "")) if prof.get("avatar_url") else "")
+	av.texture = UI.avatar(str(prof.get("avatar_url", "")) if prof.get("avatar_url") else "")
 	av.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	UI.season_border(av, prof.get("border_tier"), 52.0)
 	p.add_child(av)

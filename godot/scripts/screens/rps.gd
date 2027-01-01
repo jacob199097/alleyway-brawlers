@@ -3,6 +3,7 @@ extends Screen
 ## here; against a player the server runs it (backend/socket/onlineMatch.js, mp:rps…) and this
 ## screen shows it, then mp:start opens the duel.
 
+const NearDecks := preload("res://scripts/near/near_decks.gd")
 const CHOICES := {
 	"rock": {"glyph": "✊", "label": "ROCK", "color": Color("e07b39"), "beats": "scissors"},
 	"paper": {"glyph": "✋", "label": "PAPER", "color": Color("4cc9f0"), "beats": "rock"},
@@ -188,7 +189,8 @@ func _throw(mine: String) -> void:
 	_clear()
 	_text("VS", Vector2(0, 430), 80, Color(1, 1, 1, 0.7))
 	_reveal(mine, Vector2(360, 260), "YOU", UI.BLUE, true)
-	var cpu_box := _reveal(cpu, Vector2(1100, 260), "CPU", UI.RED, false)
+	var foe: String = str(NearDecks.rival_profile(Game.duel_setup.rival).username) if Game.duel_setup.get("rival") is Dictionary else "CPU"   # (who plays their deck)
+	var cpu_box := _reveal(cpu, Vector2(1100, 260), foe.to_upper(), UI.RED, false)
 	await get_tree().create_timer(0.6).timeout
 	await _open(cpu_box, cpu)
 	Sfx.play("hit")
@@ -209,8 +211,8 @@ func _throw(mine: String) -> void:
 		_layer.add_child(row)
 	else:
 		var first := ["player", "opponent"].pick_random() as String
-		_text("CPU WINS!", Vector2(0, 790), 64, UI.RED)
-		_text("CPU chooses to go %s!" % ("second" if first == "player" else "first"), Vector2(0, 880), 30, UI.RED)
+		_text("%s WINS!" % foe.to_upper(), Vector2(0, 790), 64, UI.RED)
+		_text("%s chooses to go %s!" % [foe, "second" if first == "player" else "first"], Vector2(0, 880), 30, UI.RED)
 		await get_tree().create_timer(1.8).timeout
 		_launch(first)
 

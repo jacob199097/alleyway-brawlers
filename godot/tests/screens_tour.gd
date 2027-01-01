@@ -2,6 +2,7 @@ extends Node
 
 const WarmUp := preload("res://scripts/ui/warm_up.gd")
 const Holiday := preload("res://scripts/holiday.gd")
+const NearDecks := preload("res://scripts/near/near_decks.gd")
 ## Visits every menu screen against the mock server (tests/mock_server.mjs) and saves a
 ## screenshot of each. Nothing is written to the player's saved settings or session.
 ## Run (windowed):  godot --path godot res://tests/screens_tour.tscn -- <out_dir> [server_url] [--ffa-only]
@@ -23,6 +24,8 @@ const Holiday := preload("res://scripts/holiday.gd")
 ## --season=winter (with any of them): as it is then, with the packs in builds/holiday (tools/make_holiday.mjs).
 ## --leaders: choosing who leads a deck, a campaign's leaders on the story map, one joining you, the library's words for them
 ## (the mock server with STORY_CLEARED=pirates:1-2-3-4-5; --calm: in Photosensitive mode; with --phone --mobile, on a phone).
+## --long-names (with any of them): every card goes by the longest name in the game, so the FIT check finds where one doesn't fit.
+## --rivals: who the CPU is, for each clan: as the match opens, and saying their line.
 ## --site: the pictures on the website (tools/site_shots.mjs turns them into website/shots).
 
 var _out := "user://tour"
@@ -1830,6 +1833,13 @@ func _run() -> void:
 	Game.settings.tutorial_offered = true
 	Game.settings.last_seen_version = str(ProjectSettings.get_setting("application/config/version", ""))
 	Game.settings.coach = false
+	if "--long-names" in OS.get_cmdline_user_args():   # (with any of them: every card by the longest name there is, for the FIT check)
+		var longest := ""
+		for id in CardDB.all():
+			if str(CardDB.all()[id].name).length() > longest.length():
+				longest = str(CardDB.all()[id].name)
+		for id in CardDB.all():
+			CardDB.all()[id].name = longest
 	if "--hitches" in OS.get_cmdline_user_args():   # (no pictures: CPU against CPU, and every frame that took too long, with what was going on)
 		await _hitches()
 		get_tree().quit()
@@ -2748,6 +2758,38 @@ func _run() -> void:
 		for s in ["profile", "leaderboard", "mailbox", "social", "card_library"]:
 			Game.go(s)
 			await _shot("02_" + s, 2.6)
+		get_tree().quit()
+		return
+	if "--rivals" in OS.get_cmdline_user_args():   # (who the CPU is: a rival of each clan, as they square off and as they say their line)
+		var deck := await Game.load_duel_deck()
+		var decks: Array = NearDecks.rivals()
+		for c in CardDB.clans():
+			var theirs: Array = decks.filter(func(r): return r.clan == c.id)
+			if theirs.is_empty():
+				continue
+			Game.duel_setup = deck.duplicate()
+			Game.duel_setup.merge({"mode": "cpu", "difficulty": "normal", "first": "player", "rival": theirs[(7 * int(_arg("--seed=", "1"))) % theirs.size()]}, true)
+			Game.go("duel")
+			await _shot("rv_%s_1" % c.id, 3.0)
+			var d = _screen()
+			d.ai_sides = ["player", "opponent"]
+			d._intro_skip = true
+			await _until(func(): return d._rival_talk != null and d._rival_talk._now != null)
+			await _shot("rv_%s_2" % c.id, 1.6)
+		var wordy: Array = CardDB.all().values()   # (the longest name there is, in the card panel)
+		wordy.sort_custom(func(x, y): return str(x.name).length() > str(y.name).length())
+		_screen()._show_detail(wordy[0])
+		await _shot("rv_longest_name", 0.3)
+		# (and one the server runs: who they are comes from there)
+		await Game.request_cpu_match(false)
+		await _until(func(): return _screen().scene_file_path.ends_with("duel.tscn") and _screen()._online)
+		await _shot("rv_served_1", 3.0)
+		_screen()._intro_skip = true
+		await _until(func(): return not _screen().duel.pending.is_empty())
+		_screen()._pick(str(_screen().duel.pending.options[0].id))
+		await _until(func(): return _screen()._rival_talk != null and _screen()._rival_talk._now != null)
+		await _shot("rv_served_2", 1.2)
+		print("SERVED: %s" % [_screen()._profiles.opponent])
 		get_tree().quit()
 		return
 	if "--hud" in OS.get_cmdline_user_args():   # (the match HUD: the opening hand, the phase track and End Turn, the battle log)

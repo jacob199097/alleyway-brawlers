@@ -885,7 +885,7 @@ export class DuelState {
         const group = this.activateGroups(c)[k - 1];
         const e = group[0];   // (its cost is the first effect's)
         c.fx_used = { ...(c.fx_used ?? {}), ['activate' + k]: this.turn };
-        this._payThen(side, slot, c, e, `${c.name} activates its ability`, () => {
+        this._payThen(side, slot, c, e, `${c.name} uses an ability`, () => {
             for (const x of group) {
                 if (this.winner !== '') return;
                 this._doFx(side, slot, c, x);

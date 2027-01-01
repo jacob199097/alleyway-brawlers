@@ -1051,7 +1051,7 @@ func _activate(side: String, slot: int, k: int) -> bool:
 	var used: Dictionary = c.get("fx_used", {})
 	used["activate%d" % k] = turn
 	c.fx_used = used
-	_pay_then(side, slot, c, e, "%s activates its ability" % c.name, func():
+	_pay_then(side, slot, c, e, "%s uses an ability" % c.name, func():
 		for x in group:
 			if winner != "":
 				return

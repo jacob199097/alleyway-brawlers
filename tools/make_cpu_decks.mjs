@@ -5,6 +5,8 @@
 // match for a starter, two of a clan's have about a fifth of their cards in common, between them they hold every card of its own
 // that can go in one, all the decks together every Neutral card, and a new card turns up against CPUs as soon as it's in the game.
 // The same cards always give the same decks.
+// Each has somebody who plays it (rival): a character of the clan who isn't in it, nobody twice; their name, their picture and what they
+// say as the match starts are their card's (shared/cpuDecks.js rivalProfile). The starters' are in "starter_rivals".
 // Run by tools/import_forge.mjs after new cards; run it yourself after changing a starter (shared/clans.js):
 //   node tools/make_cpu_decks.mjs           write it
 //   node tools/make_cpu_decks.mjs --learn <folder>/one/game_cards.json   first take how the cards do from the Forge's fresh
@@ -16,7 +18,8 @@ import os from 'node:os';
 import { Worker, isMainThread, parentPort } from 'node:worker_threads';
 import { CARD_CATALOG } from '../shared/cards.js';
 import { NEUTRAL, pickableClans, starterRecipe, expand } from '../shared/clans.js';
-import { prizeCardIds } from '../shared/turf.js';
+import { BOSSES, prizeCardIds } from '../shared/turf.js';
+import { rivalName } from '../shared/cpuDecks.js';
 
 const FILE = new URL('../godot/data/cpu_decks.json', import.meta.url), ODDS = new URL('./card_odds.json', import.meta.url);
 const SIZE = 40, DECKS = 24;   // a deck; how many each clan has
@@ -161,6 +164,29 @@ function everyDeck() {
     return out;
 }
 
+/** Is a card's line said by them, and not about them ("She slept for nine thousand years")? */
+const speaks = (c) => !!c.flavourText && (!/\b(it|its|it's|he|he's|him|his|she|she's|her|hers)\b/i.test(c.flavourText) || /\b(I|I['’]\w+|my|mine)\b/.test(c.flavourText));
+
+/** Who plays each of a clan's decks: characters with a face to show, a name that fits their plate and something to say, the rarest first
+ *  (Story Mode's foes and the bosses are met there). */
+function rivalsFor(decks) {
+    const faces = JSON.parse(readFileSync(new URL('../godot/data/comic.json', import.meta.url), 'utf8')).faces;
+    const cast = JSON.parse(readFileSync(new URL('../godot/data/story.json', import.meta.url), 'utf8')).cast;
+    const met = new Set([...BOSSES.map(b => b.portrait), ...Object.values(cast).map(([id]) => id)]);
+    const could = Object.fromEntries(Object.keys(decks).map(id => [id, cardsOf(id).filter(c => unit(c) && faces[c.id]?.length === 3 && !met.has(c.id) && rivalName(c).length <= 14 && speaks(c))
+        .sort((a, b) => num(b.rarity) - num(a.rarity) || a.id.localeCompare(b.id))]));
+    const names = new Set();
+    const one = (id, d) => {
+        const c = could[id].find(x => !names.has(rivalName(x)) && !d.deck.some(([y]) => y === x.id));
+        if (!c) throw new Error(id + ': nobody left to play a deck');
+        names.add(rivalName(c));
+        return c.id;
+    };
+    const starters = Object.fromEntries(Object.keys(decks).map(id => [id, one(id, starterRecipe(id))]));
+    for (const [id, l] of Object.entries(decks)) for (const d of l) d.rival = one(id, d);
+    return starters;
+}
+
 /** How often this deck wins, in percent, against the clans' starters. */
 async function wins(d, games) {
     const { DuelState, choose } = await import('../shared/duel/DuelAI.js'), clans = pickableClans().map(c => c.id);
@@ -184,14 +210,14 @@ if (!isMainThread) {
     parentPort.on('message', async ([k, d]) => parentPort.postMessage([k, await wins(d, 60)]));
 } else {
     if (process.argv.includes('--learn')) learn(process.argv[process.argv.indexOf('--learn') + 1]);
-    const out = everyDeck();
+    const out = everyDeck(), starters = rivalsFor(out);
     for (const [clan, decks] of Object.entries(out)) {
         decks.forEach((d, i) => {
             const n = expand(d.deck).length;
             if (n !== SIZE || d.deck.some(([, k]) => k > 3)) { console.error(clan + ' ' + (i + 1) + ': ' + n + ' cards, or more than 3 of one'); process.exit(1); }
         });
     }
-    const text = '{\n' + Object.entries(out).map(([id, l]) => '    ' + JSON.stringify(id) + ': [\n' + l.map(d => '        ' + JSON.stringify(d)).join(',\n') + '\n    ]').join(',\n') + '\n}\n';
+    const text = '{\n' + Object.entries(out).map(([id, l]) => '    ' + JSON.stringify(id) + ': [\n' + l.map(d => '        ' + JSON.stringify(d)).join(',\n') + '\n    ]').join(',\n') + ',\n    "starter_rivals": ' + JSON.stringify(starters) + '\n}\n';
     const all = Object.entries(out).flatMap(([c, l]) => l.map((d, i) => [c, i + 1, d]));
     if (process.argv.includes('--check')) {
         if (!existsSync(FILE) || readFileSync(FILE, 'utf8').replace(/\r\n/g, '\n') !== text) {

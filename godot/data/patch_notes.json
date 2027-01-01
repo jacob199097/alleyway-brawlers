@@ -1,5 +1,13 @@
 [
     {
+        "version": "0.9.241",
+        "notes": [
+            "EVERY COMPUTER OPPONENT IS SOMEBODY NOW: one of 150 characters from the clans, each with their own deck, their own picture and something to say as the match starts. In free-for-alls and offline too.",
+            "LONG NAMES FIT: a leader's name no longer runs off the side of the screen as a match opens, and a card's name stays inside the card panel in a match and in the Card Library.",
+            "Small fixes: profile pictures are centred on the face, a leader's Influence in a free-for-all isn't hidden behind the player's plate, and choosing a target no longer covers up the card that's asking."
+        ]
+    },
+    {
         "version": "0.9.240",
         "notes": [
             "HOW TO PLAY has a new section, THE CLANS: each clan's plan, its own keywords with cards that use them, its three leaders, and how to play against it.",

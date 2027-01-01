@@ -455,7 +455,7 @@ function createOnlineService(io, deps) {
             clan: seat.profile.clan || null, clan_level: seat.profile.clan_level || null,
             title: seat.profile.title || null, card_back: seat.profile.card_back || null, vets: seat.vets || {}, vet_xp: seat.vetXp || {}, vet_kos: veterans.kosNow(seat.vetKos, seat.vet), anim: seat.anim || [], covers: seat.covers || {},
             showcase: seat.profile.showcase || [], showcase_looks: seat.profile.showcase_looks || {}, champion: seat.profile.champion || [], crew: seat.profile.crew || null, border_tier: seat.profile.border_tier || null,
-            ...(seat.profile.bot ? { bot: true, subtitle: seat.profile.subtitle || 'CPU OPPONENT', ...(seat.profile.stars ? { stars: seat.profile.stars } : {}), ...(seat.ghost ? { ghost: true } : {}) } : {}) };   // (a CPU: who it is; a turf gang's stars; a player's ghost)
+            ...(seat.profile.bot ? { bot: true, subtitle: seat.profile.subtitle || 'CPU OPPONENT', ...(seat.profile.says ? { says: seat.profile.says } : {}), ...(seat.profile.stars ? { stars: seat.profile.stars } : {}), ...(seat.ghost ? { ghost: true } : {}) } : {}) };   // (a CPU: who it is, and what they say as it starts; a turf gang's stars; a player's ghost)
     }
 
     // Each player meets every clan's CPU, in a random order, before any comes round again
@@ -504,19 +504,20 @@ function createOnlineService(io, deps) {
     /** The server CPU's seat: one of a clan's decks (shared/cpuDecks.js), each clan in turn for this player.
      *  gang: a turf map fight's local gang (territory.gangOf): it plays under their name and picture, at its star rating. */
     async function cpuSeat(ranked, level, playerId, gang = null) {
-        const { cpuDeck } = await cpuDecks;
+        const { cpuDeck, rivalProfile } = await cpuDecks;
         const { pickableClans } = await import('../../shared/clans.js');
-        const profile = { username: ranked ? 'RANKED CPU' : 'CPU', level: 1, avatar_url: 'cpu', bot: true, subtitle: 'CPU OPPONENT' };
+        const setup = cpuDeck(nextCpuClan(playerId, pickableClans().map(c => c.id)));
+        const profile = rivalProfile(setup, ranked ? 'RANKED CPU' : 'CPU OPPONENT');   // (who plays that deck: one of its clan)
         if (gang) {
             // (its picture: a character card of its own, the same one every time for that district)
             const { CARD_CATALOG } = await import('../../shared/cards.js');
             const faces = Object.values(CARD_CATALOG).filter(c => c.cardType === 'gang_member' && !c.token && (c.rarity || 1) >= 2)
                 .map(c => c.id).sort();
             Object.assign(profile, { username: gang.name, subtitle: `RUNS ${String(gang.district).toUpperCase()}`, stars: gang.stars || 0,
-                avatar_url: faces.length ? `card:${faces[gang.seed % faces.length]}` : 'cpu' });
+                avatar_url: faces.length ? `card:${faces[gang.seed % faces.length]}` : 'cpu', says: undefined });
         }
         return {
-            playerId: `cpu:${randomUUID()}`, bot: true, setup: cpuDeck(nextCpuClan(playerId, pickableClans().map(c => c.id))), level,
+            playerId: `cpu:${randomUUID()}`, bot: true, setup, level,
             profile, stars: gang?.stars || null,
         };
     }

@@ -1,7 +1,7 @@
 // The CPU's decks (shared/cpuDecks.js, godot/data/cpu_decks.json): each can be played, and between them a clan's hold all its cards.
 //   node shared/cpuDecks.test.mjs
 import assert from 'node:assert';
-import { cpuClans, cpuDeck, otherDecks } from './cpuDecks.js';
+import { cpuClans, cpuDeck, otherDecks, rivalProfile } from './cpuDecks.js';
 import { CARD_CATALOG } from './cards.js';
 import { pickableClans, deckClanProblem } from './clans.js';
 import { prizeCardIds, prizeLine, bossAnimated, bossSetup, BOSSES } from './turf.js';
@@ -44,6 +44,22 @@ for (const { id: clan } of pickableClans()) {
     }
     assert.ok(st.winner !== '' || st.turn > 5, `${clan} plays`);
 }
+
+// Each of a clan's decks is somebody's: one of the clan, not in the deck, nobody twice, with a name that fits and a line to say
+const everybody = new Set();
+for (const { id: clan } of pickableClans()) {
+    const all = [cpuSetup(clan), ...otherDecks(clan)].length, met = new Map();
+    for (let i = 0; i < all * 2; i++) {
+        const d = cpuDeck(clan), who = rivalProfile(d), c = CARD_CATALOG[d.rival];
+        assert.ok(c && c.clan === clan && c.cardType === 'gang_member' && !d.deck.includes(c.id), `${clan}: ${d.rival}`);
+        assert.ok(who.bot && who.avatar_url === 'card:' + c.id && who.username.length <= 14 && c.name.startsWith(who.username) && who.says === c.flavourText);
+        met.set(d.deck.join(), who.username);
+    }
+    assert.equal(met.size, all);
+    for (const name of met.values()) { assert.ok(!everybody.has(name), name + ' twice'); everybody.add(name); }
+}
+assert.equal(rivalProfile({ deck: [] }).username, 'CPU', 'a deck of nobody: a plain CPU');
+assert.equal(rivalProfile(cpuDeck(''), 'RANKED CPU').subtitle, 'RANKED CPU');
 
 // A free-for-all's CPUs are of different clans
 for (let i = 0; i < 50; i++) assert.equal(new Set(cpuClans(3)).size, 3);

@@ -266,8 +266,9 @@ func start_match(arena := "") -> void:
 		var k := 0
 		while entries.size() < SEATS and not spare.is_empty():
 			k += 1
-			entries.append({"pid": -1, "bot": true, "setup": spare[k % spare.size()],
-				"profile": {"username": "CPU %d" % k, "level": 1, "avatar_url": "cpu", "title": null, "card_back": null, "cpu": true, "border_tier": null}})
+			var who: Dictionary = Decks.rival_profile(spare[k % spare.size()])
+			who.merge({"title": null, "card_back": null, "cpu": true, "border_tier": null})
+			entries.append({"pid": -1, "bot": true, "setup": spare[k % spare.size()], "profile": who})
 	party.playing = true
 	for pid in _members:
 		_members[pid].ready = pid == 0

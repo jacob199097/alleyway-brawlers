@@ -93,13 +93,30 @@ static func rivals(not_clan := "") -> Array:
 	var list = JSON.parse_string(FileAccess.get_file_as_string("res://data/cpu_decks.json")) if FileAccess.file_exists("res://data/cpu_decks.json") else null
 	if not list is Dictionary:
 		return out
+	var plays: Dictionary = list.get("starter_rivals", {})
+	for d in out:
+		d.rival = str(plays.get(d.clan, ""))
 	for c in CardDB.clans():
 		if c.id == not_clan or not list.get(c.id) is Array:
 			continue
 		for s in list[c.id]:
-			var d := {"name": "%s CPU" % str(c.name).to_upper(), "clan": c.id, "leader": str(s.leader), "deck": _expand(s.deck), "hideout": _expand(s.hideout), "own": false}
+			var d := {"name": "%s CPU" % str(c.name).to_upper(), "clan": c.id, "leader": str(s.leader), "deck": _expand(s.deck), "hideout": _expand(s.hideout), "own": false, "rival": str(s.get("rival", ""))}
 			if problem(d) == "":
 				out.append(d)
+	return out
+
+
+## Who a CPU with this deck is, as a match profile: a character of its clan who isn't in it, by their name and picture, and what they say
+## as the match starts (the same as the server's: shared/cpuDecks.js rivalProfile).
+static func rival_profile(d: Dictionary) -> Dictionary:
+	var c: Dictionary = CardDB.get_card(str(d.get("rival", "")))
+	var out := {"username": "CPU", "level": 1, "avatar_url": "cpu", "bot": true, "subtitle": "CPU OPPONENT"}
+	if not c.is_empty():
+		out.username = str(c.name).get_slice(",", 0).get_slice(" — ", 0).get_slice(" – ", 0).strip_edges()
+		out.avatar_url = "card:%s" % d.rival
+		out.chosen_clan = str(c.clan)   # (the ink their background is printed in)
+		if c.get("flavourText") is String and c.flavourText != "":
+			out.says = c.flavourText
 	return out
 
 
