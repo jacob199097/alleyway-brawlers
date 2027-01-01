@@ -1,5 +1,13 @@
 [
     {
+        "version": "0.9.239",
+        "notes": [
+            "TURF DEFENSE: every boss keeps a set deck for each level, now with many more of the new cards, picked to suit how they fight. The cards they're known for stay.",
+            "All 18 boss fights were played out hundreds of times with their new decks: they're as hard as they were.",
+            "STORY MODE: Rex has his Jackpot! back, and Rhodes his truck."
+        ]
+    },
+    {
         "version": "0.9.238",
         "notes": [
             "COMPUTER OPPONENTS HAVE NEW DECKS: 24 for every clan instead of 10, each its own mix, with the newest cards in all of them. Any two used to share more than half their cards; now it's about a quarter.",

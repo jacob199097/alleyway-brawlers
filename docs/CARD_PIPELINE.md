@@ -43,8 +43,7 @@ From a picture to the game, everything there is to do (the sections below say mo
    wins against a starter, about 45% is right). Booster packs, crafting and covers need nothing.
 4. **Living art**: `set_lines.py`, `find_faces.py`, `make_layers.py` ("Living art" below).
 5. **Campaign and boss decks** (set ones, never dealt at random): `node tools/foe_decks.mjs --since <the commit before the new cards> --list` says which new cards would go in which foe's
-   deck of `godot/data/story.json`, like for like and by what the deck is about; `--write` puts them in. The bosses' (`bosses.json` `levels`) are done by hand. A card a foe has a line about stays in
-   their deck (`node shared/story.test.mjs` says which). A foe that's come out too strong or weak: `--only <foe> --mix 1`, 2, 3... for another choice. Then `node tools/foe_odds.mjs 160 all` and, for those marked
+   deck of `godot/data/story.json`, like for like and by what the deck is about; `--write` puts them in. The same with `--bosses` for theirs (`bosses.json` `levels`). A card the deck's `style` speaks of stays, and so does one a foe has a line about (`node shared/story.test.mjs` says which). A foe that's come out too strong or weak: `--only <foe> --mix 1`, 2, 3... for another choice. Then `node tools/foe_odds.mjs 160 all` and, for those marked
    EASY or HARD, `node tools/foe_odds.mjs 240 solo nebula:4 --tune` gives numbers that put them right.
    A new **leader** has an ending of a campaign to win it (`leaders` in `story.json`; `also_in_packs` for one that's in packs too), leads the CPU decks in
    its turn by itself, and a foe or two that suits it (`"leader"` on a line of `decks`). `tests/screens_tour.tscn -- <folder> <server> --leaders --clan=<id>` shows them all.
