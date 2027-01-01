@@ -14,6 +14,8 @@ var moves: Array = []     # the player's, this try
 var _busy := false        # a panel is up, or the board is being laid out again
 var _tries: Label
 var _hint: Button
+var _box: PanelContainer
+var _level: Label         # how hard it is, and which try this is
 var _told: Label          # the hint, once they've asked for it
 var _first := true
 
@@ -84,6 +86,7 @@ func _build() -> void:
 	box.add_theme_stylebox_override("panel", screen._box(Color(0.03, 0.03, 0.08, 0.88), Color(col, 0.8), 2, 10))
 	box.position = Vector2(1650 + screen._right, 648)
 	box.custom_minimum_size = Vector2(246, 0)
+	_box = box
 	screen.ui.add_child(box)
 	screen.ui.move_child(box, screen.overlay.get_index())
 	var v := VBoxContainer.new()
@@ -100,7 +103,8 @@ func _build() -> void:
 	words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	top.add_child(words)
 	words.add_child(UI.label("DAILY PUZZLE", 22, Color.WHITE, true))
-	words.add_child(UI.label(str(info.get("level", "")).to_upper(), 20, col, true))
+	_level = UI.label("", 20, col, true)
+	words.add_child(_level)
 	_tries = UI.label("", 17, UI.MUTED)
 	v.add_child(_tries)
 	_told = UI.label("", 17, Color.WHITE)
@@ -116,7 +120,10 @@ func _build() -> void:
 
 func _refresh() -> void:
 	var n := int(info.get("tries", 0))
-	_tries.text = "Solved today: for fun now" if info.get("solved", false) else "Try %d" % (n + 1)
+	var solved: bool = info.get("solved", false)
+	_level.text = str(info.get("level", "")).to_upper() + ("" if solved else " · TRY %d" % (n + 1))   # (in the heading: a long hint needs the room)
+	_tries.text = "Solved today: for fun now" if solved else ""
+	_tries.visible = solved
 	_hint.visible = not _told.visible and (info.get("solved", false) or n >= int(info.get("hint_after", 3)))
 
 
@@ -213,6 +220,16 @@ func _ask() -> void:
 	_told.label_settings.font_color = UI.GOLD
 	_told.visible = true
 	_refresh()
+	var room: float = screen.ui.get_node("TurnBox").position.y - _box.position.y - 6.0
+	# (a hint with two long names in it is written smaller, clear of the turn's plate below)
+	_told.modulate.a = 0.0
+	await get_tree().process_frame   # (how tall it is, is known once its words are laid out)
+	while is_inside_tree() and _told.label_settings.font_size > 15 and _box.get_combined_minimum_size().y > room:
+		_told.label_settings.font_size -= 1
+		await get_tree().process_frame
+	if is_inside_tree():
+		_told.modulate.a = 1.0
+		_box.reset_size()
 
 
 ## A move in words ("deploying Ajax"), on the board it's made on.

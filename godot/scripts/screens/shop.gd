@@ -359,6 +359,9 @@ func _starter(d: Dictionary) -> Control:
 	holder.add_child(name)
 	var leader := CardDB.get_card(str(d.get("leader", "")))
 	var sub := UI.label("A ready-to-play 40-card deck, its Hideout\nand %s" % ("its leader, %s" % leader.name if not leader.is_empty() else "its leader"), 16, UI.MUTED)
+	var wide := sub.get_minimum_size().x
+	if wide > 396.0:   # (a leader with a long name)
+		sub.label_settings.font_size = int(sub.label_settings.font_size * 396.0 / wide)
 	sub.size = Vector2(400, 44)
 	sub.position = Vector2(0, 562 + up)
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
