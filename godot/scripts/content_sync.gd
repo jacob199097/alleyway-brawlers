@@ -59,21 +59,19 @@ static func fetch_version() -> Dictionary:
 	return v if v is Dictionary else {}
 
 
-## Install a downloaded patch to load on the next start. The patch this game is running from
+## Where a patch is put once it's downloaded.
+static func patch_path(version: String) -> String:
+	return "%s/game-%s.pck" % [Patcher.DIR, version]
+
+
+## Load the downloaded patch (the file at patch_path) from the next start on. The patch this game is running from
 ## stays on disk (deleting it breaks every screen still to load); Patcher removes old ones at
 ## start-up.
-static func install_patch(version: String, base: String, bytes: PackedByteArray) -> bool:
-	DirAccess.make_dir_recursive_absolute(Patcher.DIR)
-	var file := "game-%s.pck" % version
-	var f := FileAccess.open("%s/%s" % [Patcher.DIR, file], FileAccess.WRITE)
-	if f == null:
-		return false
-	f.store_buffer(bytes)
-	f.close()
+static func install_patch(version: String, base: String) -> bool:
 	var info := FileAccess.open(Patcher.INFO, FileAccess.WRITE)
 	if info == null:
 		return false
-	info.store_string(JSON.stringify({"version": version, "base": base, "file": file}))
+	info.store_string(JSON.stringify({"version": version, "base": base, "file": patch_path(version).get_file()}))
 	info.close()
 	return true
 

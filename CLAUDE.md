@@ -46,7 +46,8 @@
   `node tools/deploy.mjs` pulls + restarts the server over SSH (host `alleyway`, see "Deploying" in
   `docs/CARD_PIPELINE.md`); every push runs the tests (`.github/workflows/tests.yml`).
 - Game updates: small code updates ship as patches (`tools/make_patch.mjs`, `godot/scripts/patcher.gd`,
-  which must stay the first autoload); see "Game versions and updates" in `docs/CARD_PIPELINE.md`.
+  which must stay the first autoload), downloaded a piece at a time and gone on with after a dropped line (`update_fetch.gd`, `tests/update_test.tscn`);
+  see "Game versions and updates" in `docs/CARD_PIPELINE.md`.
   The Mac build (`tools/build_mac.mjs`) gets its own patch each update too: `make_patch.mjs <godot> --macos`.
 - Bosses' and Story foes' main cards are animated for everyone in the match (`shared/turf.js bossAnimated`).
 - Turf Defense (2 players vs a clan boss): bosses, levels, lines and rewards in `godot/data/bosses.json`

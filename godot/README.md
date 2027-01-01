@@ -275,6 +275,7 @@ godot --headless --fixed-fps 60 --path godot res://tests/hover_test.tscn # the C
 godot --headless --path godot res://tests/deck_test.tscn                 # the deck builder's helpers: AUTO-FILL's decks against the starters, what suits a deck, TRY A HAND's odds
 godot --headless --fixed-fps 60 --path godot res://tests/toast_test.tscn # the pop-ups in the corner: clicked, flicked away, waiting under the mouse
 godot --headless --path godot res://tests/login_test.tscn                # the saved login: made new, kept when the server can't be reached, asked for again once it has run out
+godot --headless --path godot res://tests/update_test.tscn               # an update coming down in pieces: lost ones asked for again, a stopped one gone on with, the wrong file thrown away
 godot --headless --path godot res://tests/play_test.tscn                 # both players' games pick the same Play of the Match
 godot --path godot res://tests/calm_test.tscn                            # how much each animated card flashes in photosensitive mode (needs a screen)
 godot --headless --path godot --script res://tests/forecast_test.gd      # the attack forecast against what the attacks really do

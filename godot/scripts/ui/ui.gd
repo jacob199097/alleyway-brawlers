@@ -899,7 +899,7 @@ static func headroom(grid: Control, top := 14) -> MarginContainer:
 	m.add_theme_constant_override("margin_top", top)
 	m.add_theme_constant_override("margin_left", 0)
 	m.add_theme_constant_override("margin_right", 0)
-	m.add_theme_constant_override("margin_bottom", 6)
+	m.add_theme_constant_override("margin_bottom", 14)   # (the last row's tags: CardTile's _foot_tag)
 	m.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	m.add_child(grid)
 	return m

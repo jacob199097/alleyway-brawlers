@@ -88,14 +88,15 @@ static func clear() -> void:
 
 
 ## Remove patch files other than `keep` that haven't changed for a day (a game still running
-## from one would break if it went sooner).
+## from one would break if it went sooner), and a download nobody came back to for a week.
 static func _sweep(keep: String) -> void:
 	var dir := DirAccess.open(DIR)
 	if dir == null:
 		return
 	for f in dir.get_files():
 		var path := "%s/%s" % [DIR, f]
-		if f.ends_with(".pck") and f != keep and Time.get_unix_time_from_system() - FileAccess.get_modified_time(path) > 86400:
+		var days := (Time.get_unix_time_from_system() - FileAccess.get_modified_time(path)) / 86400.0
+		if (f.ends_with(".pck") and f != keep and days > 1.0) or (f.ends_with(".part") and days > 7.0):
 			DirAccess.remove_absolute(path)
 
 

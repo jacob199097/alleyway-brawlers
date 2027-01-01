@@ -197,7 +197,9 @@ before playing online) and `patchBase` (the oldest full build that can update it
 Card changes need none of this: the game downloads new cards by itself.
 
 **Small update (code and scenes only), the usual case.** Players get it inside the game: at start-up it
-downloads the patch (a few hundred KB), checks it and restarts into it.
+downloads the patch, checks it and restarts into it. A patch holds every picture that changed since the patchBase build, so it grows
+(0.9.242's, with 222 redrawn cards: 470 MB on a PC); a fresh full build starts it small again. It comes down 16 MB at a time, straight to
+the disk (`godot/scripts/update_fetch.gd`): a piece that doesn't arrive is asked for again, and one that was stopped goes on from there.
 
 1. Raise `config/version` in `godot/project.godot` and `latest` in `shared/game_version.json` to the
    same number. Leave `minimum` and `patchBase` alone, unless old versions must stop playing online.

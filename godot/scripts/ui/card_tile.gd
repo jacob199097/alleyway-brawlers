@@ -15,7 +15,9 @@ signal hovered(tile: CardTile)
 
 var card: Dictionary = {}
 var badge := ""          # top-right, e.g. "1/3"
-var count_badge := ""    # bottom-left, e.g. "×2"
+var count_badge := ""    # hung from its foot on the left, e.g. "×2" (clear of its ATK and DEF)
+var used_badge := ""     # ... and on the right, e.g. "1/3": bright once there's one in (used)
+var used := false
 var dimmed := false: set = set_dimmed
 var selected := false: set = set_selected   # outlined in gold (the Card Library's crafting pick)
 var rest_rotation := 0.0: set = set_rest_rotation   # degrees: laid by hand on a table; it straightens on hover
@@ -378,9 +380,21 @@ func _draw_overlay() -> void:
 		_overlay.draw_style_box(_pill(UI.GOLD), br)
 		_overlay.draw_string(f, br.position + Vector2(0, 22), badge, HORIZONTAL_ALIGNMENT_CENTER, br.size.x, 20, UI.GOLD)
 	if count_badge != "":
-		var cr := Rect2(6, size.y - 34, 56, 28)
-		_overlay.draw_style_box(_pill(UI.BLUE), cr)
-		_overlay.draw_string(f, cr.position + Vector2(0, 22), count_badge, HORIZONTAL_ALIGNMENT_CENTER, cr.size.x, 20, UI.BLUE)
+		_foot_tag(count_badge, 0.02, UI.BLUE)
+	if used_badge != "":
+		_foot_tag(used_badge, 0.98, UI.GOLD if used else UI.MUTED)
+
+
+## A small tag hung from the card's foot, at `along` its width (0: its left corner, 1: its right): on the strip under its
+## numbers and a little over the edge, so its ATK and DEF can be read and its picture is clear.
+func _foot_tag(text: String, along: float, col: Color) -> void:
+	var k := clampf(size.x / 150.0, 0.8, 1.5)
+	var pt := UI.text_size(clampi(roundi(18.0 * k), 16, 24))
+	var f := UI.font()
+	var tag := Vector2(maxf(42.0 * k, f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, pt).x + 16.0 * k), 24.0 * k)
+	var at := Vector2((size.x - tag.x) * along, size.y * 0.934)
+	_overlay.draw_style_box(_pill(col), Rect2(at, tag))
+	_overlay.draw_string(f, at + Vector2(0, (tag.y + f.get_ascent(pt) - f.get_descent(pt)) / 2.0), text, HORIZONTAL_ALIGNMENT_CENTER, tag.x, pt, col.lightened(0.15))
 
 
 ## WANTED, printed on a torn scrap of paper, pinned a little crooked: its middle, and half its width.

@@ -1059,7 +1059,8 @@ func _counts(tile: CardTile) -> void:
 	var item := tile.card
 	var most := mini(3, int(item.get("quantity", 0)))
 	var used := _hidden(item.id) if _hideout_level(item) > 0 else _copies(item.id)
-	tile.badge = "%d/%d" % [used, most]
+	tile.used_badge = "%d/%d" % [used, most]
+	tile.used = used > 0
 	if tile.dimmed != (used >= most):
 		tile.dimmed = used >= most
 	tile.refresh()
