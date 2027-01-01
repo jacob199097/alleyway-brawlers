@@ -1,5 +1,15 @@
 [
     {
+        "version": "0.9.238",
+        "notes": [
+            "COMPUTER OPPONENTS HAVE NEW DECKS: 24 for every clan instead of 10, each its own mix, with the newest cards in all of them. Any two used to share more than half their cards; now it's about a quarter.",
+            "They take turns: a CPU won't bring the same deck again until the rest of its clan's have been out. That goes for 1v1, free-for-alls, the turf map's gangs, crew battles and games without internet.",
+            "In a free-for-all, the computer players are always from different clans.",
+            "STORY MODE: every foe keeps a set deck of their own, now with many more of the new cards, picked to suit how they fight. What they bring against two players has new cards too.",
+            "Every mission was played out hundreds of times with its new deck, and the foes' strength set so that each is as hard as it should be."
+        ]
+    },
+    {
         "version": "0.9.237",
         "notes": [
             "ELEVEN NEW LEADERS: every clan now has three. Each one plays its own way, with its own Dormant effects, its own AWAKEN condition and its own art.",

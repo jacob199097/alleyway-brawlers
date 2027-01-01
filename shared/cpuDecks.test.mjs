@@ -1,7 +1,7 @@
 // The CPU's decks (shared/cpuDecks.js, godot/data/cpu_decks.json): each can be played, and between them a clan's hold all its cards.
 //   node shared/cpuDecks.test.mjs
 import assert from 'node:assert';
-import { cpuDeck, otherDecks } from './cpuDecks.js';
+import { cpuClans, cpuDeck, otherDecks } from './cpuDecks.js';
 import { CARD_CATALOG } from './cards.js';
 import { pickableClans, deckClanProblem } from './clans.js';
 import { prizeCardIds, prizeLine, bossAnimated, bossSetup, BOSSES } from './turf.js';
@@ -28,9 +28,12 @@ for (const { id: clan } of pickableClans()) {
     const leaders = Object.values(CARD_CATALOG).filter(c => c.clan === clan && c.cardType === 'leader' && !c.token).map(c => c.id).sort();
     assert.ok(leaders.length >= 3, `${clan} has three leaders`);
     assert.deepEqual([...new Set(all.map(d => d.leader))].sort(), leaders, `every ${clan} leader leads a CPU's deck`);
-    // Any of them, as chance has it; and it can be played
-    const picks = new Set(Array.from({ length: all.length }, (_, i) => cpuDeck(clan, () => (i + 0.5) / all.length).deck.join()));
-    assert.equal(picks.size, all.length);
+    // Plenty of them, no two alike
+    assert.ok(all.length > 20, `${clan}: ${all.length} decks`);
+    const kinds = all.map(d => new Set(d.deck));
+    for (const [i, a] of kinds.entries()) for (const b of kinds.slice(i + 1)) assert.ok([...a].filter(x => b.has(x)).length < 0.75 * Math.min(a.size, b.size), `${clan}: two decks much alike`);
+    // Dealt like a pack: every one of them before any comes again, time after time; and they can be played
+    for (let round = 0; round < 3; round++) assert.equal(new Set(Array.from({ length: all.length }, () => cpuDeck(clan).deck.join())).size, all.length);
     const mine = all.at(-1), them = cpuSetup(clan);
     const st = new DuelState({ player: mine.deck, opponent: them.deck }, { player: mine.hideout, opponent: them.hideout }, { player: mine.leader, opponent: them.leader }, 'player', 7);
     st.start();
@@ -41,6 +44,10 @@ for (const { id: clan } of pickableClans()) {
     }
     assert.ok(st.winner !== '' || st.turn > 5, `${clan} plays`);
 }
+
+// A free-for-all's CPUs are of different clans
+for (let i = 0; i < 50; i++) assert.equal(new Set(cpuClans(3)).size, 3);
+assert.equal(cpuClans(8).length, 8);
 
 // What moves on a boss's side: its leader, its prize and its best cards, all of them cards that can
 const moves = (boss, lv) => {

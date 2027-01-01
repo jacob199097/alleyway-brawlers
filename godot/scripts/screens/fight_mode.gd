@@ -496,9 +496,9 @@ func _start(mode: String) -> void:
 		if mine.is_empty():
 			return
 		Game.duel_setup = {"mode": mode, "difficulty": difficulty, "deck": mine.deck, "hideout": mine.hideout, "leader": mine.leader}
-		var others := NearDecks.rivals(mine.clan)
-		if not others.is_empty():
-			Game.duel_setup.rival = others.pick_random()
+		var rival := NearDecks.next_rival(mine.clan)
+		if not rival.is_empty():
+			Game.duel_setup.rival = rival
 		Game.go("rps")
 		return
 	if mode in ["casual", "ranked"]:   # (both against players: screens/matchmaking.gd queues for the one chosen)

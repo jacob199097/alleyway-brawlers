@@ -62,6 +62,10 @@ func _decks() -> void:
 	for d in cpus:
 		_ok("%s can be played" % d.name, Decks.problem(d) == "")
 	_ok("never your own clan's", not Decks.rivals(all[0].clan).any(func(d): return d.clan == all[0].clan))
+	var out := {}
+	for i in cpus.size():
+		out[str(Decks.next_rival().deck)] = true
+	_ok("a CPU's deck doesn't come again until the others have (%d of %d)" % [out.size(), cpus.size()], out.size() == cpus.size() and cpus.size() > 100)
 	var good: Dictionary = all[0]
 	var broken := func(change: Callable) -> String:
 		var d := good.duplicate(true)

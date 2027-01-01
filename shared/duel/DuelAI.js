@@ -24,12 +24,6 @@ export function cpuSetup(clan = '') {
     return everyCardSetup();
 }
 
-/** A clan the CPU plays at random (server CPU matches). */
-export function randomCpuClan() {
-    const clans = pickableClans();
-    return clans.length ? clans[Math.floor(Math.random() * clans.length)].id : '';
-}
-
 function everyCardSetup() {
     const base = [];
     const hideout = [];

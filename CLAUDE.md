@@ -33,7 +33,9 @@
   the match profiles' `anim`); the Card Library's big card shows it still, with a SHOW ANIMATED switch.
 - New cards come from the Card Forge (or Card Forge 2, more art storage): `node tools/import_forge.mjs <zip>`, then on the server
   `node backend/scripts/sync_cards.mjs` (see `docs/CARD_PIPELINE.md`; everything to do for them, from smoothing the picture to foes' decks: "New cards, step by step" there).
-  CPU opponents' decks (`godot/data/cpu_decks.json`, `shared/cpuDecks.js`; offline `near_decks.gd rivals`) are written by the import and hold every card (the Neutral ones dealt round all the clans' decks). Clans come from the card data
+  CPU opponents' decks (`godot/data/cpu_decks.json`, `shared/cpuDecks.js`; offline `near_decks.gd next_rival`): 24 a clan, each its own mix, holding every card between them (the Neutral
+  ones dealt round all the clans' decks) and dealt like a shuffled pack; written by the import (`tools/make_cpu_decks.mjs`, which goes by how cards do in CPU games, `tools/card_odds.json`). Story
+  Mode's foes and the bosses have set decks instead: `tools/foe_decks.mjs` puts new cards in the foes'. Clans come from the card data
   (`shared/clans.js`): no code names a clan, except Neutral (`NEUTRAL`: cards for any deck, no clan of their own;
   a deck holds its leader's clan and Neutral cards only). `node tools/balance.mjs` reports how each card does.
   The Forge's own page is made here (`tools/forge`; built with fresh CPU numbers by `node tools/build_forge.mjs <folder>`, published over both artifacts:

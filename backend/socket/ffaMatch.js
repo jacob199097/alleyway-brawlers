@@ -184,14 +184,10 @@ function createFfaService(io, deps) {
         closeLobby(l);
         const entries = l.players.map(p => p.entry);
         for (const e of entries) inLobby.delete(e.playerId);
-        const { randomCpuClan } = await cpu;
-        const { cpuDeck } = await cpuDecks;
-        let n = 0;
-        while (entries.length < Math.min(MAX_PLAYERS, Math.max(MIN_PLAYERS, deps.fillTo ?? MAX_PLAYERS))) {
-            n += 1;
-            entries.push({ playerId: `cpu:${randomUUID()}`, bot: true, level: 'normal', setup: cpuDeck(randomCpuClan()),
-                profile: { username: `CPU ${n}`, level: 1, avatar_url: 'cpu' } });
-        }
+        const { cpuDeck, cpuClans } = await cpuDecks;
+        const empty = Math.min(MAX_PLAYERS, Math.max(MIN_PLAYERS, deps.fillTo ?? MAX_PLAYERS)) - entries.length;
+        cpuClans(Math.max(0, empty)).forEach((clan, n) => entries.push({ playerId: `cpu:${randomUUID()}`, bot: true, level: 'normal', setup: cpuDeck(clan),
+            profile: { username: `CPU ${n + 1}`, level: 1, avatar_url: 'cpu' } }));
         await startMatch(shuffle(entries));
     }
 

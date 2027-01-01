@@ -103,6 +103,27 @@ static func rivals(not_clan := "") -> Array:
 	return out
 
 
+static var _been := {}   # the rivals' decks that have been out since the last time round: "<leader>,<deck>" -> true
+
+
+## One of rivals() a CPU plays next: never one that's been out until all of them have.
+static func next_rival(not_clan := "") -> Dictionary:
+	var all := rivals(not_clan)
+	if all.is_empty():
+		return {}
+	var left := all.filter(func(d): return not _been.has(_key(d)))
+	if left.is_empty():
+		_been.clear()
+		left = all
+	var out: Dictionary = left.pick_random()
+	_been[_key(out)] = true
+	return out
+
+
+static func _key(d: Dictionary) -> String:
+	return "%s,%d" % [d.leader, hash(d.deck)]
+
+
 static func _expand(pairs: Array) -> Array:
 	var out: Array = []
 	for p in pairs:

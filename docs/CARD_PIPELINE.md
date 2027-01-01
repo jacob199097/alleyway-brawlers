@@ -38,10 +38,13 @@ From a picture to the game, everything there is to do (the sections below say mo
 2. **Make the card** in the Forge: its picture in the frame, stats, text, effects, and an `artFx` (without one it has no animated version to own).
    A Striver is a card a level (two to four), each with its own picture of the same character.
 3. **Export** (section 1) and **import** (section 2). The import also writes the CPU opponents' decks again (`tools/make_cpu_decks.mjs` →
-   `godot/data/cpu_decks.json`): between them a clan's decks hold every one of its cards, and all the clans' decks together every Neutral one. Booster packs, crafting and covers need nothing.
+   `godot/data/cpu_decks.json`): 24 a clan, and between them they hold every one of its cards, and all the clans' decks together every Neutral one. Once the Forge's pages are built
+   with fresh games (below), `node tools/make_cpu_decks.mjs --learn <folder>/one/game_cards.json` has them go by how the new cards do, not only by their numbers (`--odds`: how often each deck
+   wins against a starter, about 45% is right). Booster packs, crafting and covers need nothing.
 4. **Living art**: `set_lines.py`, `find_faces.py`, `make_layers.py` ("Living art" below).
-5. **Campaign and boss decks**: put the new cards in some foes' decks (`godot/data/story.json` `decks`, `bosses.json` `levels`) where they suit them. A card
-   a foe has a line about stays in their deck (`node shared/story.test.mjs` says which). Then `node tools/foe_odds.mjs 160 all` and, for those marked
+5. **Campaign and boss decks** (set ones, never dealt at random): `node tools/foe_decks.mjs --since <the commit before the new cards> --list` says which new cards would go in which foe's
+   deck of `godot/data/story.json`, like for like and by what the deck is about; `--write` puts them in. The bosses' (`bosses.json` `levels`) are done by hand. A card a foe has a line about stays in
+   their deck (`node shared/story.test.mjs` says which). A foe that's come out too strong or weak: `--only <foe> --mix 1`, 2, 3... for another choice. Then `node tools/foe_odds.mjs 160 all` and, for those marked
    EASY or HARD, `node tools/foe_odds.mjs 240 solo nebula:4 --tune` gives numbers that put them right.
    A new **leader** has an ending of a campaign to win it (`leaders` in `story.json`; `also_in_packs` for one that's in packs too), leads the CPU decks in
    its turn by itself, and a foe or two that suits it (`"leader"` on a line of `decks`). `tests/screens_tour.tscn -- <folder> <server> --leaders --clan=<id>` shows them all.
