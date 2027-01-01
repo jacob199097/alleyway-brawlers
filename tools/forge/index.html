@@ -3502,10 +3502,12 @@ function fxSentence(raw, kind = '', ambushClan = state.draft ? state.draft.ambus
     promoted_ge: `your Strivers have PROMOTED ${n} or more time${n === 1 ? '' : 's'} this game`, plundered_ge: `you've PLUNDERED ${n} or more card${n === 1 ? '' : 's'} this game`,
     luck_ge: `you've won ${n} or more coin flip${n === 1 ? '' : 's'} or die roll${n === 1 ? '' : 's'} this game`,
   }[e.if] ?? (String(e.if || '').startsWith('foe_st_') && FOE_ST[e.if.slice(7)] ? `an enemy character ${FOE_ST[e.if.slice(7)]}` : undefined); };
+  // "a Hustle", "another NEBULA character", not "1 or more"
+  const single = (s) => s?.replace(/\b1 or more other /, 'another ').replace(/\b1 or more (?=([A-Z]+ )?(card|Hustle|character|coin))(.)/, (m, a, b, c) => (/[AEIOU]/.test(c) ? 'an ' : 'a ') + c);
   const n = e.n ?? 1;
-  let cond = condOf(e);
+  let cond = single(condOf(e));
   if (e.if2) {   // "If X and Y, ..."
-    const c2 = condOf({ ...e, if: e.if2, n: e.n2 ?? 1, if_clan: e.if2_clan });
+    const c2 = single(condOf({ ...e, if: e.if2, n: e.n2 ?? 1, if_clan: e.if2_clan }));
     if (c2) cond = cond ? `${cond} and ${c2}` : c2;
   }
   // A duration lasts to the end of the turn the effect happens on (or the turn after), so it

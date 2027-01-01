@@ -280,7 +280,7 @@ function howTo(cards, kw, markup) {
 // ── Everything ───────────────────────────────────────────────────────────────────────────────────
 async function build() {
     const { CARD_CATALOG } = await import('../../shared/cards.js');
-    const { clanList, clanBlurb, NEUTRAL } = await import('../../shared/clans.js');
+    const { clanList, clanBlurb, clanGuide, NEUTRAL } = await import('../../shared/clans.js');
 
     const ui = read('godot/scripts/ui/ui.gd');
     const names = gdConst(ui, 'RARITY_LABEL');
@@ -328,7 +328,7 @@ async function build() {
         const counts = {};
         for (const c of own) if (!c.token) counts[c.group] = (counts[c.group] || 0) + 1;
         return {
-            id, name, color, ink: ink(color), blurb, neutral: id === NEUTRAL,
+            id, name, color, ink: ink(color), blurb, guide: clanGuide(id), neutral: id === NEUTRAL,
             cards: own, counts, total: own.filter((c) => !c.token).length,
             // (a clan can have more than one leader: the first made is the one its starter deck gets)
             leaders: own.filter((c) => c.group === 'leader').sort((a, b) => a.id.localeCompare(b.id)),

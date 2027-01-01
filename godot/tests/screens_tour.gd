@@ -2643,6 +2643,33 @@ func _run() -> void:
 		await _shot("ev_menu", 1.0)
 		get_tree().quit()
 		return
+	if "--guide" in OS.get_cmdline_user_args():   # (How to Play's THE CLANS, each clan's page top to bottom, and CHANGE LEADER)
+		Game.go("main_menu")
+		await get_tree().create_timer(1.6).timeout
+		var how: Control = load("res://scripts/ui/how_to_play.gd").open(_screen())
+		how._show("THE CLANS")
+		for c in CardDB.clans().filter(func(k): return k.id != CardDB.NEUTRAL):
+			how._show_clan(str(c.id))
+			await _shot("gd_%s" % c.id, 1.2)
+			how._scroll.scroll_vertical = 560
+			await _shot("gd_%s_2" % c.id, 0.8)
+			how._scroll.scroll_vertical = 5000
+			await _shot("gd_%s_3" % c.id, 0.8)
+		how._keyword_page("STASIS")
+		await _shot("gd_keyword", 1.0)
+		how.queue_free()
+		for c in CardDB.clans():
+			var pick: Control = load("res://scripts/ui/leader_picker.gd").open(_screen(), [], "", str(c.id), func(_r): pass)
+			await _shot("gd_lead_%s" % c.id, 1.2)
+			pick.queue_free()
+		Game.go("clan_select")
+		await get_tree().create_timer(2.0).timeout
+		_screen()._select("pirates")
+		await _shot("gd_select", 1.2)
+		load("res://scripts/ui/how_to_play.gd").open(_screen(), "THE CLANS", "pirates")
+		await _shot("gd_select_how", 1.2)
+		get_tree().quit()
+		return
 	if "--panels" in OS.get_cmdline_user_args():   # (What's New, Settings, How to Play and the screens made of big panels)
 		Game.go("main_menu")
 		await get_tree().create_timer(1.6).timeout

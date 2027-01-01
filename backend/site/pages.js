@@ -418,18 +418,27 @@ ${emblem(c, 480, 'emblem big')}
 <h1>${esc(c.name)}</h1>
 <p class="lead">${d.markup(c.blurb)}</p>
 <ul class="chips">${GROUPS.filter(([g]) => c.counts[g]).map(([g, many, one]) => `<li><b>${c.counts[g]}</b> ${c.counts[g] === 1 ? one : many}</li>`).join('')}</ul>
-<nav class="jump" aria-label="On this page">${c.leader ? `<a href="#leader">${c.leaders.length > 1 ? 'Leaders' : 'Leader'}</a>` : ''}${c.lines.length ? '<a href="#strivers">Striver lines</a>' : ''}<a href="#cards">All ${c.total} cards</a></nav>
+<nav class="jump" aria-label="On this page">${c.guide ? '<a href="#plan">How they play</a>' : ''}${c.leader ? `<a href="#leader">${c.leaders.length > 1 ? 'Leaders' : 'Leader'}</a>` : ''}${c.lines.length ? '<a href="#strivers">Striver lines</a>' : ''}<a href="#cards">All ${c.total} cards</a></nav>
 </div>
 </div>
 </section>
 
+${c.guide ? `<section class="wrap" id="plan">
+<h2>How they play</h2>
+<div class="plan">
+<ul>${c.guide.plan.map((l) => `<li>${d.markup(l)}</li>`).join('')}</ul>
+<div><h3>Playing against them</h3><p>${d.markup(c.guide.against)}</p></div>
+</div>
+</section>` : ''}
+
 ${c.leader ? `<section class="wrap leader" id="leader">
 <h2>${c.leaders.length > 1 ? `The leaders` : 'The leader'}</h2>
-${c.leaders.length > 1 ? `<p class="lead">Every deck picks one of them. The same cards, played two ways.</p>` : ''}
+${c.leaders.length > 1 ? `<p class="lead">Every deck picks one of them: the same cards, played another way.</p>` : ''}
 ${c.leaders.map((l, i) => `<div class="leader-in">
 ${cardLink(l, { width: 760, eager: i === 0 })}
 <div class="leader-text">
 <h3>${esc(l.name)}</h3>
+${c.guide?.leaders[l.id] ? `<p class="leads">${d.markup(c.guide.leaders[l.id])}</p>` : ''}
 ${stats(l)}
 <div class="text">${textOf(ctx, l.text)}</div>
 ${l.flavour ? `<blockquote class="flavour">${esc(l.flavour)}</blockquote>` : ''}

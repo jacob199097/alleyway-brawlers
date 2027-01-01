@@ -99,6 +99,7 @@ func _ready() -> void:
 	var gap := Control.new()
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	foot.add_child(gap)
+	foot.add_child(UI.button("HOW THEY PLAY", func(): load("res://scripts/ui/how_to_play.gd").open(self, "THE CLANS", _clan), Vector2(260, 54), UI.PURPLE))
 	foot.add_child(UI.button("CLOSE", _close, Vector2(200, 54)))
 	_show(_clan)
 	UI.pop_open(p, self)
@@ -134,7 +135,7 @@ func _one(c: Dictionary, wide: float) -> Control:
 	v.add_theme_constant_override("separation", int(UI.low(8, 4)))
 	box.add_child(v)
 	# The card (click: big)
-	var tall := UI.low(352, 262)
+	var tall := UI.low(352, 244)
 	var side := Vector2(roundf(tall * 340.0 / 482.0), tall)
 	var hold := Control.new()
 	hold.custom_minimum_size = side
@@ -161,6 +162,13 @@ func _one(c: Dictionary, wide: float) -> Control:
 	var nums := UI.label("ATK %d   DEF %d   INFLUENCE %d" % [int(c.get("attack", 0)), int(c.get("defense", 0)), int(c.get("influence", c.get("defense", 0)))], 18, UI.GOLD, true)
 	nums.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(nums)
+	var way: String = load("res://scripts/ui/clan_guide.gd").leads(c)   # (loaded here: it has this page's list of leaders itself)
+	if way != "":
+		var told := UI.label(way, 18, Cutscene.color_of(_clan).lightened(0.45))
+		told.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		told.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		told.custom_minimum_size = Vector2(wide - 40.0, 0)
+		v.add_child(told)
 	# What it does (it scrolls when it runs long)
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED

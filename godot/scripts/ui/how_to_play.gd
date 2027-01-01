@@ -2,9 +2,12 @@ extends Control
 ## How to Play: the rules in short sections, open from the duel menu and from Settings (Gameplay).
 ## KEYWORDS and CARD TERMS are a page per keyword or mechanic, each with real cards that use it. The
 ## keywords come from the keyword glossary (scripts/keywords.gd), so new ones show up by themselves.
+## THE CLANS says how each one plays (ui/clan_guide.gd).
 ##   load("res://scripts/ui/how_to_play.gd").open(parent)   (no class_name: patches can't add one)
+##   ...open(parent, "THE CLANS", "pirates")   at one of its sections (and a clan's page)
 
 const Keywords := preload("res://scripts/keywords.gd")
+const ClanGuide := preload("res://scripts/ui/clan_guide.gd")
 
 ## [tab label, text] (BBCode; keywords are coloured by Keywords.markup)
 const SECTIONS := [
@@ -53,8 +56,10 @@ const TERMS := [
 ]
 
 
-static func open(parent: Node) -> Control:
+static func open(parent: Node, tab := "", clan := "") -> Control:
 	var h: Control = load("res://scripts/ui/how_to_play.gd").new()
+	h._tab = tab
+	h._clan = clan
 	parent.add_child(h)
 	return h
 
@@ -65,6 +70,9 @@ var _tabs := {}
 var _grid: GridContainer    # KEYWORDS / CARD TERMS: a button per page
 var _back: Button           # from a page back to its grid
 var _tab := ""
+var _clans: VBoxContainer   # THE CLANS: a tab per clan, and its page
+var _clan := ""
+var _scroll: ScrollContainer
 var _panel: Control
 
 
@@ -100,21 +108,23 @@ func _ready() -> void:
 	row.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	col.add_child(row)
 	var tabs := VBoxContainer.new()
-	tabs.add_theme_constant_override("separation", 6)
+	tabs.add_theme_constant_override("separation", 4 if low else 6)
 	row.add_child(tabs)
-	var names: Array = SECTIONS.map(func(s): return s[0]) + ["KEYWORDS", "CARD TERMS"]
+	var tall := 44.0 if low else 46.0   # (all of them, and STREET SCHOOL, one under another)
+	var names: Array = SECTIONS.map(func(s): return s[0]) + ["THE CLANS", "KEYWORDS", "CARD TERMS"]
 	for n in names:
-		var b := UI.button(n, _show.bind(n), Vector2(300, 48))
+		var b := UI.button(n, _show.bind(n), Vector2(300, tall))
 		UI.tab(b)
 		tabs.add_child(b)
 		_tabs[n] = b
 	# Every card type explained on real cards, the keywords and how to get stronger (scripts/ui/card_school.gd)
-	var school := UI.button("STREET SCHOOL  ▶", func(): load("res://scripts/ui/card_school.gd").open(self), Vector2(300, 48), UI.GOLD)
+	var school := UI.button("STREET SCHOOL  ▶", func(): load("res://scripts/ui/card_school.gd").open(self), Vector2(300, tall), UI.GOLD)
 	tabs.add_child(school)
 	var scroll := ScrollContainer.new()
 	scroll.custom_minimum_size = Vector2(1030, 640)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	row.add_child(scroll)
+	_scroll = scroll
 	_text = RichTextLabel.new()
 	_text.bbcode_enabled = true
 	_text.fit_content = true
@@ -137,7 +147,10 @@ func _ready() -> void:
 	_cards = HBoxContainer.new()
 	_cards.add_theme_constant_override("separation", 28)
 	body.add_child(_cards)
-	_show(names[0])
+	_clans = VBoxContainer.new()
+	_clans.add_theme_constant_override("separation", 14)
+	body.add_child(_clans)
+	_show(_tab if _tabs.has(_tab) else names[0])
 	p.position = ((size - p.get_combined_minimum_size()) / 2.0).max(Vector2.ZERO)
 	UI.pop_open(p, veil)
 
@@ -157,6 +170,13 @@ func _show(tab: String) -> void:
 	for b in _grid.get_children():
 		b.queue_free()
 	_grid.visible = tab in ["KEYWORDS", "CARD TERMS"]
+	_scroll.scroll_vertical = 0
+	for c in _clans.get_children():
+		c.queue_free()
+	_text.visible = tab != "THE CLANS"
+	if tab == "THE CLANS":
+		_show_clan(_clan)
+		return
 	if _grid.visible:
 		_text.text = UI.touch_words("Keywords are the coloured words in card text (hover one on a card to read it). Pick one to see what it does, and cards that have it.") \
 			if tab == "KEYWORDS" else "What card text means. Pick a term to see how it works, and cards that use it."
@@ -172,6 +192,46 @@ func _show(tab: String) -> void:
 		if s[0] == tab:
 			_text.text = _colour_keywords(UI.touch_words(s[1]))
 	_show_cards(tab)
+
+
+## THE CLANS: a tab for each (your own first time), and how the one picked plays.
+func _show_clan(clan: String) -> void:
+	_lay_cards([])
+	for c in _clans.get_children():
+		_clans.remove_child(c)
+		c.queue_free()
+	_scroll.scroll_vertical = 0
+	var all: Array = CardDB.clans().filter(func(c): return c.id != CardDB.NEUTRAL)
+	if all.is_empty():
+		return
+	_clan = clan if clan != "" else str(Game.player.get("chosen_clan", ""))
+	if not all.any(func(c): return c.id == _clan):
+		_clan = str(all[0].id)
+	var tabs := GridContainer.new()
+	tabs.columns = all.size() if all.size() <= 7 else ceili(all.size() / 2.0)
+	tabs.add_theme_constant_override("h_separation", 8)
+	tabs.add_theme_constant_override("v_separation", 8)
+	for c in all:
+		var tone: Color = c.color
+		var b := UI.button(str(c.name).to_upper(), func():
+			Sfx.play("click")
+			_show_clan(str(c.id)), Vector2((1000.0 - 8.0 * (tabs.columns - 1)) / tabs.columns, 46), tone)
+		b.add_theme_font_size_override("font_size", 18)
+		UI.tab(b, tone)
+		b.set_pressed_no_signal(c.id == _clan)
+		tabs.add_child(b)
+	_clans.add_child(tabs)
+	_clans.add_child(ClanGuide.make(_clan, 1000.0, _keyword_page, self))
+
+
+## A keyword's page, from anywhere else (THE CLANS).
+func _keyword_page(kw: String) -> void:
+	var full: String = Keywords.full_name(kw)
+	for p in _pages("KEYWORDS"):
+		if p.name == full:
+			_show("KEYWORDS")
+			_open_page(p)
+			return
 
 
 ## The pages of KEYWORDS or CARD TERMS: [{name, color, text, fits}]. fits(card): 2 = it does this,

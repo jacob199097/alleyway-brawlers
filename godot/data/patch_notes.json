@@ -1,5 +1,13 @@
 [
     {
+        "version": "0.9.240",
+        "notes": [
+            "HOW TO PLAY has a new section, THE CLANS: each clan's plan, its own keywords with cards that use them, its three leaders, and how to play against it.",
+            "HOW THEY PLAY opens it when you choose a clan or change a deck's leader, and every leader now says in a line how they lead.",
+            "BIG HITS no longer smear the whole screen: the colours split only around the blow, so names, numbers and the battle log stay readable."
+        ]
+    },
+    {
         "version": "0.9.239",
         "notes": [
             "TURF DEFENSE: every boss keeps a set deck for each level, now with many more of the new cards, picked to suit how they fight. The cards they're known for stay.",

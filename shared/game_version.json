@@ -1,6 +1,6 @@
 {
-    "latest": "0.9.239",
-    "minimum": "0.9.239",
+    "latest": "0.9.240",
+    "minimum": "0.9.240",
     "patchBase": "0.9.237",
     "macos": {
         "patchBase": "0.9.237"

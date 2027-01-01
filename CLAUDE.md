@@ -184,6 +184,9 @@
 - New players: the tutorial (`godot/scripts/duel/tutorial.gd`: six lessons, cards picked by what they are, no card or clan named), then "First steps" on top of the
   main menu's quests (`backend/economy/first_steps.js`: tutorial, pack, win, Story mission, level; order, rewards and where GO leads are there),
   then the coach's tips in their first matches (`duel/coach.gd`). `tests/tutorial_smoke.tscn` (`--clan=`), `tests/coach_test.tscn`; pictures: `tests/screens_tour.tscn -- <folder> <server> --newcomer`.
+- How each clan plays (How to Play's THE CLANS, a line by each leader in CHANGE LEADER, the website's clan pages): the words are `GUIDES` in `shared/clans.js`
+  (a plan, how to play against it, a line for every leader: `make_starters.mjs --check` fails without one), which the game gets in `data/starters.json`; drawn by
+  `ui/clan_guide.gd`, which works a clan's own keywords out from the cards. Look the words over after changing many of a clan's cards. Pictures: the tour's `--guide`.
 - Crews (up to 20 players; influence won on the turf map counts for the crew too: a weekly goal that pays its members, its standing, the
   districts it leads): `backend/economy/crews.js` (every number at its top) + `routes/crews.js`, `screens/crew.gd`, `ui/crew_badge.gd`.
 - Crew battles (two crews drawn against each other Monday to Monday, UTC; a street gang when there's no crew to be had): `backend/economy/crewBattles.js`

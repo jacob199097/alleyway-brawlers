@@ -11,6 +11,7 @@
  *                         or null when the clan doesn't have enough cards for a 40-card deck yet
  *   pickableClans()       the clans new players can start with (they have a starter)
  *   clanBlurb(clan)       how a clan plays in a line ('' when it has none)
+ *   clanGuide(clan)       how to play it, how to play against it, and a line about each leader (null when it has none)
  *   expand(pairs)         [[id, 2]] → [id, id]
  *
  * Used by backend/routes/onboarding.js, backend/scripts/retire_cards.js and shared/duel/DuelAI.js.
@@ -265,6 +266,94 @@ export function freeAvatars(catalog = CARD_CATALOG) {
     }
     return out;
 }
+
+// How each clan plays, for the game's How to Play (THE CLANS), its CHANGE LEADER page and the website: what to do with it, how to
+// play against it, and a line about each of its leaders. True for the clan's cards as they are: look them over after changing many.
+// (What its own keywords are is worked out from the cards.) The game gets them in data/starters.json (tools/make_starters.mjs,
+// whose --check fails when a leader has no line).
+const GUIDES = {
+    nebula: {
+        plan: [
+            'You don\'t need a crowd. Two or three strong fighters, well looked after, win the game.',
+            'STASIS takes an enemy out of the fight for a turn. It can\'t block a direct attack, so that\'s when to go for their Morale.',
+            'Choose how brawls are fought: push an enemy into DEF when that\'s its weaker number.',
+        ],
+        against: 'Keep more characters on the field than they can freeze, and hold a few back in your hand.',
+        leaders: {
+            card_nebu_009: 'Quick control: pushes an enemy into DEF every turn, and can take the field at 7 Authority.',
+            card_nebu_159: 'The long game: a crowded enemy pays more for every card. Comes out late and puts two in STASIS.',
+            card_nebu_160: 'For Strivers: heals you while they grow, and can take the field once they\'ve PROMOTED three times.',
+        },
+    },
+    militia: {
+        plan: [
+            'Fill the field. Your characters make each other stronger, and reinforcements come from your deck.',
+            'SUPPRESS the biggest enemy before it attacks: it loses ATK and stays put for a turn.',
+            'Keep an Ambush face down. It buys time for the next wave.',
+        ],
+        against: 'Hit early, before the field fills up, and save the effects that reach every character at once.',
+        leaders: {
+            card_mili_011: 'All-out attack: your MILITIA characters hit harder as soon as two of them are out.',
+            card_mili_159: 'Lockdown: pins down a newcomer every turn. After six KO\'s, comes out to JAM and TAX them.',
+            card_mili_160: 'Hold the line: heals you, and gets someone back on their feet every turn.',
+        },
+    },
+    wildcard: {
+        plan: [
+            'Flip and roll as often as you can. Some of your cards count every one you win.',
+            'LOADED DICE gives you a second try each turn. Save it for the flip that matters most.',
+            'You can turn down DOUBLE OR NOTHING. Bet when twice as much wins you the game, and take the sure thing when it doesn\'t.',
+        ],
+        against: 'Don\'t wait for their luck to run out. KO the cards with LOADED DICE first, and keep up the pressure.',
+        leaders: {
+            card_wild_001: 'Speed: every WILDCARD card costs you 1 less Authority.',
+            card_wild_159: 'A free spin every turn: heads, you draw a card; tails, they lose Morale.',
+            card_wild_160: 'Steady hands: 1 more Authority every turn, and can take the field from turn 5.',
+        },
+    },
+    underworld: {
+        plan: [
+            'Skeletons are free fighters. Let them take the hits, or sacrifice them for a Heavy.',
+            'Fill your own Gutter on purpose: some cards come back from it, and others grow with it.',
+            'UNDEAD characters rise once after a KO, so send them in first.',
+        ],
+        against: 'EXILE what you can: nothing comes back from there. Clear the Skeletons before they\'re sacrificed for something worse.',
+        leaders: {
+            card_unde_001: 'An army from nothing: a new Skeleton every turn.',
+            card_unde_160: 'Slow rot: Skeletons while you\'re few, and POISON for an enemy every turn.',
+            card_unde_161: 'The scales: weakens a newcomer every turn for good, and DRAINS their Morale every turn.',
+        },
+    },
+    arsonists: {
+        plan: [
+            'Get an enemy BURNING early. It costs them Morale every turn, and many of your cards wait for it.',
+            'STOKE a fire that\'s already lit: it burns hotter, and for another three turns.',
+            'Stay on the attack while the fire eats their Morale. You\'re faster than they are.',
+        ],
+        against: 'A fire goes out with whoever carries it: CLEANSE them, sacrifice them, or take them back to your hand.',
+        leaders: {
+            card_arso_001: 'A fire every turn: BURN for one enemy each time your turn ends.',
+            card_arso_159: 'Empty your hand: your ARSONISTS characters hit far harder while you hold three cards or fewer.',
+            card_arso_160: 'Hustles fan the flames: the first one each turn STOKES every fire, and after three this leader can take the field.',
+        },
+    },
+    pirates: {
+        plan: [
+            'PLUNDER early and often. Every card you steal is one they don\'t have.',
+            'Keep your hand full: some of your cards hit harder, heal more or PROMOTE when you hold many.',
+            'TAX and DEBT make them pay more. Use them just before they can afford something big.',
+        ],
+        against: 'Play your best cards before they\'re stolen, and watch your Gutter: they take from there too.',
+        leaders: {
+            card_pira_001: 'Boarding party: steals a card the first time one of yours Downs an enemy each turn.',
+            card_pira_040: 'Patience: finds you a PIRATES card when they deploy, and can take the field after six stolen cards.',
+            card_pira_159: 'A whole fleet: a newcomer every turn gets stronger for good, and four PIRATES call this leader out.',
+        },
+    },
+};
+
+/** {plan: [lines], against, leaders: {id: line}}, or null for a clan nobody has written about yet. */
+export const clanGuide = (clan) => GUIDES[clan] || null;
 
 export function clanBlurb(clan) {
     return CURATED[clan]?.blurb || BLURBS[clan] || '';

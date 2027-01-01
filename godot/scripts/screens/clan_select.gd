@@ -112,6 +112,10 @@ func _ready() -> void:
 	_confirm.position = Vector2(730, UI.low(975, 780))
 	_confirm.disabled = true
 	add_child(_confirm)
+	# (what a clan plays like, in full: its plan, its keywords, its leaders; the picked one's first)
+	var about := UI.button("HOW THEY PLAY", func(): load("res://scripts/ui/how_to_play.gd").open(self, "THE CLANS", _selected), Vector2(260, 54), UI.PURPLE)
+	about.position = Vector2(1214, UI.low(983, 788))
+	add_child(about)
 
 
 ## Label, colour, art and blurb for one clan from the server's list.

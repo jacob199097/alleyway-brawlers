@@ -86,6 +86,7 @@ const server = http.createServer(app).listen(0, async () => {
         // ── A clan's page: its leader, every Striver line with all its levels, every card ────────
         for (const c of d.clans) {
             const text = html[`/clans/${c.id}`];
+            if (c.guide) assert.ok(text.includes('How they play') && Object.keys(c.guide.leaders).every((id) => c.leaders.some((l) => l.id === id)), `${c.id}: how it plays, and how each leader leads`);
             for (const card of c.cards) assert.ok(text.includes(`data-card="${card.id}"`), `${c.name}: ${card.name} is on its page`);
             assert.equal(count(text, '<li class="level">'), c.lines.reduce((n, l) => n + l.levels.length, 0), `${c.name}: its Striver lines`);
             for (const l of c.leaders) assert.ok(text.includes(`<h3>${l.name.replace(/&/g, '&amp;').replace(/'/g, '&#39;')}</h3>`), `${c.name}: its leader ${l.name}`);
