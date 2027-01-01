@@ -1,5 +1,16 @@
 [
     {
+        "version": "0.9.237",
+        "notes": [
+            "ELEVEN NEW LEADERS: every clan now has three. Each one plays its own way, with its own Dormant effects, its own AWAKEN condition and its own art.",
+            "They're won in Story Mode: each of a campaign's two endings wins you one of its clan's leaders, the first time you see it. Endings you've already seen count: those leaders are waiting in your collection, with a mail.",
+            "Choosing who leads a deck has its own page in the deck builder: press CHANGE LEADER to see a clan's three leaders side by side, what each one does and how to win the ones you haven't got.",
+            "The story map shows everything a campaign can win you: its prize card and both of its leaders.",
+            "Opponents use them too: many Story Mode foes and CPU decks are now led by one of the new leaders.",
+            "AUTO-FILL and SUITS THIS DECK now look at what your leader needs to Awaken."
+        ]
+    },
+    {
         "version": "0.9.236",
         "notes": [
             "Strivers evolve in a whole new scene: the old form is called up over an inked page, cracks open beat by beat with glimpses of what's coming, and bursts apart as the new one steps out.",
