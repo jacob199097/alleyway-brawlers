@@ -43,6 +43,8 @@ From a picture to the game, everything there is to do (the sections below say mo
 5. **Campaign and boss decks**: put the new cards in some foes' decks (`godot/data/story.json` `decks`, `bosses.json` `levels`) where they suit them. A card
    a foe has a line about stays in their deck (`node shared/story.test.mjs` says which). Then `node tools/foe_odds.mjs 160 all` and, for those marked
    EASY or HARD, `node tools/foe_odds.mjs 240 solo nebula:4 --tune` gives numbers that put them right.
+   A new **leader** has an ending of a campaign to win it (`leaders` in `story.json`; `also_in_packs` for one that's in packs too), leads the CPU decks in
+   its turn by itself, and a foe or two that suits it (`"leader"` on a line of `decks`). `tests/screens_tour.tscn -- <folder> <server> --leaders --clan=<id>` shows them all.
 6. **Check**: `make_puzzles.mjs --check`, both engines' golden test, `tests/live_test.tscn`, and look at them (`tests/live_preview.tscn`, `tests/cover_preview.tscn`).
 7. **Release** with `node tools/deploy.mjs --patch --sync-cards`, and update both Forges' pages (below).
 
@@ -385,7 +387,7 @@ the Forge writes the rules text for you, so it always matches what the card does
 
 An **Equip**'s effects happen once it's attached, and its "this card" / "one ally" / "one enemy" is the character it's equipped to (no choice; the Forge writes "the equipped character").
 
-A leader's **passive** effects apply while it's Dormant. Its **Awaken** condition is any one of: N+ (clan) characters, Authority N, Morale N or less, the opponent's Morale N or less, N+ cards in the Gutter, Influence N or less, or N won coin flips / die rolls this game (`luck`: every flip or roll your cards win counts, LOADED DICE re-rolls included; the game shows LUCK n / N over the leader).
+A leader's **passive** effects apply while it's Dormant. Its **Awaken** condition is any one of: N+ (clan) characters, Authority N, Morale N or less, the opponent's Morale N or less, N+ cards in the Gutter, Influence N or less, turn N or later, N enemies KO'd, N cards PLUNDERED, N Hustles played or N PROMOTES this game, N or fewer cards in the opponent's hand, or N won coin flips / die rolls this game (`luck`: every flip or roll your cards win counts, LOADED DICE re-rolls included; the game shows LUCK n / N over the leader).
 
 Something that can't be built from these blocks needs code: add a new block in both engines, or
 a hand-written effect key (the way the placeholder Lions cards work).

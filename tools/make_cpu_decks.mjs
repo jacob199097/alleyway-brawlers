@@ -27,6 +27,9 @@ function cardsOf(clan, has) {
         .sort((a, b) => kind(a) - kind(b) || num(a.authority) - num(b.authority) || a.id.localeCompare(b.id));
 }
 
+/** The clan's leaders, the starter's first: its CPU decks go round them, so each turns up (those won in Story Mode too: seen in front of a CPU first). */
+const leadersOf = (clan, first) => [first, ...Object.values(CARD_CATALOG).filter(c => c.clan === clan && c.cardType === 'leader' && !c.token && c.id !== first).map(c => c.id).sort()];
+
 /** How many decks a clan has: enough to hold every card its starter hasn't got. */
 const decksFor = (clan) => {
     const n = cardsOf(clan, new Map(starterRecipe(clan).deck)).reduce((t, c) => t + copies(c), 0);
@@ -35,7 +38,7 @@ const decksFor = (clan) => {
 
 /** `street`: the Neutral cards each of its decks gets (a list per deck). */
 function decksOf(clan, street) {
-    const starter = starterRecipe(clan), rest = cardsOf(clan, new Map(starter.deck));
+    const starter = starterRecipe(clan), leaders = leadersOf(clan, starter.leader), rest = cardsOf(clan, new Map(starter.deck));
     if (!rest.length) return [];
     // The cards the starter hasn't got, dealt round the table, so every deck gets some of each kind
     const slots = (c) => copies(c), hands = Array.from({ length: decksFor(clan) }, () => []);
@@ -63,7 +66,7 @@ function decksOf(clan, street) {
         take(order, c => unit(c) && c.subtype !== 'striver' && c.subtype !== 'heavy', SIZE);
         take(order, () => true, SIZE);
         const list = [...deck].sort((a, b) => kind(card(a[0])) - kind(card(b[0])) || num(card(a[0]).authority) - num(card(b[0]).authority) || a[0].localeCompare(b[0]));
-        return { leader: starter.leader, deck: list, hideout: [...new Set(list.flatMap(([id]) => ups(id)))].map(id => [id, 3]) };
+        return { leader: leaders[(i + 1) % leaders.length], deck: list, hideout: [...new Set(list.flatMap(([id]) => ups(id)))].map(id => [id, 3]) };
     });
 }
 

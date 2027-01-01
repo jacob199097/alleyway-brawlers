@@ -1,6 +1,7 @@
-// The story as it's written (godot/data/story.json; how its missions work: shared/story.js), and the card each campaign gives
-// a player who finishes it: its "prize" there. Like the Turf Defense bosses' prizes (shared/turf.js), it's never in packs, never
-// crafted, scrapped or sold: finishing the campaign is the only way to get it. (Apart from story.js because turf.js asks for these.)
+// The story as it's written (godot/data/story.json; how its missions work: shared/story.js), and the cards each campaign gives:
+// its "prize", for finishing it, and its "leaders", one for each of its two endings. Like the Turf Defense bosses' prizes
+// (shared/turf.js), they're never in packs, never crafted, scrapped or sold: the campaign is the only way to get them, but for the
+// few leaders packs have too ("also_in_packs"). (Apart from story.js because turf.js asks for these.)
 
 import fs from 'fs';
 import { CARD_CATALOG } from './cards.js';
@@ -13,8 +14,17 @@ export function storyPrize(clan) {
     return id && CARD_CATALOG[id] ? id : null;
 }
 
-/** The campaign a card is the prize of, or null. */
-export const campaignOf = (id) => STORY.campaigns.find(c => c.prize === id && CARD_CATALOG[id]) || null;
+/** The leader an ending of a clan's campaign gives, or null (none set, or it isn't in the game yet). */
+export function storyLeader(clan, ending) {
+    const all = STORY.campaigns.find(c => c.clan === clan)?.leaders || {}, id = Object.hasOwn(all, ending) ? all[ending] : null;
+    return id && CARD_CATALOG[id] ? id : null;
+}
 
-/** Every campaign's prize card. */
-export const storyPrizeCardIds = () => new Set(STORY.campaigns.map(c => storyPrize(c.clan)).filter(Boolean));
+const inPacks = new Set(STORY.also_in_packs || []);
+
+/** The campaign that's the only way to get a card (its prize, or the leader of one of its endings), or null. */
+export const campaignOf = (id) => CARD_CATALOG[id] && !inPacks.has(id)
+    && STORY.campaigns.find(c => c.prize === id || Object.values(c.leaders || {}).includes(id)) || null;
+
+/** Every card only a campaign gives: the prizes, and the endings' leaders. */
+export const storyPrizeCardIds = () => new Set(STORY.campaigns.flatMap(c => [c.prize, ...Object.values(c.leaders || {})]).filter(campaignOf));

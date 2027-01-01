@@ -140,7 +140,7 @@ async function craft(playerId, gameId) {
         const boss = BOSSES.find(b => prizeLine(b.prize).includes(gameId));
         if (boss) throw new CraftError(`Only ${findBoss(boss.id).name} gives this card: beat it in Turf Defense.`);
         const told = (await import('../../shared/storyData.js')).campaignOf(gameId);
-        if (told) throw new CraftError(`Only finishing ${told.title} in Story Mode gives this card.`);
+        if (told) throw new CraftError(told.prize === gameId ? `Only finishing ${told.title} in Story Mode gives this card.` : `Only one of the two endings of ${told.title} in Story Mode wins this leader.`);
         const { SEASON_PRIZES, seasonPrize } = await import('../../shared/seasons.js');
         const season = Object.keys(SEASON_PRIZES).find(s => seasonPrize(s).includes(gameId));
         throw new CraftError(season != null ? `Only reaching Legend in ranked Season ${season} gives this card.` : "That card can't be crafted.");

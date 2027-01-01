@@ -18,6 +18,7 @@ const DeckMaker := preload("res://scripts/ui/deck_maker.gd")
 const TryHand := preload("res://scripts/ui/try_hand.gd")
 const Library := preload("res://scripts/screens/card_library.gd")   # (whether a card is a boss's prize)
 const Cutscene := preload("res://scripts/ui/cutscene.gd")   # (or a campaign's)
+const LeaderPicker := preload("res://scripts/ui/leader_picker.gd")
 const CODE_PREFIX := "AWB1:"
 const KINDS := [["all", "ANY TYPE"], ["new", "NEW CARDS"], ["gang_member", "ALL UNITS"], ["striver", "STRIVERS"], ["brawler", "BRAWLERS"],
 	["heavy", "HEAVIES"], ["effect", "ALL EFFECTS"], ["hustle", "HUSTLES"], ["ambush", "AMBUSHES"]]
@@ -1251,49 +1252,42 @@ func _render_leader() -> void:
 	var clan := str(CardDB.get_card(str(_leader.get("art_url", ""))).get("clanTag", "")) if _leader is Dictionary else ""
 	var box := UI.tex("%s_deckbox.png" % clan) if clan != "" else null
 	_leader_box.add_child(UI.texture_rect(box, Vector2(136, 136 * UI.low(1.0, 0.65))))
-	_leader_box.add_child(UI.button("CHANGE" if _leader is Dictionary else "CHOOSE", _pick_leader, Vector2(150, 56), UI.GOLD))
+	_leader_box.add_child(UI.button("CHANGE\nLEADER" if _leader is Dictionary else "CHOOSE\nLEADER", _pick_leader, Vector2(150, 76), UI.GOLD))
 	_render_stats()   # (the "no leader" warning)
 
 
+## Who leads this deck: a clan's leaders side by side (ui/leader_picker.gd), at the deck's own clan first.
 func _pick_leader() -> void:
 	var leaders := _inventory.filter(func(i): return i.get("card_type") == "leader")
-	var buttons := [["CLEAR LEADER", func():
+	var clan := _deck_clan()
+	if clan == "" and not leaders.is_empty():
+		clan = _clan_of(leaders[0])
+	LeaderPicker.open(self, leaders, str(_leader.get("art_url", "")) if _leader is Dictionary else "", clan, _take_leader)
+
+
+## Puts a leader in charge (null: nobody). One of another clan takes the cards that can't follow it out, once you've said yes.
+func _take_leader(l) -> void:
+	if not l is Dictionary:
 		_leader = null
 		_suits.clear()
 		_dirty = true
-		_render_leader(), UI.RED], ["CANCEL", func(): pass]]
-	var dlg := UI.dialog(self, "CHOOSE A LEADER", "" if not leaders.is_empty() else "No leader cards in your collection.", buttons)
-	var col: VBoxContainer = dlg.get_child(0).get_child(0)
-	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 16)
-	col.add_child(row)
-	col.move_child(row, 1)
-	for l in leaders:
-		var tile := CardTile.make(l, TILE)
-		tile.fresh = Game.is_fresh(l)
-		tile.pressed.connect(func(_t):
-			dlg.queue_free()
-			var to := _clan_of(l)
-			var off := (_deck + _hideout).filter(func(e): return not _fits_clan(_clan_of(e), to))
-			var choose := func() -> void:
-				_leader = l
-				_deck = _deck.filter(func(e): return _fits_clan(_clan_of(e), to))
-				_hideout = _hideout.filter(func(e): return _fits_clan(_clan_of(e), to))
-				_suits.clear()
-				_dirty = true
-				_render_all()
-			if off.is_empty():
-				choose.call()
-			else:
-				UI.dialog(self, "CHANGE LEADER", "%s leads %s: a deck holds only %s and Neutral cards, so %s will come out of this deck." \
-					% [str(l.get("name", "")), _clan_name(to), _clan_name(to), UI.many(off.size(), "card")], [["CHANGE", choose, UI.GOLD], ["CANCEL", func(): pass]]))
-		tile.zoomed.connect(func(t): UI.card_zoom(self, t.card))
-		row.add_child(tile)
-	await get_tree().process_frame
-	var p: Control = dlg.get_child(0)
-	p.reset_size()
-	p.position = (UI.frame() - p.size) / 2
+		_render_leader()
+		return
+	var to := _clan_of(l)
+	var off := (_deck + _hideout).filter(func(e): return not _fits_clan(_clan_of(e), to))
+	var choose := func() -> void:
+		_leader = l
+		_deck = _deck.filter(func(e): return _fits_clan(_clan_of(e), to))
+		_hideout = _hideout.filter(func(e): return _fits_clan(_clan_of(e), to))
+		_suits.clear()
+		_dirty = true
+		_render_all()
+		UI.toast(self, "%s is in charge. Press SAVE to keep it." % str(l.get("name", "")), UI.GOLD)
+	if off.is_empty():
+		choose.call()
+	else:
+		UI.dialog(self, "CHANGE LEADER", "%s leads %s: a deck holds only %s and Neutral cards, so %s will come out of this deck." \
+			% [str(l.get("name", "")), _clan_name(to), _clan_name(to), UI.many(off.size(), "card")], [["CHANGE", choose, UI.GOLD], ["CANCEL", func(): pass]])
 
 
 ## The deck's clan: its leader's, or with no leader the first card that isn't Neutral ("" = any).

@@ -15,6 +15,11 @@ from PIL import Image
 MODEL, QUALITY = 'realesrgan-x4plus-anime', 93
 
 
+def light(im):
+    """How light a picture is as a whole, 0 to 255."""
+    return im.convert('L').resize((1, 1), Image.BOX).getpixel((0, 0))
+
+
 def main():
     if len(sys.argv) != 4:
         sys.exit(__doc__)
@@ -40,7 +45,11 @@ def main():
             with Image.open(os.path.join(big, k + '.png')) as im:   # (one it couldn't make stops here)
                 if im.size != (sizes[k][0] * 4, sizes[k][1] * 4):
                     sys.exit('%s came back %dx%d' % (k, *im.size))
-                im.convert('RGB').resize(sizes[k], Image.LANCZOS).save(os.path.join(out, k + '.webp'), quality=QUALITY, method=6)
+                done = im.convert('RGB').resize(sizes[k], Image.LANCZOS)
+            with Image.open(os.path.join(raw, k + '.png')) as im:   # (with the graphics card's memory full it makes solid black ones, and says nothing)
+                if abs(light(im) - light(done)) > 12:
+                    sys.exit('%s came back black or far from what it was: free the graphics card (a painting program still open?) and run it again' % k)
+            done.save(os.path.join(out, k + '.webp'), quality=QUALITY, method=6)
     print('%d smoothed, in %s' % (len(stems), out))
 
 

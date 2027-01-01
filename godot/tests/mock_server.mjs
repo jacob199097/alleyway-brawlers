@@ -646,6 +646,8 @@ let ffa = null;   // the free-for-all lobby and matches (backend/socket/ffaMatch
 // Story Mode (backend/economy/story.js), with progress in memory. STORY_CLEARED=<clan>:<missions won, in order, by a dash>,... starts
 // some of it played (pirates:1-6-7)
 const STORY = await import('../../shared/story.js');
+const { prizeCardIds } = await import('../../shared/turf.js');
+for (const c of cards) if (c.card_type === 'leader' && prizeCardIds().has(c.art_url)) inventory.delete(c.id);   // (the leaders only an ending wins: not won yet)
 const storyOf = Object.fromEntries(STORY.CAMPAIGNS.map(c => [c.clan, { cleared: new Set(), seen: new Set(), run: { path: [], next: null, ending: null, runs: 0 } }]));
 for (const x of (process.env.STORY_CLEARED || '').split(',').filter(Boolean)) {
     const [clan, way] = x.split(':');
@@ -654,7 +656,7 @@ for (const x of (process.env.STORY_CLEARED || '').split(',').filter(Boolean)) {
 const storyPercent = (clan) => STORY.percent(clan, storyOf[clan].cleared, storyOf[clan].seen);
 const storyStatus = () => ({ waiting: {}, percent: Math.floor(STORY.CAMPAIGNS.reduce((s, c) => s + storyPercent(c.clan), 0) / STORY.CAMPAIGNS.length),
     campaigns: STORY.CAMPAIGNS.map(c => { const me = storyOf[c.clan]; return { clan: c.clan, night: c.night, percent: storyPercent(c.clan), run: me.run, prize: STORY.storyPrize(c.clan),
-        finished: [...me.cleared].some(n => STORY.isLast(c.clan, n)), endings: Object.entries(c.endings).map(([id, title]) => ({ id, title, seen: me.seen.has(id) })),
+        finished: [...me.cleared].some(n => STORY.isLast(c.clan, n)), endings: Object.entries(c.endings).map(([id, title]) => ({ id, title, seen: me.seen.has(id), leader: STORY.storyLeader(c.clan, id) })),
         chapters: c.chapters.map((ch, i) => {
             const f = (mode) => { const { lv } = STORY.chapterFight(c.clan, i + 1, mode); return { morale: lv.morale, authority: lv.authority || 0, draw: lv.draw || 0, ai: lv.ai }; };
             const done = me.cleared.has(i + 1);
@@ -665,9 +667,13 @@ const storyChoice = ({ clan, chapter, pick }) => {
     const me = storyOf[clan], can = STORY.choices(clan, chapter), ends = can.ending.includes(pick);
     if (!me?.cleared.has(chapter) || !ends && !can.go.includes(pick)) return [400, { error: "That isn't one of the choices." }];
     me.run = { ...me.run, path: STORY.wayTo(clan, chapter, me.run.path, me.cleared), next: ends ? null : pick, ending: ends ? pick : null };
+    const fresh = ends && !me.seen.has(pick);
     if (ends) me.seen.add(pick);
+    const leader = fresh ? STORY.storyLeader(clan, pick) : null;   // (an ending's leader, the first time it's seen)
+    const won = leader && cards.find(x => x.art_url === leader);
+    if (won) { inventory.set(won.id, (inventory.get(won.id) || 0) + 1); freshCards.add(leader); console.log(`STORY LEADER ${won.name}`); }
     console.log(`STORY CHOICE ${clan} ${chapter} -> ${pick} (${storyPercent(clan)}%)`);
-    return [200, { run: me.run, percent: storyPercent(clan), full: false, seen: ends, achievements: [] }];
+    return [200, { run: me.run, percent: storyPercent(clan), full: false, seen: ends, leader, achievements: [] }];
 };
 const storyDeps = {
     storyEntry: async (id, clan, n, guest) => (STORY.isOpen(clan, n, storyOf[clan]?.cleared) || guest ? { open: true } : { error: "That mission isn't open yet." }),

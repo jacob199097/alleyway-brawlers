@@ -9,10 +9,10 @@
 import { CARD_CATALOG } from './cards.js';
 import { clanList, starterRecipe } from './clans.js';
 import { cpuSetup } from './duel/DuelAI.js';
-import { STORY, storyPrize } from './storyData.js';
+import { STORY, storyPrize, storyLeader } from './storyData.js';
 import { twistRules } from './turf.js';
 
-export { STORY, storyPrize };
+export { STORY, storyPrize, storyLeader };
 // (a campaign needs its clan and every foe's clan to have a starter deck)
 export const CAMPAIGNS = STORY.campaigns.filter(c => [c.clan, ...c.chapters.map(x => x.foe.clan)].every(id => starterRecipe(id)));
 const PREFIX = 'story-';

@@ -45361,5 +45361,661 @@
    "partsColor": "#ffd27a"
   },
   "forge": "forge2"
+ },
+ "card_arso_159": {
+  "id": "card_arso_159",
+  "name": "Harriet, Queen of the Burning Road",
+  "clan": "arsonists",
+  "cardType": "leader",
+  "authority": 10,
+  "tributeCost": 0,
+  "rarity": 4,
+  "clanTag": "arsonists",
+  "effectKey": "",
+  "art_url": "card_arso_159",
+  "code": "ARSO-159",
+  "flavourText": "The road doesn't end, sweetheart. It just burns down behind us.",
+  "effectText": "While this leader is Dormant and you have 3 or fewer cards in hand: Your ARSONISTS characters gain +400 ATK.\nAWAKEN: When 4 or more enemy characters have been KO'd this game, this leader may take the field and attack that turn.\nWhen this leader Awakens: Give all enemy characters BURN 200.\nThis leader has PIERCE.",
+  "effects": [
+   {
+    "when": "dormant",
+    "do": "buff",
+    "target": "allies",
+    "clan": "arsonists",
+    "if": "hand_le",
+    "atk": 400,
+    "n": 3
+   },
+   {
+    "when": "awaken",
+    "do": "burn",
+    "target": "enemies",
+    "amount": 200
+   },
+   {
+    "when": "passive",
+    "do": "pierce"
+   }
+  ],
+  "clanName": "Arsonists",
+  "clanColor": "#f45815",
+  "attack": 3300,
+  "defense": 2000,
+  "level": 1,
+  "subtype": "brawler",
+  "promotesTo": null,
+  "awakenCondition": {
+   "kos": 4,
+   "ready": true
+  },
+  "influence": 5000,
+  "artFx": {
+   "kind": "fire",
+   "amp": 1.6,
+   "speed": 1.1,
+   "tint": "#ff9a3c",
+   "parts": "embers",
+   "partsAmt": 0.85,
+   "partsColor": "#ff9a3c"
+  },
+  "forge": "forge2"
+ },
+ "card_arso_160": {
+  "id": "card_arso_160",
+  "name": "Prometheus Jones, the First Spark",
+  "clan": "arsonists",
+  "cardType": "leader",
+  "authority": 10,
+  "tributeCost": 0,
+  "rarity": 4,
+  "clanTag": "arsonists",
+  "effectKey": "",
+  "art_url": "card_arso_160",
+  "code": "ARSO-160",
+  "flavourText": "They chained me to a rock for this. It was worth every eagle.",
+  "effectText": "While this leader is Dormant, at the start of your turn: Give one enemy character BURN 150.\nOnce per turn, while this leader is Dormant, when you play a Hustle: Give all enemy characters STOKE 100.\nAWAKEN: When you've played 3 or more Hustles this game, this leader may take the field.\nWhen this leader Awakens: PROMOTE one of your Strivers.\nYour other ARSONISTS characters gain +200 ATK.",
+  "effects": [
+   {
+    "when": "dormant_turn_start",
+    "do": "burn",
+    "target": "enemy",
+    "amount": 150
+   },
+   {
+    "when": "dormant_hustle",
+    "do": "stoke",
+    "target": "enemies",
+    "amount": 100,
+    "once": true
+   },
+   {
+    "when": "awaken",
+    "do": "promote_ally",
+    "target": "ally"
+   },
+   {
+    "when": "passive",
+    "do": "buff",
+    "target": "allies",
+    "clan": "arsonists",
+    "atk": 200
+   }
+  ],
+  "clanName": "Arsonists",
+  "clanColor": "#f45815",
+  "attack": 2800,
+  "defense": 2900,
+  "level": 1,
+  "subtype": "brawler",
+  "promotesTo": null,
+  "awakenCondition": {
+   "hustles": 3
+  },
+  "influence": 5000,
+  "artFx": {
+   "kind": "fire",
+   "amp": 1.55,
+   "speed": 0.9,
+   "tint": "#ffd27a",
+   "parts": "embers",
+   "partsAmt": 0.9,
+   "partsColor": "#ffd27a"
+  },
+  "forge": "forge2"
+ },
+ "card_mili_159": {
+  "id": "card_mili_159",
+  "name": "Marshal Voss, the Iron Curfew",
+  "clan": "militia",
+  "cardType": "leader",
+  "authority": 10,
+  "tributeCost": 0,
+  "rarity": 4,
+  "clanTag": "militia",
+  "effectKey": "",
+  "art_url": "card_mili_159",
+  "code": "MILI-159",
+  "flavourText": "You have one minute to be indoors. I have started counting.",
+  "effectText": "Once per turn, while this leader is Dormant, when your opponent deploys a character: SUPPRESS that character for 150.\nAWAKEN: When 6 or more enemy characters have been KO'd this game, this leader may take the field.\nWhen this leader Awakens: JAM your opponent.\nWhen this leader Awakens: TAX 3.\nThis leader has PIERCE.",
+  "effects": [
+   {
+    "when": "dormant_foe_deployed",
+    "do": "suppress",
+    "target": "deployed",
+    "amount": 150,
+    "once": true
+   },
+   {
+    "when": "awaken",
+    "do": "jam"
+   },
+   {
+    "when": "awaken",
+    "do": "tax",
+    "amount": 3
+   },
+   {
+    "when": "passive",
+    "do": "pierce"
+   }
+  ],
+  "clanName": "Militia",
+  "clanColor": "#a3e635",
+  "attack": 3000,
+  "defense": 2600,
+  "level": 1,
+  "subtype": "brawler",
+  "promotesTo": null,
+  "awakenCondition": {
+   "kos": 6
+  },
+  "influence": 4500,
+  "artFx": {
+   "kind": "energy",
+   "amp": 1.45,
+   "speed": 0.8,
+   "tint": "#8dff6a",
+   "parts": "rain",
+   "partsAmt": 0.7,
+   "partsColor": "#b8c8d0"
+  },
+  "forge": "forge2"
+ },
+ "card_mili_160": {
+  "id": "card_mili_160",
+  "name": "Matron Locke, the Lady of the Lamp",
+  "clan": "militia",
+  "cardType": "leader",
+  "authority": 10,
+  "tributeCost": 0,
+  "rarity": 4,
+  "clanTag": "militia",
+  "effectKey": "",
+  "art_url": "card_mili_160",
+  "code": "MILI-160",
+  "flavourText": "Nobody is left out there in the dark. Not on my round.",
+  "effectText": "While this leader is Dormant, at the start of your turn: HEAL 250.\nWhile this leader is Dormant, at the end of your turn: One of your Downed characters stands back up.\nAWAKEN: When its Influence is 4000 or less, this leader may take the field.\nWhen this leader Awakens: HEAL 1500.\nAt the end of your turn: HEAL 100 for each other character you control.",
+  "effects": [
+   {
+    "when": "dormant_turn_start",
+    "do": "heal",
+    "amount": 250
+   },
+   {
+    "when": "dormant_turn_end",
+    "do": "stand",
+    "target": "ally"
+   },
+   {
+    "when": "awaken",
+    "do": "heal",
+    "amount": 1500
+   },
+   {
+    "when": "turn_end",
+    "do": "heal",
+    "per": "allies",
+    "amount": 100
+   }
+  ],
+  "clanName": "Militia",
+  "clanColor": "#a3e635",
+  "attack": 2400,
+  "defense": 3400,
+  "level": 1,
+  "subtype": "brawler",
+  "promotesTo": null,
+  "awakenCondition": {
+   "influence": 4000
+  },
+  "influence": 6000,
+  "artFx": {
+   "kind": "fog",
+   "amp": 1.3,
+   "speed": 0.8,
+   "tint": "#ff9a3c",
+   "parts": "rain",
+   "partsAmt": 0.5,
+   "partsColor": "#b8c8d0"
+  },
+  "forge": "forge2"
+ },
+ "card_unde_160": {
+  "id": "card_unde_160",
+  "name": "Mother Mycelia, the Grave Gardener",
+  "clan": "underworld",
+  "cardType": "leader",
+  "authority": 10,
+  "tributeCost": 0,
+  "rarity": 4,
+  "clanTag": "underworld",
+  "effectKey": "",
+  "art_url": "card_unde_160",
+  "code": "UNDE-160",
+  "flavourText": "Nobody is ever gone, little one. They are only planted.",
+  "effectText": "While this leader is Dormant, at the end of your turn: If you control 3 or fewer characters, deploy a Skeleton token in ATK position.\nWhile this leader is Dormant, at the end of your turn: Give one enemy character POISON 250.\nAWAKEN: When you control 4 or more UNDERWORLD characters, this leader may take the field.\nWhen this leader Awakens: Put the most recent UNDERWORLD character with 6 or less Authority from your Gutter onto the field in ATK position.",
+  "effects": [
+   {
+    "when": "dormant_turn_end",
+    "do": "token",
+    "if": "allies_le",
+    "token": "card_unde_002",
+    "amount": 1,
+    "n": 3,
+    "if_clan": ""
+   },
+   {
+    "when": "dormant_turn_end",
+    "do": "poison",
+    "target": "enemy",
+    "amount": 250
+   },
+   {
+    "when": "awaken",
+    "do": "revive",
+    "clan": "underworld",
+    "amount": 1,
+    "max_auth": 6
+   }
+  ],
+  "clanName": "Underworld",
+  "clanColor": "#4f1c5e",
+  "attack": 2600,
+  "defense": 3400,
+  "level": 1,
+  "subtype": "brawler",
+  "promotesTo": null,
+  "awakenCondition": {
+   "chars": 4,
+   "clan": "underworld"
+  },
+  "influence": 6000,
+  "artFx": {
+   "kind": "wisps",
+   "amp": 1.5,
+   "speed": 0.7,
+   "tint": "#b46bff",
+   "parts": "motes",
+   "partsAmt": 0.8,
+   "partsColor": "#b46bff"
+  },
+  "forge": "forge2"
+ },
+ "card_unde_161": {
+  "id": "card_unde_161",
+  "name": "Judge Anput, the Weigher of Hearts",
+  "clan": "underworld",
+  "cardType": "leader",
+  "authority": 10,
+  "tributeCost": 0,
+  "rarity": 4,
+  "clanTag": "underworld",
+  "effectKey": "",
+  "art_url": "card_unde_161",
+  "code": "UNDE-161",
+  "flavourText": "Yours is heavier than it looks. They always are.",
+  "effectText": "Once per turn, while this leader is Dormant, when your opponent deploys a character: That character loses 300 ATK and 300 DEF permanently.\nWhile this leader is Dormant, at the start of your turn: DRAIN 250.\nAWAKEN: When 3 or more enemy characters have been KO'd this game, this leader may take the field.\nWhen this leader Awakens: EXILE one enemy character.\nWhen this leader KOs a character: HEAL 300.",
+  "effects": [
+   {
+    "when": "dormant_foe_deployed",
+    "do": "buff",
+    "target": "deployed",
+    "until": "forever",
+    "atk": -300,
+    "def": -300,
+    "once": true
+   },
+   {
+    "when": "dormant_turn_start",
+    "do": "drain",
+    "amount": 250
+   },
+   {
+    "when": "awaken",
+    "do": "exile",
+    "target": "enemy"
+   },
+   {
+    "when": "ko",
+    "do": "heal",
+    "amount": 300
+   }
+  ],
+  "clanName": "Underworld",
+  "clanColor": "#4f1c5e",
+  "attack": 3200,
+  "defense": 2600,
+  "level": 1,
+  "subtype": "brawler",
+  "promotesTo": null,
+  "awakenCondition": {
+   "kos": 3
+  },
+  "influence": 5500,
+  "artFx": {
+   "kind": "energy",
+   "amp": 1.45,
+   "speed": 0.8,
+   "tint": "#b46bff",
+   "parts": "motes",
+   "partsAmt": 0.6,
+   "partsColor": "#4fe0c0"
+  },
+  "forge": "forge2"
+ },
+ "card_wild_159": {
+  "id": "card_wild_159",
+  "name": "Madame Roulette, the Turning Wheel",
+  "clan": "wildcard",
+  "cardType": "leader",
+  "authority": 10,
+  "tributeCost": 0,
+  "rarity": 4,
+  "clanTag": "wildcard",
+  "effectKey": "",
+  "art_url": "card_wild_159",
+  "code": "WILD-159",
+  "flavourText": "Round and round I go, darling. You are the one who stops.",
+  "effectText": "While this leader is Dormant, at the start of your turn: Flip a coin. If heads, draw 1 card. If tails, your opponent loses 500 Morale.\nAWAKEN: When your opponent has 2 or fewer cards in hand, this leader may take the field.\nWhen this leader Awakens: CONFUSE all enemy characters.\nWhen this leader attacks: Roll a die: it gains +200 ATK for each pip rolled for this Brawl.",
+  "effects": [
+   {
+    "when": "dormant_turn_start",
+    "do": "draw",
+    "luck": "coin",
+    "amount": 1
+   },
+   {
+    "when": "dormant_turn_start",
+    "do": "damage",
+    "if_luck": "lost",
+    "amount": 500
+   },
+   {
+    "when": "awaken",
+    "do": "confuse",
+    "target": "enemies"
+   },
+   {
+    "when": "attack",
+    "do": "buff",
+    "target": "self",
+    "per": "roll",
+    "atk": 200
+   }
+  ],
+  "clanName": "Wildcard",
+  "clanColor": "#e8ba11",
+  "attack": 3000,
+  "defense": 2600,
+  "level": 1,
+  "subtype": "brawler",
+  "promotesTo": null,
+  "awakenCondition": {
+   "foe_hand": 2
+  },
+  "influence": 5500,
+  "artFx": {
+   "kind": "neon",
+   "amp": 1.5,
+   "speed": 1,
+   "tint": "#ff5a2a",
+   "parts": "motes",
+   "partsAmt": 0.7,
+   "partsColor": "#ffd27a"
+  },
+  "forge": "forge2"
+ },
+ "card_wild_160": {
+  "id": "card_wild_160",
+  "name": "Solomon Fair, the Honest Dealer",
+  "clan": "wildcard",
+  "cardType": "leader",
+  "authority": 10,
+  "tributeCost": 0,
+  "rarity": 4,
+  "clanTag": "wildcard",
+  "effectKey": "",
+  "art_url": "card_wild_160",
+  "code": "WILD-160",
+  "flavourText": "Nothing up my sleeves, friend. That's what should worry you.",
+  "effectText": "While this leader is Dormant, at the start of your turn: Gain 1 Authority this turn.\nAWAKEN: When it is your 5th turn or later, this leader may take the field.\nWhen this leader Awakens: REWIND all enemy characters.\nWhen this leader Awakens: Draw 2 cards.\nYour opponent's cards are MARKED.",
+  "effects": [
+   {
+    "when": "dormant_turn_start",
+    "do": "authority",
+    "amount": 1
+   },
+   {
+    "when": "awaken",
+    "do": "rewind",
+    "target": "enemies"
+   },
+   {
+    "when": "awaken",
+    "do": "draw",
+    "amount": 2
+   },
+   {
+    "when": "passive",
+    "do": "reveal"
+   }
+  ],
+  "clanName": "Wildcard",
+  "clanColor": "#e8ba11",
+  "attack": 3100,
+  "defense": 3000,
+  "level": 1,
+  "subtype": "brawler",
+  "promotesTo": null,
+  "awakenCondition": {
+   "turn": 5
+  },
+  "influence": 5500,
+  "artFx": {
+   "kind": "neon",
+   "amp": 1.35,
+   "speed": 0.7,
+   "tint": "#ffd27a",
+   "parts": "motes",
+   "partsAmt": 0.6,
+   "partsColor": "#ffd27a"
+  },
+  "forge": "forge2"
+ },
+ "card_nebu_159": {
+  "id": "card_nebu_159",
+  "name": "Empress Solenne, the Ringed Queen",
+  "clan": "nebula",
+  "cardType": "leader",
+  "authority": 10,
+  "tributeCost": 0,
+  "rarity": 4,
+  "clanTag": "nebula",
+  "effectKey": "",
+  "art_url": "card_nebu_159",
+  "code": "NEBU-159",
+  "flavourText": "Everything falls toward me in the end. I have only ever had to wait.",
+  "effectText": "While this leader is Dormant and your opponent controls 3 or more characters: Your opponent's cards cost 1 more Authority.\nAWAKEN: When it is your 7th turn or later, this leader may take the field.\nWhen this leader Awakens: Put up to 2 enemy characters in STASIS.\nThis leader has BRACE 400.",
+  "effects": [
+   {
+    "when": "dormant",
+    "do": "cost_up",
+    "if": "enemies_ge",
+    "amount": 1,
+    "n": 3
+   },
+   {
+    "when": "awaken",
+    "do": "stasis",
+    "target": "enemy",
+    "count": 2
+   },
+   {
+    "when": "passive",
+    "do": "brace",
+    "amount": 400
+   }
+  ],
+  "clanName": "Nebula",
+  "clanColor": "#9b7bff",
+  "attack": 2700,
+  "defense": 3400,
+  "level": 1,
+  "subtype": "brawler",
+  "promotesTo": null,
+  "awakenCondition": {
+   "turn": 7
+  },
+  "influence": 5000,
+  "artFx": {
+   "kind": "stars",
+   "amp": 1.55,
+   "speed": 0.7,
+   "tint": "#5ad8ff",
+   "parts": "snow",
+   "partsAmt": 0.6,
+   "partsColor": "#d8e8f0"
+  },
+  "forge": "forge2"
+ },
+ "card_nebu_160": {
+  "id": "card_nebu_160",
+  "name": "Evangeline, the Star That Came Back",
+  "clan": "nebula",
+  "cardType": "leader",
+  "authority": 10,
+  "tributeCost": 0,
+  "rarity": 4,
+  "clanTag": "nebula",
+  "effectKey": "",
+  "art_url": "card_nebu_160",
+  "code": "NEBU-160",
+  "flavourText": "You left a light on for me. It was the only one I could see.",
+  "effectText": "While this leader is Dormant, at the start of your turn: HEAL 150 for each character you control.\nAWAKEN: When your Strivers have PROMOTED 3 or more times this game, this leader may take the field.\nWhen this leader Awakens: BLIND all enemy characters in ATK position.\nWhen this leader Awakens: Put the most recent NEBULA character with 5 or less Authority from your Gutter onto the field in ATK position.",
+  "effects": [
+   {
+    "when": "dormant_turn_start",
+    "do": "heal",
+    "per": "allies",
+    "amount": 150
+   },
+   {
+    "when": "awaken",
+    "do": "blind",
+    "target": "enemies",
+    "only": "atk"
+   },
+   {
+    "when": "awaken",
+    "do": "revive",
+    "clan": "nebula",
+    "amount": 1,
+    "max_auth": 5
+   }
+  ],
+  "clanName": "Nebula",
+  "clanColor": "#9b7bff",
+  "attack": 3000,
+  "defense": 2600,
+  "level": 1,
+  "subtype": "brawler",
+  "promotesTo": null,
+  "awakenCondition": {
+   "promoted": 3
+  },
+  "influence": 5000,
+  "artFx": {
+   "kind": "stars",
+   "amp": 1.5,
+   "speed": 0.8,
+   "tint": "#ff9a3c",
+   "parts": "embers",
+   "partsAmt": 0.7,
+   "partsColor": "#ffd27a"
+  },
+  "forge": "forge2"
+ },
+ "card_pira_159": {
+  "id": "card_pira_159",
+  "name": "Admiral Hawksworth, the Dawn Fleet",
+  "clan": "pirates",
+  "cardType": "leader",
+  "authority": 10,
+  "tributeCost": 0,
+  "rarity": 4,
+  "clanTag": "pirates",
+  "effectKey": "",
+  "art_url": "card_pira_159",
+  "code": "PIRA-159",
+  "flavourText": "I have never once been late for the morning. Hoist everything.",
+  "effectText": "Once per turn, while this leader is Dormant, when you deploy a PIRATES character: That character gains +200 ATK and +200 DEF permanently.\nAWAKEN: When you control 4 or more PIRATES characters, this leader may take the field.\nWhen this leader Awakens: Put the first PIRATES character with 5 or less Authority from your deck onto the field in ATK position.\nYour other PIRATES characters gain +200 ATK.",
+  "effects": [
+   {
+    "when": "dormant_ally_deployed",
+    "do": "buff",
+    "target": "deployed",
+    "until": "forever",
+    "atk": 200,
+    "def": 200,
+    "once": true,
+    "when_clan": "pirates"
+   },
+   {
+    "when": "awaken",
+    "do": "call",
+    "clan": "pirates",
+    "amount": 1,
+    "max_auth": 5
+   },
+   {
+    "when": "passive",
+    "do": "buff",
+    "target": "allies",
+    "clan": "pirates",
+    "atk": 200
+   }
+  ],
+  "clanName": "Pirates",
+  "clanColor": "#2ec4b6",
+  "attack": 3000,
+  "defense": 2700,
+  "level": 1,
+  "subtype": "brawler",
+  "promotesTo": null,
+  "awakenCondition": {
+   "chars": 4,
+   "clan": "pirates"
+  },
+  "influence": 5500,
+  "artFx": {
+   "kind": "storm",
+   "amp": 1.4,
+   "speed": 0.9,
+   "tint": "#ffd27a",
+   "parts": "motes",
+   "partsAmt": 0.7,
+   "partsColor": "#ffd27a"
+  },
+  "forge": "forge2"
  }
 }

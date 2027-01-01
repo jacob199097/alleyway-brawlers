@@ -261,6 +261,7 @@ var _story := {}          # Story Mode: {clan, chapter} (data/story.json)
 var _scene := {}          # Story Mode together: the opening comic (ally: what your partner says of it; go: it's over; skipped)
 var _foe: TurfShow = null # Story Mode alone: who you're up against (their lines and phases)
 const Cutscene := preload("res://scripts/ui/cutscene.gd")
+const LeaderWon := preload("res://scripts/ui/leader_won.gd")
 var _rivalry := {}         # your record against this opponent (backend/economy/rivalry.js): the opening shows it
 var _profiles := {}        # side -> its player's match profile (online: the server's; the opening's nameplates)
 var _weather_now := ""
@@ -7680,6 +7681,8 @@ func _finish_match(won: bool) -> void:
 					var kept: Dictionary = await Cutscene.choose(_story.clan, _story.chapter, pick)
 					Game.match_result.story = _story.merged({"pick": pick, "percent": kept.get("percent", -1)})
 					Game.match_result.achievements = (Game.match_result.achievements as Array) + kept.get("achievements", [])
+					if kept.get("leader") is String:   # (the leader that ending wins)
+						await LeaderWon.reveal(self, kept.leader, str(Cutscene.campaign(_story.clan).get("endings", {}).get(str(pick), "")))
 	Game.go("post_match")
 
 

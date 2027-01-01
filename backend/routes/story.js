@@ -5,7 +5,7 @@
  *   GET /api/story          {percent, campaigns: [{clan, night, finished, percent, endings: [{id, title, seen}],
  *                           run: {path, next, ending, runs}, chapters: [{chapter, step, from, unlocked, clears, attempts,
  *                           reward, solo: {morale, authority, ai}, coop: {...}}]}], waiting: {"clan:chapter": n}}
- *   POST /api/story/choice  {clan, chapter, pick: the mission chosen or an ending's id} → {run, percent, full, seen, achievements}
+ *   POST /api/story/choice  {clan, chapter, pick: the mission chosen or an ending's id} → {run, percent, full, seen, leader, achievements}
  */
 
 const express = require('express');

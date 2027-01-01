@@ -3,7 +3,7 @@
 /**
  * Story Mode progress and rewards (economy/story.js) against a real Postgres: missions opening along the
  * roads that lead to them, the way a player goes, their choices and endings, the campaign's percentage, the first clear's pay, repeats and defeats paid like a CPU match (with its daily limit), joining a friend's mission ahead of your own
- * story (it counts), finishing a campaign (its pack, title, prize card, given once, and the clan's finisher in gold). Builds a scratch database like
+ * story (it counts), finishing a campaign (its pack, title, prize card, given once, and the clan's finisher in gold), and the leader each ending wins, the first time it's seen. Builds a scratch database like
  * economy/progression.test.cjs:
  *
  *   DB_HOST=localhost DB_PORT=5432 DB_USER=postgres DB_PASS=... node backend/economy/story.test.cjs
@@ -113,9 +113,15 @@ const conn = (database) => new Client({
 
     // How it ends, then the other road, the other ending: all of it
     const [one, two] = Object.keys(STORY.campaigns.find(x => x.clan === 'pirates').endings);
+    const leaders = STORY.campaigns.find(x => x.clan === 'pirates').leaders;
+    for (const id of Object.values(leaders)) await pool.query(`INSERT INTO cards (name, clan, card_type, rarity, art_url) VALUES ($1, 'pirates', 'leader', 4, $1)`, [id]);
+    const has = async (id, who = me) => Number((await pool.query('SELECT quantity FROM player_inventory i JOIN cards c ON c.id = i.card_id WHERE i.player_id = $1 AND c.art_url = $2', [who, id])).rows[0]?.quantity || 0);
+    assert.deepEqual((await pirates()).endings.map(e => e.leader), [leaders[one], leaders[two]], 'who each ending wins');
     c1 = await story.choose(me, 'pirates', 5, one);
     assert.ok(c1.seen && c1.percent === 60 && c1.run.ending === one);
-    assert.ok(!(await story.choose(me, 'pirates', 5, one)).seen, 'seen once');
+    assert.ok(c1.leader === leaders[one] && await has(leaders[one]) === 1 && await has(leaders[two]) === 0, "the ending's leader");
+    c1 = await story.choose(me, 'pirates', 5, one);
+    assert.ok(!c1.seen && c1.leader === null && await has(leaders[one]) === 1, 'seen, and won, once');
     assert.ok((await fight(1, true)).karatEarned >= 0);
     assert.deepEqual((await pirates()).run, { path: [1], next: null, ending: null, runs: 3 });
     assert.equal((await pirates()).percent, 60, 'starting again loses nothing');
@@ -126,6 +132,7 @@ const conn = (database) => new Client({
     assert.deepEqual((await pirates()).run.path, [1, 6, 7, 8, 5]);
     c1 = await story.choose(me, 'pirates', 5, two);
     assert.ok(c1.full && c1.percent === 100 && (await pirates()).endings.every(e => e.seen));
+    assert.ok(c1.leader === leaders[two] && await has(leaders[two]) === 1, 'the other ending, the other leader');
     assert.equal((await achievements.check(me)).some(a => a.id === 'story_roads'), true, 'every road: its achievement');
     assert.equal((await story.status(me)).percent, 16);
 
@@ -137,6 +144,14 @@ const conn = (database) => new Client({
     assert.deepEqual((await mails()).map(m => m.player_id), [pal]);
     assert.equal(await story.settlePrizes(), 0, 'and not again');
     assert.ok(!(await fight(5, true, pal)).prize && await owned(pal) === 1);
+
+    // ...and who saw an ending before endings won leaders gets theirs the same way
+    await pool.query(`INSERT INTO story_endings (player_id, clan, ending) VALUES ($1, 'pirates', $2)`, [pal, two]);
+    assert.equal(await story.settlePrizes(), 1);
+    assert.ok(await has(leaders[two], pal) === 1 && await has(leaders[one], pal) === 0 && await has(leaders[two]) === 1);
+    assert.deepEqual((await pool.query(`SELECT player_id FROM player_mail WHERE subject LIKE '%leader%'`)).rows.map(m => m.player_id), [pal]);
+    assert.equal(await story.settlePrizes(), 0, 'and not again');
+    assert.equal((await story.choose(pal, 'pirates', 5, two)).leader, null);
 
     // The daily limit on CPU pay holds for repeats, and never for a first clear
     for (let i = 0; i < 15; i++) await fight(1, true);

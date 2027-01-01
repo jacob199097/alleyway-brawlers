@@ -10,6 +10,8 @@ const UNITS := [0, 11, 7, 6, 4, 2, 0, 1]   # how many characters of each Authori
 const HUSTLES := 3
 const AMBUSHES := 6
 const FAIR := [0, 900, 1600, 2370, 2750, 3500, 4400, 6200]   # ATK + DEF that's usual for each Authority
+## What a leader's AWAKEN condition asks the deck for (card data's awakenCondition -> a tag)
+const AWAKENS := {"gutter": "gutter", "hustles": "hustle", "promoted": "striver", "chars": "crowd", "plunder": "plunder", "luck": "luck"}
 const STATUSES := ["burn", "shock", "poison", "bleed", "freeze", "stasis", "stun", "blind", "confuse", "corrode", "suppress", "brittle", "charm"]
 const FULL := -50.0   # (a card whose every copy is in already comes last in the order)
 
@@ -183,7 +185,14 @@ static func tags(id: String) -> Dictionary:
 		gives["hustle"] = true
 	if str(c.get("cardType", "")) == "gang_member" and int(c.get("authority", 1)) <= 2 and str(c.get("subtype", "")) != "heavy":
 		gives["crowd"] = true
+	if str(c.get("subtype", "")) == "striver":
+		gives["striver"] = true
+	for k in c.get("awakenCondition", {}):
+		if AWAKENS.has(k):
+			wants[AWAKENS[k]] = true
 	for e: Dictionary in c.get("effects", []):
+		if str(e.get("luck", "")) != "":
+			gives["luck"] = true
 		var does := str(e.get("do", ""))
 		var cost := str(e.get("cost", ""))
 		var per := str(e.get("per", ""))
@@ -205,7 +214,7 @@ static func tags(id: String) -> Dictionary:
 			wants["dead"] = true
 		if does in ["recover", "revive"] or cost == "exile_gutter" or per == "gutter" or on in ["gutter", "self_gutter"]:
 			wants["gutter"] = true
-		if on == "hustle_played" or str(e.get("kind", "")) == "hustle":
+		if on in ["hustle_played", "dormant_hustle"] or str(e.get("kind", "")) == "hustle":
 			wants["hustle"] = true
 		if on == "foe_burned":
 			wants["st:burn"] = true

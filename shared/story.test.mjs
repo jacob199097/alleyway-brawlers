@@ -9,7 +9,7 @@ import { CARD_CATALOG } from './cards.js';
 import { clanList } from './clans.js';
 import { BOSSES, bossSetup, prizeCardIds, turfRules } from './turf.js';
 import { DuelState, choose } from './duel/DuelAI.js';
-import { STORY, CAMPAIGNS, STEPS, chapterFight, soloRules, storyDeck, isStory, storyId, storyPrize, isOpen, isLast, leadsTo, wayTo, percent, choices } from './story.js';
+import { STORY, CAMPAIGNS, STEPS, chapterFight, soloRules, storyDeck, isStory, storyId, storyPrize, storyLeader, isOpen, isLast, leadsTo, wayTo, percent, choices } from './story.js';
 
 function play(clan, n, mode, seed, level = 'hard') {
     const { boss, lv } = chapterFight(clan, n, mode);
@@ -96,6 +96,17 @@ for (const c of CAMPAIGNS) {
     const p = CARD_CATALOG[c.prize];
     assert.ok(p && p.clan === c.clan && p.rarity === 5 && p.cardType !== 'leader', `${c.clan}: its prize card`);
     assert.ok(storyPrize(c.clan) === c.prize && prizeCardIds().has(c.prize) && !BOSSES.some(b => b.prize === c.prize), `${c.clan}: its prize is only its own`);
+}
+// The leaders its endings give: one each, different, of the campaign's own clan, that nothing else gives (but those in packs as well)
+for (const c of CAMPAIGNS) {
+    const all = Object.keys(c.endings).map(e => storyLeader(c.clan, e));
+    assert.ok(new Set(all).size === all.length && Object.keys(c.leaders).every(e => c.endings[e]), `${c.clan}: a leader for each ending`);
+    for (const id of all) {
+        const l = CARD_CATALOG[id];
+        assert.ok(l && l.clan === c.clan && l.cardType === 'leader' && id !== c.prize, `${c.clan}: ${id} leads it`);
+        assert.equal(prizeCardIds().has(id), !STORY.also_in_packs.includes(id), `${l.name}: only an ending gives it`);
+    }
+    assert.equal(storyLeader(c.clan, 'nope'), null);
 }
 // The foes' decks: 40 cards of their own clan (and Neutral), as anyone could build them; together, 20 more
 const prizes = prizeCardIds(), known = {};

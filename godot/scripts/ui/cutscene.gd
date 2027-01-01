@@ -107,12 +107,29 @@ static func prize_of(clan: String) -> String:
 	return "" if id == "" or CardDB.get_card(id).is_empty() else id
 
 
-## The campaign a card is the prize of, or {}.
-static func campaign_of(id: String) -> Dictionary:
+## The leader an ending of a clan's campaign wins (its "leaders"), or "" (none, or it isn't in the game yet).
+static func leader_of(clan: String, ending: String) -> String:
+	var id := str(campaign(clan).get("leaders", {}).get(ending, ""))
+	return "" if id == "" or CardDB.get_card(id).is_empty() else id
+
+
+## The ending that wins a leader: {campaign, ending (its id)}, or {}.
+static func leader_from(id: String) -> Dictionary:
 	for c in story().get("campaigns", []):
-		if id != "" and str(c.get("prize", "")) == id:
-			return c
+		for e in c.get("leaders", {}):
+			if id != "" and str(c.leaders[e]) == id:
+				return {"campaign": c, "ending": str(e)}
 	return {}
+
+
+## The campaign that's the only way to get a card (its prize, or the leader of one of its endings), or {}. (As shared/storyData.js.)
+static func campaign_of(id: String) -> Dictionary:
+	if id == "" or id in story().get("also_in_packs", []):
+		return {}
+	for c in story().get("campaigns", []):
+		if str(c.get("prize", "")) == id:
+			return c
+	return leader_from(id).get("campaign", {})
 
 
 static func color_of(clan: String) -> Color:

@@ -3160,7 +3160,11 @@ function whoKeys(e, kind = '') {
   if (e.when === 'passive') return ['self', 'allies', 'enemies'];
   if (e.when === 'dormant') return ['allies', 'enemies'];
   let keys = [...(FX_WHO[e.do] || [])];
-  if (DORMANT_TRIGGERS.includes(e.when)) return keys.filter(k => k !== 'self');
+  if (DORMANT_TRIGGERS.includes(e.when)) {   // (a leader isn't on the field; "that character": the one just deployed, as below)
+    const who = FX_WHO[e.do] || [], foes = who.some(k => k === 'enemy' || k === 'enemies'), friends = who.some(k => ['ally', 'allies', 'self'].includes(k));
+    const that = !['stand', 'cleanse', 'rewind'].includes(e.do) && (e.when === 'dormant_ally_deployed' ? friends : e.when === 'dormant_foe_deployed' && foes);
+    return keys.filter(k => !['self', 'neighbors', 'opposite', 'opposite_wide'].includes(k)).concat(that ? ['deployed'] : []);
+  }
   // (when it's KO'd or Downed: "the attacker" is the character that beat it in the brawl)
   if (['defend', 'ally_attacked', 'self_ko', 'self_downed'].includes(e.when) && FX_HURTS.includes(e.do)) keys.push('attacker');
   // the character being attacked: an Ambush's, or "when another of your characters is attacked" (a character's own
@@ -3814,7 +3818,7 @@ function fxText(effects, kind = '', card = state.draft) {
   const out = order.sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(([, i]) => [order.find(o => o[1] === i)[0], lines[i]]);
   const aw = awakenSentence(card && card.awakenCondition);
   if (aw) out.push([1, aw]);
-  return out.sort((a, b) => a[0] - b[0]).map(([, t]) => t).join('\n');
+  return out.filter(([, t]) => t != null).sort((a, b) => a[0] - b[0]).map(([, t]) => t).join('\n');   // (null: joined the one before it)
 }
 /** "Awakens when you control 3 or more NEBULA characters or your Authority reaches 10." */
 function cleanAwaken(a) {

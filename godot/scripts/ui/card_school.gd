@@ -478,7 +478,7 @@ func _chapter_pages(ch: String) -> Array:
 				["VETERAN CARDS", Color("d0905a"), "Every card has three mastery quests (zoom in on it to see them, and to try each rank on). Each one puts its clan's metalwork round it. [b]Seasoned[/b]: in bronze. [b]Battle-Scarred[/b]: in steel. [b]Street Legend[/b]: in gold."],
 				["ACHIEVEMENTS", Color("ff9a3c"), "Goals of every kind, paying Karat, Dust, titles, profile pictures and card backs."],
 				["TURF DEFENSE", Color("ff4d6d"), "Team up with another player against a clan boss. Beat it on Street for its [b]prize card[/b], a card you can't get anywhere else."],
-				["STORY MODE", Color("b388ff"), "A campaign for each clan, told as a comic, alone or with a friend. Finish one for its [b]prize card[/b]: a Legendary that comes from nowhere else."],
+				["STORY MODE", Color("b388ff"), "A campaign for each clan, told as a comic, alone or with a friend. Finish one for its [b]prize card[/b]: a Legendary that comes from nowhere else. Each of its two endings wins you a [b]leader[/b]."],
 				["THE TURF MAP", Color("ff6a4a"), "Every match wins influence for your clan in the district you fight in. Hold districts when the week ends to earn Karat; top fighter in one is its [b]boss[/b]."],
 			], "text": "Play your way: every mode moves you forward."})
 	for p in out:

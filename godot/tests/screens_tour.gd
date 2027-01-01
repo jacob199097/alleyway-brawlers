@@ -21,6 +21,8 @@ const Holiday := preload("res://scripts/holiday.gd")
 ## --puzzle: the Daily Puzzle: the menus' ways in, a try that fails, the hint, and it solved (the mock server's PUZZLE_DAY, PUZZLE_STREAK).
 ## --coach: a first match with the coach's tips on, and the crowd's Karat after it.
 ## --season=winter (with any of them): as it is then, with the packs in builds/holiday (tools/make_holiday.mjs).
+## --leaders: choosing who leads a deck, a campaign's leaders on the story map, one joining you, the library's words for them
+## (the mock server with STORY_CLEARED=pirates:1-2-3-4-5; --calm: in Photosensitive mode; with --phone --mobile, on a phone).
 ## --site: the pictures on the website (tools/site_shots.mjs turns them into website/shots).
 
 var _out := "user://tour"
@@ -773,6 +775,60 @@ func _craft_shots() -> void:
 	Game.go("shop")
 	for i in 10:
 		await _shot("c4%d_shop" % i, 0.5)
+
+
+## The leaders: the deck builder's picker for each clan, another put in charge, and those a campaign's endings win.
+func _leader_shots() -> void:
+	const Cutscene := preload("res://scripts/ui/cutscene.gd")
+	const LeaderWon := preload("res://scripts/ui/leader_won.gd")
+	if "--calm" in OS.get_cmdline_user_args():
+		Game.settings.photosensitive = true
+	var only := _arg("--clan=", "")
+	Game.go("deck_builder")
+	await _until(func(): return _screen() and _screen().get("_grid") and _screen()._grid.get_child_count() > 20)
+	var db := _screen()
+	await _shot("l0_deck", 2.0)
+	db._pick_leader()
+	var box: Control = db.get_child(db.get_child_count() - 1)
+	for c in CardDB.clans():
+		if box._tabs.has(str(c.id)) and only in ["", str(c.id)]:
+			box._show(str(c.id))
+			await _shot("l1_pick_" + str(c.id), 1.2)
+	box._close()
+	var own: Array = db._inventory.filter(func(r): return str(r.get("card_type", "")) == "leader")
+	for l in own:
+		if str(l.get("art_url", "")) != str(db._leader.get("art_url", "")) and db._clan_of(l) == db._clan_of(db._leader):
+			db._take_leader(l)
+			break
+	await _shot("l2_taken", 1.0)
+	Game.go("story")
+	await _until(func(): return _screen() and _screen().get("_data") and not _screen()._data.is_empty())
+	var clan := only if only != "" else "pirates"
+	_screen()._select(clan, 5)
+	await _shot("l3_story", 2.5)
+	var n := 0
+	for e in Cutscene.campaign(clan).get("endings", {}):
+		n += 1
+		if n == 1:   # (chosen: as the last page of the comic does)
+			var kept: Dictionary = await Cutscene.choose(clan, 5, str(e))
+			print("LEADER WON: ", kept.get("leader"))
+			await _screen()._load()
+			_screen()._select(clan, 5)
+			await _shot("l4_story_one", 1.5)
+		LeaderWon.reveal(_screen(), Cutscene.leader_of(clan, str(e)), str(Cutscene.campaign(clan).endings[e]))
+		for i in 7:
+			await _shot("l5_won%d_%d" % [n, i], [0.35, 0.5, 0.45, 0.25, 0.12, 0.2, 1.2][i])
+		var layer: Node = _screen().get_child(_screen().get_child_count() - 1)
+		if layer is CanvasLayer:
+			layer.get_child(0)._close()
+		await get_tree().create_timer(0.5).timeout
+	Game.go("card_library")
+	await get_tree().create_timer(3.0).timeout
+	var id := Cutscene.leader_of(clan, str(Cutscene.campaign(clan).endings.keys()[-1]))
+	_screen()._select(CardDB.get_card(id))
+	await _shot("l6_library", 1.5)
+	_screen()._show_detail(CardDB.get_card(id))
+	await _shot("l7_detail", 1.2)
 
 
 ## A phone's lower frame (widescreen.gd): every menu screen's pages, tabs and pop-ups, in four parts.
@@ -2168,6 +2224,10 @@ func _run() -> void:
 		for s in ["main_menu", "fight_mode", "matchmaking", "rps", "ffa_lobby", "nearby"]:
 			Game.go(s)
 			await _shot("bd_" + s, 2.2)
+		get_tree().quit()
+		return
+	if "--leaders" in OS.get_cmdline_user_args():
+		await _leader_shots()
 		get_tree().quit()
 		return
 	if "--turf-map" in OS.get_cmdline_user_args():   # (the turf map, veteran cards, a CPU match in a district)

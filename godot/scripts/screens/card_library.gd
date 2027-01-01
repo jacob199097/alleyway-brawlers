@@ -650,7 +650,8 @@ func _obtain(c: Dictionary) -> Control:
 		lines = ["Beat %s in Turf Defense: its prize, for the first Street clear." % boss,
 			"Not in packs, crafting or the Auction House."]
 	elif not told.is_empty():
-		lines = ["Finish %s, the %s campaign in Story Mode: its prize, the first time." % [str(told.title).to_upper(), str(CardDB.clan(str(told.clan)).get("name", told.clan))],
+		var where := "%s, the %s campaign in Story Mode" % [str(told.title).to_upper(), str(CardDB.clan(str(told.clan)).get("name", told.clan))]
+		lines = ["Finish %s: its prize, the first time." % where if str(told.get("prize", "")) == id else "See the right one of the two endings of %s: each of them wins a leader." % where,
 			"Not in packs, crafting or the Auction House."]
 	elif season >= 0:
 		lines = ["Reach %s in Ranked Season %d: the season's prize card." % [" or ".join(_craft.get("seasonPrizeRanks", ["Legend"])), season],
@@ -819,10 +820,16 @@ func _render_bar() -> void:
 	dust.tooltip_text = "Scrap cards to make Dust, then spend it crafting the cards you're missing."
 	dust.mouse_filter = Control.MOUSE_FILTER_PASS
 	_bar.add_child(dust)
+	# (two lines: its name, cut short if there's no room for all of it; then its rarity, how many you have and where a prize is from)
+	var about := VBoxContainer.new()
+	about.add_theme_constant_override("separation", -2)
+	about.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	about.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_bar.add_child(about)
 	var info := UI.label("", 21, Color(0.9, 0.9, 1.0), true)
-	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	info.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_bar.add_child(info)
+	info.clip_text = true
+	info.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	about.add_child(info)
 	if _pick.is_empty():
 		info.text = UI.touch_words("Click a card to scrap or craft it")
 		info.add_theme_color_override("font_color", UI.MUTED)
@@ -830,23 +837,28 @@ func _render_bar() -> void:
 		var have := _have(_pick)
 		var cap := _cap(_pick)
 		var v := _values(_pick)
-		info.text = "%s  ·  %s  ·  OWNED %d / %d" % [str(_pick.get("name", "?")).to_upper(),
-			str(UI.RARITY_LABEL.get(int(_pick.get("rarity", 1)), "")).to_upper(), have, cap]
+		info.text = str(_pick.get("name", "?")).to_upper()
 		info.add_theme_color_override("font_color", UI.rarity_color(_pick.get("rarity")))
 		var boss := _prize_of(str(_pick.get("id", "")))
 		var season := _season_of(str(_pick.get("id", "")))
 		var told := Cutscene.campaign_of(str(_pick.get("id", "")))
 		var prize := "BOSS PRIZE  ·  BEAT %s" % boss.to_upper() if boss != "" \
-			else "STORY PRIZE  ·  FINISH %s" % str(told.title).to_upper() if not told.is_empty() \
+			else ("STORY PRIZE  ·  FINISH %s" if str(told.get("prize", "")) == str(_pick.get("id", "")) else "STORY LEADER  ·  %s") % str(told.title).to_upper() if not told.is_empty() \
 			else ("SEASON PRIZE  ·  RANKED SEASON %d" % season if season >= 0 else "")
+		var line := HBoxContainer.new()
+		line.add_theme_constant_override("separation", 14)
+		about.add_child(line)
+		line.add_child(UI.label("%s  ·  OWNED %d / %d" % [str(UI.RARITY_LABEL.get(int(_pick.get("rarity", 1)), "")).to_upper(), have, cap], 18, Color(0.8, 0.8, 0.9), true))
 		var scrap := UI.button("SCRAP  +%d" % int(v.get("scrap", 0)), _scrap, Vector2(200, 56), UI.RED)
 		scrap.disabled = have <= 0 or prize != ""
 		scrap.tooltip_text = "A prize card can't be scrapped." if prize != "" else ("Turn one copy into Dust." if have > 0 else "You don't own this card.")
 		_bar.add_child(scrap)
 		if prize != "":   # (a prize: only beating its boss, finishing its campaign, or reaching its season's prize ranks, gives it)
-			var only := UI.label(prize, 20, UI.GOLD, true)
-			only.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-			_bar.add_child(only)
+			var only := UI.label(prize, 18, UI.GOLD, true)
+			only.clip_text = true
+			only.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+			only.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			line.add_child(only)
 		else:
 			var make := UI.button("CRAFT  −%d" % int(v.get("craft", 0)), _make, Vector2(200, 56), UI.GREEN)
 			make.disabled = have >= cap or int(_craft.get("dust", 0)) < int(v.get("craft", 0))

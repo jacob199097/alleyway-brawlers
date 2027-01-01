@@ -25,6 +25,9 @@ for (const { id: clan } of pickableClans()) {
     }
     const missing = Object.values(CARD_CATALOG).filter(c => c.clan === clan && !c.token && c.cardType !== 'leader' && !prizes.has(c.id) && (Number(c.level) || 1) === 1 && !seen.has(c.id));
     assert.deepEqual(missing.map(c => c.id), [], `every ${clan} card turns up against a CPU`);
+    const leaders = Object.values(CARD_CATALOG).filter(c => c.clan === clan && c.cardType === 'leader' && !c.token).map(c => c.id).sort();
+    assert.ok(leaders.length >= 3, `${clan} has three leaders`);
+    assert.deepEqual([...new Set(all.map(d => d.leader))].sort(), leaders, `every ${clan} leader leads a CPU's deck`);
     // Any of them, as chance has it; and it can be played
     const picks = new Set(Array.from({ length: all.length }, (_, i) => cpuDeck(clan, () => (i + 0.5) / all.length).deck.join()));
     assert.equal(picks.size, all.length);

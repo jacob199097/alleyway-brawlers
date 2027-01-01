@@ -1,5 +1,5 @@
 {
- "_about": "STORY MODE (read by the game and the server: shared/story.js, backend/economy/story.js). Six campaigns, one a clan, each one night of the same story; eight missions each, of which one time through plays five: a mission's step is how far in it is (1 to 5) and from the missions that lead to it, so its number is only its name. The questions at the end of missions 1, 3 and 7 pick the road. A mission is a comic (before), a fight against foe in arena, and a comic (after). decks: what each foe plays (by foe's who, or its deck if that's named): style (how it plays, in a line, for the players), leader (their clan's starter leader, if left out), deck (40 cards, [card, how many], own clan and Neutral only) and more (20 further cards for the fight with a partner); topped up to 60. Every foe has a deck of their own. twist: what makes this fight like no other: name and text (told to the players), and events (what happens at the start of turns: turn_of whose turns count, 'foe' if left out, 'you' any player's, 'each' everyone's; first, on that side's turn number so-and-so; every so many of its turns after, once if left out; label, said as it happens; as who does it, the foe if left out, 'you' or 'active'; fx, Card Forge effects), bonus (an effect both sides have all match, like an arena's and in its place) and rules (the match's own rules changed). solo and coop: how strong the foe is alone and against two (ai, morale, authority: extra each turn, draw: extra cards each turn), set by playing them out: node tools/foe_odds.mjs. phases happen alone only. tiers: what a mission without its own solo / coop has, by its step. lines: what the foe says: intro (two lines to open with), phase (by number), low (nearly beaten), defeat, victory, and chat, during the fight, each line once a match (scripts/duel/foe_talk.gd): me (their own card comes in, or their leader awakens), cards (by card, as they play it), ko (yours is KO'd), lost (theirs is), hit (you take damage), hurt (they take a lot), twist (it happens), win / lose (well ahead / behind), finish (you're nearly out), idle (you take your time); 95 letters at most. rewards: the first clear of a mission, by its step; after that a win pays like a CPU match. The last step also pays finish and the campaign's prize (a card that's in no pack, given once: shared/storyData.js), and turns that clan's finisher gold (finishers.json). endings: the two ways a campaign can end, and what each is called. Lines (drawn by scripts/ui/cutscene.gd, pictures in comic.json): 'name: what they say' (names from cast), '> narration', and directions: '@bg <arena>' (a new place, a new page), '@cut <arena>' (straight there), '@pic <card>' (a card's picture for the narration after it), '@city <clan or all>' (their part of the painted city), '@light <clan>' (its lights back), '@dark' / '@lights' (the city's lights go out / come back), '@show <name>' (a page to themselves), '@shake', '@flash', '@sfx <sound>', '@music <track>', '@title <words>', '@ending' (the title of the ending chosen). A question: {ask, options: [{text, and one of: go (the mission it leads to), ending (its id, with lines), or just lines (the campaign's lead says text, then those)}]}. {if: mission, then: lines, else: lines}: by the way you came.",
+ "_about": "STORY MODE (read by the game and the server: shared/story.js, backend/economy/story.js). Six campaigns, one a clan, each one night of the same story; eight missions each, of which one time through plays five: a mission's step is how far in it is (1 to 5) and from the missions that lead to it, so its number is only its name. The questions at the end of missions 1, 3 and 7 pick the road. A mission is a comic (before), a fight against foe in arena, and a comic (after). decks: what each foe plays (by foe's who, or its deck if that's named): style (how it plays, in a line, for the players), leader (their clan's starter leader, if left out), deck (40 cards, [card, how many], own clan and Neutral only) and more (20 further cards for the fight with a partner); topped up to 60. Every foe has a deck of their own. twist: what makes this fight like no other: name and text (told to the players), and events (what happens at the start of turns: turn_of whose turns count, 'foe' if left out, 'you' any player's, 'each' everyone's; first, on that side's turn number so-and-so; every so many of its turns after, once if left out; label, said as it happens; as who does it, the foe if left out, 'you' or 'active'; fx, Card Forge effects), bonus (an effect both sides have all match, like an arena's and in its place) and rules (the match's own rules changed). solo and coop: how strong the foe is alone and against two (ai, morale, authority: extra each turn, draw: extra cards each turn), set by playing them out: node tools/foe_odds.mjs. phases happen alone only. tiers: what a mission without its own solo / coop has, by its step. lines: what the foe says: intro (two lines to open with), phase (by number), low (nearly beaten), defeat, victory, and chat, during the fight, each line once a match (scripts/duel/foe_talk.gd): me (their own card comes in, or their leader awakens), cards (by card, as they play it), ko (yours is KO'd), lost (theirs is), hit (you take damage), hurt (they take a lot), twist (it happens), win / lose (well ahead / behind), finish (you're nearly out), idle (you take your time); 95 letters at most. rewards: the first clear of a mission, by its step; after that a win pays like a CPU match. The last step also pays finish and the campaign's prize (a card that's in no pack, given once: shared/storyData.js), and turns that clan's finisher gold (finishers.json). endings: the two ways a campaign can end, and what each is called. leaders: the leader each ending wins (by the ending's id), given once, the first time that ending is chosen; like the prize they're in no pack, never crafted, scrapped or sold, but for those in also_in_packs, which packs have as well. Lines (drawn by scripts/ui/cutscene.gd, pictures in comic.json): 'name: what they say' (names from cast), '> narration', and directions: '@bg <arena>' (a new place, a new page), '@cut <arena>' (straight there), '@pic <card>' (a card's picture for the narration after it), '@city <clan or all>' (their part of the painted city), '@light <clan>' (its lights back), '@dark' / '@lights' (the city's lights go out / come back), '@show <name>' (a page to themselves), '@shake', '@flash', '@sfx <sound>', '@music <track>', '@title <words>', '@ending' (the title of the ending chosen). A question: {ask, options: [{text, and one of: go (the mission it leads to), ending (its id, with lines), or just lines (the campaign's lead says text, then those)}]}. {if: mission, then: lines, else: lines}: by the way you came.",
  "title": "THE BLACKOUT",
  "tagline": "Six nights. Six clans. One city with its lights out.",
  "rewards": [
@@ -12,6 +12,7 @@
  "finish": {
   "packs": 1
  },
+ "also_in_packs": ["card_pira_040"],
  "tiers": {
   "solo": [
    { "ai": "easy", "morale": 5000 },
@@ -94,30 +95,30 @@
   "quarry": [ "card_nebu_057", "Quarry" ]
  },
  "decks": {
-  "ironwall": { "style": "A checkpoint that doesn't move: TAUNT up front, mortars behind, SUPPRESS for whoever tries it.",
+  "ironwall": { "style": "A checkpoint that doesn't move: TAUNT up front, mortars behind, SUPPRESS for whoever tries it.", "leader": "card_mili_159",
    "deck": [["card_mili_004", 1], ["card_mili_027", 1], ["card_mili_018", 1], ["card_neut_003", 1], ["card_mili_036", 1], ["card_mili_012", 2], ["card_mili_002", 2], ["card_mili_006", 2], ["card_mili_033", 2], ["card_mili_003", 2], ["card_mili_034", 2], ["card_mili_079", 2], ["card_mili_126", 2], ["card_mili_133", 1], ["card_mili_136", 1], ["card_neut_081", 1], ["card_mili_151", 2], ["card_mili_005", 1], ["card_mili_043", 2], ["card_mili_032", 2], ["card_mili_010", 2], ["card_mili_013", 2], ["card_neut_014", 2], ["card_mili_100", 1], ["card_mili_145", 1], ["card_neut_095", 1]],
    "more": [["card_mili_037", 2], ["card_mili_054", 2], ["card_mili_044", 3], ["card_mili_042", 3], ["card_mili_035", 3], ["card_mili_058", 3], ["card_mili_041", 2], ["card_mili_052", 2]] },
   "cop": { "style": "Bribes, bent cards and a badge: he sees your hand and turns your fighters to DEF.",
    "deck": [["card_neut_011", 1], ["card_wild_034", 1], ["card_wild_059", 1], ["card_neut_002", 1], ["card_neut_009", 1], ["card_neut_010", 1], ["card_neut_007", 1], ["card_wild_006", 2], ["card_wild_045", 2], ["card_wild_005", 2], ["card_wild_047", 1], ["card_wild_013", 2], ["card_wild_035", 1], ["card_wild_012", 1], ["card_wild_020", 2], ["card_wild_076", 1], ["card_wild_124", 2], ["card_wild_129", 1], ["card_neut_064", 2], ["card_neut_066", 1], ["card_wild_153", 1], ["card_neut_014", 1], ["card_neut_020", 1], ["card_neut_015", 1], ["card_wild_016", 1], ["card_wild_043", 1], ["card_wild_056", 1], ["card_wild_089", 1], ["card_neut_045", 1], ["card_neut_048", 2], ["card_wild_148", 1], ["card_neut_098", 1]],
    "more": [["card_wild_012", 2], ["card_wild_013", 2], ["card_wild_041", 3], ["card_wild_035", 3], ["card_neut_012", 3], ["card_neut_013", 1], ["card_neut_008", 3], ["card_wild_007", 1], ["card_wild_046", 2]] },
-  "ashen": { "style": "Stokes slow fires until they feed him: 800 BURN damage and the Lord of Cinder rises.",
+  "ashen": { "style": "Stokes slow fires until they feed him: 800 BURN damage and the Lord of Cinder rises.", "leader": "card_arso_160",
    "deck": [["card_arso_043", 1], ["card_arso_017", 1], ["card_arso_022", 2], ["card_arso_018", 2], ["card_arso_020", 2], ["card_arso_023", 2], ["card_arso_025", 1], ["card_arso_034", 2], ["card_arso_005", 2], ["card_arso_049", 2], ["card_arso_040", 2], ["card_arso_002", 1], ["card_arso_008", 2], ["card_arso_082", 2], ["card_arso_084", 1], ["card_arso_127", 2], ["card_arso_153", 1], ["card_arso_028", 1], ["card_arso_027", 1], ["card_arso_029", 1], ["card_arso_036", 1], ["card_arso_031", 1], ["card_arso_039", 1], ["card_arso_037", 1], ["card_neut_015", 1], ["card_arso_092", 1], ["card_arso_138", 1], ["card_arso_144", 1], ["card_arso_147", 1]] },
   "mortimer": { "style": "Everybody rides: what falls goes in the back, and comes back out again.",
    "deck": [["card_unde_047", 2], ["card_unde_040", 2], ["card_neut_007", 1], ["card_unde_010", 2], ["card_unde_007", 2], ["card_unde_053", 2], ["card_unde_036", 1], ["card_unde_052", 2], ["card_unde_048", 2], ["card_unde_033", 1], ["card_unde_006", 1], ["card_unde_055", 2], ["card_unde_057", 2], ["card_neut_035", 2], ["card_unde_127", 1], ["card_unde_131", 2], ["card_unde_156", 1], ["card_unde_021", 1], ["card_unde_029", 1], ["card_unde_024", 1], ["card_neut_015", 2], ["card_unde_028", 2], ["card_unde_054", 1], ["card_unde_094", 1], ["card_unde_097", 2], ["card_unde_145", 1]] },
   "enforcer": { "style": "Hired muscle, paid for the whole night: big hitters, brass knuckles, no conversation.",
    "deck": [["card_neut_012", 1], ["card_neut_008", 1], ["card_neut_006", 1], ["card_neut_013", 1], ["card_neut_007", 1], ["card_neut_003", 1], ["card_neut_010", 2], ["card_neut_005", 2], ["card_mili_035", 2], ["card_mili_045", 2], ["card_mili_024", 2], ["card_mili_058", 2], ["card_neut_011", 1], ["card_mili_080", 1], ["card_neut_027", 2], ["card_neut_036", 1], ["card_mili_127", 2], ["card_neut_076", 2], ["card_neut_079", 1], ["card_mili_005", 1], ["card_neut_018", 1], ["card_neut_014", 1], ["card_neut_020", 1], ["card_neut_015", 1], ["card_neut_017", 1], ["card_mili_090", 1], ["card_mili_097", 1], ["card_neut_044", 2], ["card_neut_092", 1], ["card_neut_099", 1]] },
-  "kade": { "style": "Runs the grid with a full crew: everyone powers up everyone else, and Atlas SHOCKs.",
+  "kade": { "style": "Runs the grid with a full crew: everyone powers up everyone else, and Atlas SHOCKs.", "leader": "card_nebu_160",
    "deck": [["card_nebu_001", 1], ["card_nebu_015", 1], ["card_nebu_019", 2], ["card_nebu_036", 2], ["card_nebu_011", 2], ["card_nebu_030", 2], ["card_nebu_028", 2], ["card_nebu_050", 2], ["card_nebu_034", 2], ["card_nebu_039", 2], ["card_nebu_044", 2], ["card_nebu_092", 2], ["card_nebu_118", 1], ["card_nebu_130", 2], ["card_nebu_155", 2], ["card_nebu_010", 1], ["card_nebu_026", 1], ["card_nebu_029", 1], ["card_nebu_083", 1], ["card_nebu_078", 2], ["card_nebu_077", 2], ["card_nebu_040", 1], ["card_nebu_007", 1], ["card_nebu_099", 2], ["card_nebu_138", 1]] },
   "pyra": { "style": "Never stays down: Downed is when she and hers get up, hotter.",
    "deck": [["card_arso_033", 1], ["card_arso_053", 1], ["card_arso_005", 1], ["card_arso_054", 2], ["card_arso_017", 2], ["card_arso_055", 2], ["card_arso_008", 2], ["card_arso_019", 2], ["card_arso_022", 2], ["card_arso_020", 2], ["card_arso_035", 2], ["card_arso_002", 2], ["card_arso_076", 1], ["card_arso_086", 1], ["card_arso_120", 1], ["card_arso_131", 2], ["card_arso_134", 1], ["card_arso_155", 1], ["card_arso_028", 1], ["card_arso_027", 1], ["card_arso_037", 2], ["card_neut_016", 2], ["card_arso_032", 1], ["card_arso_029", 1], ["card_arso_038", 1], ["card_arso_093", 1], ["card_neut_042", 1], ["card_arso_142", 1]] },
   "tess": { "style": "Quick in, quick out with the tide: every attack lifts another card off your deck.",
    "deck": [["card_pira_005", 1], ["card_pira_017", 1], ["card_pira_022", 1], ["card_pira_002", 1], ["card_pira_061", 1], ["card_pira_023", 1], ["card_pira_020", 2], ["card_pira_034", 2], ["card_pira_044", 2], ["card_pira_045", 2], ["card_pira_018", 2], ["card_pira_064", 2], ["card_pira_025", 1], ["card_pira_080", 2], ["card_neut_021", 2], ["card_pira_125", 2], ["card_pira_131", 1], ["card_neut_070", 1], ["card_pira_151", 1], ["card_pira_032", 1], ["card_pira_028", 2], ["card_pira_027", 2], ["card_pira_046", 2], ["card_pira_050", 1], ["card_pira_029", 1], ["card_pira_052", 1], ["card_pira_097", 1], ["card_pira_139", 1]] },
-  "fuse": { "style": "Finds the weak point: blows up what you set, and leaves something behind when hit.",
+  "fuse": { "style": "Finds the weak point: blows up what you set, and leaves something behind when hit.", "leader": "card_arso_159",
    "deck": [["card_arso_014", 1], ["card_arso_018", 1], ["card_arso_040", 1], ["card_arso_023", 1], ["card_arso_035", 1], ["card_arso_034", 1], ["card_arso_025", 2], ["card_arso_017", 2], ["card_arso_022", 2], ["card_arso_005", 2], ["card_arso_011", 2], ["card_arso_026", 1], ["card_arso_052", 1], ["card_arso_079", 2], ["card_arso_080", 1], ["card_neut_032", 2], ["card_arso_117", 2], ["card_arso_124", 1], ["card_neut_069", 1], ["card_arso_155", 1], ["card_arso_038", 2], ["card_arso_036", 2], ["card_arso_027", 2], ["card_arso_029", 2], ["card_arso_032", 1], ["card_neut_014", 1], ["card_arso_096", 1], ["card_arso_145", 1]] },
   "jack": { "style": "Reads your hand, then helps himself to it.",
    "deck": [["card_pira_014", 1], ["card_pira_002", 1], ["card_neut_005", 1], ["card_pira_011", 1], ["card_pira_019", 2], ["card_pira_022", 2], ["card_pira_017", 2], ["card_pira_039", 2], ["card_pira_021", 2], ["card_pira_058", 2], ["card_pira_024", 2], ["card_pira_020", 2], ["card_pira_044", 1], ["card_pira_067", 2], ["card_pira_084", 2], ["card_pira_120", 2], ["card_neut_068", 1], ["card_pira_027", 1], ["card_pira_032", 1], ["card_pira_029", 1], ["card_pira_052", 1], ["card_pira_030", 1], ["card_pira_048", 1], ["card_pira_094", 1], ["card_neut_041", 2], ["card_neut_043", 1], ["card_pira_140", 1], ["card_pira_147", 1]],
    "more": [["card_pira_024", 1], ["card_pira_026", 2], ["card_pira_042", 3], ["card_pira_025", 2], ["card_pira_035", 2], ["card_pira_045", 3], ["card_pira_034", 3], ["card_pira_044", 2], ["card_pira_036", 1], ["card_pira_043", 1]] },
-  "ds22": { "style": "Quarantine in force: droids nothing sticks to, and STASIS for whatever moves.",
+  "ds22": { "style": "Quarantine in force: droids nothing sticks to, and STASIS for whatever moves.", "leader": "card_nebu_159",
    "deck": [["card_nebu_035", 1], ["card_nebu_049", 2], ["card_nebu_047", 2], ["card_nebu_034", 2], ["card_nebu_011", 2], ["card_nebu_050", 2], ["card_nebu_039", 2], ["card_nebu_018", 2], ["card_nebu_028", 2], ["card_nebu_023", 2], ["card_nebu_073", 2], ["card_nebu_071", 1], ["card_nebu_090", 2], ["card_nebu_117", 1], ["card_nebu_126", 1], ["card_neut_082", 1], ["card_nebu_153", 1], ["card_nebu_026", 1], ["card_nebu_010", 2], ["card_nebu_029", 2], ["card_nebu_007", 2], ["card_nebu_046", 1], ["card_nebu_043", 1], ["card_nebu_099", 1], ["card_neut_048", 1], ["card_nebu_140", 1]] },
   "rhodes": { "style": "Armour: tanks, trucks and a wall of steel, with the infantry walking behind.",
    "deck": [["card_mili_037", 1], ["card_mili_058", 1], ["card_mili_004", 2], ["card_mili_027", 2], ["card_mili_012", 2], ["card_mili_033", 2], ["card_mili_036", 2], ["card_mili_006", 2], ["card_mili_018", 2], ["card_mili_034", 2], ["card_mili_057", 2], ["card_mili_054", 1], ["card_mili_078", 2], ["card_mili_082", 1], ["card_mili_122", 2], ["card_mili_134", 1], ["card_mili_151", 1], ["card_mili_005", 2], ["card_mili_038", 2], ["card_mili_013", 2], ["card_mili_043", 2], ["card_mili_039", 2], ["card_mili_010", 1], ["card_mili_139", 1]] },
@@ -130,33 +131,33 @@
   "adira": { "style": "A bounty hunter: fast, precise, one STASIS shot at a time.",
    "deck": [["card_nebu_033", 1], ["card_nebu_045", 2], ["card_nebu_030", 2], ["card_nebu_004", 2], ["card_nebu_044", 2], ["card_nebu_042", 2], ["card_nebu_023", 2], ["card_nebu_036", 2], ["card_neut_010", 2], ["card_nebu_011", 2], ["card_nebu_034", 1], ["card_nebu_063", 2], ["card_nebu_092", 2], ["card_nebu_093", 1], ["card_nebu_122", 2], ["card_neut_070", 1], ["card_nebu_010", 1], ["card_nebu_008", 2], ["card_nebu_007", 2], ["card_nebu_040", 1], ["card_nebu_082", 2], ["card_nebu_075", 1], ["card_nebu_081", 1], ["card_nebu_143", 1], ["card_nebu_145", 1]],
    "more": [["card_nebu_019", 3], ["card_nebu_049", 3], ["card_nebu_024", 2], ["card_nebu_025", 2], ["card_nebu_035", 2], ["card_nebu_028", 3], ["card_nebu_023", 1], ["card_nebu_036", 1], ["card_nebu_018", 3]] },
-  "colonel": { "style": "By the book: cheap orders, tight ranks and nothing of yours left face-down.",
+  "colonel": { "style": "By the book: cheap orders, tight ranks and nothing of yours left face-down.", "leader": "card_mili_159",
    "deck": [["card_mili_014", 1], ["card_mili_027", 1], ["card_mili_006", 2], ["card_mili_015", 2], ["card_mili_018", 2], ["card_mili_042", 1], ["card_mili_012", 2], ["card_mili_034", 2], ["card_mili_004", 2], ["card_mili_002", 2], ["card_mili_033", 2], ["card_mili_009", 2], ["card_mili_048", 1], ["card_mili_065", 2], ["card_mili_125", 2], ["card_mili_153", 1], ["card_mili_155", 1], ["card_mili_005", 1], ["card_mili_030", 1], ["card_mili_032", 1], ["card_mili_010", 2], ["card_mili_043", 2], ["card_mili_039", 1], ["card_mili_088", 1], ["card_mili_089", 1], ["card_mili_142", 1], ["card_mili_144", 1]],
    "more": [["card_mili_014", 1], ["card_mili_042", 2], ["card_mili_001", 2], ["card_mili_044", 3], ["card_mili_037", 2], ["card_mili_035", 3], ["card_mili_036", 3], ["card_mili_041", 3], ["card_mili_058", 1]] },
-  "kowalski": { "style": "A bigger gun, then a bigger one: PIERCE straight through whatever's hiding.",
+  "kowalski": { "style": "A bigger gun, then a bigger one: PIERCE straight through whatever's hiding.", "leader": "card_mili_159",
    "deck": [["card_mili_045", 1], ["card_mili_033", 2], ["card_mili_035", 2], ["card_mili_058", 2], ["card_mili_003", 2], ["card_mili_036", 2], ["card_mili_024", 2], ["card_mili_048", 2], ["card_mili_009", 2], ["card_mili_057", 2], ["card_neut_006", 2], ["card_neut_008", 2], ["card_mili_077", 2], ["card_mili_118", 2], ["card_mili_135", 1], ["card_mili_043", 1], ["card_mili_038", 1], ["card_mili_039", 1], ["card_mili_013", 1], ["card_mili_005", 2], ["card_mili_010", 1], ["card_mili_094", 1], ["card_neut_044", 2], ["card_mili_138", 1], ["card_neut_092", 1]] },
   "shark": { "style": "Puts a price on your people and lends you Authority you'll never pay back.",
    "deck": [["card_neut_010", 1], ["card_pira_024", 1], ["card_pira_058", 1], ["card_pira_042", 2], ["card_pira_017", 2], ["card_neut_006", 2], ["card_neut_005", 2], ["card_pira_034", 2], ["card_pira_019", 2], ["card_pira_020", 2], ["card_pira_022", 2], ["card_pira_025", 1], ["card_pira_061", 2], ["card_pira_081", 1], ["card_neut_036", 2], ["card_pira_119", 2], ["card_pira_134", 1], ["card_pira_046", 1], ["card_pira_027", 1], ["card_pira_032", 1], ["card_neut_018", 1], ["card_pira_028", 1], ["card_neut_020", 1], ["card_neut_014", 1], ["card_pira_098", 2], ["card_pira_142", 1], ["card_neut_090", 1], ["card_neut_094", 1]] },
-  "thorne": { "style": "Every funeral makes her stronger: she DRAINS you for each of her own in the ground.",
+  "thorne": { "style": "Every funeral makes her stronger: she DRAINS you for each of her own in the ground.", "leader": "card_unde_161",
    "deck": [["card_unde_048", 1], ["card_unde_036", 1], ["card_unde_017", 1], ["card_unde_006", 1], ["card_unde_031", 1], ["card_unde_049", 2], ["card_unde_053", 2], ["card_unde_052", 1], ["card_unde_013", 2], ["card_unde_010", 2], ["card_unde_058", 2], ["card_unde_055", 2], ["card_unde_057", 2], ["card_unde_088", 2], ["card_unde_074", 2], ["card_unde_101", 1], ["card_unde_121", 1], ["card_unde_126", 1], ["card_unde_154", 1], ["card_unde_023", 1], ["card_unde_028", 2], ["card_unde_030", 2], ["card_unde_029", 2], ["card_unde_026", 1], ["card_neut_016", 1], ["card_unde_096", 1], ["card_unde_142", 1], ["card_unde_144", 1]],
    "more": [["card_unde_034", 2], ["card_unde_052", 3], ["card_unde_036", 2], ["card_unde_047", 3], ["card_unde_013", 2], ["card_unde_011", 2], ["card_unde_046", 2], ["card_unde_033", 2], ["card_unde_010", 2]] },
   "atlas": { "style": "Has already worked it out: swaps your ATK and DEF, then shocks what's left.",
    "deck": [["card_nebu_050", 2], ["card_nebu_039", 1], ["card_nebu_011", 2], ["card_nebu_001", 2], ["card_nebu_047", 2], ["card_nebu_049", 2], ["card_nebu_019", 2], ["card_nebu_045", 2], ["card_nebu_042", 1], ["card_nebu_024", 1], ["card_nebu_036", 2], ["card_nebu_035", 1], ["card_nebu_095", 1], ["card_nebu_129", 2], ["card_nebu_135", 1], ["card_nebu_153", 1], ["card_nebu_040", 1], ["card_nebu_010", 1], ["card_nebu_029", 2], ["card_nebu_008", 1], ["card_nebu_041", 1], ["card_nebu_077", 2], ["card_nebu_082", 2], ["card_nebu_075", 2], ["card_nebu_018", 1], ["card_nebu_097", 1], ["card_nebu_150", 1]],
    "more": [["card_nebu_048", 1], ["card_nebu_035", 3], ["card_nebu_024", 2], ["card_nebu_019", 3], ["card_nebu_036", 3], ["card_nebu_033", 3], ["card_nebu_030", 3], ["card_nebu_025", 2]] },
-  "fortune": { "style": "Deals from a marked deck: she always has the cards, and the house pays her.",
+  "fortune": { "style": "Deals from a marked deck: she always has the cards, and the house pays her.", "leader": "card_wild_159",
    "deck": [["card_wild_046", 1], ["card_wild_006", 1], ["card_wild_024", 1], ["card_wild_035", 1], ["card_wild_042", 1], ["card_wild_058", 1], ["card_wild_009", 2], ["card_wild_041", 2], ["card_wild_030", 2], ["card_wild_021", 2], ["card_wild_008", 2], ["card_wild_012", 1], ["card_wild_064", 2], ["card_wild_080", 1], ["card_wild_101", 1], ["card_wild_119", 1], ["card_wild_131", 2], ["card_wild_133", 1], ["card_neut_073", 1], ["card_wild_155", 2], ["card_wild_056", 1], ["card_wild_017", 1], ["card_wild_014", 1], ["card_wild_019", 2], ["card_wild_037", 2], ["card_wild_015", 1], ["card_wild_043", 1], ["card_wild_090", 1], ["card_wild_137", 1], ["card_wild_139", 1]] },
-  "flashpoint": { "style": "A gentleman's wager: everything of yours burns, and a coin says which one goes.",
+  "flashpoint": { "style": "A gentleman's wager: everything of yours burns, and a coin says which one goes.", "leader": "card_arso_159",
    "deck": [["card_arso_024", 1], ["card_arso_011", 1], ["card_arso_022", 1], ["card_arso_017", 2], ["card_arso_034", 2], ["card_arso_020", 2], ["card_arso_052", 2], ["card_arso_002", 2], ["card_arso_019", 2], ["card_arso_023", 2], ["card_arso_046", 2], ["card_arso_026", 1], ["card_arso_035", 1], ["card_arso_070", 1], ["card_arso_074", 2], ["card_arso_125", 2], ["card_arso_126", 1], ["card_arso_151", 1], ["card_arso_027", 1], ["card_arso_030", 2], ["card_arso_028", 2], ["card_arso_029", 2], ["card_arso_031", 2], ["card_arso_032", 1], ["card_arso_090", 1], ["card_arso_146", 1]] },
   "fence": { "style": "Everything has a price: discards buy Authority, wounds and your best card.",
    "deck": [["card_pira_019", 1], ["card_pira_018", 1], ["card_pira_061", 1], ["card_pira_058", 2], ["card_pira_005", 2], ["card_pira_008", 2], ["card_pira_017", 2], ["card_pira_039", 2], ["card_pira_021", 2], ["card_pira_023", 2], ["card_pira_014", 2], ["card_pira_044", 2], ["card_pira_043", 1], ["card_pira_081", 1], ["card_pira_085", 1], ["card_pira_122", 1], ["card_pira_127", 2], ["card_neut_071", 1], ["card_pira_029", 1], ["card_pira_052", 1], ["card_pira_027", 1], ["card_pira_032", 1], ["card_pira_030", 1], ["card_pira_048", 1], ["card_pira_054", 1], ["card_pira_092", 1], ["card_neut_041", 1], ["card_neut_043", 1], ["card_pira_140", 1], ["card_neut_090", 1]],
    "more": [["card_pira_024", 3], ["card_pira_035", 2], ["card_pira_026", 2], ["card_pira_042", 3], ["card_pira_036", 2], ["card_pira_025", 2], ["card_pira_033", 2], ["card_pira_038", 1], ["card_pira_020", 1], ["card_pira_053", 2]] },
-  "rex": { "style": "Spin again: dice on every attack, and a jackpot sooner or later.",
+  "rex": { "style": "Spin again: dice on every attack, and a jackpot sooner or later.", "leader": "card_wild_159",
    "deck": [["card_wild_013", 1], ["card_wild_005", 1], ["card_wild_011", 1], ["card_wild_033", 2], ["card_wild_034", 1], ["card_wild_041", 2], ["card_wild_059", 2], ["card_wild_050", 2], ["card_wild_042", 2], ["card_wild_053", 1], ["card_wild_008", 2], ["card_wild_035", 1], ["card_wild_009", 1], ["card_wild_073", 2], ["card_wild_085", 1], ["card_wild_122", 2], ["card_wild_125", 1], ["card_wild_135", 1], ["card_wild_151", 1], ["card_wild_044", 1], ["card_wild_036", 1], ["card_wild_014", 1], ["card_wild_037", 1], ["card_wild_057", 1], ["card_wild_018", 1], ["card_wild_043", 1], ["card_wild_093", 1], ["card_neut_047", 1], ["card_neut_048", 1], ["card_wild_141", 1], ["card_wild_144", 1], ["card_neut_097", 1]],
    "more": [["card_wild_013", 2], ["card_wild_035", 3], ["card_wild_007", 2], ["card_wild_012", 2], ["card_wild_041", 3], ["card_wild_046", 2], ["card_wild_044", 1], ["card_wild_009", 2], ["card_wild_017", 1], ["card_wild_034", 2]] },
-  "mick": { "style": "One truck, one helicopter, a toolbox: wreck his ride and Mick climbs out of it.",
+  "mick": { "style": "One truck, one helicopter, a toolbox: wreck his ride and Mick climbs out of it.", "leader": "card_mili_160",
    "deck": [["card_mili_055", 1], ["card_mili_057", 1], ["card_mili_027", 1], ["card_mili_054", 1], ["card_mili_002", 1], ["card_mili_006", 1], ["card_mili_036", 1], ["card_mili_033", 1], ["card_mili_012", 1], ["card_mili_058", 1], ["card_mili_018", 1], ["card_mili_021", 1], ["card_mili_045", 2], ["card_neut_006", 2], ["card_mili_009", 2], ["card_mili_059", 2], ["card_mili_083", 1], ["card_neut_037", 2], ["card_mili_129", 1], ["card_mili_131", 1], ["card_neut_078", 1], ["card_neut_080", 1], ["card_mili_155", 1], ["card_mili_013", 2], ["card_mili_010", 2], ["card_mili_005", 1], ["card_mili_043", 2], ["card_mili_038", 1], ["card_neut_016", 2], ["card_neut_041", 1], ["card_mili_141", 1]],
    "more": [["card_mili_054", 2], ["card_mili_036", 2], ["card_mili_035", 3], ["card_mili_037", 2], ["card_mili_041", 2], ["card_mili_033", 2], ["card_mili_034", 3], ["card_mili_052", 2], ["card_mili_042", 2]] },
-  "blackwake": { "style": "An old captain who won't go down while a hand's aboard. Beware the broadside.", "leader": "card_pira_040",
+  "blackwake": { "style": "An old captain who won't go down while a hand's aboard. Beware the broadside.", "leader": "card_pira_159",
    "deck": [["card_pira_055", 1], ["card_pira_025", 1], ["card_pira_020", 2], ["card_pira_017", 2], ["card_pira_022", 2], ["card_pira_064", 2], ["card_pira_018", 2], ["card_pira_042", 2], ["card_pira_044", 2], ["card_pira_045", 2], ["card_pira_047", 2], ["card_pira_036", 1], ["card_pira_034", 1], ["card_pira_076", 2], ["card_pira_118", 2], ["card_pira_129", 1], ["card_pira_151", 1], ["card_pira_051", 1], ["card_pira_028", 1], ["card_pira_031", 2], ["card_pira_032", 2], ["card_pira_046", 2], ["card_pira_048", 1], ["card_pira_052", 1], ["card_pira_090", 1], ["card_pira_143", 1]] },
   "calyptra": { "style": "Every time one of hers is PROMOTED, one of yours starts listening: CHARM.", "leader": "card_pira_040",
    "deck": [["card_pira_035", 2], ["card_pira_061", 2], ["card_pira_064", 2], ["card_pira_005", 2], ["card_pira_002", 2], ["card_pira_045", 2], ["card_pira_058", 2], ["card_pira_017", 2], ["card_pira_044", 2], ["card_pira_025", 2], ["card_pira_055", 1], ["card_pira_039", 1], ["card_pira_088", 1], ["card_neut_033", 2], ["card_pira_126", 1], ["card_pira_135", 1], ["card_pira_153", 1], ["card_pira_032", 1], ["card_pira_054", 1], ["card_pira_028", 1], ["card_pira_046", 1], ["card_pira_052", 2], ["card_pira_030", 1], ["card_pira_049", 1], ["card_pira_090", 2], ["card_pira_149", 2]] },
@@ -164,29 +165,29 @@
    "deck": [["card_pira_008", 1], ["card_pira_021", 1], ["card_pira_017", 2], ["card_pira_044", 2], ["card_pira_034", 2], ["card_pira_036", 2], ["card_pira_005", 2], ["card_pira_025", 2], ["card_pira_002", 2], ["card_pira_023", 2], ["card_pira_043", 1], ["card_pira_053", 1], ["card_pira_026", 1], ["card_pira_082", 2], ["card_pira_087", 1], ["card_pira_123", 2], ["card_pira_124", 1], ["card_pira_132", 1], ["card_pira_032", 1], ["card_pira_029", 2], ["card_pira_027", 2], ["card_pira_050", 2], ["card_pira_041", 1], ["card_pira_049", 1], ["card_pira_052", 1], ["card_pira_100", 1], ["card_pira_145", 1]] },
   "dutchman": { "style": "A dead crew that sinks and rises: UNDEAD, curses, and hands from below.", "leader": "card_pira_040",
    "deck": [["card_pira_033", 1], ["card_pira_053", 1], ["card_pira_047", 1], ["card_pira_017", 1], ["card_pira_008", 2], ["card_pira_018", 2], ["card_pira_021", 2], ["card_pira_055", 2], ["card_pira_042", 2], ["card_pira_025", 2], ["card_pira_022", 2], ["card_pira_037", 2], ["card_pira_036", 1], ["card_pira_064", 1], ["card_pira_101", 1], ["card_pira_121", 1], ["card_pira_130", 2], ["card_pira_155", 2], ["card_pira_054", 1], ["card_pira_029", 1], ["card_pira_048", 1], ["card_pira_032", 2], ["card_pira_051", 1], ["card_pira_028", 1], ["card_pira_050", 1], ["card_pira_052", 1], ["card_pira_093", 2], ["card_pira_144", 1]] },
-  "dredge": { "style": "What the mud kept: he digs, he swallows his own, and he won't stay under.",
+  "dredge": { "style": "What the mud kept: he digs, he swallows his own, and he won't stay under.", "leader": "card_unde_160",
    "deck": [["card_unde_035", 2], ["card_unde_052", 2], ["card_unde_031", 2], ["card_unde_010", 2], ["card_neut_006", 2], ["card_unde_033", 2], ["card_unde_006", 2], ["card_unde_032", 2], ["card_unde_013", 2], ["card_unde_036", 2], ["card_unde_056", 2], ["card_unde_090", 1], ["card_unde_123", 2], ["card_unde_137", 1], ["card_neut_084", 1], ["card_unde_156", 1], ["card_unde_029", 1], ["card_unde_021", 1], ["card_unde_028", 1], ["card_unde_022", 1], ["card_unde_030", 1], ["card_unde_065", 1], ["card_unde_069", 1], ["card_unde_024", 1], ["card_unde_093", 2], ["card_unde_099", 1], ["card_unde_143", 1]],
    "more": [["card_unde_052", 2], ["card_unde_010", 2], ["card_unde_033", 3], ["card_unde_035", 1], ["card_unde_047", 3], ["card_unde_009", 2], ["card_unde_011", 1], ["card_unde_006", 3], ["card_unde_034", 1], ["card_unde_032", 2]] },
-  "cartographer": { "style": "Moves the coastline: your fighters keep ending up back in your hand, or your deck.",
+  "cartographer": { "style": "Moves the coastline: your fighters keep ending up back in your hand, or your deck.", "leader": "card_nebu_160",
    "deck": [["card_nebu_039", 1], ["card_nebu_012", 1], ["card_nebu_034", 1], ["card_nebu_044", 1], ["card_nebu_004", 1], ["card_nebu_057", 2], ["card_nebu_018", 2], ["card_nebu_042", 2], ["card_nebu_045", 2], ["card_nebu_011", 1], ["card_nebu_024", 1], ["card_nebu_060", 2], ["card_nebu_070", 2], ["card_nebu_085", 2], ["card_nebu_089", 1], ["card_neut_037", 1], ["card_nebu_123", 1], ["card_nebu_125", 2], ["card_neut_083", 1], ["card_nebu_151", 1], ["card_nebu_007", 1], ["card_nebu_041", 1], ["card_nebu_010", 1], ["card_nebu_026", 2], ["card_nebu_043", 1], ["card_nebu_076", 2], ["card_neut_049", 2], ["card_nebu_139", 1], ["card_neut_089", 1]] },
-  "mags": { "style": "The whole crew voting with their boots: many hands, and a BOUNTY on yours.", "leader": "card_pira_040",
+  "mags": { "style": "The whole crew voting with their boots: many hands, and a BOUNTY on yours.", "leader": "card_pira_159",
    "deck": [["card_pira_024", 1], ["card_pira_017", 2], ["card_pira_022", 2], ["card_pira_037", 2], ["card_pira_058", 2], ["card_pira_064", 2], ["card_pira_011", 2], ["card_pira_020", 2], ["card_pira_047", 2], ["card_pira_019", 2], ["card_pira_018", 2], ["card_pira_076", 2], ["card_neut_024", 2], ["card_pira_117", 2], ["card_pira_155", 1], ["card_pira_051", 1], ["card_pira_031", 1], ["card_pira_028", 1], ["card_pira_027", 1], ["card_pira_052", 1], ["card_pira_029", 1], ["card_pira_048", 1], ["card_pira_099", 1], ["card_neut_040", 1], ["card_pira_137", 1], ["card_pira_138", 1], ["card_neut_099", 1]] },
   "ossian": { "style": "A bone thief: fields what he stole, yours included.",
    "deck": [["card_unde_032", 1], ["card_neut_005", 2], ["card_unde_008", 2], ["card_unde_006", 2], ["card_unde_053", 2], ["card_unde_031", 2], ["card_unde_037", 2], ["card_unde_035", 2], ["card_unde_040", 2], ["card_unde_052", 2], ["card_unde_060", 2], ["card_unde_087", 1], ["card_unde_084", 2], ["card_unde_122", 1], ["card_unde_128", 2], ["card_neut_084", 1], ["card_unde_022", 1], ["card_unde_021", 1], ["card_unde_024", 1], ["card_unde_030", 1], ["card_unde_065", 1], ["card_unde_069", 1], ["card_neut_015", 1], ["card_unde_094", 1], ["card_unde_095", 1], ["card_neut_043", 1], ["card_neut_049", 1], ["card_unde_149", 1]],
    "more": [["card_unde_033", 3], ["card_unde_047", 3], ["card_unde_011", 1], ["card_unde_009", 1], ["card_unde_048", 3], ["card_unde_013", 3], ["card_unde_036", 3], ["card_unde_046", 3]] },
-  "sister": { "style": "Patient candles: her Downed stand back up while anything of yours is alight.",
+  "sister": { "style": "Patient candles: her Downed stand back up while anything of yours is alight.", "leader": "card_arso_160",
    "deck": [["card_arso_054", 1], ["card_arso_055", 1], ["card_arso_008", 2], ["card_arso_021", 2], ["card_arso_002", 2], ["card_arso_017", 2], ["card_arso_049", 2], ["card_arso_053", 2], ["card_arso_022", 2], ["card_arso_035", 2], ["card_arso_019", 2], ["card_arso_066", 2], ["card_arso_072", 1], ["card_arso_123", 2], ["card_arso_130", 1], ["card_neut_075", 1], ["card_arso_153", 1], ["card_arso_038", 1], ["card_arso_028", 2], ["card_arso_037", 2], ["card_arso_027", 2], ["card_neut_016", 2], ["card_arso_039", 1], ["card_arso_088", 1], ["card_arso_149", 1]] },
   "malachar": { "style": "The more dead behind him, the harder he hits. He fills his own Gutter to do it.",
    "deck": [["card_unde_014", 1], ["card_unde_035", 1], ["card_unde_010", 1], ["card_unde_052", 2], ["card_unde_003", 2], ["card_unde_046", 2], ["card_unde_008", 2], ["card_neut_008", 2], ["card_unde_017", 2], ["card_unde_047", 1], ["card_unde_034", 1], ["card_unde_056", 2], ["card_unde_061", 2], ["card_unde_071", 2], ["card_unde_123", 1], ["card_unde_128", 1], ["card_unde_133", 1], ["card_unde_156", 2], ["card_unde_027", 1], ["card_unde_030", 2], ["card_unde_021", 2], ["card_unde_023", 2], ["card_unde_065", 2], ["card_unde_100", 1], ["card_unde_098", 1], ["card_unde_143", 1]] },
-  "skully": { "style": "Eleven minutes past dead and still working: every Downed friend gets back up.",
+  "skully": { "style": "Eleven minutes past dead and still working: every Downed friend gets back up.", "leader": "card_nebu_160",
    "deck": [["card_nebu_020", 1], ["card_nebu_011", 1], ["card_nebu_028", 1], ["card_nebu_047", 1], ["card_nebu_025", 2], ["card_nebu_018", 2], ["card_nebu_001", 2], ["card_nebu_015", 2], ["card_nebu_019", 2], ["card_nebu_045", 2], ["card_nebu_030", 2], ["card_nebu_035", 1], ["card_nebu_066", 2], ["card_nebu_088", 2], ["card_nebu_091", 2], ["card_nebu_119", 2], ["card_nebu_120", 1], ["card_nebu_038", 2], ["card_nebu_026", 2], ["card_nebu_010", 2], ["card_nebu_029", 2], ["card_nebu_080", 2], ["card_nebu_137", 1], ["card_nebu_149", 1]] },
-  "null": { "style": "Hunger: things don't go to your Gutter. They just go. EXILE.",
+  "null": { "style": "Hunger: things don't go to your Gutter. They just go. EXILE.", "leader": "card_unde_161",
    "deck": [["card_unde_011", 1], ["card_unde_013", 1], ["card_unde_010", 2], ["card_unde_009", 1], ["card_unde_033", 1], ["card_unde_031", 2], ["card_unde_036", 2], ["card_unde_035", 2], ["card_unde_034", 2], ["card_unde_037", 2], ["card_unde_012", 2], ["card_unde_017", 2], ["card_unde_064", 1], ["card_unde_060", 1], ["card_unde_090", 1], ["card_unde_091", 1], ["card_unde_088", 1], ["card_unde_102", 1], ["card_unde_129", 2], ["card_unde_025", 1], ["card_unde_026", 2], ["card_unde_029", 2], ["card_unde_054", 1], ["card_unde_023", 1], ["card_neut_016", 1], ["card_unde_066", 2], ["card_unde_138", 1], ["card_unde_150", 1]],
    "more": [["card_unde_009", 2], ["card_unde_033", 2], ["card_unde_034", 2], ["card_unde_047", 3], ["card_unde_052", 3], ["card_unde_040", 3], ["card_unde_007", 2], ["card_unde_011", 1], ["card_unde_017", 2]] },
-  "medic": { "style": "Nobody dies on her shift: she HEALS, shields and patches them all up again.",
+  "medic": { "style": "Nobody dies on her shift: she HEALS, shields and patches them all up again.", "leader": "card_wild_160",
    "deck": [["card_neut_004", 1], ["card_neut_003", 1], ["card_wild_024", 1], ["card_neut_009", 1], ["card_wild_045", 1], ["card_wild_033", 1], ["card_wild_034", 1], ["card_wild_011", 1], ["card_wild_006", 1], ["card_wild_009", 1], ["card_wild_038", 1], ["card_wild_042", 1], ["card_wild_041", 1], ["card_wild_075", 1], ["card_wild_079", 1], ["card_neut_021", 1], ["card_neut_024", 1], ["card_neut_031", 2], ["card_neut_034", 2], ["card_wild_118", 1], ["card_wild_121", 1], ["card_wild_127", 1], ["card_neut_063", 1], ["card_neut_065", 2], ["card_wild_151", 1], ["card_wild_043", 1], ["card_neut_016", 1], ["card_neut_020", 1], ["card_wild_019", 2], ["card_wild_037", 2], ["card_wild_091", 1], ["card_wild_150", 2], ["card_neut_086", 1], ["card_neut_096", 1]],
    "more": [["card_wild_041", 2], ["card_wild_012", 2], ["card_wild_013", 3], ["card_wild_058", 3], ["card_wild_035", 3], ["card_wild_046", 2], ["card_neut_008", 3], ["card_wild_007", 2]] },
-  "conductor": { "style": "All aboard: the Gutter is only a waiting room, and he has a ticket for everyone.",
+  "conductor": { "style": "All aboard: the Gutter is only a waiting room, and he has a ticket for everyone.", "leader": "card_unde_160",
    "deck": [["card_unde_046", 1], ["card_unde_008", 1], ["card_unde_012", 1], ["card_unde_040", 2], ["card_unde_053", 2], ["card_neut_001", 2], ["card_unde_047", 2], ["card_unde_007", 2], ["card_unde_036", 2], ["card_unde_003", 2], ["card_unde_058", 2], ["card_unde_018", 2], ["card_unde_080", 2], ["card_unde_101", 2], ["card_unde_130", 2], ["card_unde_152", 1], ["card_unde_021", 1], ["card_unde_022", 1], ["card_unde_024", 1], ["card_neut_015", 2], ["card_unde_054", 1], ["card_unde_067", 2], ["card_unde_070", 1], ["card_unde_094", 1], ["card_unde_140", 1], ["card_unde_151", 1]],
    "more": [["card_unde_011", 1], ["card_unde_033", 3], ["card_unde_032", 3], ["card_unde_010", 3], ["card_unde_052", 3], ["card_unde_034", 1], ["card_unde_009", 2], ["card_unde_035", 3], ["card_unde_006", 1]] },
   "lyra": { "style": "Everything falls: she tips your fighters into DEF and PIERCES them there.",
@@ -197,12 +198,12 @@
   "graves": { "style": "Combined arms: neighbours lift each other, and the traps are already laid.",
    "deck": [["card_mili_009", 2], ["card_mili_003", 2], ["card_mili_057", 2], ["card_mili_036", 2], ["card_mili_034", 3], ["card_mili_035", 2], ["card_mili_042", 2], ["card_mili_054", 1], ["card_mili_001", 1], ["card_mili_012", 2], ["card_mili_002", 1], ["card_mili_058", 2], ["card_mili_004", 2], ["card_mili_071", 1], ["card_mili_084", 1], ["card_mili_117", 1], ["card_mili_153", 1], ["card_mili_005", 1], ["card_mili_010", 1], ["card_mili_039", 1], ["card_mili_031", 1], ["card_mili_043", 2], ["card_mili_013", 1], ["card_neut_015", 1], ["card_mili_096", 1], ["card_neut_046", 2], ["card_neut_087", 1]],
    "more": [["card_mili_001", 2], ["card_mili_035", 2], ["card_mili_042", 2], ["card_mili_044", 3], ["card_mili_037", 2], ["card_mili_014", 2], ["card_mili_041", 3], ["card_mili_033", 1], ["card_mili_036", 3]] },
-  "vael": { "style": "One by one the lights go out: STASIS on everything that moves.",
+  "vael": { "style": "One by one the lights go out: STASIS on everything that moves.", "leader": "card_nebu_159",
    "deck": [["card_nebu_054", 2], ["card_nebu_042", 2], ["card_nebu_045", 3], ["card_nebu_004", 1], ["card_nebu_044", 3], ["card_nebu_011", 2], ["card_nebu_034", 2], ["card_nebu_001", 1], ["card_nebu_018", 2], ["card_nebu_012", 1], ["card_nebu_039", 3], ["card_nebu_069", 2], ["card_nebu_071", 2], ["card_nebu_127", 1], ["card_nebu_136", 1], ["card_nebu_026", 1], ["card_nebu_010", 1], ["card_nebu_046", 2], ["card_nebu_029", 1], ["card_nebu_007", 2], ["card_nebu_082", 2], ["card_nebu_098", 1], ["card_nebu_100", 1], ["card_nebu_140", 1]],
    "more": [["card_nebu_042", 1], ["card_nebu_045", 2], ["card_nebu_025", 2], ["card_nebu_035", 2], ["card_nebu_019", 3], ["card_nebu_028", 3], ["card_nebu_033", 3], ["card_nebu_024", 2], ["card_nebu_036", 2]] },
   "override": { "style": "Every door open, every machine awake, and something else giving the orders.",
    "deck": [["card_nebu_035", 1], ["card_nebu_050", 1], ["card_nebu_047", 1], ["card_nebu_001", 1], ["card_nebu_024", 1], ["card_nebu_019", 1], ["card_nebu_011", 2], ["card_nebu_036", 2], ["card_nebu_049", 2], ["card_nebu_034", 2], ["card_nebu_037", 2], ["card_nebu_045", 1], ["card_nebu_073", 2], ["card_nebu_090", 2], ["card_neut_030", 2], ["card_nebu_117", 2], ["card_nebu_151", 1], ["card_nebu_153", 1], ["card_nebu_010", 1], ["card_nebu_029", 1], ["card_nebu_038", 1], ["card_nebu_040", 1], ["card_nebu_043", 1], ["card_nebu_083", 2], ["card_nebu_048", 1], ["card_nebu_027", 1], ["card_neut_048", 1], ["card_nebu_144", 1], ["card_nebu_147", 1], ["card_neut_088", 1]] },
-  "herald": { "style": "The stars go dark: STASIS, black holes and cards that cost you more every turn.",
+  "herald": { "style": "The stars go dark: STASIS, black holes and cards that cost you more every turn.", "leader": "card_nebu_159",
    "deck": [["card_nebu_053", 1], ["card_nebu_001", 1], ["card_nebu_054", 1], ["card_nebu_042", 1], ["card_nebu_045", 1], ["card_nebu_047", 2], ["card_nebu_039", 2], ["card_nebu_018", 2], ["card_nebu_044", 2], ["card_nebu_034", 2], ["card_nebu_024", 1], ["card_nebu_028", 1], ["card_nebu_069", 2], ["card_nebu_074", 1], ["card_nebu_066", 2], ["card_nebu_096", 1], ["card_nebu_101", 1], ["card_nebu_124", 1], ["card_nebu_133", 1], ["card_nebu_134", 1], ["card_nebu_155", 1], ["card_nebu_008", 1], ["card_nebu_026", 1], ["card_nebu_010", 1], ["card_nebu_043", 1], ["card_nebu_046", 1], ["card_nebu_007", 1], ["card_nebu_084", 2], ["card_nebu_076", 1], ["card_nebu_041", 1], ["card_nebu_100", 1], ["card_nebu_148", 1]],
    "more": [["card_nebu_045", 2], ["card_nebu_024", 2], ["card_nebu_025", 2], ["card_nebu_035", 3], ["card_nebu_048", 1], ["card_nebu_019", 3], ["card_nebu_033", 3], ["card_nebu_028", 2], ["card_nebu_008", 2]] },
   "vale": { "style": "Reads people for a living: your hand's MARKED, and he's holding something.",
@@ -221,6 +222,7 @@
    "lead": "cinder",
    "blurb": "The whole city goes dark at once, and everyone knows who to blame. Cinder didn't do it. Cinder wants to know who did.",
    "prize": "card_arso_101",
+   "leaders": { "burn": "card_arso_159", "keep": "card_arso_160" },
    "chapters": [
     {
      "title": "Blame the Match",
@@ -339,9 +341,9 @@
      "arena": "caldera",
      "foe": { "clan": "arsonists", "who": "ashen", "title": "Lord of Cinder" },
      "twist": { "name": "The Caldera Breathes", "text": "Every other turn the lava spits: every character on the field gets BURN 100, his too.", "events": [ { "first": 2, "every": 2, "fx": [ { "do": "burn", "target": "enemies", "amount": 100 } ] }, { "first": 2, "every": 2, "as": "you", "fx": [ { "do": "burn", "target": "enemies", "amount": 100 } ] } ] },
-     "solo": { "ai": "normal", "morale": 5000, "authority": 0, "draw": 0 },
+     "solo": { "ai": "normal", "morale": 4500, "authority": 0, "draw": 0 },
      "coop": { "ai": "hard", "morale": 14500, "authority": 1, "draw": 1 },
-     "phases": [ { "below": 2500, "label": "STOKE THE PYRE", "fx": [ { "do": "stoke", "target": "enemies", "amount": 200 }, { "do": "draw", "amount": 1 } ] } ],
+     "phases": [ { "below": 2300, "label": "STOKE THE PYRE", "fx": [ { "do": "stoke", "target": "enemies", "amount": 200 }, { "do": "draw", "amount": 1 } ] } ],
      "lines": {
       "intro": [ "Kneel, little lighter. The caldera has room for one more ember.", "They came to me to keep warm. You came to me to argue." ],
       "chat": {
@@ -532,7 +534,7 @@
      "foe": { "clan": "nebula", "who": "kade", "title": "Nobody touches the breakers" },
      "twist": { "name": "Live Wires", "text": "Every other turn a loose cable comes down: SHOCK 300 to every character on the field.", "events": [ { "first": 2, "every": 2, "fx": [ { "do": "shock", "target": "enemies", "amount": 300 } ] }, { "first": 2, "every": 2, "as": "you", "fx": [ { "do": "shock", "target": "enemies", "amount": 300 } ] } ] },
      "solo": { "ai": "hard", "morale": 5500, "authority": 1, "draw": 0 },
-     "coop": { "ai": "hard", "morale": 12000, "authority": 4, "draw": 1 },
+     "coop": { "ai": "hard", "morale": 18100, "authority": 4, "draw": 1 },
      "lines": {
       "intro": [ "Oi! No naked flames! It's on the DOOR!", "You touch that breaker and I swear I will bill you for a hospital." ],
       "chat": {
@@ -711,6 +713,7 @@
    "lead": "graves",
    "blurb": "General Graves has the Deed, the guns and a city that needs order. Then the best scout in the Militia stops answering.",
    "prize": "card_mili_101",
+   "leaders": { "curfew": "card_mili_159", "lamp": "card_mili_160" },
    "chapters": [
     {
      "title": "Lights Out",
@@ -720,7 +723,7 @@
      "foe": { "clan": "arsonists", "who": "fuse", "title": "Every building has a weak point" },
      "twist": { "name": "Wired to Blow", "text": "The roof is rigged. On Fuse's fourth turn it goes up, and every fourth turn after that: both sides lose 500 Morale.", "events": [ { "first": 3, "every": 4, "label": "TICK. TICK.", "fx": [] }, { "first": 4, "every": 4, "label": "BOOM!", "fx": [ { "do": "damage", "amount": 500, "each_foe": true }, { "do": "damage", "to": "self", "amount": 500 } ] } ] },
      "solo": { "ai": "normal", "morale": 5000, "authority": 0, "draw": 0 },
-     "coop": { "ai": "hard", "morale": 13000, "authority": 3, "draw": 1 },
+     "coop": { "ai": "hard", "morale": 15700, "authority": 3, "draw": 1 },
      "lines": {
       "intro": [ "You can't keep that paper in a barracks! It EATS, General!", "I'll have the roof off this place before I let it have you." ],
       "chat": {
@@ -827,9 +830,9 @@
      "arena": "lab",
      "foe": { "clan": "nebula", "who": "ds22", "title": "Destroyer Services" },
      "twist": { "name": "Quarantine", "text": "Every third turn another room is sealed: one of your characters goes into STASIS.", "events": [ { "first": 2, "every": 3, "fx": [ { "do": "stasis", "target": "enemy" } ] } ] },
-     "solo": { "ai": "hard", "morale": 5000, "authority": 1, "draw": 1 },
-     "coop": { "ai": "hard", "morale": 14500, "authority": 3, "draw": 1 },
-     "phases": [ { "below": 2500, "label": "LOCKDOWN", "fx": [ { "do": "stasis", "target": "enemy" }, { "do": "draw", "amount": 1 } ] } ],
+     "solo": { "ai": "hard", "morale": 6300, "authority": 0, "draw": 0 },
+     "coop": { "ai": "hard", "morale": 20000, "authority": 2, "draw": 1 },
+     "phases": [ { "below": 3200, "label": "LOCKDOWN", "fx": [ { "do": "stasis", "target": "enemy" }, { "do": "draw", "amount": 1 } ] } ],
      "lines": {
       "intro": [ "THIS IS A RESTRICTED AREA. PLEASE ENJOY THE CORRIDOR.", "FOR YOUR SAFETY, DO NOT COUNT THE LIGHTS." ],
       "chat": {
@@ -1151,11 +1154,11 @@
      "arena": "alley",
      "foe": { "clan": "militia", "who": "colonel", "title": "Discipline above all" },
      "twist": { "name": "The Court Sits", "text": "Every third turn there's another hearing: you discard a card, and the Colonel draws one.", "events": [ { "first": 2, "every": 3, "fx": [ { "do": "discard", "amount": 1, "each_foe": true }, { "do": "draw", "amount": 1 } ] } ] },
-     "solo": { "ai": "hard", "morale": 7300, "authority": 0, "draw": 0 },
-     "coop": { "ai": "hard", "morale": 16300, "authority": 3, "draw": 1 },
+     "solo": { "ai": "hard", "morale": 4900, "authority": 0, "draw": 0 },
+     "coop": { "ai": "hard", "morale": 22500, "authority": 2, "draw": 1 },
      "phases": [
       {
-       "below": 2600,
+       "below": 1700,
        "label": "CLOSE RANKS",
        "fx": [ { "do": "shield", "target": "allies" }, { "do": "suppress", "target": "enemies", "amount": 300 } ]
       }
@@ -1214,6 +1217,7 @@
    "lead": "vale",
    "blurb": "Vincent Vale puts the Deed on the table and invites every clan to play for it. One seat stays empty. It's winning.",
    "prize": "card_wild_101",
+   "leaders": { "fold": "card_wild_159", "honest": "card_wild_160" },
    "chapters": [
     {
      "title": "Not on the List",
@@ -1222,8 +1226,8 @@
      "arena": "pit",
      "foe": { "clan": "militia", "who": "kowalski", "title": "They gave me a bigger gun" },
      "twist": { "name": "Bigger Guns", "text": "Everybody brought one: every attack has PIERCE, yours as well.", "rules": { "pierce": true } },
-     "solo": { "ai": "easy", "morale": 5000, "authority": 0, "draw": 0 },
-     "coop": { "ai": "hard", "morale": 16000, "authority": 3, "draw": 1 },
+     "solo": { "ai": "easy", "morale": 5000, "authority": 1, "draw": 0 },
+     "coop": { "ai": "hard", "morale": 11400, "authority": 3, "draw": 1 },
      "lines": {
       "intro": [ "Nice place. Which wall don't you like?", "I was told: get the paper. I was not told: be nice." ],
       "chat": {
@@ -1432,11 +1436,11 @@
      "arena": "casino",
      "foe": { "clan": "wildcard", "who": "fortune", "title": "Dealing for the seventh seat" },
      "twist": { "name": "Deal Again", "text": "Every third turn she deals: one card to you, two to the House.", "events": [ { "first": 2, "every": 3, "fx": [ { "do": "draw", "amount": 2 } ] }, { "turn_of": "you", "as": "active", "first": 3, "every": 3, "fx": [ { "do": "draw", "amount": 1 } ] } ] },
-     "solo": { "ai": "hard", "morale": 7200, "authority": 1, "draw": 0 },
-     "coop": { "ai": "hard", "morale": 20000, "authority": 6, "draw": 2 },
+     "solo": { "ai": "hard", "morale": 5400, "authority": 0, "draw": 0 },
+     "coop": { "ai": "hard", "morale": 20000, "authority": 5, "draw": 2 },
      "phases": [
-      { "below": 5200, "label": "LOADED DECK", "fx": [ { "do": "draw", "amount": 2 }, { "do": "authority", "amount": 2 } ] },
-      { "below": 2500, "label": "THE HOUSE NEVER LOSES", "fx": [ { "do": "discard", "amount": 1 }, { "do": "heal", "amount": 1000 } ] }
+      { "below": 3900, "label": "LOADED DECK", "fx": [ { "do": "draw", "amount": 2 }, { "do": "authority", "amount": 2 } ] },
+      { "below": 1900, "label": "THE HOUSE NEVER LOSES", "fx": [ { "do": "discard", "amount": 1 }, { "do": "heal", "amount": 1000 } ] }
      ],
      "lines": {
       "intro": [ "Place your bets, Vincent. Please. I can't stop if nobody bets.", "Same rules as always. I deal. Somebody loses. It's never the chair." ],
@@ -1514,7 +1518,7 @@
      "arena": "alley",
      "foe": { "clan": "arsonists", "who": "flashpoint", "title": "Never uses the ashtray" },
      "twist": { "name": "Round the Block", "text": "Every third turn one of your characters is driven round the block: back to your hand.", "events": [ { "first": 2, "every": 3, "fx": [ { "do": "bounce", "target": "enemy" } ] } ] },
-     "solo": { "ai": "normal", "morale": 4400, "authority": 0, "draw": 0 },
+     "solo": { "ai": "normal", "morale": 4100, "authority": 0, "draw": 0 },
      "coop": { "ai": "hard", "morale": 13000, "authority": 4, "draw": 1 },
      "lines": {
       "intro": [ "Don't get up. It's only a small fire.", "I do like your curtains. How do they feel about petrol?" ],
@@ -1628,9 +1632,9 @@
      "arena": "casino",
      "foe": { "clan": "wildcard", "who": "rex", "title": "Sovereign of the Slots" },
      "twist": { "name": "Spin the Reels", "text": "Every turn starts with a spin: whoever's turn it is rolls a die, and the other side loses 50 Morale a pip.", "events": [ { "turn_of": "each", "as": "active", "first": 1, "every": 1, "fx": [ { "do": "damage", "per": "roll", "amount": 50 } ] } ] },
-     "solo": { "ai": "hard", "morale": 8100, "authority": 0, "draw": 0 },
-     "coop": { "ai": "hard", "morale": 14000, "authority": 5, "draw": 2 },
-     "phases": [ { "below": 4100, "label": "JACKPOT", "fx": [ { "do": "draw", "amount": 2 }, { "do": "authority", "amount": 1 } ] } ],
+     "solo": { "ai": "hard", "morale": 4900, "authority": 0, "draw": 0 },
+     "coop": { "ai": "hard", "morale": 18000, "authority": 2, "draw": 1 },
+     "phases": [ { "below": 2500, "label": "JACKPOT", "fx": [ { "do": "draw", "amount": 2 }, { "do": "authority", "amount": 1 } ] } ],
      "lines": {
       "intro": [ "STEP RIGHT UP! Every spin a winner! EVERY SPIN!", "Don't touch the plug, Vinny! She's HOT tonight!" ],
       "chat": {
@@ -1687,6 +1691,7 @@
    "lead": "marlow",
    "blurb": "Captain Marlow wins the whole city on a cut of the cards. Then the tide goes out, and doesn't come back.",
    "prize": "card_pira_101",
+   "leaders": { "sunk": "card_pira_040", "sunrise": "card_pira_159" },
    "chapters": [
     {
      "title": "The Easiest Prize",
@@ -1756,8 +1761,8 @@
      "arena": "frozen",
      "foe": { "clan": "pirates", "who": "blackwake", "title": "The sea took me ship" },
      "twist": { "name": "Thin Ice", "text": "Every third turn the ice cracks, and whoever's turn it is picks which of the other side's characters goes Down.", "events": [ { "turn_of": "each", "as": "active", "first": 3, "every": 3, "fx": [ { "do": "down", "target": "enemy" } ] } ] },
-     "solo": { "ai": "hard", "morale": 5500, "authority": 1, "draw": 0 },
-     "coop": { "ai": "hard", "morale": 18000, "authority": 4, "draw": 1 },
+     "solo": { "ai": "hard", "morale": 6800, "authority": 0, "draw": 0 },
+     "coop": { "ai": "hard", "morale": 14500, "authority": 4, "draw": 1 },
      "lines": {
       "intro": [ "Turn back, Marlow. I'll not tell ye why twice.", "I've no ship and no crew, and I'll still stop ye." ],
       "chat": {
@@ -1995,8 +2000,8 @@
      "arena": "docks",
      "foe": { "clan": "underworld", "who": "dredge", "title": "Finders keepers" },
      "twist": { "name": "Low Tide", "text": "The mud is moving: at the start of every turn, the top card of that player's deck slides into their Gutter.", "events": [ { "turn_of": "each", "as": "active", "first": 1, "every": 1, "fx": [ { "do": "mill_self", "amount": 1 } ] } ] },
-     "solo": { "ai": "normal", "morale": 3000, "authority": 0, "draw": 0 },
-     "coop": { "ai": "hard", "morale": 19500, "authority": 4, "draw": 1 },
+     "solo": { "ai": "normal", "morale": 5500, "authority": 1, "draw": 0 },
+     "coop": { "ai": "hard", "morale": 18100, "authority": 4, "draw": 2 },
      "lines": {
       "intro": [ "Mind where you tread, there's a frigate just there. And there's you, in a minute.", "Lovely soft ground. You could dig all night." ],
       "chat": {
@@ -2054,9 +2059,9 @@
      "arena": "observatory",
      "foe": { "clan": "nebula", "who": "cartographer", "title": "Maps what is left" },
      "twist": { "name": "New Coastline", "text": "Every third turn the map changes: one of your characters goes back on top of your deck.", "events": [ { "first": 2, "every": 3, "fx": [ { "do": "topdeck", "target": "enemy" } ] } ] },
-     "solo": { "ai": "normal", "morale": 4500, "authority": 0, "draw": 0 },
-     "coop": { "ai": "hard", "morale": 7000, "authority": 4, "draw": 1 },
-     "phases": [ { "below": 3000, "label": "REDRAW THE CHART", "fx": [ { "do": "bounce", "target": "enemy" }, { "do": "draw", "amount": 1 } ] } ],
+     "solo": { "ai": "normal", "morale": 7500, "authority": 0, "draw": 0 },
+     "coop": { "ai": "hard", "morale": 16000, "authority": 4, "draw": 1 },
+     "phases": [ { "below": 5000, "label": "REDRAW THE CHART", "fx": [ { "do": "bounce", "target": "enemy" }, { "do": "draw", "amount": 1 } ] } ],
      "lines": {
       "intro": [ "Your boots! Your BOOTS! That's a coastline!", "You're holding my map upside down. You're holding all of it upside down." ],
       "chat": {
@@ -2182,6 +2187,7 @@
    "lead": "veyr",
    "blurb": "Every soul comes to the Hollow King in the end. For five nights, none have. Veyr goes looking for the thief.",
    "prize": "card_unde_102",
+   "leaders": { "gates": "card_unde_160", "asks": "card_unde_161" },
    "chapters": [
     {
      "title": "No New Arrivals",
@@ -2350,9 +2356,9 @@
      "arena": "clocktower",
      "foe": { "clan": "nebula", "who": "skully", "title": "Good thing I'm stubborn" },
      "twist": { "name": "Stopped Clock", "text": "Every other turn the clock starts for a second: one of Skully's characters gains SHIELD.", "events": [ { "first": 2, "every": 2, "fx": [ { "do": "shield", "target": "ally" } ] } ] },
-     "solo": { "ai": "hard", "morale": 5600, "authority": 0, "draw": 0 },
+     "solo": { "ai": "hard", "morale": 6500, "authority": 0, "draw": 0 },
      "coop": { "ai": "hard", "morale": 18000, "authority": 5, "draw": 2 },
-     "phases": [ { "below": 2800, "label": "STUBBORN", "fx": [ { "do": "heal", "amount": 800 }, { "do": "shield", "target": "allies" } ] } ],
+     "phases": [ { "below": 3300, "label": "STUBBORN", "fx": [ { "do": "heal", "amount": 800 }, { "do": "shield", "target": "allies" } ] } ],
      "lines": {
       "intro": [ "That's far enough, big guy. There's a kid asleep up there. Sort of a kid.", "I'm eleven minutes past dead. You can't scare me with it." ],
       "chat": {
@@ -2488,7 +2494,7 @@
      "foe": { "clan": "wildcard", "who": "medic", "title": "Not on her shift" },
      "twist": { "name": "Night Clinic", "text": "It's her surgery, so everyone gets seen: each side HEALS 200 at the start of its turn.", "bonus": { "morale": 200 } },
      "solo": { "ai": "normal", "morale": 6600, "authority": 1, "draw": 0 },
-     "coop": { "ai": "hard", "morale": 18100, "authority": 4, "draw": 1 },
+     "coop": { "ai": "hard", "morale": 18100, "authority": 4, "draw": 2 },
      "lines": {
       "intro": [ "Shoes off, scythe down, and keep your voice down. He's SLEEPING.", "Take a number, Death. The number is never." ],
       "chat": {
@@ -2541,7 +2547,7 @@
      "foe": { "clan": "underworld", "who": "conductor", "title": "Never once late" },
      "twist": { "name": "On the Timetable", "text": "Every third turn, to the minute, the train comes in: two Skeletons get off for the Conductor.", "events": [ { "first": 3, "every": 3, "fx": [ { "do": "token", "token": "card_unde_002", "amount": 2 } ] } ] },
      "solo": { "ai": "hard", "morale": 6500, "authority": 2, "draw": 1 },
-     "coop": { "ai": "hard", "morale": 22000, "authority": 7, "draw": 2 },
+     "coop": { "ai": "hard", "morale": 21000, "authority": 6, "draw": 2 },
      "phases": [ { "below": 2600, "label": "ALL ABOARD", "fx": [ { "do": "revive", "amount": 1 }, { "do": "draw", "amount": 1 } ] } ],
      "lines": {
       "intro": [ "Tickets, please! Oh, it's so nice to say it!", "All stations to the terminus! There is only the one station. It is the terminus." ],
@@ -2670,6 +2676,7 @@
    "lead": "archon",
    "blurb": "The Archon has always known what puts out stars, because the Archon ran from it. On the last night, it arrives.",
    "prize": "card_nebu_101",
+   "leaders": { "paper": "card_nebu_159", "names": "card_nebu_160" },
    "chapters": [
     {
      "title": "A Confession",
@@ -2784,7 +2791,7 @@
      "foe": { "clan": "nebula", "who": "vael", "title": "Where I walk, the stars forget" },
      "twist": { "name": "Lights Out", "text": "Every third turn it goes dark: all of your characters are BLIND for a turn.", "events": [ { "first": 2, "every": 3, "fx": [ { "do": "blind", "target": "enemies" } ] } ] },
      "solo": { "ai": "normal", "morale": 5400, "authority": 0, "draw": 0 },
-     "coop": { "ai": "hard", "morale": 12000, "authority": 4, "draw": 2 },
+     "coop": { "ai": "hard", "morale": 14000, "authority": 3, "draw": 1 },
      "phases": [
       {
        "below": 2700,
@@ -2894,7 +2901,7 @@
      "foe": { "clan": "nebula", "who": "herald", "title": "It is already here" },
      "twist": { "name": "Countdown", "text": "It is counting the stars. On its seventh turn, and every third turn after that, it finishes: 1000 Morale from each of you.", "events": [ { "first": 5, "label": "TWO STARS LEFT", "fx": [] }, { "first": 6, "label": "ONE STAR LEFT", "fx": [] }, { "first": 7, "every": 3, "label": "NONE", "fx": [ { "do": "damage", "amount": 1000, "each_foe": true } ] } ] },
      "solo": { "ai": "hard", "morale": 7200, "authority": 0, "draw": 0 },
-     "coop": { "ai": "hard", "morale": 21000, "authority": 4, "draw": 1 },
+     "coop": { "ai": "hard", "morale": 20000, "authority": 4, "draw": 1 },
      "phases": [
       { "below": 4200, "label": "THE STARS GO DARK", "fx": [ { "do": "stasis", "target": "enemies" } ] },
       { "below": 2000, "label": "LAST LIGHT", "fx": [ { "do": "bounce", "target": "enemy" }, { "do": "damage", "amount": 500 } ] },

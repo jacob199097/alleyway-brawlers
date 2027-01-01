@@ -10,6 +10,7 @@ extends Screen
 
 const City := preload("res://scripts/ui/city_view.gd")
 const Cutscene := preload("res://scripts/ui/cutscene.gd")
+const LeaderWon := preload("res://scripts/ui/leader_won.gd")
 const ArenaRoulette := preload("res://scripts/ui/arena_roulette.gd")
 const PREFIX := "story-"
 const TILE := Vector2(286, 316)
@@ -460,14 +461,14 @@ func _build(fresh: bool) -> void:
 	var bar := _bar(Vector2(600, 18), much, UI.GOLD if much >= 100 else col)
 	bar.custom_minimum_size = Vector2(600, 18)
 	left.add_child(bar)
-	var prize := Cutscene.prize_of(_clan)
-	if prize != "":
+	var wins := _winnings(state)
+	if wins:
 		left.add_child(_gap(UI.low(10, 4)))
-		left.add_child(_prize(prize, bool(state.get("finished", false))))
+		left.add_child(wins)
 	var run: Dictionary = state.get("run", {}) if state.get("run") is Dictionary else {}
 	if not (run.get("path", []) as Array).is_empty() and (run.get("ending") != null or state.get("finished", false)):
 		left.add_child(_gap(8))
-		if much < 100:
+		if much < 100 and not _low():   # (no room for it on a phone)
 			left.add_child(_line("Go back to the start, or to any mission you've opened, and take a different road.", 20, Color(0.88, 0.88, 0.96), false))
 		var again := UI.button("↺  START AGAIN", func(): _select(_clan, 1), Vector2(260, 52), col)
 		again.add_theme_font_size_override("font_size", 22)
@@ -595,7 +596,7 @@ func _build(fresh: bool) -> void:
 	var last := int(now.get("step", 0)) == (Cutscene.story().get("rewards", []) as Array).size()
 	var tries := int(now.get("attempts", 0))
 	var rec := "Not fought yet" if tries == 0 else "%d win%s in %d fight%s" % [int(now.get("clears", 0)), "" if int(now.get("clears", 0)) == 1 else "s", tries, "" if tries == 1 else "s"]
-	foot.add_child(_line("CLEARED  ✓" if cleared else "FIRST CLEAR:  %d XP  ·  %s%s" % [int(pay.get("xp", 0)), UI.reward_text(pay.merged({"free_packs": int(pay.get("packs", 0))})), "  ·  THE PRIZE CARD" if last and prize != "" else ""], 22, UI.GREEN if cleared else UI.GOLD))
+	foot.add_child(_line("CLEARED  ✓" if cleared else "FIRST CLEAR:  %d XP  ·  %s%s" % [int(pay.get("xp", 0)), UI.reward_text(pay.merged({"free_packs": int(pay.get("packs", 0))})), "  ·  THE PRIZE CARD" if last and Cutscene.prize_of(_clan) != "" else ""], 22, UI.GREEN if cleared else UI.GOLD))
 	if cleared:
 		rec += "  ·  wins from here pay like a CPU match"
 	elif last:
@@ -621,34 +622,57 @@ func _build(fresh: bool) -> void:
 			t.tween_property(n, "position:x", to, 0.45).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT).set_delay(0.15)
 
 
-## The card the campaign gives when it's finished, moving, to look at: a right-click (or a click) shows it big.
-func _prize(id: String, won: bool) -> Control:
-	var c: Dictionary = CardDB.get_card(id).duplicate()
-	c.id = id
-	c.anim = true
-	var col := UI.rarity_color(c.get("rarity"))
-	var row := HBoxContainer.new()
-	row.name = "Prize"
-	row.add_theme_constant_override("separation", 22)
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var tile := CardTile.make(c, (Vector2(150, 212) * UI.low(1.0, 0.8)).round())
-	tile.rest_rotation = -3.0
-	tile.pressed.connect(func(t): UI.card_zoom(self, t.card))
-	tile.zoomed.connect(func(t): UI.card_zoom(self, t.card))
-	row.add_child(tile)
+## What a campaign gives: its prize card, for finishing it, and a leader for each of its two endings. Yours are ticked.
+func _winnings(state: Dictionary) -> Control:
+	var all: Array = []   # [card id, what it's for, whether it's yours]
+	var prize := Cutscene.prize_of(_clan)
+	if prize != "":
+		all.append([prize, "PRIZE CARD", bool(state.get("finished", false))])
+	var led := 0   # (leaders still to win)
+	for e in state.get("endings", []):
+		var id := Cutscene.leader_of(_clan, str(e.id))
+		if id != "":
+			led += 0 if e.get("seen", false) else 1
+			all.append([id, str(e.title) if e.get("seen", false) else "AN ENDING", bool(e.get("seen", false))])
+	if all.is_empty():
+		return null
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 2)
-	v.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	v.name = "Prize"
+	v.add_theme_constant_override("separation", int(UI.low(8, 4)))
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(v)
-	for l in [["PRIZE CARD  ✓  YOURS" if won else "PRIZE CARD", 20, UI.GREEN if won else UI.GOLD, true], [str(c.get("name", "?")).to_upper(), 30, col.lightened(0.25), true],
-			["%s  ·  %s" % [str(UI.RARITY_LABEL.get(int(c.get("rarity", 1)), "")).to_upper(), "won by finishing this campaign" if won else "finish this campaign to win it. It comes from nowhere else."], 18, Color(0.9, 0.9, 1.0), false]]:
-		var t := _line(l[0], l[1], l[2], l[3])
-		t.custom_minimum_size.x = 420
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 26)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(row)
+	var side := (Vector2(146, 207) * UI.low(1.0, 0.8)).round()
+	for i in all.size():
+		var c: Dictionary = CardDB.get_card(all[i][0]).duplicate()
+		c.id = all[i][0]
+		c.anim = true
+		var one := VBoxContainer.new()
+		one.add_theme_constant_override("separation", 8)
+		one.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var tile := CardTile.make(c, side)
+		tile.rest_rotation = [-3.0, 2.0, -1.5][i % 3]
+		tile.pressed.connect(func(t): UI.card_zoom(self, t.card))
+		tile.zoomed.connect(func(t): UI.card_zoom(self, t.card))
+		one.add_child(tile)
+		var t := _line(("✓  " if all[i][2] else "") + str(all[i][1]).to_upper(), 16, UI.GREEN.lightened(0.25) if all[i][2] else UI.GOLD)
+		t.custom_minimum_size.x = side.x
+		t.size.x = side.x
+		t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		t.label_settings.outline_color = Color(0, 0, 0, 0.85)
 		t.label_settings.outline_size = 8
-		v.add_child(t)
-	return row
+		one.add_child(t)
+		row.add_child(one)
+	var words: Array = ["Finish it for its prize card."] if prize != "" and not state.get("finished", false) else []
+	if led > 0:
+		words.append("Each of its two endings wins you a leader." if led > 1 else "Its other ending wins you another leader.")
+	var said := _line("All of it is yours." if words.is_empty() else " ".join(words), 18, Color(0.9, 0.9, 1.0), false)
+	said.label_settings.outline_color = Color(0, 0, 0, 0.85)
+	said.label_settings.outline_size = 8
+	v.add_child(said)
+	return v
 
 
 ## How a mission's foe plays: the line on their deck (data/story.json "decks").
@@ -737,7 +761,7 @@ func _map(state: Dictionary, col: Color) -> Control:
 	return m
 
 
-## An ending: its name once it's been seen.
+## An ending: its name once it's been seen, over the leader it wins.
 func _ending(e: Dictionary, at: Vector2) -> Control:
 	var seen: bool = e.get("seen", false)
 	var p := Panel.new()
@@ -745,6 +769,14 @@ func _ending(e: Dictionary, at: Vector2) -> Control:
 	p.size = Vector2(PANEL_W - 48 - at.x, NODE.y)
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	p.add_theme_stylebox_override("panel", UI.box(Color(0.12, 0.09, 0.02, 0.92) if seen else Color(0.04, 0.04, 0.08, 0.85), Color(UI.GOLD, 0.9) if seen else Color(1, 1, 1, 0.18), 2, 10))
+	var led := Cutscene.leader_of(_clan, str(e.id))
+	var face := UI.card_crop(led) if led != "" else null
+	if face:
+		var t := UI.texture_rect(face, p.size - Vector2(8, 8), true)
+		t.position = Vector2(4, 4)
+		t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		t.modulate = Color(1, 1, 1, 0.42) if seen else Color(0.5, 0.5, 0.6, 0.2)
+		p.add_child(t)
 	for r in [["ENDING  ✓" if seen else "ENDING", 16, UI.GOLD if seen else UI.MUTED, 6, 22], [str(e.title) if seen else "?", 20 if seen else 38, Color.WHITE if seen else Color(1, 1, 1, 0.35), 28, 62]]:
 		var l := _line(r[0], r[1], r[2])
 		l.position = Vector2(8, r[3])
@@ -823,6 +855,10 @@ func _watch(part: String) -> void:
 		if kept.is_empty():
 			UI.toast(self, "Couldn't save your choice. Watch the ending again to make it.", UI.RED)
 		else:
+			if kept.get("leader") is String:   # (the leader that ending wins)
+				await LeaderWon.reveal(self, kept.leader, str(Cutscene.campaign(clan).get("endings", {}).get(str(pick), "")))
+				if not is_inside_tree():
+					return
 			Net.show_achievements(kept.get("achievements", []))
 			await _load()
 			if is_inside_tree() and not _data.is_empty():
