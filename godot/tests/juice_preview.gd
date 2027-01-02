@@ -3,6 +3,7 @@ extends Node
 ##   godot --path godot res://tests/juice_preview.tscn -- <folder> ko <clan>...      each clan's knockout, frame by frame
 ##   godot --path godot res://tests/juice_preview.tscn -- <folder> land <arena>...   a light and a heavy card landing
 ##   godot --path godot res://tests/juice_preview.tscn -- <folder> enter <clan>...   a Legendary's entrance (or a card's: card_...)
+##   godot --path godot res://tests/juice_preview.tscn -- <folder> rescue <clan>   a character stood back up: RESCUED, and the leader counting
 ##   godot --path godot res://tests/juice_preview.tscn -- <folder> drag              a card carried about
 ##   godot --path godot res://tests/juice_preview.tscn -- <folder> climb <card>...   a Striver up its whole line, from this card, and each level seen close
 ##   ... evolve <card>...   the same without the levels seen close
@@ -134,6 +135,23 @@ func _ko(clan: String) -> void:
 	await _sheet("ko_" + clan, 20, 0.09, Rect2(840, 110, 480, 380), 5, 0.8)
 	await get_tree().create_timer(0.4).timeout
 	await _sheet("mark_" + clan, 1, 0.1, Rect2(780, 120, 600, 400), 1, 1.6)
+	d.queue_free()
+	await get_tree().process_frame
+
+
+func _rescue(clan: String) -> void:
+	var d := await _duel()
+	for slot in [1, 2, 3]:
+		_put(d, clan, "player", slot, slot != 2)
+	var v = d.field.player[2]
+	v.downed = true
+	v.rotation = PI / 2
+	v.card["position"] = "atk"
+	d.leaders.player.card["awakenCondition"] = {"rescues": 5}
+	d._queue.append({"type": "rescue", "side": "player", "slot": 2, "card": v.card, "n": 3})
+	d._ev_stand({"side": "player", "slot": 2, "card": v.card})
+	get_tree().create_timer(0.35).timeout.connect(func(): d._ev_rescue(d._queue.pop_front()))
+	await _sheet("rescue_" + clan, 12, 0.075, Rect2(740, 330, 660, 420), 4, 0.95)
 	d.queue_free()
 	await get_tree().process_frame
 

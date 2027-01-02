@@ -42,7 +42,7 @@
   The Forge's own page is made here (`tools/forge`; built with fresh CPU numbers by `node tools/build_forge.mjs <folder>`, published over both artifacts:
   "The Forge's pages" in `docs/CARD_PIPELINE.md`). A new effect setting also goes in `tools/forge/clean_effect.mjs`, or the import drops it (`forge.test.mjs` checks).
 - RESCUE (the coming clan's rule, `_rescued` in both engines: a character attacked and still standing, or stood back up by a card of its side): triggers `rescue`, `dormant_rescue`,
-  targets `rescued`, `fallen` (the one just Downed), `rescued_ge`, per `rescues`, awaken `rescues`; shown by `duel.gd _ev_rescue`, only to a side with something that goes by it
+  targets `rescued`, `fallen` (the one just Downed), `rescued_ge`, per `rescues`, awaken `rescues`; shown by `duel.gd _ev_rescue` (a cape sweeping over it: `duel/rescue_fx.gd`; `juice_preview.tscn -- <folder> rescue <clan>`), only to a side with something that goes by it
   (`_counts_rescues`); test `shared/duel/rescue.test.mjs`.
 - Rules changes go in both engines; re-run `godot/tests/export_golden.gd` + `shared/duel/engine.test.mjs`.
 - Code is edited on both the PC and the server: `git pull` before starting, push when done.

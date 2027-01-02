@@ -118,6 +118,7 @@ const Finisher := preload("res://scripts/duel/finisher.gd")   # (how each clan e
 const Entrance := preload("res://scripts/duel/clan_entrance.gd")   # (how each clan's Legendaries arrive)
 const PlayOfMatch := preload("res://scripts/ui/play_of_match.gd")   # (your biggest turn, before the results)
 const CrewBadge := preload("res://scripts/ui/crew_badge.gd")
+const RescueFx := preload("res://scripts/duel/rescue_fx.gd")   # (a cape sweeping over whoever was saved)
 const KoFx := preload("res://scripts/duel/ko_fx.gd")     # (how each clan's characters go)
 const Hype := preload("res://scripts/duel/hype.gd")     # the crowd's meter beside the board
 const Coach := preload("res://scripts/duel/coach.gd")   # tips in a new player's first matches
@@ -3737,13 +3738,12 @@ func _ev_rescue(ev: Dictionary) -> void:
 	Sfx.play("whoosh", 1.25, -5.0)
 	Sfx.play("promote", 1.5, -7.0)
 	if v:
-		_light_column(v.position, col)
+		RescueFx.sweep(fx, v.position, CardView.SIZE * v.board_scale / 2.0, Color.from_hsv(col.h, 0.86, 0.82), up)
 		_ring(v.position, col, 1.3)
-		_ring(v.position, Color.WHITE, 0.9)
 		_burst(v.position, GOLD, 16, 260, 0.6, -250.0)
 		_pulse_glow(v, col)
 		v.kick(Vector2(0, up), 9.0)
-		_float_text(v.position + Vector2(0, 125 * up), "RESCUED!", col.lightened(0.25), 40)
+		_comic_burst(v.position + Vector2(0, maxf(118.0, CardView.SIZE.y * v.board_scale / 2.0 + 52.0) * up), "RESCUED!", false, col, Color.from_hsv(col.h, 0.9, 0.5))
 	var lv = leaders.get(side)
 	var goal := int(lv.card.get("awakenCondition", {}).get("rescues", 0)) if lv is CardView and is_instance_valid(lv) else 0
 	if goal > 0:
@@ -5470,7 +5470,7 @@ func _brawl_strike(a: CardView, d: CardView, tpos: Vector2, dir: Vector2, big: b
 
 
 ## A comic-book word in a jagged yellow starburst with a black outline: it pops in big, wobbles, and fades.
-func _comic_burst(at: Vector2, word: String, big: bool) -> void:
+func _comic_burst(at: Vector2, word: String, big: bool, paper := Color(1.0, 0.86, 0.15), words := Color(0.92, 0.12, 0.1)) -> void:
 	var b := Node2D.new()
 	b.position = at
 	b.rotation = randf_range(-0.22, 0.22)
@@ -5483,14 +5483,14 @@ func _comic_burst(at: Vector2, word: String, big: bool) -> void:
 		pts.append(Vector2.from_angle(ang) * r * (1.0 if i % 2 == 0 else randf_range(0.55, 0.7)) * Vector2(1.45, 1.0))
 	var star := Polygon2D.new()
 	star.polygon = pts
-	star.color = Color(1.0, 0.86, 0.15)
+	star.color = paper
 	b.add_child(star)
 	var inner := Polygon2D.new()
 	var small := PackedVector2Array()
 	for p in pts:
 		small.append(p * 0.72)
 	inner.polygon = small
-	inner.color = Color(1.0, 0.97, 0.75)
+	inner.color = paper.lerp(Color(1.0, 1.0, 0.96), 0.72)
 	b.add_child(inner)
 	var edge := Line2D.new()
 	edge.points = pts
@@ -5498,8 +5498,8 @@ func _comic_burst(at: Vector2, word: String, big: bool) -> void:
 	edge.width = 6.0
 	edge.default_color = Color(0.05, 0.04, 0.04)
 	b.add_child(edge)
-	var l := _label(48 if big else 38, Color(0.92, 0.12, 0.1), true)
-	l.label_settings.outline_size = 10
+	var l := _label(48 if big else 38, words, true)
+	l.label_settings.outline_size = 10 if words.get_luminance() > 0.25 else 0   # (dark words on the pale paper need none: it only clogs them)
 	l.label_settings.outline_color = Color(0.05, 0.04, 0.04)
 	l.text = word
 	l.size = Vector2(320, 80)
