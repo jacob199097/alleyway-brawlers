@@ -103,11 +103,15 @@ static func search_hit(c: Dictionary, query: String) -> bool:
 	return true
 
 
+## (Here, not in ui.gd: the rules read this file, and the checks that run them alone have no interface to load.)
+const RARITY_LABEL := {1: "Common", 2: "Uncommon", 3: "Rare", 4: "Epic", 5: "Legendary"}
+
+
 ## What a search asks for: its words, and [what, how, how much] for each number or rarity in it.
 static func _asks(query: String) -> Array:
 	var out: Array = []
 	var number := RegEx.create_from_string("^(atk|attack|def|defense|cost|authority|auth|lv|level|levels)(<=|>=|<|>|=|:)(\\d+)$")
-	var rarity: Array = UI.RARITY_LABEL.values().map(func(l): return str(l).to_lower())
+	var rarity: Array = RARITY_LABEL.values().map(func(l): return str(l).to_lower())
 	for w in query.strip_edges().to_lower().split(" ", false):
 		var m := number.search(w)
 		if m:

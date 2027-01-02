@@ -279,6 +279,7 @@ godot --headless --path godot res://tests/update_test.tscn               # an up
 godot --headless --path godot res://tests/play_test.tscn                 # both players' games pick the same Play of the Match
 godot --path godot res://tests/calm_test.tscn                            # how much each animated card flashes in photosensitive mode (needs a screen)
 godot --headless --path godot --script res://tests/forecast_test.gd      # the attack forecast against what the attacks really do
+bash godot/tests/rules_check.sh <godot> sim.gd                         # the --script ones as GitHub runs them: a script error fails them (Godot alone answers 0)
 godot --headless --path godot res://tests/puzzle_test.tscn               # every Daily Puzzle's answer wins on the game's rules
 ```
 To try the menus without the real server, there is a fake server that keeps its data in
