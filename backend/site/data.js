@@ -9,7 +9,7 @@
  *   cards, clans, Striver lines     shared/cards.js, shared/clans.js
  *   How to Play and the card terms  godot/scripts/ui/how_to_play.gd (SECTIONS, TERMS)
  *   keywords and their colours      godot/scripts/keywords.gd (LIST, PHRASES, ALIASES, ENDINGS, STATUS_HELP)
- *   rarity names and colours        godot/scripts/ui/ui.gd (RARITY_LABEL, RARITY_COLOR)
+ *   rarity names and colours        godot/scripts/card_db.gd (RARITY_LABEL), godot/scripts/ui/ui.gd (RARITY_COLOR)
  *   patch notes                     godot/data/patch_notes.json
  *   screenshots                     website/shots/shots.json (written by tools/site_shots.mjs)
  *
@@ -282,9 +282,8 @@ async function build() {
     const { CARD_CATALOG } = await import('../../shared/cards.js');
     const { clanList, clanBlurb, clanGuide, NEUTRAL } = await import('../../shared/clans.js');
 
-    const ui = read('godot/scripts/ui/ui.gd');
-    const names = gdConst(ui, 'RARITY_LABEL');
-    const colors = gdConst(ui, 'RARITY_COLOR');
+    const names = gdConst(read('godot/scripts/card_db.gd'), 'RARITY_LABEL');
+    const colors = gdConst(read('godot/scripts/ui/ui.gd'), 'RARITY_COLOR');
     const rarities = {};   // 1..5 → {name, color}
     for (const r of Object.keys(names)) rarities[r] = { name: names[r], color: colors[r] };
 

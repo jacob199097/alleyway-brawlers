@@ -103,7 +103,7 @@ static func search_hit(c: Dictionary, query: String) -> bool:
 	return true
 
 
-## (Here, not in ui.gd: the rules read this file, and the checks that run them alone have no interface to load.)
+## (Here, not in ui.gd: the rules read this file, and the checks that run them alone have no interface to load. The website reads it too: backend/site/data.js.)
 const RARITY_LABEL := {1: "Common", 2: "Uncommon", 3: "Rare", 4: "Epic", 5: "Legendary"}
 
 
