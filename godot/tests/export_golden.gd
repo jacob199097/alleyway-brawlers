@@ -12,6 +12,11 @@ const HypeCount := preload("res://scripts/duel/hype_count.gd")
 const TWIST_RULES := [{"start_authority": 3}, {"start_morale": 3000}, {"opening_hand": 7}, {"pierce": true}]
 
 const FX_SAMPLES := [
+	# RESCUE: a friend attacked and still standing, or stood back up; what's done for it, by the attacker, for each this game
+	[{"when": "ally_attacked", "do": "buff", "target": "attacker", "atk": -700}, {"when": "rescue", "do": "buff", "target": "rescued", "atk": 300, "until": "next_turn"}],
+	[{"when": "ally_downed", "do": "stand", "target": "ally", "once": true}, {"when": "rescue", "do": "shock", "target": "attacker", "amount": 600}, {"when": "rescue", "do": "draw", "amount": 1, "times": 2}],
+	[{"when": "passive", "do": "reckless", "amount": 400}, {"when": "self_downed", "do": "stand", "target": "self", "once": true}, {"when": "rescue", "do": "shield", "target": "rescued", "once": true}],
+	[{"when": "turn_start", "do": "stand", "target": "allies"}, {"when": "passive", "do": "buff", "target": "self", "atk": 100, "per": "rescues", "per_max": 6}, {"when": "turn_end", "do": "heal", "amount": 100, "if": "rescued_ge", "n": 3}],
 	# Only ones with a status / in DEF; REWIND, JAM, BARRICADE; chains that remove what they aim at
 	[{"when": "attack", "do": "ko", "target": "enemy", "only": "statused"}, {"when": "deploy", "do": "poison", "target": "enemy", "amount": 100}],
 	[{"when": "deploy", "do": "bounce", "target": "enemies", "only": "def"}, {"when": "turn_start", "do": "force_def", "target": "enemy"}],
@@ -315,6 +320,10 @@ const AMBUSH_LASTING := [
 
 ## Card Forge leaders for every fourth game (merged over the leader card).
 const LEADER_SAMPLES := [
+	{"effectKey": "", "awakenCondition": {"rescues": 3}, "effects": [
+		{"when": "dormant_turn_end", "do": "shield", "target": "ally"}, {"when": "dormant_ally_downed", "do": "stand", "target": "fallen", "once": true},
+		{"when": "dormant_rescue", "do": "shock", "target": "enemy", "amount": 400},
+		{"when": "awaken", "do": "damage", "amount": 100, "per": "rescues"}, {"when": "rescue", "do": "heal", "amount": 200}]},
 	{"effectKey": "", "awakenCondition": {"chars": 3, "influence": 1500, "ready": true}, "effects": [
 		{"when": "dormant", "do": "buff", "target": "allies", "atk": 200}, {"when": "dormant", "do": "pierce"},
 		{"when": "dormant_turn_start", "do": "heal", "amount": 200}, {"when": "dormant_hit", "do": "draw", "amount": 1},

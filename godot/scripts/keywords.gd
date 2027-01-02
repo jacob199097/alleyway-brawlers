@@ -2,6 +2,10 @@ extends RefCounted
 ## Keyword glossary. Effect keywords are coloured in card text (same colours as the Card Forge)
 ## and explain themselves when hovered: markup() wraps each one in a [url] tag for RichTextLabel.
 
+## Keywords no card in the game has yet: left out of the lists players read (How to Play, the deck builder's search, the
+## website), until the cards come (forge.test.mjs fails then, as a reminder to empty this).
+const COMING := ["RESCUE"]
+
 const LIST := {
 	"POISON": [Color("6ee26a"), "POISON X: at the start of its owner's next 3 turns, it loses X ATK. The loss lasts until it leaves the field."],
 	"BURN": [Color("ff6a4a"), "BURN X: at the start of its owner's next 3 turns, its owner loses X Morale."],
@@ -33,6 +37,7 @@ const LIST := {
 	"LOADED": [Color("f2c14e"), "LOADED DICE: once per turn, when one of your coin flips or die rolls fails, you may flip or roll again. You're asked each time, so you can save it for a flip that matters more."],
 	"PLUNDER": [Color("e8b04a"), "PLUNDER (Pirates): take a card from your opponent for yourself: from their hand (at random, unless it says you choose), the top of their deck or their Gutter into your hand, or one of their characters onto your side of the field for good. A plundered card is shown to both players."],
 	"PLUNDERS": [Color("e8b04a"), "PLUNDER (Pirates): take a card from your opponent for yourself: from their hand (at random, unless it says you choose), the top of their deck or their Gutter into your hand, or one of their characters onto your side of the field for good. A plundered card is shown to both players."],
+	"RESCUE": [Color("6fb2ff"), "RESCUE (The Capes): one of your characters is attacked and is still standing afterwards, or one of your cards stands it back up. Anything may have saved it: a SHIELD, a friend's effect, an Ambush, or its own DEF."],
 	"INFILTRATE": [Color("9fe870"), "INFILTRATE: it can attack your opponent directly, even while they have standing characters (and past a Guard)."],
 	"CHARM": [Color("ff6fb5"), "CHARM: you take control of an enemy character until the end of the turn. It can attack for you, then goes back to its owner."],
 	"UNDEAD": [Color("c9e8b0"), "UNDEAD: the first time it's KO'd, it rises from the Gutter at the end of the turn, in DEF position with half its ATK and DEF."],
@@ -72,7 +77,7 @@ const ALIASES := {"FROZEN": "FREEZE", "POISONOUS": "POISON", "BURNT": "BURN", "R
 const CB_GROUPS := [
 	[Color("ffa630"), ["POISON", "BURN", "STOKE", "BLEED", "SHOCK", "PIERCE", "DRAIN", "LIFESTEAL", "BOUNTY", "BRITTLE", "TAX", "COLLATERAL", "CORRODE", "DEBT"]],   # damage and weakening
 	[Color("eb9cd0"), ["STUN", "BLIND", "CONFUSE", "FREEZE", "STASIS", "SUPPRESS", "SILENCE", "JAM", "CHARM", "EXILE", "EXILES", "MARKED", "TAUNT", "NEGATE"]],   # holding back
-	[Color("6cc4ff"), ["SHIELD", "HEAL", "CLEANSE", "BARRICADE", "UNDEAD", "REWIND", "REMAINS", "BRACE", "SHROUD", "FLYING"]],   # protection and recovery
+	[Color("6cc4ff"), ["SHIELD", "HEAL", "CLEANSE", "BARRICADE", "UNDEAD", "REWIND", "REMAINS", "BRACE", "SHROUD", "FLYING", "RESCUE"]],   # protection and recovery
 	[Color("f0e442"), ["CONTINUOUS", "EQUIP", "LOADED", "DOUBLE", "PLUNDER", "PLUNDERS", "INFILTRATE", "RECKLESS", "RALLY", "HEIST", "ECHO", "COMBO"]],   # card rules
 ]
 const CB_STATUS := {"DOWNED": Color("ffa630"), "RESTING": Color("f0e442"), "GUARDED": Color("6cc4ff")}

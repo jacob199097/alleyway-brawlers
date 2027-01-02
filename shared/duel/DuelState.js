@@ -171,6 +171,7 @@ export class DuelState {
         this.pending = {};
         this._did = 0;
         this._attackCtx = null;
+        this._underAttack = null;   // the character being attacked, until the attack is over (RESCUE)
         this.sides = {};
         this._events = [];
         this._uid = 0;
@@ -672,9 +673,9 @@ export class DuelState {
     }
 
     /** A Dormant leader's triggered effects ("While Dormant, at the start of your turn: ..."). */
-    _leaderFx(side, when, def = null) {
+    _leaderFx(side, when, def = null, vs = {}) {
         const s = this.sides[side];
-        if (s.leader_state === 'dormant' && s.leader != null && this.winner === '') this._runFx(side, -1, s.leader, when, def);
+        if (s.leader_state === 'dormant' && s.leader != null && this.winner === '') this._runFx(side, -1, s.leader, when, def, vs);
     }
 
     /** "no_down": this card can't be Downed while its owner controls another character. */
@@ -976,7 +977,7 @@ export class DuelState {
         if (this.winner !== '' || !a || typeof a !== 'object') return false;
         let ok = false;
         // A new move (not an answer to a prompt): no brawl is going on any more
-        if (a.kind !== 'choose' && a.kind !== 'discard') this._attackCtx = null;
+        if (a.kind !== 'choose' && a.kind !== 'discard') this._attackCtx = this._underAttack = null;
         switch (a.kind) {
             case 'summon': ok = this._summon(side, toInt(a.uid), toInt(a.slot), String(a.position ?? 'atk'), Array.isArray(a.tributes) ? a.tributes : toInt(a.tribute ?? -1)); break;
             case 'set': ok = this._setAmbush(side, toInt(a.uid), toInt(a.slot)); break;
@@ -1004,6 +1005,10 @@ export class DuelState {
         }
         if (ok) {
             this._flushAsks();
+            while (this._underAttack && isEmpty(this.pending) && this.winner === '') {   // the attack is over: is its target still standing?
+                this._attackOver();
+                this._flushAsks();
+            }
             if (this.ffa) this._sweepOut();
             this._recalc();
         }
@@ -1255,6 +1260,7 @@ export class DuelState {
         }
         this._luckGate(side, from, att, { luck: 'coin' }, (seen) => {
             if (seen) { this._atkConfused(side, from, target, foe, att, true); return; }
+            this._markAttacked({ side, foe, from, target, att });
             this._emit('miss', this.ffa ? { side, from, target, foe, card: clone(att) } : { side, from, target, card: clone(att) });
             this._effect(side, att, `${att.name} is BLIND: its attack misses`, from);
         });
@@ -1290,6 +1296,7 @@ export class DuelState {
         const ctx = { side, foe, from, target, att, bonus: 0, blindFlipped: blind };
         this._reckless(ctx);
         this._attackCtx = ctx;   // (an attacker that promotes mid-attack carries on as its new form: _promote)
+        this._markAttacked(ctx);
         if (this._passive(side, from, att, 'pierce') || this.rules.pierce) ctx.pierce = true;
         const defNow = target >= 0 ? this.cardAt(foe, target) : null;
         // (at a leader: a Dormant one, or one that has taken the field)
@@ -1353,6 +1360,7 @@ export class DuelState {
                         if (choice === 'yes') {
                             be.card.redirect_turn = this.turn;
                             ctx.target = be.slot;
+                            this._markAttacked(ctx);
                             this._effect(foe, be.card, 'Block Enforcer steps in and takes the hit', be.slot);
                             this._emit('retarget', this.ffa ? { side: ctx.side, from: ctx.from, target: ctx.target, foe } : { side: ctx.side, from: ctx.from, target: ctx.target });
                         }
@@ -1790,6 +1798,36 @@ export class DuelState {
     _allyDowned(side, slot, c) {
         for (const x of this.characters(side)) if (x.slot !== slot && this.winner === '') this._runFx(side, x.slot, x.card, 'ally_downed', c);
         this._runLasting(side, 'ally_downed', c);
+        this._leaderFx(side, 'dormant_ally_downed', c);
+    }
+
+    // ── RESCUE (The Capes) ─────────────────────────────────────────────────
+    // You RESCUE a character when it's attacked and still standing afterwards, and when one of your cards stands
+    // it back up. Same as _mark_attacked, _attack_over and _rescued in duel_state.gd.
+
+    _markAttacked(ctx) {
+        const c = ctx.target >= 0 ? this.cardAt(ctx.foe, ctx.target) : null;
+        this._underAttack = c != null && !c.downed ? { side: ctx.foe, card: c, ctx } : null;
+    }
+
+    _attackOver() {
+        const u = this._underAttack;
+        this._underAttack = null;
+        const slot = this._slotOf(u.side, u.card, -1);
+        if (slot >= 0 && !u.card.downed) this._rescued(u.side, slot, u.card, { side: u.ctx.side, slot: u.ctx.from, card: u.ctx.att });
+    }
+
+    /** by: the attacker it was saved from ({side, slot, card}), for a rescue's target "attacker". */
+    _rescued(side, slot, c, by = {}) {
+        if (this._underAttack && this._underAttack.card === c) this._underAttack = null;   // (stood back up in the same attack: one rescue, not two)
+        const s = this.sides[side];
+        s.rescued = toInt(s.rescued ?? 0) + 1;
+        this._emit('rescue', { side, slot, card: clone(c), n: s.rescued });
+        const vs = { ...by, rescued: { side, slot, card: c } };
+        for (const x of this.characters(side)) if (this.winner === '' && this.cardAt(side, x.slot) === x.card) this._runFx(side, x.slot, x.card, 'rescue', null, vs);
+        this._runLasting(side, 'rescue', null, vs);
+        this._leaderFx(side, 'dormant_rescue', null, vs);
+        if (this.winner === '' && (s.leader?.awakenCondition || {}).rescues != null) this._checkAwaken(side, true);
     }
 
     /** "When this card is milled or discarded": it just went from the deck or hand to its owner's Gutter. */
@@ -2201,6 +2239,7 @@ export class DuelState {
             promoted.deployed_turn = this.turn;
             s.field[slot] = promoted;
             if (this._attackCtx && this._attackCtx.att === old) this._attackCtx.att = promoted;   // promoted mid-attack: the attack goes on
+            if (this._underAttack && this._underAttack.card === old) this._underAttack.card = promoted;
             // The same fighter, stronger: its ATK/DEF changes (buffs and debuffs) and its Equips carry
             // over; its statuses (STASIS, FREEZE, ...) don't, nor what BLEED and POISON took (wounds: it heals)
             promoted.mods = (old.mods ?? []).filter(m => !m.wound).map(m => ({ ...m }));
@@ -2256,6 +2295,7 @@ export class DuelState {
             || (cond.foe_hand != null && this.foesOf(side).some(f => this.sides[f].hand.length <= toInt(cond.foe_hand)))   // their hand down to N
             || (cond.hustles != null && toInt(s.hustled ?? 0) >= toInt(cond.hustles))   // N Hustles played this game
             || (cond.promoted != null && toInt(s.promotions ?? 0) >= toInt(cond.promoted))   // N promotions this game
+            || (cond.rescues != null && toInt(s.rescued ?? 0) >= toInt(cond.rescues))   // N characters RESCUED this game
             || (cond.turn != null && toInt(s.turns ?? 0) >= toInt(cond.turn));   // its owner's Nth turn
         if (!ready) return;
         const empties = [];
@@ -2504,6 +2544,7 @@ export class DuelState {
             case 'hustles_turn': n = this._hustlesThisTurn(side); break;   // Hustles you've played this turn
             case 'statused': n = this._enemyChars(side).filter(x => this._afflicted(x.card)).length; break;
             case 'burning': n = this._enemyChars(side).filter(x => x.card.burn !== undefined).length; break;   // BURNING enemies
+            case 'rescues': n = toInt(s.rescued ?? 0); break;   // characters you've RESCUED this game
             case 'lost_1000': n = Math.floor(Math.max(0, toInt(s.max_morale ?? START_MORALE) - s.morale) / 1000); break;
             default:
                 if (String(e.per ?? '').startsWith('st_')) {   // for each enemy with that status ("st_poison")
@@ -2639,6 +2680,7 @@ export class DuelState {
             case 'kos_ge': return this.foesOf(side).reduce((t, f) => t + toInt(this.sides[f].kod ?? 0), 0) >= n;   // enemy characters KO'd
             case 'promoted_ge': return toInt(s.promotions ?? 0) >= n;
             case 'plundered_ge': return toInt(s.plundered ?? 0) >= n;
+            case 'rescued_ge': return toInt(s.rescued ?? 0) >= n;
             case 'luck_ge': return toInt(s.luck_won ?? 0) >= n;   // coin flips / die rolls won
         }
         // "An enemy is SUPPRESSED" (foe_st_suppress): an enemy character with that status
@@ -2649,6 +2691,7 @@ export class DuelState {
 
     _runFx(side, slot, c, when, def = null, vs = {}) {
         if (def && String(when).endsWith('deployed')) vs = { ...vs, deployed: def };   // (target "deployed": that character)
+        if (def && String(when).endsWith('ally_downed')) vs = { ...vs, fallen: { side, card: def } };   // (target "fallen": that character)
         const list = this._fx(c, when);
         let i = 0;
         while (i < list.length) {
@@ -2931,6 +2974,7 @@ export class DuelState {
                     x.card.downed = false;
                     delete x.card.down_turns;
                     this._emit('stand', { side: x.side, slot: x.slot, card: clone(x.card) });
+                    if (x.side === side) this._rescued(side, x.slot, x.card);
                     return `${x.card.name} stands back up`;
                 }, `${c.name}: %s stand back up`);
                 break;
@@ -3754,6 +3798,16 @@ export class DuelState {
             case 'attacked': {   // the character being attacked (Ambushes, "when another of your characters is attacked")
                 const a = vs && (vs.attacked || (vs.ctx ? { side: vs.ctx.foe, slot: vs.ctx.target, card: this.cardAt(vs.ctx.foe, vs.ctx.target) } : null));
                 if (a && a.card && this.cardAt(a.side, a.slot) === a.card) entries = [{ side: a.side, slot: a.slot, card: a.card }];
+                break;
+            }
+            case 'rescued': {   // "that character": the one just RESCUED
+                const r = vs && vs.rescued;
+                if (r && this.cardAt(r.side, r.slot) === r.card) entries = [{ side: r.side, slot: r.slot, card: r.card }];
+                break;
+            }
+            case 'fallen': {   // "that character": the one of yours that just went Down
+                const f = vs && vs.fallen, at = f ? FRONT.find(l => this.sides[f.side].field[l] === f.card) : null;
+                if (at != null) entries = [{ side: f.side, slot: at, card: f.card }];
                 break;
             }
             case 'deployed':   // "that character": the one just deployed (deploy triggers)

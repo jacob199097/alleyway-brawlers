@@ -240,7 +240,7 @@ func _pages(tab: String) -> Array:
 	var out: Array = []
 	if tab == "KEYWORDS":
 		var seen := {}
-		for kw in Keywords.LIST:
+		for kw in Keywords.LIST.keys().filter(func(k): return not k in Keywords.COMING):
 			var d: String = Keywords.LIST[kw][1]
 			if seen.has(d):   # (EXILES is EXILE)
 				continue

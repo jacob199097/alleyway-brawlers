@@ -28,7 +28,7 @@ const UNITS = [0, 11, 7, 6, 4, 2, 0, 1], EFFECTS = { hustle: 4, ambush: 5 }, FAI
 const AGAIN = 4.5, NEUTRALS = 8, STRIVERS = 5;   // how much a card would lose for being in every deck so far (in half of them: half of it); at most this many Neutral cards, and different Strivers
 const FRESH = 1;   // how much the newest card is ahead of the oldest
 const STATUSES = ['burn', 'shock', 'poison', 'bleed', 'freeze', 'stasis', 'stun', 'blind', 'confuse', 'corrode', 'suppress', 'brittle', 'charm'];
-const AWAKENS = { gutter: 'gutter', hustles: 'hustle', promoted: 'striver', chars: 'crowd', plunder: 'plunder', luck: 'luck' };
+const AWAKENS = { gutter: 'gutter', hustles: 'hustle', promoted: 'striver', chars: 'crowd', plunder: 'plunder', luck: 'luck', rescues: 'rescue' };
 
 const card = (id) => CARD_CATALOG[id], num = (v) => Math.trunc(Number(v) || 0), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const unit = (c) => c.cardType === 'gang_member', cost = (c) => clamp(num(c.authority), 0, 7);
@@ -67,11 +67,13 @@ function tags(c) {
         if (['self_ko', 'ally_ko'].includes(e.when)) wants.add('dead');
         if (['recover', 'revive'].includes(e.do) || e.cost === 'exile_gutter' || e.per === 'gutter' || ['gutter', 'self_gutter'].includes(e.when)) wants.add('gutter');
         if (['hustle_played', 'dormant_hustle'].includes(e.when) || e.kind === 'hustle') wants.add('hustle');
+        if (e.do === 'stand' || (e.when === 'ally_attacked' && ['attacked', 'attacker'].includes(e.target))) gives.add('rescue');   // (kept standing, or stood back up)
+        if (['rescue', 'dormant_rescue'].includes(e.when) || e.per === 'rescues') wants.add('rescue');
         if (e.when === 'foe_burned') wants.add('st:burn');
         if (e.per === 'allies' || (e.do === 'buff' && ['allies', 'neighbors'].includes(e.target))) wants.add('crowd');
         if (e.per === 'hand') wants.add('hand');
         for (const x of [e.if, e.if2, e.only, e.per].map(v => String(v ?? ''))) {
-            const asks = { gutter_ge: 'gutter', allies: 'crowd', hustles_ge: 'hustle', plundered_ge: 'plunder', foe_downed: 'down', hand_ge: 'hand', foe_statused: 'st:any' }[x];
+            const asks = { gutter_ge: 'gutter', allies: 'crowd', hustles_ge: 'hustle', plundered_ge: 'plunder', rescued_ge: 'rescue', foe_downed: 'down', hand_ge: 'hand', foe_statused: 'st:any' }[x];
             const s = x.replace(/^foe_/, '').replace(/^vs_/, '');
             if (asks) wants.add(asks);
             else if (['burning', 'burned', 'st_burning', 'st_burned'].includes(s)) wants.add('st:burn');

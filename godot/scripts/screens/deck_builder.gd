@@ -148,7 +148,7 @@ func _build_header() -> void:
 	bar.add_child(gap)
 	bar.add_child(_dropdown(KINDS, func(v): _kind = v, 172.0))
 	var kws := [["all", "ANY KEYWORD"]]
-	for k in Keywords.LIST:
+	for k in Keywords.LIST.keys().filter(func(x): return not x in Keywords.COMING):
 		kws.append([k, Keywords.full_name(k)])
 	bar.add_child(_dropdown(kws, func(v): _keyword = v, 172.0))
 	bar.add_child(_dropdown(COSTS, func(v): _cost = v, 196.0))

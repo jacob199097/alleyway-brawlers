@@ -45,6 +45,13 @@ when it ships, or delete it if it's dropped.
   the six clans have their 100 cards. Every clan so far is crooks, raiders or monsters, so heroes stand out, and they suit the
   comic-book look. Street vigilantes, not shiny ones: home-made costumes, bruises, day jobs. "The Capes" is what the
   other gangs call them.
+  - **Started 2027-01-01:** 60 cards drawn in cobalt, white and gold (not in the game yet), the three leaders chosen by the owner
+    (Cassian Bright, Mateo Cruz, Rhiannon Pryce). They may look like anything spectacular, not only street vigilantes.
+  - **How they play: RESCUE** (built, both engines, `_rescued`; no card in the game uses it yet). A character that's attacked and still
+    standing, or that one of your cards stands back up, is RESCUED. Heroes dive in (RECKLESS) and fall, friends step in front or get them
+    up, and every rescue pays: Morale, cards, a promotion, a stronger hero, lightning. Each leader wakes on rescues and causes them
+    their own way: Cassian shields a friend each turn, Mateo gets the first one to fall back up, Rhiannon stands up
+    everyone who dived in, at the end of the turn.
   - **SECRET IDENTITY** (new rule, both engines): a hero is played face-down as an ordinary civilian, and suits up when it's
     attacked or when its player chooses, which sets off its effect. Today only Hustles and Ambushes can be set face-down.
   - **TEAM-UP** (new rule, both engines): a hero and their sidekick are stronger next to each other.

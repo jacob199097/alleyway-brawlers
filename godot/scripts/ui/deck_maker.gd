@@ -11,7 +11,7 @@ const HUSTLES := 3
 const AMBUSHES := 6
 const FAIR := [0, 900, 1600, 2370, 2750, 3500, 4400, 6200]   # ATK + DEF that's usual for each Authority
 ## What a leader's AWAKEN condition asks the deck for (card data's awakenCondition -> a tag)
-const AWAKENS := {"gutter": "gutter", "hustles": "hustle", "promoted": "striver", "chars": "crowd", "plunder": "plunder", "luck": "luck"}
+const AWAKENS := {"gutter": "gutter", "hustles": "hustle", "promoted": "striver", "chars": "crowd", "plunder": "plunder", "luck": "luck", "rescues": "rescue"}
 const STATUSES := ["burn", "shock", "poison", "bleed", "freeze", "stasis", "stun", "blind", "confuse", "corrode", "suppress", "brittle", "charm"]
 const FULL := -50.0   # (a card whose every copy is in already comes last in the order)
 
@@ -90,7 +90,7 @@ func why(id: String) -> String:
 			what = w
 	if most < 2:
 		return ""
-	var words := {"gutter": "fill your Gutter", "hustle": "are Hustles", "plunder": "PLUNDER", "down": "leave enemies Downed", "hand": "draw cards",
+	var words := {"gutter": "fill your Gutter", "hustle": "are Hustles", "plunder": "PLUNDER", "down": "leave enemies Downed", "rescue": "RESCUE characters", "hand": "draw cards",
 		"dead": "sacrifice characters", "st:any": "give enemies a status"}
 	return "Works with %d cards here that %s" % [most, words.get(what, what.trim_prefix("st:").to_upper())]
 
@@ -216,6 +216,10 @@ static func tags(id: String) -> Dictionary:
 			wants["gutter"] = true
 		if on in ["hustle_played", "dormant_hustle"] or str(e.get("kind", "")) == "hustle":
 			wants["hustle"] = true
+		if does == "stand" or (on == "ally_attacked" and str(e.get("target", "")) in ["attacked", "attacker"]):   # (kept standing, or stood back up)
+			gives["rescue"] = true
+		if on in ["rescue", "dormant_rescue"] or per == "rescues":
+			wants["rescue"] = true
 		if on == "foe_burned":
 			wants["st:burn"] = true
 		if per == "allies" or (does == "buff" and str(e.get("target", "")) in ["allies", "neighbors"]):
@@ -228,6 +232,7 @@ static func tags(id: String) -> Dictionary:
 				"allies": wants["crowd"] = true
 				"hustles_ge": wants["hustle"] = true
 				"plundered_ge": wants["plunder"] = true
+				"rescued_ge": wants["rescue"] = true
 				"foe_downed": wants["down"] = true
 				"hand_ge": wants["hand"] = true
 				"foe_statused": wants["st:any"] = true

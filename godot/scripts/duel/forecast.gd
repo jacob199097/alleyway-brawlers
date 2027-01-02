@@ -135,6 +135,22 @@ static func _brawl(d: DuelState, out: Dictionary, side: String, from: int, att: 
 		for e in own.filter(func(x): return str(x.get("when", "")) == "self_ko") + d._fx(def, "self_ko") + d._fx(def, "self_downed"):
 			if str(e.get("target", "")) in ["attacker", "enemy", "enemies", "all"]:
 				out.maybe = true
+	if _answered(d, foe, out.result):
+		out.maybe = true
+
+
+## Whether something of the defender's side answers what comes of it: a character left standing is RESCUED, one that's
+## Downed may be stood back up; either can hit back.
+static func _answered(d: DuelState, foe: String, result: String) -> bool:
+	if result == "ko":
+		return false
+	var when := ["ally_downed", "dormant_ally_downed"] if result == "down" else ["rescue", "dormant_rescue"]
+	var cards: Array = (d.characters(foe) + d._lasting(foe)).map(func(x): return x.card)
+	var s: Dictionary = d.sides[foe]
+	if s.get("leader") != null and str(s.get("leader_state", "")) == "dormant":
+		cards.append(s.leader)
+	return cards.any(func(c): return when.any(func(w): return d._fx(c, w).any(func(e):
+		return str(e.get("do", "")) in ["stand", "damage"] or str(e.get("target", "")) in ["attacker", "enemy", "enemies", "all", "all_others"])))
 
 
 ## Losing a brawl: KO'd if it's Downed already, else Downed (or not at all).

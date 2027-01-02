@@ -1559,6 +1559,9 @@ func _log_event(ev: Dictionary) -> void:
 			_log(said if body != "" else "%s: %s" % [who, said], side, ev.get("card"), "spark")
 		"stand":
 			_log("%s stood back up" % _cname(ev.card), side, ev.card, "up")
+		"rescue":
+			if _counts_rescues(side):
+				_log("%s was RESCUED (%d this game)" % [_cname(ev.card), int(ev.n)], side, ev.card, "shield")
 		"discard":
 			_log("%s discarded %s" % [_who(side), _cname(ev.card)], side, ev.card, "ko")
 		"charm":
@@ -3251,6 +3254,8 @@ func _play(ev: Dictionary) -> void:
 			await _ev_brace(ev)
 		"reckless":
 			await _ev_reckless(ev)
+		"rescue":
+			await _ev_rescue(ev)
 		"rally":
 			await _ev_rally(ev)
 		"heist":
@@ -3718,6 +3723,49 @@ func _ev_reckless(ev: Dictionary) -> void:
 	_float_text(v.position + Vector2(0, -120 if ev.side == "player" else 120), "RECKLESS +%d" % int(ev.amount), col, 36)
 	shake(4)
 	await _wait(0.4)
+
+
+## RESCUE: saved! Only shown to a side with something that goes by it (nobody else is counting). A leader it will
+## wake counts them: RESCUES 3 / 5 over it.
+func _ev_rescue(ev: Dictionary) -> void:
+	var side: String = ev.side
+	if not _counts_rescues(side):
+		return
+	var v: CardView = field[side].get(int(ev.slot))
+	var col: Color = Keywords.color("RESCUE")
+	var up := -1.0 if side == "player" else 1.0
+	Sfx.play("whoosh", 1.25, -5.0)
+	Sfx.play("promote", 1.5, -7.0)
+	if v:
+		_light_column(v.position, col)
+		_ring(v.position, col, 1.3)
+		_ring(v.position, Color.WHITE, 0.9)
+		_burst(v.position, GOLD, 16, 260, 0.6, -250.0)
+		_pulse_glow(v, col)
+		v.kick(Vector2(0, up), 9.0)
+		_float_text(v.position + Vector2(0, 125 * up), "RESCUED!", col.lightened(0.25), 40)
+	var lv = leaders.get(side)
+	var goal := int(lv.card.get("awakenCondition", {}).get("rescues", 0)) if lv is CardView and is_instance_valid(lv) else 0
+	if goal > 0:
+		var have := int(ev.n)
+		_float_text(lv.position + Vector2(0, 110 * up), "READY TO AWAKEN" if have >= goal else "RESCUES %d / %d" % [have, goal], GOLD, 26)
+		_burst(lv.position, GOLD, 12, 200, 0.5, 0.0)
+	await _wait(0.4)
+
+
+## Whether anything of this side's that can be seen goes by RESCUES: its leader, or a card on its side of the board.
+func _counts_rescues(side: String) -> bool:
+	var seen: Array = field[side].values()
+	seen.append(leaders.get(side))
+	for v in seen:
+		if not (v is CardView and is_instance_valid(v)):
+			continue
+		if v.card.get("awakenCondition", {}).has("rescues"):
+			return true
+		for e: Dictionary in v.card.get("effects", []):
+			if str(e.get("when", "")) in ["rescue", "dormant_rescue"] or str(e.get("per", "")) == "rescues" or "rescued_ge" in [str(e.get("if", "")), str(e.get("if2", ""))]:
+				return true
+	return false
 
 
 ## RALLY: a war cry from the card (or the Hustle) rippling out, and each ally lifting with it.
@@ -7250,7 +7298,9 @@ func _ev_stand(ev: Dictionary) -> void:
 	v.downed = false
 	v.home_rot = PI / 2 if ev.card.position == "def" else 0.0
 	_burst(v.home, GOLD, 24, 260, 0.8, -300.0)
-	_float_text(v.home + Vector2(0, -120 if ev.side == "player" else 120), "%s STANDS UP" % str(ev.card.get("name", "")).to_upper(), GREEN, 32)
+	var saved: bool = not _queue.is_empty() and str(_queue[0].get("type", "")) == "rescue" and _counts_rescues(ev.side)   # (then it says RESCUED!)
+	if not saved:
+		_float_text(v.home + Vector2(0, -120 if ev.side == "player" else 120), "%s STANDS UP" % str(ev.card.get("name", "")).to_upper(), GREEN, 32)
 	Sfx.play("promote", 1.3, -6.0)
 	await UI.ended(v.move_to(v.home, 1.0, v.home_rot, 0.3, Tween.TRANS_BACK))
 

@@ -758,6 +758,7 @@ const EFFECT_KEYWORDS = {
   COLLATERAL: ['#ff9a5c', '#9a3a12', 'COLLATERAL: when it KOs (or Downs) a character in a brawl, the effect hits the characters in the lanes either side of that one. After "If you do", the characters either side of the one the effect before it hit.'],
   DOUBLE: ['#ff8f6b', '#9a2f12', "DOUBLE OR NOTHING: you may bet on a coin flip. Heads, the effect happens twice; tails, not at all. Don't bet, and it happens once."],
   BRACE: ['#9ec1e0', '#2e5677', "BRACE X: the first time each turn it's attacked, the attacker loses X ATK before the brawl (for the rest of the turn)."],
+  RESCUE: ['#6fb2ff', '#1d4fa8', "RESCUE (The Capes): one of your characters is attacked and is still standing afterwards, or one of your cards stands it back up. Anything may have saved it: a SHIELD, a friend's effect, an Ambush, or its own DEF."],
   RECKLESS: ['#ff6347', '#a3240f', 'RECKLESS X: when it attacks, it gets +X ATK for that brawl. After the brawl, it goes Down.'],
   RALLY: ['#ffb84d', '#8a5a00', 'RALLY X: your other characters get +X ATK this turn.'],
   TAUNT: ['#ff7a7a', '#9a2222', "TAUNT: while it's standing, your opponent's attacks have to go at it (or another TAUNT character): not at your other characters, and not at you directly, not even with INFILTRATE."],
@@ -2949,14 +2950,15 @@ const FX = {
     ally_attacked: 'When another of your characters is attacked',
     foe_hustle: 'When your opponent plays a Hustle', ally_promoted: 'When you PROMOTE a Striver',
     ally_downed: 'When another of your characters is Downed', heal_gained: 'When you gain Morale',
-    foe_burned: 'When your opponent takes BURN damage',
+    foe_burned: 'When your opponent takes BURN damage', rescue: 'When you RESCUE a character (attacked and still standing, or stood back up)',
     self_gutter: 'When it is milled or discarded (into your Gutter)',
     gutter: 'In your Gutter (Underworld: the player uses it from the Gutter, once per turn)',
     // leaders only
     dormant: 'While Dormant: always', dormant_turn_start: 'While Dormant: at the start of your turn',
     dormant_turn_end: 'While Dormant: at the end of your turn', dormant_ally_deployed: 'While Dormant: when you deploy a character',
     dormant_hustle: 'While Dormant: when you play a Hustle', dormant_foe_deployed: 'While Dormant: when your opponent deploys',
-    dormant_hit: "While Dormant: when it's attacked", dormant_down: 'While Dormant: when one of your characters Downs an enemy', awaken: 'When it Awakens (takes the field)',
+    dormant_hit: "While Dormant: when it's attacked", dormant_down: 'While Dormant: when one of your characters Downs an enemy', dormant_ally_downed: 'While Dormant: when one of your characters is Downed',
+    dormant_rescue: 'While Dormant: when you RESCUE a character', awaken: 'When it Awakens (takes the field)',
   },
   do: {
     buff: 'Change ATK / DEF', down: 'DOWN', ko: 'KO', stand: 'Stand up (un-Down)', bounce: 'Return to hand',
@@ -3002,7 +3004,7 @@ const FX = {
     flying: 'FLYING (only another FLYING character can attack it)',
   },
   target: { self: 'This card', ally: 'One other ally (choose)', allies: 'All other allies', enemy: 'One enemy (choose)', enemies: 'All enemies',
-    all: 'All characters (yours and theirs)', attacker: 'The attacker', attacked: 'The character being attacked', deployed: 'That character (the one just deployed)',
+    all: 'All characters (yours and theirs)', attacker: 'The attacker', attacked: 'The character being attacked', deployed: 'That character (the one just deployed)', rescued: 'That character (the one just RESCUED)', fallen: 'That character (the one just Downed)',
     neighbors: 'The allies next to it (lanes either side)', opposite: 'The enemy across from it (the lane facing it)',
     opposite_wide: 'The enemy across from it and the enemies either side of that one',
     collateral: "COLLATERAL: the characters next to the one it KO'd / Downed" },
@@ -3028,14 +3030,14 @@ const FX = {
     morale_behind: "Your Morale is lower than your opponent's", morale_ahead: "Your Morale is higher than your opponent's",
     field_turns_ge: 'This card has been on the field for N+ of your turns', self_attacked: 'This card attacked this turn',
     played_ge: "You've played N+ cards this turn", kos_ge: "N+ enemy characters KO'd this game", promoted_ge: 'Your Strivers PROMOTED N+ times this game',
-    plundered_ge: "You've PLUNDERED N+ cards this game", luck_ge: "You've won N+ coin flips / die rolls this game",
+    plundered_ge: "You've PLUNDERED N+ cards this game", rescued_ge: "You've RESCUED N+ characters this game", luck_ge: "You've won N+ coin flips / die rolls this game",
     ...Object.fromEntries(Object.entries(FOE_ST).map(([k, v]) => [`foe_st_${k}`, `An enemy ${v}`])),
   },
   // "For each": the effect's numbers are multiplied by how many there are
   per: { '': 'Just once', allies: 'For each of your other characters', enemies: 'For each enemy character',
     foe_downed: 'For each Downed enemy', gutter: 'For each card in your Gutter', foe_gutter: "For each card in your opponent's Gutter", hand: 'For each card in your hand',
     roll: '× a die roll (rolls a die: 1 to 6 times)',
-    hustles_turn: 'For each Hustle you played this turn', statused: 'For each enemy with a status', burning: 'For each BURNING enemy',
+    hustles_turn: 'For each Hustle you played this turn', rescues: "For each character you've RESCUED this game", statused: 'For each enemy with a status', burning: 'For each BURNING enemy',
     st_poison: 'For each POISONED enemy', st_bleed: 'For each BLEEDING enemy', st_freeze: 'For each FROZEN enemy', st_stun: 'For each STUNNED enemy', st_blind: 'For each BLINDED enemy', st_stasis: 'For each enemy in STASIS', st_suppress: 'For each SUPPRESSED enemy', st_silence: 'For each SILENCED enemy', st_bounty: 'For each enemy with a BOUNTY', st_shield: 'For each SHIELDED enemy', st_corrode: 'For each CORRODED enemy', st_confuse: 'For each CONFUSED enemy', lost_1000: 'For each 1000 Morale you have lost' },
   // Luck: a coin flip or die roll decides whether it happens (or it follows the last one: "If tails, ...")
   luck: { '': 'No luck: it always happens', coin: 'Flip a coin: happens on heads', die: 'Roll a die: happens on N or more',
@@ -3051,15 +3053,15 @@ const FX = {
 const FX_STAT = ['buff'];
 // Actions "Only" can narrow (the rest already pick their own: Stand up finds Downed ones, Force into DEF finds ATK ones...)
 const FX_ONLY_DO = ['buff', 'down', 'ko', 'bounce', 'stun', 'blind', 'confuse', 'shield', 'poison', 'burn', 'stoke', 'bleed', 'corrode', 'shock', 'freeze', 'stasis', 'silence', 'suppress', 'topdeck', 'exile', 'swap', 'set_stats', 'bounty'];
-const FX_ONLY_WHO = ['ally', 'allies', 'enemy', 'enemies', 'all', 'attacker', 'attacked', 'deployed', 'collateral'];
+const FX_ONLY_WHO = ['ally', 'allies', 'enemy', 'enemies', 'all', 'attacker', 'attacked', 'deployed', 'rescued', 'collateral'];
 // The one named character: "Only" reads as a condition ("If the attacker is BURNING, KO the attacker")
-const FX_ONLY_NAMED = { attacker: 'the attacker', attacked: 'the attacked character', deployed: 'that character' };
+const FX_ONLY_NAMED = { attacker: 'the attacker', attacked: 'the attacked character', deployed: 'that character', rescued: 'that character', fallen: 'that character' };
 // What an Always (passive) effect can do; the game rules support exactly these
 const FX_PASSIVE = ['buff', 'pierce', 'untargetable', 'immune', 'guard', 'double_attack', 'cost_down', 'no_down', 'elusive', 'infiltrate', 'lifesteal', 'loaded', 'undead', 'no_battle_damage', 'cost_up', 'brittle', 'remains', 'reveal',
   'brace', 'reckless', 'taunt', 'heist', 'shroud', 'negate_fx', 'flying'];
 // A Dormant leader isn't on the field: it can only strengthen your characters, weaken the enemy's, or make cards cheaper
 const FX_DORMANT = ['buff', 'cost_down', 'cost_up', 'pierce', 'immune', 'untargetable', 'undead', 'lifesteal', 'reveal'];   // (pierce onwards: given to your characters)
-const DORMANT_TRIGGERS = ['dormant_turn_start', 'dormant_turn_end', 'dormant_ally_deployed', 'dormant_hustle', 'dormant_foe_deployed', 'dormant_hit', 'dormant_down'];
+const DORMANT_TRIGGERS = ['dormant_turn_start', 'dormant_turn_end', 'dormant_ally_deployed', 'dormant_hustle', 'dormant_foe_deployed', 'dormant_hit', 'dormant_down', 'dormant_ally_downed', 'dormant_rescue'];
 const LEADER_WHEN = ['dormant', ...DORMANT_TRIGGERS, 'awaken'];   // leaders aren't deployed: they Awaken
 const isDormant = (when) => when === 'dormant' || DORMANT_TRIGGERS.includes(when);
 const FX_AMOUNT = ['plunder', 'exile_gutter', 'barricade', 'influence', 'ramp', 'draw', 'loot', 'bounty', 'discard', 'mill', 'mill_self', 'damage', 'heal', 'drain', 'authority', 'poison', 'burn', 'stoke', 'bleed', 'shock', 'suppress', 'cost_down', 'search', 'recover', 'revive', 'entomb', 'break_ambush', 'shatter', 'wreck', 'token', 'call', 'tax', 'reshuffle', 'cost_up',
@@ -3090,7 +3092,7 @@ const FX_VARIANT_OF = { call: 'search', revive: 'recover', drain: 'damage', loot
 const FX_BASE_LABEL = { search: 'Search your deck', recover: 'Take from your Gutter', break_ambush: 'Destroy enemy Hustles / Ambushes' };
 const FX_MAX = { plunder: 3, exile_gutter: 5, search: 3, entomb: 3, recover: 3, revive: 2, call: 2, token: 3, break_ambush: 5, shatter: 5, wreck: 5, cost_down: 5, ramp: 3, loot: 3, bounty: 3, tax: 3, reshuffle: 5, cost_up: 3, debt: 3, heist: 3 };   // most "how many" can be
 const FX_N = ['allies', 'allies_le', 'hand_le', 'hand_ge', 'foe_hand_le', 'foe_hand_ge', 'authority_ge', 'morale_le', 'foe_morale_le', 'enemies_ge', 'gutter_ge', 'foe_gutter_ge', 'enemies_le', 'turn_ge', 'deck_le', 'hustles_ge',
-  'field_turns_ge', 'played_ge', 'kos_ge', 'promoted_ge', 'plundered_ge', 'luck_ge'];
+  'field_turns_ge', 'played_ge', 'kos_ge', 'promoted_ge', 'plundered_ge', 'rescued_ge', 'luck_ge'];
 // Conditions about this card itself (Hustles, Ambushes and Dormant leaders aren't on the field)
 const FX_SELF_IF = ['self_def', 'self_atk', 'adjacent'];
 // Conditions that can count only one clan's cards (if_clan)
@@ -3120,7 +3122,9 @@ const CARD_FX = ['hustle', 'ambush'];
 // Their effects are written like a character's: "when played" / "when sprung", always, or triggers.
 const LASTING_KINDS = ['cont_hustle', 'cont_ambush', 'equip'];
 const LASTING_TRIGGERS = ['passive', 'turn_start', 'turn_end', 'foe_turn_end', 'ally_deployed', 'foe_deployed', 'hustle_played', 'ally_ko', 'foe_ko', 'ally_attacked',
-  'foe_hustle', 'ally_promoted', 'ally_downed', 'heal_gained', 'foe_burned'];
+  'foe_hustle', 'ally_promoted', 'ally_downed', 'heal_gained', 'foe_burned', 'rescue'];
+// A RESCUE happens on either player's turn, mostly the opponent's
+const FX_RESCUE = ['rescue', 'dormant_rescue'];
 const LASTING_WHEN = { cont_hustle: ['deploy', 'combo', ...LASTING_TRIGGERS], cont_ambush: ['defend', ...LASTING_TRIGGERS], equip: ['deploy', 'combo', 'passive'] };
 // What an Equip gives the character it's on
 const FX_EQUIP_PASSIVE = ['buff', 'pierce', 'guard', 'untargetable', 'immune', 'double_attack', 'no_down', 'elusive', 'infiltrate', 'lifesteal', 'loaded', 'no_battle_damage', 'brittle',
@@ -3144,7 +3148,7 @@ const FX_BEFORE_ATTACKS = ['turn_start', 'dormant_turn_start', 'awaken'];
 const FX_STANDING = ['deploy', 'combo', 'awaken', 'attack', 'attack_leader', 'direct', 'ko', 'down', 'self_ko'];
 /** Whether an action makes sense for a trigger (the Do list only offers these) */
 function fxDoFits(d, when, kind = '') {
-  const theirs = kind === 'ambush' || FX_THEIR_TURN.includes(when);
+  const theirs = kind === 'ambush' || FX_THEIR_TURN.includes(when) || FX_RESCUE.includes(when);
   if (d === 'attack_again') return ['ko', 'down', 'direct', 'foe_ko', 'activate'].includes(when);
   if (d === 'ready') return !theirs && !FX_TURN_OVER.includes(when) && !FX_BEFORE_ATTACKS.includes(when)
     && !(['ally_deployed', 'dormant_ally_deployed'].includes(when) || (['deploy', 'combo'].includes(when) && !['hustle', 'cont_hustle'].includes(kind)));
@@ -3153,6 +3157,12 @@ function fxDoFits(d, when, kind = '') {
   if (d === 'promote') return kind !== 'leader' && when !== 'self_ko';
   if (d === 'tribute_damage') return kind === 'gang_member' && when === 'deploy';   // (a Heavy, as it arrives)
   return true;
+}
+/** "When you RESCUE a character": that character, for what helps it, and the attacker it was saved from, for what hurts. */
+function rescueWho(e) {
+  if (['ally_downed', 'dormant_ally_downed'].includes(e.when)) return ['stand', 'buff', 'shield', 'cleanse', 'give_undead'].includes(e.do) ? ['fallen'] : [];   // (that character: the one just Downed)
+  if (!FX_RESCUE.includes(e.when)) return [];
+  return [...(['buff', 'shield', 'stasis', 'swap', 'set_stats', 'cleanse', 'rewind', 'give_undead'].includes(e.do) ? ['rescued'] : []), ...(FX_HURTS.includes(e.do) && e.do !== 'charm' ? ['attacker'] : [])];
 }
 function whoKeys(e, kind = '') {
   if (kind === 'equip' && e.when === 'passive') return ['self'];   // (the equipped character)
@@ -3163,13 +3173,14 @@ function whoKeys(e, kind = '') {
   if (DORMANT_TRIGGERS.includes(e.when)) {   // (a leader isn't on the field; "that character": the one just deployed, as below)
     const who = FX_WHO[e.do] || [], foes = who.some(k => k === 'enemy' || k === 'enemies'), friends = who.some(k => ['ally', 'allies', 'self'].includes(k));
     const that = !['stand', 'cleanse', 'rewind'].includes(e.do) && (e.when === 'dormant_ally_deployed' ? friends : e.when === 'dormant_foe_deployed' && foes);
-    return keys.filter(k => !['self', 'neighbors', 'opposite', 'opposite_wide'].includes(k)).concat(that ? ['deployed'] : []);
+    return keys.filter(k => !['self', 'neighbors', 'opposite', 'opposite_wide'].includes(k)).concat(that ? ['deployed'] : [], rescueWho(e));
   }
   // (when it's KO'd or Downed: "the attacker" is the character that beat it in the brawl)
   if (['defend', 'ally_attacked', 'self_ko', 'self_downed'].includes(e.when) && FX_HURTS.includes(e.do)) keys.push('attacker');
   // the character being attacked: an Ambush's, or "when another of your characters is attacked" (a character's own
   // "when it's attacked" is "this card"), for effects that help it
   if (['buff', 'shield', 'stasis', 'swap', 'set_stats', 'cleanse', 'rewind', 'give_undead'].includes(e.do) && (e.when === 'ally_attacked' || (e.when === 'defend' && CARD_FX.includes(kind)))) keys.push('attacked');
+  keys.push(...rescueWho(e));
   if (CARD_FX.includes(kind)) keys = keys.filter(k => k !== 'self' && (k !== 'attacker' || kind === 'ambush'));
   if (e.when === 'self_ko' || e.when === 'self_gutter' || e.when === 'gutter' || LASTING_KINDS.includes(kind)) keys = keys.filter(k => k !== 'self');   // (not a character on the field)
   // "next to it" / "across from it": a character on the field (not a Hustle, Ambush, Continuous card, Dormant leader or one just gone)
@@ -3246,13 +3257,14 @@ const FX_MAY_VERBS = /^(give|put|send|return|draw|destroy|switch|tribute|swap|sh
  *  ("When attacked: this card gains SHIELD" would block every attack). */
 function fxLoops(e) {
   if (e.do === 'attack_again') return true;
+  if (FX_RESCUE.includes(e.when) && e.do === 'shield') return true;   // (a SHIELD for everyone it saves would save them for ever)
   return ['defend', 'self_downed'].includes(e.when) && ['shield', 'stand'].includes(e.do) && e.target === 'self';
 }
 /** Triggers that can count ("After this card attacks 3 times", "At the start of every 3rd turn of yours"). A brawl-only
  *  self boost happens every attack. */
 function timesFor(e) {
   if (['attack', 'defend'].includes(e.when) && e.do === 'buff' && (e.target || 'self') === 'self') return false;
-  return ['down', 'ko', 'attack', 'defend', 'turn_start', 'turn_end'].includes(e.when);
+  return ['down', 'ko', 'attack', 'defend', 'turn_start', 'turn_end', 'rescue', 'dormant_rescue'].includes(e.when);
 }
 /** 2 → "2nd", 3 → "3rd", 4 → "4th" */
 function ordinal(n) { return `${n}${({ 1: 'st', 2: 'nd', 3: 'rd' })[n % 10] && ![11, 12, 13].includes(n % 100) ? ({ 1: 'st', 2: 'nd', 3: 'rd' })[n % 10] : 'th'}`; }
@@ -3444,6 +3456,8 @@ function fxSentence(raw, kind = '', ambushClan = state.draft ? state.draft.ambus
     dormant_ally_deployed: `While ${me} is Dormant, when you deploy a ${clanWord(e.when_clan)}character`, dormant_hustle: `While ${me} is Dormant, when you play a Hustle`,
     dormant_foe_deployed: `While ${me} is Dormant, when your opponent deploys a character`, dormant_hit: `When ${me} is attacked while Dormant`,
     dormant_down: `While ${me} is Dormant, when one of your characters Downs an enemy character`,
+    dormant_ally_downed: `While ${me} is Dormant, when one of your characters is Downed`,
+    rescue: 'When you RESCUE a character', dormant_rescue: `While ${me} is Dormant, when you RESCUE a character`,
     direct: `When ${me} hits your opponent directly`, self_downed: `When ${me} is Downed`, self_ko: `When ${me} is KO'd`,
     // (a Hustle / Ambush isn't a character: "one of your characters", not "another")
     ally_deployed: `When you deploy ${offField ? 'a' : 'another'} ${clanWord(e.when_clan)}character`,
@@ -3475,6 +3489,8 @@ function fxSentence(raw, kind = '', ambushClan = state.draft ? state.draft.ambus
   if (kind === 'cont_ambush' && e.when === 'defend') lead = vsWord ? `When it is sprung against ${vsChar()}` : 'When it is sprung';
   if (e.times > 1) {   // counts up while the card is on the field, then starts again
     if (e.when === 'turn_start' || e.when === 'turn_end') lead = `Every ${e.times} turns, at the ${e.when === 'turn_start' ? 'start' : 'end'} of your turn`;
+    else if (e.when === 'rescue') lead = `After you RESCUE ${e.times} characters`;
+    else if (e.when === 'dormant_rescue') lead = `While ${me} is Dormant, after you RESCUE ${e.times} characters`;
     else if (e.when === 'attack') lead = vsWord ? `After ${me} attacks ${vsChar(e.times)}` : `After ${me} attacks ${e.times} times`;
     else if (e.when === 'defend') lead = vsWord ? `After ${me} is attacked by ${vsChar(e.times)}` : `After ${me} is attacked ${e.times} times`;
     else lead = `After ${me} ${e.when === 'ko' ? 'KOs' : 'Downs'} ${vsWord ? vsChar(e.times) : `${e.times} characters`}`;
@@ -3500,6 +3516,7 @@ function fxSentence(raw, kind = '', ambushClan = state.draft ? state.draft.ambus
     field_turns_ge: `${me} has been on the field for ${n} or more of your turns`, self_attacked: `${me} attacked this turn`,
     played_ge: `you've played ${n} or more cards this turn`, kos_ge: `${n} or more enemy characters have been KO'd this game`,
     promoted_ge: `your Strivers have PROMOTED ${n === 1 ? 'at least once' : `${n} or more times`} this game`, plundered_ge: n === 1 ? "you've PLUNDERED a card this game" : `you've PLUNDERED ${n} or more cards this game`,
+    rescued_ge: n === 1 ? "you've RESCUED a character this game" : `you've RESCUED ${n} or more characters this game`,
     luck_ge: n === 1 ? "you've won a coin flip or die roll this game" : `you've won ${n} or more coin flips or die rolls this game`,
   }[e.if] ?? (String(e.if || '').startsWith('foe_st_') && FOE_ST[e.if.slice(7)] ? `an enemy character ${FOE_ST[e.if.slice(7)]}` : undefined); };
   // "a Hustle", "another NEBULA character", not "1 or more"
@@ -3525,7 +3542,7 @@ function fxSentence(raw, kind = '', ambushClan = state.draft ? state.draft.ambus
     enemies: 'enemy character', foe_downed: 'Downed enemy character',
     gutter: `${clanWord(e.per_clan)}${FX_PER_NOUN[e.per_kind || '']} in your Gutter`, hand: `${clanWord(e.per_clan)}${FX_PER_NOUN[e.per_kind || '']} in your hand`,
     roll: 'pip rolled', foe_gutter: `${FX_PER_NOUN[e.per_kind || '']} in your opponent's Gutter`,
-    hustles_turn: 'Hustle you played this turn', statused: 'enemy character with a status', burning: 'BURNING enemy character',
+    hustles_turn: 'Hustle you played this turn', rescues: "character you've RESCUED this game", statused: 'enemy character with a status', burning: 'BURNING enemy character',
     st_poison: 'POISONED enemy character', st_bleed: 'BLEEDING enemy character', st_freeze: 'FROZEN enemy character', st_stun: 'STUNNED enemy character', st_blind: 'BLINDED enemy character', st_stasis: 'enemy character in STASIS', st_suppress: 'SUPPRESSED enemy character', st_silence: 'SILENCED enemy character', st_bounty: 'enemy character with a BOUNTY', st_shield: 'SHIELDED enemy character', st_corrode: 'CORRODED enemy character', st_confuse: 'CONFUSED enemy character', lost_1000: '1000 Morale you have lost',
   }[e.per];
   const per = perWhat ? ` for each ${perWhat}${e.per_max ? ` (up to ${e.per_max})` : ''}` : '';
@@ -3544,7 +3561,7 @@ function fxSentence(raw, kind = '', ambushClan = state.draft ? state.draft.ambus
   const post = { statused: ' with a status', def: ' in DEF position', atk: ' in ATK position', st_stasis: ' in STASIS', st_bounty: ' with a BOUNTY' }[e.only] || '';
   const worn = kind === 'equip' && ['self', 'ally', 'enemy'].includes(e.target);   // (an Equip: the character it's on)
   const who = (sing, all, selfText, att) => worn ? `the equipped character${sing}` : ({
-    self: selfText, attacker: att, attacked: `the attacked character${sing}`, deployed: `that character${sing}`, ally: e.count > 1 ? `up to ${e.count} of your ${others}${pre}${clan}characters${post}${all}` : `one of your ${others}${pre}${clan}characters${post}${sing}`, allies: `your ${others}${pre}${clan}characters${post}${all}`,
+    self: selfText, attacker: att, attacked: `the attacked character${sing}`, deployed: `that character${sing}`, rescued: `that character${sing}`, fallen: `that character${sing}`, ally: e.count > 1 ? `up to ${e.count} of your ${others}${pre}${clan}characters${post}${all}` : `one of your ${others}${pre}${clan}characters${post}${sing}`, allies: `your ${others}${pre}${clan}characters${post}${all}`,
     enemy: e.count > 1 ? `up to ${e.count} ${pre}enemy ${clan}characters${post}${all}` : `one ${pre}enemy ${clan}character${post}${sing}`, enemies: `all ${pre}enemy ${clan}characters${post}${all}`,
     all: `all ${others}${pre}${clan}characters${post}${all}`,   // (everyone's: "all other characters" leaves this card out)
     neighbors: `the ${pre}${clan}characters${post} next to ${me}${all}`, opposite: `the ${pre}enemy ${clan}character${post} across from ${me}${sing}`,
@@ -3571,7 +3588,7 @@ function fxSentence(raw, kind = '', ambushClan = state.draft ? state.draft.ambus
       `${me} ${change(false)}${brawl ? ' for this Brawl' : dur}`, `the attacker ${change(false)}${brawl ? ' for this Brawl' : dur}`); break;
     case 'down': act = `DOWN ${who('', '', '', 'the attacker')}`; break;
     case 'ko': act = `KO ${who('', '', '', 'the attacker')}`; break;
-    case 'stand': act = e.target === 'self' ? (e.when === 'self_downed' ? `${me} stands back up` : `if ${me} is Downed, it stands back up`)
+    case 'stand': act = e.target === 'fallen' ? 'it stands back up' : e.target === 'self' ? (e.when === 'self_downed' ? `${me} stands back up` : `if ${me} is Downed, it stands back up`)
       : e.target === 'neighbors' ? `the Downed ${clan}characters next to ${me} stand back up`
       : e.target === 'ally' ? `one of your ${others}Downed ${clan}characters stands back up`
       : e.target === 'all' ? `all ${others}Downed ${clan}characters stand back up` : `your ${others}Downed ${clan}characters stand back up`; break;
@@ -3592,7 +3609,7 @@ function fxSentence(raw, kind = '', ambushClan = state.draft ? state.draft.ambus
     case 'shroud': act = `${me} has SHROUD`; break;
     case 'flying': act = `${me} has FLYING`; break;
     case 'shield': act = { self: `${me} gains SHIELD`, ally: `one of your ${others}${clan}characters gains SHIELD`,
-      allies: `your ${others}${clan}characters gain SHIELD`, all: `all ${others}${clan}characters gain SHIELD`, attacked: 'the attacked character gains SHIELD',
+      allies: `your ${others}${clan}characters gain SHIELD`, all: `all ${others}${clan}characters gain SHIELD`, attacked: 'the attacked character gains SHIELD', deployed: 'that character gains SHIELD', rescued: 'that character gains SHIELD', fallen: 'that character gains SHIELD',
       neighbors: `the ${clan}characters next to ${me} gain SHIELD` }[e.target]; break;
     case 'pierce': act = e.when === 'passive' ? `${me} has PIERCE` : `${me} has PIERCE for this attack`; break;
     case 'untargetable': act = `${me} can't be targeted by your opponent's effects`; break;
@@ -3825,7 +3842,7 @@ function fxText(effects, kind = '', card = state.draft) {
 /** "Awakens when you control 3 or more NEBULA characters or your Authority reaches 10." */
 function cleanAwaken(a) {
   const out = {};
-  for (const k of ['chars', 'authority', 'morale', 'gutter', 'foe_morale', 'influence', 'luck', 'plunder', 'kos', 'foe_hand', 'hustles', 'promoted', 'turn']) {
+  for (const k of ['chars', 'authority', 'morale', 'gutter', 'foe_morale', 'influence', 'luck', 'plunder', 'rescues', 'kos', 'foe_hand', 'hustles', 'promoted', 'turn']) {
     const v = a && a[k];
     if (v != null && v !== '' && Number.isFinite(Number(v))) out[k] = Math.max(0, Math.trunc(Number(v)));
   }
@@ -3848,6 +3865,7 @@ function awakenSentence(raw) {
   if (a.influence != null) parts.push(`its Influence is ${a.influence} or less`);
   if (a.luck != null) parts.push(`you've won ${a.luck} or more coin flips or die rolls this game`);
   if (a.plunder != null) parts.push(`you've PLUNDERED ${a.plunder} or more card${a.plunder === 1 ? '' : 's'} this game`);
+  if (a.rescues != null) parts.push(`you've RESCUED ${a.rescues} or more character${a.rescues === 1 ? '' : 's'} this game`);
   if (a.kos != null) parts.push(`${a.kos} or more enemy characters have been KO'd this game`);
   if (a.foe_hand != null) parts.push(a.foe_hand === 0 ? 'your opponent has no cards in hand' : `your opponent has ${a.foe_hand} or fewer cards in hand`);
   if (a.hustles != null) parts.push(`you've played ${a.hustles} or more Hustle${a.hustles === 1 ? '' : 's'} this game`);
@@ -4039,6 +4057,9 @@ function renderFx() {
       pl.title = 'Cards your PLUNDER effects have taken this game (from their hand, deck or Gutter, or a character from their field)';
       g.append(pl);
     }
+    const rs = fxField('You have RESCUED N+ characters', fxNumber(aw.rescues, v => setAw('rescues', v), 1));
+    rs.title = 'Your characters that were attacked and still standing afterwards, or that one of your cards stood back up. It may Awaken the moment it happens, on your opponent\'s turn too';
+    g.append(rs);
     const ko = fxField("N+ enemy characters KO'd", fxNumber(aw.kos, v => setAw('kos', v), 1));
     ko.title = "Enemy characters KO'd this game, by anything (brawls or effects; not EXILE)";
     g.append(ko);
@@ -4119,9 +4140,11 @@ function renderFx() {
       const box = fxNumber(e.times ?? 1, v => set('times', v), 1);
       box.min = 1; box.max = 9;
       const what = { ko: ['How many KOs', 'KO'], down: ['How many Downs', 'Down'], attack: ['How many attacks', 'attack'],
-        defend: ['How many times attacked', 'be attacked'], turn_start: ['Every how many turns', 'see'], turn_end: ['Every how many turns', 'see'] }[e.when];
+        defend: ['How many times attacked', 'be attacked'], turn_start: ['Every how many turns', 'see'], turn_end: ['Every how many turns', 'see'],
+        rescue: ['How many RESCUES', ''], dormant_rescue: ['How many RESCUES', ''] }[e.when];
       box.title = e.when.startsWith('turn_')
         ? 'Every how many of your turns (counted while this card is on the field): 1 every turn, 3 the 3rd, 6th, 9th...'
+        : FX_RESCUE.includes(e.when) ? 'How many characters you must RESCUE (counted while this card is there) before this happens; then it counts again'
         : `How many times this card must ${what[1]} (while on the field) before this happens; then it counts again`;
       g.append(fxField(what[0], box));
     }

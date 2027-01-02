@@ -47,6 +47,7 @@ function ink(hex) {
 // ── Keywords (godot/scripts/keywords.gd) ─────────────────────────────────────────────────────────
 function keywordTools(src, clanInk) {
     const LIST = gdConst(src, 'LIST');             // KEYWORD → [colour, what it does]
+    const COMING = gdConst(src, 'COMING');         // keywords no card has yet
     const PHRASES = gdConst(src, 'PHRASES');       // LOADED → [DICE]
     const PHRASE_ONLY = gdConst(src, 'PHRASE_ONLY');
     const STATUS = gdConst(src, 'STATUS_HELP');
@@ -122,7 +123,7 @@ function keywordTools(src, clanInk) {
 
     const fullName = (kw) => kw + (PHRASES[kw] ? ' ' + PHRASES[kw].join(' ') : '');
 
-    return { LIST, STATUS, found, markup, fullName };
+    return { LIST, COMING, STATUS, found, markup, fullName };
 }
 
 /** The game's BBCode text ([b] only, \n for line breaks) as HTML paragraphs, keywords coloured. */
@@ -250,6 +251,7 @@ function howTo(cards, kw, markup) {
     const keywords = [];
     const seen = new Set();
     for (const [key, [color, text]] of Object.entries(kw.LIST)) {
+        if (kw.COMING.includes(key)) continue;
         if (seen.has(text)) continue;   // (EXILES is EXILE)
         seen.add(text);
         const name = kw.fullName(key);

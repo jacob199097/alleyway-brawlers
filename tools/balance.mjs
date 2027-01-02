@@ -187,6 +187,7 @@ for (let g = 0; g < GAMES; g++) {
         clanRecord[s.clan] ||= { games: 0, wins: 0 };
         clanRecord[s.clan].games += 1;
         clanRecord[s.clan].wins += won;
+        clanRecord[s.clan].rescued = (clanRecord[s.clan].rescued || 0) + (d.sides[side].rescued || 0);   // (RESCUES, in the JSON)
         const foe = seats[side === 'player' ? 'opponent' : 'player'].clan;
         if (foe !== s.clan) add((pairs[s.clan] ||= {}), foe, won);
         for (const id of played[side].keys()) if (!s.unique.has(id)) add(forms, id, won);

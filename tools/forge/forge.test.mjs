@@ -28,10 +28,15 @@ for (const c of Object.values(CARD_CATALOG)) {
     const text = c.effectText || '', fx = c.effects || [];
     if (/\bECHO\b/.test(text)) assert.ok(fx.some((e) => e.echo), `${c.code} ${c.name}: its text says ECHO`);
     if (/COMBO ×3/.test(text)) assert.ok(fx.some((e) => Number(e.combo_n) === 3), `${c.code} ${c.name}: its text says COMBO ×3`);
+    if (/\bRESCUE/.test(text)) assert.ok(fx.some((e) => ['rescue', 'dormant_rescue'].includes(e.when) || e.per === 'rescues' || e.if === 'rescued_ge') || c.awakenCondition?.rescues, `${c.code} ${c.name}: its text says RESCUE`);
     const burned = /has taken (\d+) BURN damage/.exec(text);
     if (burned) assert.ok(fx.some((e) => e.total === Number(burned[1])), `${c.code} ${c.name}: its text says after ${burned[1]} BURN damage`);
     for (const e of fx) assert.deepEqual(cleanEffect(e), e, `${c.code} ${c.name}: its effects are as the import writes them`);
 }
+
+// ... and no card has a keyword the game still keeps out of its lists (COMING in keywords.gd)
+const coming = [.../const COMING := \[(.*)\]/.exec(readFileSync(join(HERE, '../../godot/scripts/keywords.gd'), 'utf8'))[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+for (const c of Object.values(CARD_CATALOG)) for (const k of coming) assert.ok(!new RegExp(`\\b${k}`).test(c.effectText || ''), `${c.code} ${c.name} has ${k}: take it out of COMING in godot/scripts/keywords.gd`);
 
 // 3. The page plays the game's own cards by the same rules: what build_forge.mjs leaves out of them, the rules never read
 //    (but for clanTag, always the clan, which the page puts back as it reads them)
@@ -40,7 +45,11 @@ const rules = ['DuelState', 'DuelAI'].map((f) => readFileSync(join(HERE, `../../
 assert.deepEqual(left.filter((k) => new RegExp(`\\b${k}\\b`).test(rules)), ['clanTag'], 'left out of game_cards.json, but the rules read it');
 assert.ok(tools.includes('{ ...c, clanTag: c.clan }') && Object.values(CARD_CATALOG).every((c) => c.clanTag === c.clan), 'clanTag is put back, and is the clan');
 
-// 4. The page's scripts
+// 4. Every trigger that counts ("after 3 attacks") has words for its box in the editor
+const counts = /function timesFor\(e\) \{[\s\S]*?return \[([^\]]+)\]\.includes\(e\.when\)/.exec(page)[1].match(/\w+/g), words = /const what = \{([\s\S]*?)\}\[e\.when\]/.exec(page)[1];
+for (const w of counts) assert.ok(new RegExp(`\\b${w}: \\['`).test(words), `the editor has words for how many times "${w}"`);
+
+// 5. The page's scripts
 new vm.Script(tools, { filename: 'forge_tools.js' });
 const inline = [...page.matchAll(/<script>\n([\s\S]*?)<\/script>/g)].map((m) => m[1]);
 assert.ok(inline.length >= 1, 'the page has its script');

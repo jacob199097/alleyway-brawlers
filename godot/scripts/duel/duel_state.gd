@@ -68,6 +68,7 @@ var _luck_wait := {}         # a question an effect waits on (DOUBLE OR NOTHING,
 var _held_asks := 0          # questions that hold an effect back (LOADED DICE, NEGATE) asked so far (a brawl waits for one asked on the way: _atk_then)
 var _roll := 1               # the last die's value ("for each pip")
 var _attack_ctx := {}        # the attack being resolved
+var _under_attack := {}      # the character being attacked, until the attack is over (RESCUE)
 var rules := {}              # a challenge's twist (see _init)
 var _fixed_order := false    # seed -1: never shuffle (tests compare engines)
 var seats: Array = ["player", "opponent"]   # turn order (FFA: p1, p2, ... by name)
@@ -757,10 +758,10 @@ func _passive(side: String, slot: int, c, kind: String, ok := Callable()) -> Dic
 
 
 ## A Dormant leader's triggered effects ("While Dormant, at the start of your turn: ...").
-func _leader_fx(side: String, when: String, def = null) -> void:
+func _leader_fx(side: String, when: String, def = null, vs := {}) -> void:
 	var s: Dictionary = sides[side]
 	if s.leader_state == "dormant" and s.leader != null and winner == "":
-		_run_fx(side, -1, s.leader, when, def)
+		_run_fx(side, -1, s.leader, when, def, vs)
 
 
 ## "no_down": this card can't be Downed while its owner controls another character.
@@ -1141,6 +1142,7 @@ func do_action(side: String, a: Dictionary) -> bool:
 	# A new move (not an answer to a prompt): no brawl is going on any more
 	if a.get("kind", "") != "choose" and a.get("kind", "") != "discard":
 		_attack_ctx = {}
+		_under_attack = {}
 	match a.get("kind", ""):
 		"summon":
 			ok = _summon(side, int(a.uid), int(a.slot), str(a.get("position", "atk")), a.tributes if a.get("tributes") is Array else int(a.get("tribute", -1)))
@@ -1174,6 +1176,9 @@ func do_action(side: String, a: Dictionary) -> bool:
 			ok = _next_phase(side)
 	if ok:
 		_flush_asks()
+		while not _under_attack.is_empty() and pending.is_empty() and winner == "":   # the attack is over: is its target still standing?
+			_attack_over()
+			_flush_asks()
 		if ffa:
 			_sweep_out()
 		_recalc()
@@ -1446,6 +1451,7 @@ func _attack(side: String, from: int, target: int, foe := "") -> bool:
 		if seen:
 			_atk_confused(side, from, target, foe, att, true)
 			return
+		_mark_attacked({"side": side, "foe": foe, "from": from, "target": target, "att": att})
 		_emit("miss", _with_foe_key({"side": side, "from": from, "target": target, "card": att.duplicate(true)}, foe))
 		_effect(side, att, "%s is BLIND: its attack misses" % att.name, from))
 	return true
@@ -1485,6 +1491,7 @@ func _atk_go(side: String, from: int, target: int, foe: String, att: Dictionary,
 	var ctx := {"side": side, "foe": foe, "from": from, "target": target, "att": att, "bonus": 0, "blind_flipped": blind}
 	_reckless(ctx)
 	_attack_ctx = ctx   # (an attacker that promotes mid-attack carries on as its new form: _promote)
+	_mark_attacked(ctx)
 	if not _passive(side, from, att, "pierce").is_empty() or rules.get("pierce", false):
 		ctx.pierce = true
 	var def_now = card_at(foe, target) if target >= 0 else null
@@ -1564,6 +1571,7 @@ func _atk_redirect(ctx: Dictionary) -> void:
 					if choice == "yes":
 						be.card.redirect_turn = turn
 						ctx.target = be.slot
+						_mark_attacked(ctx)
 						_effect(foe, be.card, "Block Enforcer steps in and takes the hit", be.slot)
 						_emit("retarget", _with_foe_key({"side": ctx.side, "from": ctx.from, "target": ctx.target}, ctx.foe))
 					_atk_ambush(ctx))
@@ -2070,6 +2078,42 @@ func _ally_downed(side: String, slot: int, c: Dictionary) -> void:
 		if x.slot != slot and winner == "":
 			_run_fx(side, x.slot, x.card, "ally_downed", c)
 	_run_lasting(side, "ally_downed", c)
+	_leader_fx(side, "dormant_ally_downed", c)
+
+
+# ── RESCUE (The Capes) ───────────────────────────────────────────────────────
+# You RESCUE a character when it's attacked and still standing afterwards, and when one of your cards stands
+# it back up. Same as _markAttacked, _attackOver and _rescued in DuelState.js.
+
+func _mark_attacked(ctx: Dictionary) -> void:
+	var c = card_at(ctx.foe, ctx.target) if int(ctx.target) >= 0 else null
+	_under_attack = {"side": ctx.foe, "card": c, "ctx": ctx} if c != null and not c.downed else {}
+
+
+func _attack_over() -> void:
+	var u := _under_attack
+	_under_attack = {}
+	var slot := _slot_of(u.side, u.card, -1)
+	if slot >= 0 and not u.card.downed:
+		_rescued(u.side, slot, u.card, {"side": u.ctx.side, "slot": u.ctx.from, "card": u.ctx.att})
+
+
+## by: the attacker it was saved from ({side, slot, card}), for a rescue's target "attacker".
+func _rescued(side: String, slot: int, c: Dictionary, by := {}) -> void:
+	if not _under_attack.is_empty() and is_same(_under_attack.card, c):   # (stood back up in the same attack: one rescue, not two)
+		_under_attack = {}
+	var s: Dictionary = sides[side]
+	s.rescued = int(s.get("rescued", 0)) + 1
+	_emit("rescue", {"side": side, "slot": slot, "card": c.duplicate(true), "n": s.rescued})
+	var vs := by.duplicate()
+	vs.rescued = {"side": side, "slot": slot, "card": c}
+	for x in characters(side):
+		if winner == "" and is_same(card_at(side, x.slot), x.card):
+			_run_fx(side, x.slot, x.card, "rescue", null, vs)
+	_run_lasting(side, "rescue", null, vs)
+	_leader_fx(side, "dormant_rescue", null, vs)
+	if winner == "" and s.leader != null and s.leader.get("awakenCondition", {}).get("rescues") != null:
+		_check_awaken(side, true)
 
 
 ## "When this card is milled or discarded": it just went from the deck or hand to its owner's Gutter.
@@ -2495,6 +2539,8 @@ func _promote(side: String, slot: int, reason: String) -> void:
 		s.field[slot] = promoted
 		if not _attack_ctx.is_empty() and is_same(_attack_ctx.att, old):   # promoted mid-attack: the attack goes on
 			_attack_ctx.att = promoted
+		if not _under_attack.is_empty() and is_same(_under_attack.card, old):
+			_under_attack.card = promoted
 		# The same fighter, stronger: its ATK/DEF changes (buffs and debuffs) and its Equips carry
 		# over; its statuses (STASIS, FREEZE, ...) don't, nor what BLEED and POISON took (wounds: it heals)
 		promoted.mods = old.get("mods", []).filter(func(m): return not m.get("wound", false)).map(func(m): return m.duplicate())
@@ -2545,7 +2591,7 @@ func _check_awaken(side: String, mid_turn := false) -> void:
 			and not e.card.downed and not e.card.face_down).size()
 	var need_chars = cond.get("lions") if cond.get("lions") != null else cond.get("chars", 99)
 	var need_auth = cond.get("authorityThreshold") if cond.get("authorityThreshold") != null else cond.get("authority", 99)
-	# (luck: N won coin flips / die rolls; plunder, kos, hustles, promoted: this game; foe_hand: their hand
+	# (luck: N won coin flips / die rolls; plunder, kos, hustles, promoted, rescues: this game; foe_hand: their hand
 	# down to N; turn: its owner's Nth turn)
 	var kod := 0
 	for f in foes_of(side):
@@ -2561,6 +2607,7 @@ func _check_awaken(side: String, mid_turn := false) -> void:
 			or (cond.get("foe_hand") != null and foes_of(side).any(func(f): return sides[f].hand.size() <= int(cond.foe_hand))) \
 			or (cond.get("hustles") != null and int(s.get("hustled", 0)) >= int(cond.hustles)) \
 			or (cond.get("promoted") != null and int(s.get("promotions", 0)) >= int(cond.promoted)) \
+			or (cond.get("rescues") != null and int(s.get("rescued", 0)) >= int(cond.rescues)) \
 			or (cond.get("turn") != null and int(s.get("turns", 0)) >= int(cond.turn))
 	if not ready:
 		return
@@ -2889,6 +2936,8 @@ func _per_count(side: String, slot: int, e: Dictionary) -> int:
 			n = _enemy_chars(side).filter(func(x): return _afflicted(x.card)).size()
 		"burning":   # BURNING enemies
 			n = _enemy_chars(side).filter(func(x): return x.card.has("burn")).size()
+		"rescues":   # characters you've RESCUED this game
+			n = int(s.get("rescued", 0))
 		"lost_1000":
 			n = maxi(0, int(s.get("max_morale", START_MORALE)) - int(s.morale)) / 1000
 		_:
@@ -3106,6 +3155,8 @@ func _fx_cond_one(side: String, slot: int, e: Dictionary, def) -> bool:
 			return int(s.get("promotions", 0)) >= n
 		"plundered_ge":
 			return int(s.get("plundered", 0)) >= n
+		"rescued_ge":
+			return int(s.get("rescued", 0)) >= n
 		"luck_ge":   # coin flips / die rolls won
 			return int(s.get("luck_won", 0)) >= n
 	# "An enemy is SUPPRESSED" (foe_st_suppress): an enemy character with that status
@@ -3122,6 +3173,9 @@ func _run_fx(side: String, slot: int, c: Dictionary, when: String, def = null, v
 	if def is Dictionary and when.ends_with("deployed"):   # (target "deployed": that character)
 		vs = vs.duplicate()
 		vs.deployed = def
+	if def is Dictionary and when.ends_with("ally_downed"):   # (target "fallen": that character)
+		vs = vs.duplicate()
+		vs.fallen = {"side": side, "card": def}
 	var list := _fx(c, when)
 	var i := 0
 	while i < list.size():
@@ -3477,6 +3531,8 @@ func _do_fx_one(side: String, slot: int, c: Dictionary, e: Dictionary, vs := {})
 				x.card.downed = false
 				x.card.erase("down_turns")
 				_emit("stand", {"side": x.side, "slot": x.slot, "card": x.card.duplicate(true)})
+				if x.side == side:
+					_rescued(side, x.slot, x.card)
 				return "%s stands back up" % x.card.name
 			_fx_apply(side, slot, c, e, vs, "downed", "stand up", fn, "%s: %%s stand back up" % c.name)
 		"bounce":
@@ -4341,7 +4397,7 @@ func _fx_targets(side: String, slot: int, c: Dictionary, e: Dictionary, vs: Dict
 				if card_at(side, slot) == c:
 					entries = [{"side": side, "slot": slot, "card": c}]
 			"attacker":
-				if not vs.is_empty() and card_at(vs.side, vs.slot) == vs.card:
+				if vs.has("card") and card_at(vs.side, vs.slot) == vs.card:
 					entries = [{"side": vs.side, "slot": vs.slot, "card": vs.card}]
 			"attacked":   # the character being attacked (Ambushes, "when another of your characters is attacked")
 				var a := {}
@@ -4351,6 +4407,15 @@ func _fx_targets(side: String, slot: int, c: Dictionary, e: Dictionary, vs: Dict
 					a = {"side": vs.ctx.foe, "slot": vs.ctx.target, "card": card_at(vs.ctx.foe, vs.ctx.target)}
 				if not a.is_empty() and a.card != null and card_at(a.side, a.slot) == a.card:
 					entries = [{"side": a.side, "slot": a.slot, "card": a.card}]
+			"rescued":   # "that character": the one just RESCUED
+				var r: Dictionary = vs.get("rescued", {})
+				if not r.is_empty() and is_same(card_at(r.side, r.slot), r.card):
+					entries = [{"side": r.side, "slot": r.slot, "card": r.card}]
+			"fallen":   # "that character": the one of yours that just went Down
+				if vs.has("fallen"):
+					for l in FRONT:
+						if is_same(sides[vs.fallen.side].field[l], vs.fallen.card):
+							entries = [{"side": vs.fallen.side, "slot": l, "card": vs.fallen.card}]
 			"deployed":   # "that character": the one just deployed (deploy triggers)
 				if vs.get("deployed") is Dictionary:
 					for s2 in sides:

@@ -298,9 +298,13 @@ func _keyword_fx() -> void:
 	var a: int = mine[0]
 	var t: int = theirs[0] if not theirs.is_empty() else a
 	var card: Dictionary = duel_screen.field.player[a].card
+	var own: Array = card.get("effects", [])
+	card["effects"] = own + [{"when": "rescue", "do": "heal", "amount": 100}]   # (RESCUES are only shown to a side that goes by them)
+	_check(duel_screen._counts_rescues("player"), "a side with a card that goes by RESCUES counts them")
 	for ev in [["confused", {"side": "player", "from": a, "target": t, "card": card}],
 			["brace", {"side": "opponent", "slot": t, "from_side": "player", "from": a, "amount": 300}],
 			["reckless", {"side": "player", "slot": a, "amount": 500}],
+			["rescue", {"side": "player", "slot": a, "card": card, "n": 2}],
 			["rally", {"side": "player", "slot": a, "slots": mine, "amount": 300}],
 			["heist", {"side": "player", "slot": a, "amount": 1}],
 			["echo", {"side": "player", "slot": a, "card": card}],
@@ -317,6 +321,7 @@ func _keyword_fx() -> void:
 	while duel_screen._playing and frames < 1200:
 		await get_tree().process_frame
 		frames += 1
+	card["effects"] = own
 	_check(not duel_screen._playing, "the new keywords' effects play through (%d frames)" % frames)
 	var v: CardView = duel_screen.field.player[a]
 	v.statuses = v.statuses + ["corrode", "confuse", "taunt", "shroud"]

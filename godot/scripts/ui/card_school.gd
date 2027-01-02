@@ -451,7 +451,7 @@ func _chapter_pages(ch: String) -> Array:
 					["text", "SPRING IT", "When an enemy attacks one of your characters, you may spring it: its effect happens first, then the attack goes on (if it still can)."],
 				], "text": "A face-down card in their back row could be anything: think before you swing. [b]Continuous[/b] Ambushes can also be flipped on your own turn and stay face-up."})
 		"keywords":
-			var names: Array = Keywords.LIST.keys().filter(func(k): return k != "EXILES")
+			var names: Array = Keywords.LIST.keys().filter(func(k): return k != "EXILES" and not k in Keywords.COMING)
 			var per := 12
 			for at in range(0, names.size(), per):
 				var tiles: Array = []
